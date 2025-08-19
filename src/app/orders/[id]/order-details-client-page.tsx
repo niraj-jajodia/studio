@@ -1,4 +1,3 @@
-
 "use client";
 
 import * as React from "react";
@@ -211,4 +210,4 @@ export const OrderDetailsClientPage: React.FC<OrderDetailsClientPageProps> = ({ 
             </div>
         </MainLayout>
     );
-}
+};

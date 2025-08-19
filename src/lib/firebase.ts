@@ -20,6 +20,7 @@ const firebaseConfig = {
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 const db = getDatabase(app);
 const storage = getStorage(app);
-const auth = getAuth(app);
+// Auth is no longer used
+// const auth = getAuth(app);
 
-export { db, storage, auth };
+export { db, storage };

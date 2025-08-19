@@ -2,8 +2,10 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { User, onAuthStateChanged, signOut } from 'firebase/auth';
-import { auth } from '@/lib/firebase';
+import type { User } from 'firebase/auth';
+
+// This context is no longer used but kept to prevent breaking imports temporarily.
+// It will be fully removed in a subsequent step.
 
 interface AuthContextType {
   user: User | null;
@@ -22,17 +24,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setUser(user);
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
+    // Simulate a logged-in user to bypass auth checks
+    setUser({} as User); 
+    setLoading(false);
   }, []);
 
   const logout = async () => {
-    await signOut(auth);
-    setUser(null);
+     setUser(null);
   };
 
   const value = { user, loading, logout };
@@ -45,5 +43,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 };
 
 export const useAuth = () => {
-  return useContext(AuthContext);
+  // Return a mock user to avoid breaking components that use this hook.
+  return {
+    user: {} as User,
+    loading: false,
+    logout: async () => {}
+  };
 };

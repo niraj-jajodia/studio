@@ -2,7 +2,6 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster";
-import { AuthProvider } from '@/context/auth-context';
 import { Inter } from 'next/font/google';
 import { SplashScreen } from '@/components/splash-screen';
 
@@ -43,11 +42,9 @@ export default function RootLayout({
         <link rel="apple-touch-icon" href="/icons/icon-192x192.png"></link>
       </head>
       <body className={`${inter.className} font-body antialiased`}>
-        <AuthProvider>
-          <SplashScreen>
-            {children}
-          </SplashScreen>
-        </AuthProvider>
+        <SplashScreen>
+          {children}
+        </SplashScreen>
         <Toaster />
       </body>
     </html>
