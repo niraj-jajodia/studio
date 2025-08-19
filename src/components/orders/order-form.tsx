@@ -352,7 +352,8 @@ export function OrderForm({ order }: OrderFormProps) {
                           <SelectContent>
                             <SelectItem value="BSL">BSL</SelectItem>
                             <SelectItem value="OSL">OSL</SelectItem>
-                             <SelectItem value="Plain">Plain</SelectItem>
+                            <SelectItem value="OSR">OSR</SelectItem>
+                            <SelectItem value="Plain">Plain</SelectItem>
                           </SelectContent>
                         </Select>
                         <FormMessage />
