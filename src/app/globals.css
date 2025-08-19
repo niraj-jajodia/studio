@@ -30,6 +30,33 @@
     --chart-5: hsl(var(--chart-5-hsl));
     --radius: 0.8rem;
   }
+ 
+  .dark {
+    --background: hsl(var(--background-hsl));
+    --foreground: hsl(var(--foreground-hsl));
+    --card: hsl(var(--card-hsl));
+    --card-foreground: hsl(var(--card-foreground-hsl));
+    --popover: hsl(var(--popover-hsl));
+    --popover-foreground: hsl(var(--popover-foreground-hsl));
+    --primary: hsl(var(--primary-hsl));
+    --primary-foreground: hsl(var(--primary-foreground-hsl));
+    --secondary: hsl(var(--secondary-hsl));
+    --secondary-foreground: hsl(var(--secondary-foreground-hsl));
+    --muted: hsl(var(--muted-hsl));
+    --muted-foreground: hsl(var(--muted-foreground-hsl));
+    --accent: hsl(var(--accent-hsl));
+    --accent-foreground: hsl(var(--accent-foreground-hsl));
+    --destructive: hsl(var(--destructive-hsl));
+    --destructive-foreground: hsl(var(--destructive-foreground-hsl));
+    --border: hsl(var(--border-hsl));
+    --input: hsl(var(--input-hsl));
+    --ring: hsl(var(--ring-hsl));
+    --chart-1: hsl(var(--chart-1-hsl));
+    --chart-2: hsl(var(--chart-2-hsl));
+    --chart-3: hsl(var(--chart-3-hsl));
+    --chart-4: hsl(var(--chart-4-hsl));
+    --chart-5: hsl(var(--chart-5-hsl));
+  }
 }
  
 @layer base {
