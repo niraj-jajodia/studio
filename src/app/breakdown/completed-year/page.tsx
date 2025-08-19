@@ -1,9 +1,19 @@
 
+"use client";
+
+import * as React from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { mockOrders } from "@/data/mock-data";
-import { startOfYear, endOfYear, isWithinInterval } from "date-fns";
+import { startOfYear, endOfYear, isWithinInterval, getYear, setYear, format } from "date-fns";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 type BreakdownRow = {
     boardType: string;
@@ -12,10 +22,24 @@ type BreakdownRow = {
     quantity: number;
 }
 
+// Get unique years from the data to populate dropdown
+const availableYears = Array.from(new Set(
+    mockOrders
+        .filter(o => o.status === 'completed')
+        .map(o => getYear(o.createdAt))
+)).sort((a, b) => b - a);
+
+
 export default function CompletedYearBreakdownPage() {
-    const now = new Date();
-    const yearStart = startOfYear(now);
-    const yearEnd = endOfYear(now);
+    const [selectedYear, setSelectedYear] = React.useState(getYear(new Date()));
+
+    const handleYearChange = (value: string) => {
+        setSelectedYear(Number(value));
+    };
+
+    const yearDate = setYear(new Date(), selectedYear);
+    const yearStart = startOfYear(yearDate);
+    const yearEnd = endOfYear(yearDate);
 
     const completedThisYearItems = mockOrders
         .filter((o) => o.status === "completed" && isWithinInterval(o.createdAt, { start: yearStart, end: yearEnd }))
@@ -43,13 +67,32 @@ export default function CompletedYearBreakdownPage() {
 
     return (
         <div className="flex flex-col gap-8">
-            <PageHeader
-                title="Completed Orders: This Year"
-                description="A summary of all items from orders completed this year."
-            />
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                 <PageHeader
+                    title="Completed Orders by Year"
+                    description="A summary of all items from orders completed in the selected year."
+                />
+                 <div className="w-full sm:w-auto">
+                     <Select
+                        onValueChange={handleYearChange}
+                        defaultValue={String(selectedYear)}
+                    >
+                        <SelectTrigger className="w-full sm:w-[180px]">
+                            <SelectValue placeholder="Select a year" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {availableYears.map(year => (
+                                <SelectItem key={year} value={String(year)}>
+                                    {year}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+            </div>
             <Card>
                 <CardHeader>
-                    <CardTitle>Item Summary</CardTitle>
+                    <CardTitle>Item Summary for {selectedYear}</CardTitle>
                 </CardHeader>
                 <CardContent>
                     <Table>
@@ -73,7 +116,7 @@ export default function CompletedYearBreakdownPage() {
                                 ))
                             ) : (
                                 <TableRow>
-                                    <TableCell colSpan={4} className="text-center">No completed orders this year.</TableCell>
+                                    <TableCell colSpan={4} className="text-center">No completed orders found for this year.</TableCell>
                                 </TableRow>
                             )}
                         </TableBody>
