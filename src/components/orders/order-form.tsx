@@ -234,6 +234,38 @@ export function OrderForm({ order }: OrderFormProps) {
     });
   };
 
+  const handleAccordionToggle = (index: number) => {
+    if (editingIndex === index) { // trying to close the current item
+        form.trigger(`items.${index}`).then(isValid => {
+            if (isValid) {
+                setEditingIndex(null);
+            } else {
+                toast({
+                    title: "Incomplete Item",
+                    description: "Please fill all required fields before closing.",
+                    variant: "destructive",
+                });
+            }
+        });
+    } else { // trying to open a new item
+        if (editingIndex !== null) { // if another item is open
+            form.trigger(`items.${editingIndex}`).then(isValid => {
+                if (isValid) {
+                    setEditingIndex(index);
+                } else {
+                    toast({
+                        title: "Incomplete Item",
+                        description: "Please complete the current item before opening another.",
+                        variant: "destructive",
+                    });
+                }
+            });
+        } else { // no item is open
+             setEditingIndex(index);
+        }
+    }
+};
+
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
@@ -315,24 +347,15 @@ export function OrderForm({ order }: OrderFormProps) {
             collapsible 
             className="w-full" 
             value={editingIndex !== null ? `item-${editingIndex}` : undefined}
-            onValueChange={(value) => {
-              if (value) {
-                const newIndex = parseInt(value.split('-')[1], 10);
-                setEditingIndex(newIndex);
-              } else {
-                if (editingIndex !== null) {
-                   form.trigger(`items.${editingIndex}`).then(isValid => {
-                    if (isValid) {
-                      setEditingIndex(null);
-                    } else {
-                      // If not valid, keep it open by re-asserting the value.
-                      const currentValue = form.getValues(`items.${editingIndex}.boardType`);
-                      form.setValue(`items.${editingIndex}.boardType`, ''); 
-                      form.setValue(`items.${editingIndex}.boardType`, currentValue);
+             onValueChange={(value) => {
+                const newIndex = value ? parseInt(value.split('-')[1], 10) : null;
+                if (newIndex === null) { // User is trying to close the item
+                    if (editingIndex !== null) {
+                        handleAccordionToggle(editingIndex);
                     }
-                  });
+                } else { // User is trying to open an item
+                    handleAccordionToggle(newIndex);
                 }
-              }
             }}
           >
             {fields.map((field, index) => {
@@ -366,16 +389,7 @@ export function OrderForm({ order }: OrderFormProps) {
                  <AccordionItem value={`item-${index}`} key={field.id} className="border bg-card rounded-lg px-4">
                     <AccordionTrigger 
                         className="hover:no-underline" 
-                        onClick={(e) => {
-                          if (isEditing) {
-                            e.preventDefault(); // prevent toggle
-                            handleDoneEditing(index);
-                          } else if (editingIndex !== null) {
-                            e.preventDefault();
-                          } else {
-                             setEditingIndex(index);
-                          }
-                        }}
+                        onClick={(e) => e.preventDefault()} // Let onValueChange handle it
                     >
                         <div className="flex justify-between items-center w-full">
                             <div className="text-left">
@@ -392,7 +406,7 @@ export function OrderForm({ order }: OrderFormProps) {
                                         <CheckCircle />
                                     </Button>
                                 ) : (
-                                    <Button type="button" size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); setEditingIndex(index); }} >
+                                    <Button type="button" size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); handleAccordionToggle(index); }} >
                                         <Edit />
                                     </Button>
                                 )}
