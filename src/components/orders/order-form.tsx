@@ -28,7 +28,7 @@ import { cn, generateWhatsAppMessage, sendWhatsAppMessage } from "@/lib/utils";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
-import type { Order, Customer } from "@/lib/types";
+import type { Order, Customer, OrderStatus } from "@/lib/types";
 import React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { OrderItemForm } from "./order-item-form";
@@ -114,6 +114,7 @@ export function OrderForm({ order }: OrderFormProps) {
     const [isCustomerPopoverOpen, setIsCustomerPopoverOpen] = React.useState(false);
     const [isConfirmingUpdate, setIsConfirmingUpdate] = React.useState(false);
     const [formDataToSubmit, setFormDataToSubmit] = React.useState<OrderFormValues | null>(null);
+    const [statusToSubmit, setStatusToSubmit] = React.useState<OrderStatus>('active');
 
     const isEditMode = !!order;
 
@@ -209,7 +210,7 @@ export function OrderForm({ order }: OrderFormProps) {
     }
   }, [fields.length, isEditMode]);
 
-  const proceedWithSubmit = async (data: OrderFormValues) => {
+  const proceedWithSubmit = async (data: OrderFormValues, status: OrderStatus) => {
     try {
         let customerId = data.customerId;
         const existingCustomer = customers.find(c => c.name.toLowerCase() === data.customerName.toLowerCase());
@@ -232,14 +233,19 @@ export function OrderForm({ order }: OrderFormProps) {
         if (isEditMode && order) {
             const updatedData: Partial<Order> = {
                 ...orderData,
+                status,
                 items: orderData.items.map((item, index) => ({
                     ...item,
                     id: item.id && !item.id.startsWith('new-') ? item.id : `item-${Date.now()}-${index}`
                 }))
             };
             await updateOrderFirebase(order.id, updatedData);
-            const message = generateWhatsAppMessage({ ...order, ...updatedData } as Order, "Updated", order);
-            sendWhatsAppMessage(null, message);
+            
+            if (status !== 'draft') {
+                const message = generateWhatsAppMessage({ ...order, ...updatedData } as Order, "Updated", order);
+                sendWhatsAppMessage(null, message);
+            }
+
             toast({
                 title: "Order Updated!",
                 description: `Order ${order.id.substring(0,6)}... has been successfully updated.`,
@@ -247,18 +253,22 @@ export function OrderForm({ order }: OrderFormProps) {
         } else {
             const newOrderData = {
                 ...orderData,
-                status: 'active',
+                status,
                 createdAt: new Date(),
                 updatedAt: new Date(),
                 contactNumber: orderData.contactNumber || '',
                 items: orderData.items.map((item, index) => ({...item, id: `item-${Date.now()}-${index}`}))
             } as Omit<Order, 'id'>;
             const newOrder = await addOrderFirebase(newOrderData);
-            const message = generateWhatsAppMessage(newOrder, "Created");
-            sendWhatsAppMessage(null, message);
+
+            if (status !== 'draft') {
+                const message = generateWhatsAppMessage(newOrder, "Created");
+                sendWhatsAppMessage(null, message);
+            }
+            
             toast({
-                title: "Order Created!",
-                description: `Order for ${orderData.customerName} has been successfully created.`,
+                title: status === 'draft' ? "Draft Saved!" : "Order Created!",
+                description: `Order for ${orderData.customerName} has been successfully ${status === 'draft' ? 'saved as a draft' : 'created'}.`,
             });
         }
         form.reset(); // To reset isDirty state
@@ -277,13 +287,14 @@ export function OrderForm({ order }: OrderFormProps) {
     }
   };
 
-  async function onSubmit(data: OrderFormValues) {
+  const onSubmit = (status: OrderStatus) => async (data: OrderFormValues) => {
     const existingCustomer = customers.find(c => c.id === data.customerId);
     if (existingCustomer && data.contactNumber !== existingCustomer.contactNumber) {
         setFormDataToSubmit(data);
+        setStatusToSubmit(status);
         setIsConfirmingUpdate(true);
     } else {
-        await proceedWithSubmit(data);
+        await proceedWithSubmit(data, status);
     }
   }
   
@@ -368,7 +379,7 @@ export function OrderForm({ order }: OrderFormProps) {
                 <AlertDialogCancel onClick={() => setIsConfirmingUpdate(false)}>Cancel</AlertDialogCancel>
                 <AlertDialogAction onClick={() => {
                     if (formDataToSubmit) {
-                        proceedWithSubmit(formDataToSubmit);
+                        proceedWithSubmit(formDataToSubmit, statusToSubmit);
                     }
                 }}>
                     Proceed & Update
@@ -378,7 +389,7 @@ export function OrderForm({ order }: OrderFormProps) {
       </AlertDialog>
 
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <form className="space-y-4">
           <Card>
             <CardHeader>
               <CardTitle>Customer Details</CardTitle>
@@ -578,7 +589,8 @@ export function OrderForm({ order }: OrderFormProps) {
           
           <div className="flex justify-end gap-2">
               <Button type="button" variant="secondary" onClick={addDummyItems}>Test</Button>
-              <Button type="submit" disabled={showNewItemForm || editingItemIndex !== null || fields.length === 0}>{isEditMode ? "Update & Send" : "Save & Send"}</Button>
+              {!isEditMode && <Button type="button" variant="outline" onClick={form.handleSubmit(onSubmit('draft'))} disabled={showNewItemForm || editingItemIndex !== null || fields.length === 0}>Save as Draft</Button>}
+              <Button type="button" onClick={form.handleSubmit(onSubmit(isEditMode ? order.status : 'active'))} disabled={showNewItemForm || editingItemIndex !== null || fields.length === 0}>{isEditMode ? "Update & Send" : "Save & Send"}</Button>
           </div>
         </form>
       </Form>

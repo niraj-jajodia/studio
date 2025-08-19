@@ -20,7 +20,7 @@ export type OrderItem = {
   quantity: number;
 };
 
-export type OrderStatus = 'active' | 'on-hold' | 'completed' | 'cancelled';
+export type OrderStatus = 'active' | 'on-hold' | 'completed' | 'cancelled' | 'draft';
 
 export type Order = {
   id: string;

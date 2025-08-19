@@ -12,7 +12,7 @@ import {
   DropdownMenuSeparator,
 } from "../ui/dropdown-menu";
 import { Button } from "../ui/button";
-import { MoreHorizontal, Play, Pause, XCircle, Eye, Trash2, Pencil, CheckCircle, Copy } from "lucide-react";
+import { MoreHorizontal, Play, Pause, XCircle, Eye, Trash2, Pencil, CheckCircle, Copy, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import {
   AlertDialog,
@@ -32,9 +32,10 @@ import { CompleteOrderModal } from "./complete-order-modal";
 import { OrderDetailsModal } from "./order-details-modal";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { usePathname } from "next/navigation";
 
 interface OrdersListProps {
-  initialOrders: Order[];
+  // initialOrders is no longer needed
 }
 
 const statusColors: Record<OrderStatus, string> = {
@@ -42,25 +43,34 @@ const statusColors: Record<OrderStatus, string> = {
     "on-hold": "border-yellow-500 text-yellow-500",
     completed: "border-green-500 text-green-500",
     cancelled: "border-red-500 text-red-500",
+    draft: "border-gray-500 text-gray-500",
 };
 
 
-export function OrdersList({ initialOrders }: OrdersListProps) {
-  const [orders, setOrders] = React.useState<Order[]>(initialOrders);
+export function OrdersList({}: OrdersListProps) {
+  const [orders, setOrders] = React.useState<Order[]>([]);
+  const [loading, setLoading] = React.useState(true);
   const [orderToDelete, setOrderToDelete] = React.useState<Order | null>(null);
   const [orderToComplete, setOrderToComplete] = React.useState<Order | null>(null);
   const [orderToView, setOrderToView] = React.useState<Order | null>(null);
   const { toast } = useToast();
+  const pathname = usePathname();
 
-  const isPastOrders = initialOrders.some(o => ['completed', 'cancelled'].includes(o.status));
+  const isPastOrders = pathname === '/orders/past';
 
   const handleOrdersChange = React.useCallback(async () => {
+    setLoading(true);
     const freshOrders = await getOrdersFirebase();
     const relevantOrders = isPastOrders
         ? freshOrders.filter(o => ['completed', 'cancelled'].includes(o.status))
-        : freshOrders.filter(o => ['active', 'on-hold'].includes(o.status));
+        : freshOrders.filter(o => ['active', 'on-hold', 'draft'].includes(o.status));
     setOrders(relevantOrders);
+    setLoading(false);
   }, [isPastOrders]);
+
+  React.useEffect(() => {
+    handleOrdersChange();
+  }, [handleOrdersChange]);
 
 
   const handleUpdateStatus = async (order: Order, status: OrderStatus) => {
@@ -161,8 +171,16 @@ export function OrdersList({ initialOrders }: OrdersListProps) {
     });
   }
 
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center p-8">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
   if (orders.length === 0) {
-    return <div className="text-center text-muted-foreground">No orders found.</div>
+    return <div className="text-center text-muted-foreground pt-8">No orders found.</div>
   }
 
   return (
@@ -205,12 +223,16 @@ export function OrdersList({ initialOrders }: OrdersListProps) {
                                                 <Play className="h-4 w-4 text-blue-600"/>
                                             </Button>
                                         )}
-                                        <Button variant="outline" size="icon" className="h-9 w-9 bg-red-100 hover:bg-red-200" onClick={() => handleUpdateStatus(order, 'cancelled')}>
-                                            <XCircle className="h-4 w-4 text-red-600"/>
-                                        </Button>
-                                        <Button variant="outline" size="icon" className="h-9 w-9 bg-green-100 hover:bg-green-200" onClick={() => handleUpdateStatus(order, 'completed')}>
-                                            <CheckCircle className="h-4 w-4 text-green-600"/>
-                                        </Button>
+                                        {order.status !== 'completed' && order.status !== 'cancelled' && (
+                                            <>
+                                            <Button variant="outline" size="icon" className="h-9 w-9 bg-red-100 hover:bg-red-200" onClick={() => handleUpdateStatus(order, 'cancelled')}>
+                                                <XCircle className="h-4 w-4 text-red-600"/>
+                                            </Button>
+                                            <Button variant="outline" size="icon" className="h-9 w-9 bg-green-100 hover:bg-green-200" onClick={() => handleUpdateStatus(order, 'completed')}>
+                                                <CheckCircle className="h-4 w-4 text-green-600"/>
+                                            </Button>
+                                            </>
+                                        )}
                                         <DropdownMenu>
                                             <DropdownMenuTrigger asChild>
                                             <Button variant="ghost" size="icon" className="h-9 w-9">
@@ -278,3 +300,5 @@ export function OrdersList({ initialOrders }: OrdersListProps) {
     </>
   );
 }
+
+    
