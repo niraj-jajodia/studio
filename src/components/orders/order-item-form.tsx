@@ -75,7 +75,34 @@ interface OrderItemFormProps {
     initialData?: z.infer<typeof orderItemSchema>;
 }
 
+type PopoverState = {
+    boardType: boolean;
+    thickness: boolean;
+    size: boolean;
+    lamination: boolean;
+    laminateFinish: boolean;
+    pvc: boolean;
+    side1Design: boolean;
+    side2Design: boolean;
+};
+
+
 export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormProps) {
+    const [openPopovers, setOpenPopovers] = React.useState<PopoverState>({
+        boardType: false,
+        thickness: false,
+        size: false,
+        lamination: false,
+        laminateFinish: false,
+        pvc: false,
+        side1Design: false,
+        side2Design: false,
+    });
+
+    const setPopoverOpen = (popover: keyof PopoverState, open: boolean) => {
+        setOpenPopovers((prev) => ({ ...prev, [popover]: open }));
+    };
+
     const form = useForm<z.infer<typeof orderItemSchema>>({
         resolver: zodResolver(orderItemSchema),
         defaultValues: initialData || {
@@ -142,7 +169,7 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                 render={({ field }) => (
                                     <FormItem className="flex flex-col">
                                         <FormLabel>Board Type</FormLabel>
-                                        <Popover>
+                                        <Popover open={openPopovers.boardType} onOpenChange={(open) => setPopoverOpen('boardType', open)}>
                                             <PopoverTrigger asChild>
                                                 <FormControl>
                                                     <Button variant="outline" role="combobox" className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>
@@ -162,6 +189,7 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                                                     form.setValue('boardType', bt.value);
                                                                     form.setValue('thickness', undefined as any);
                                                                     form.setValue('size', '');
+                                                                    setPopoverOpen('boardType', false);
                                                                 }}>
                                                                     <Check className={cn("mr-2 h-4 w-4", bt.value === field.value ? "opacity-100" : "opacity-0")} />
                                                                     {bt.label}
@@ -185,7 +213,7 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                 render={({ field }) => (
                                     <FormItem className="flex flex-col">
                                         <FormLabel>Thickness (mm)</FormLabel>
-                                        <Popover>
+                                        <Popover open={openPopovers.thickness} onOpenChange={(open) => setPopoverOpen('thickness', open)}>
                                             <PopoverTrigger asChild>
                                                 <FormControl>
                                                      <Button variant="outline" role="combobox" disabled={!watchedValues.boardType} className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>
@@ -204,6 +232,7 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                                                 <CommandItem value={String(t)} key={t} onSelect={() => {
                                                                     form.setValue('thickness', t);
                                                                     form.setValue('size', '');
+                                                                    setPopoverOpen('thickness', false);
                                                                 }}>
                                                                     <Check className={cn("mr-2 h-4 w-4", t === field.value ? "opacity-100" : "opacity-0")} />
                                                                     {t}mm
@@ -224,7 +253,7 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                 render={({ field }) => (
                                     <FormItem className="flex flex-col">
                                         <FormLabel>Size (ft)</FormLabel>
-                                         <Popover>
+                                         <Popover open={openPopovers.size} onOpenChange={(open) => setPopoverOpen('size', open)}>
                                             <PopoverTrigger asChild>
                                                 <FormControl>
                                                      <Button variant="outline" role="combobox" disabled={!watchedValues.thickness} className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>
@@ -240,7 +269,10 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                                          <CommandEmpty>No size found.</CommandEmpty>
                                                          <CommandGroup>
                                                             {availableSizes.map(s => (
-                                                                 <CommandItem value={s} key={s} onSelect={() => form.setValue('size', s)}>
+                                                                 <CommandItem value={s} key={s} onSelect={() => {
+                                                                    form.setValue('size', s);
+                                                                    setPopoverOpen('size', false);
+                                                                 }}>
                                                                     <Check className={cn("mr-2 h-4 w-4", s === field.value ? "opacity-100" : "opacity-0")} />
                                                                     {s}
                                                                 </CommandItem>
@@ -263,7 +295,7 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                 render={({ field }) => (
                                     <FormItem className="flex flex-col">
                                         <FormLabel>Lamination</FormLabel>
-                                         <Popover>
+                                         <Popover open={openPopovers.lamination} onOpenChange={(open) => setPopoverOpen('lamination', open)}>
                                             <PopoverTrigger asChild>
                                                 <FormControl>
                                                      <Button variant="outline" role="combobox" disabled={!watchedValues.size} className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>
@@ -284,6 +316,7 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                                                     if (l.value === 'OSR' && form.getValues('laminateFinish') === 'Matt-Glossy') {
                                                                         form.setValue('laminateFinish', '');
                                                                     }
+                                                                    setPopoverOpen('lamination', false);
                                                                 }}>
                                                                     <Check className={cn("mr-2 h-4 w-4", l.value === field.value ? "opacity-100" : "opacity-0")} />
                                                                     {l.label}
@@ -305,7 +338,7 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                     render={({ field }) => (
                                         <FormItem className="flex flex-col">
                                             <FormLabel>Finish</FormLabel>
-                                            <Popover>
+                                            <Popover open={openPopovers.laminateFinish} onOpenChange={(open) => setPopoverOpen('laminateFinish', open)}>
                                                 <PopoverTrigger asChild>
                                                     <FormControl>
                                                         <Button variant="outline" role="combobox" disabled={!watchedValues.lamination} className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>
@@ -321,7 +354,10 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                                             <CommandEmpty>No finish found.</CommandEmpty>
                                                             <CommandGroup>
                                                                 {availableFinishes.map(finish => (
-                                                                    <CommandItem value={finish} key={finish} onSelect={() => form.setValue('laminateFinish', finish)}>
+                                                                    <CommandItem value={finish} key={finish} onSelect={() => {
+                                                                        form.setValue('laminateFinish', finish);
+                                                                        setPopoverOpen('laminateFinish', false);
+                                                                    }}>
                                                                         <Check className={cn("mr-2 h-4 w-4", finish === field.value ? "opacity-100" : "opacity-0")} />
                                                                         {finish}
                                                                     </CommandItem>
@@ -346,7 +382,7 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                     render={({ field }) => (
                                         <FormItem className="flex flex-col">
                                             <FormLabel>Design 1</FormLabel>
-                                            <Popover>
+                                            <Popover open={openPopovers.side1Design} onOpenChange={(open) => setPopoverOpen('side1Design', open)}>
                                                 <PopoverTrigger asChild>
                                                     <FormControl>
                                                         <Button
@@ -378,7 +414,8 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                                                         value={design}
                                                                         key={design}
                                                                         onSelect={() => {
-                                                                            form.setValue('side1Design', design, { shouldValidate: true })
+                                                                            form.setValue('side1Design', design, { shouldValidate: true });
+                                                                            setPopoverOpen('side1Design', false);
                                                                         }}
                                                                     >
                                                                         <Check
@@ -408,7 +445,7 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                         render={({ field }) => (
                                             <FormItem className="flex flex-col">
                                                 <FormLabel>Design 2</FormLabel>
-                                                <Popover>
+                                                <Popover open={openPopovers.side2Design} onOpenChange={(open) => setPopoverOpen('side2Design', open)}>
                                                     <PopoverTrigger asChild>
                                                         <FormControl>
                                                             <Button
@@ -440,7 +477,8 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                                                             value={design}
                                                                             key={design}
                                                                             onSelect={() => {
-                                                                                form.setValue('side2Design', design, { shouldValidate: true })
+                                                                                form.setValue('side2Design', design, { shouldValidate: true });
+                                                                                setPopoverOpen('side2Design', false);
                                                                             }}
                                                                         >
                                                                             <Check
@@ -475,7 +513,7 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                     render={({ field }) => (
                                         <FormItem className="flex flex-col">
                                             <FormLabel>PVC</FormLabel>
-                                             <Popover>
+                                             <Popover open={openPopovers.pvc} onOpenChange={(open) => setPopoverOpen('pvc', open)}>
                                                 <PopoverTrigger asChild>
                                                     <FormControl>
                                                         <Button variant="outline" role="combobox" disabled={!watchedValues.lamination} className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>
@@ -491,7 +529,10 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                                             <CommandEmpty>No PVC option found.</CommandEmpty>
                                                             <CommandGroup>
                                                                 {pvcOptions.map(pvc => (
-                                                                     <CommandItem value={pvc} key={pvc} onSelect={() => form.setValue('pvc', pvc)}>
+                                                                     <CommandItem value={pvc} key={pvc} onSelect={() => {
+                                                                        form.setValue('pvc', pvc);
+                                                                        setPopoverOpen('pvc', false);
+                                                                     }}>
                                                                         <Check className={cn("mr-2 h-4 w-4", pvc === field.value ? "opacity-100" : "opacity-0")} />
                                                                         {pvc}
                                                                     </CommandItem>
