@@ -16,13 +16,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -33,7 +26,14 @@ import { orderItemSchema } from "./order-form";
 import { designOptions } from "@/data/design-options";
 import { cn } from "@/lib/utils";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '../ui/card';
-import { useToast } from '@/hooks/use-toast';
+
+const boardTypeOptions = [
+    { value: "Bagasse", label: "Bagasse" },
+    { value: "PB", label: "Particle Board" },
+    { value: "MDF", label: "MDF" },
+    { value: "HDF", label: "HDF" },
+    { value: "HDMR", label: "HDMR" },
+];
 
 const thicknessOptionsByBoardType: Record<string, number[]> = {
     Bagasse: [11, 17],
@@ -57,8 +57,16 @@ const sizeOptionsByBoardAndThickness: Record<string, Record<number, string[]>> =
   },
 };
 
+const laminationOptions = [
+    { value: "BSL", label: "BSL" },
+    { value: "OSL", label: "OSL" },
+    { value: "OSR", label: "OSR" },
+    { value: "Plain", label: "Plain" },
+];
+
 const defaultSize = ['8x4'];
 const allFinishOptions = ['Matte', 'Glossy', 'Matt-Glossy', '3D', 'Textured - Naagin', 'Textured - Bricks'];
+const pvcOptions = ['Both Side PVC', 'One Side PVC', 'No PVC'];
 
 
 interface OrderItemFormProps {
@@ -68,7 +76,6 @@ interface OrderItemFormProps {
 }
 
 export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormProps) {
-    const { toast } = useToast();
     const form = useForm<z.infer<typeof orderItemSchema>>({
         resolver: zodResolver(orderItemSchema),
         defaultValues: initialData || {
@@ -133,26 +140,38 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                 control={form.control}
                                 name="boardType"
                                 render={({ field }) => (
-                                    <FormItem>
+                                    <FormItem className="flex flex-col">
                                         <FormLabel>Board Type</FormLabel>
-                                        <Select onValueChange={(value) => {
-                                            field.onChange(value);
-                                            form.setValue('thickness', undefined as any);
-                                            form.setValue('size', '');
-                                        }} value={field.value}>
-                                            <FormControl>
-                                                <SelectTrigger>
-                                                    <SelectValue placeholder="Select board" />
-                                                </SelectTrigger>
-                                            </FormControl>
-                                            <SelectContent>
-                                                <SelectItem value="Bagasse">Bagasse</SelectItem>
-                                                <SelectItem value="PB">Particle Board</SelectItem>
-                                                <SelectItem value="MDF">MDF</SelectItem>
-                                                <SelectItem value="HDF">HDF</SelectItem>
-                                                <SelectItem value="HDMR">HDMR</SelectItem>
-                                            </SelectContent>
-                                        </Select>
+                                        <Popover>
+                                            <PopoverTrigger asChild>
+                                                <FormControl>
+                                                    <Button variant="outline" role="combobox" className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>
+                                                        {field.value ? boardTypeOptions.find((bt) => bt.value === field.value)?.label : "Select board"}
+                                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                    </Button>
+                                                </FormControl>
+                                            </PopoverTrigger>
+                                            <PopoverContent className="w-[300px] p-0">
+                                                <Command>
+                                                    <CommandInput placeholder="Search board type..." />
+                                                    <CommandList>
+                                                        <CommandEmpty>No board type found.</CommandEmpty>
+                                                        <CommandGroup>
+                                                            {boardTypeOptions.map((bt) => (
+                                                                <CommandItem value={bt.label} key={bt.value} onSelect={() => {
+                                                                    form.setValue('boardType', bt.value);
+                                                                    form.setValue('thickness', undefined as any);
+                                                                    form.setValue('size', '');
+                                                                }}>
+                                                                    <Check className={cn("mr-2 h-4 w-4", bt.value === field.value ? "opacity-100" : "opacity-0")} />
+                                                                    {bt.label}
+                                                                </CommandItem>
+                                                            ))}
+                                                        </CommandGroup>
+                                                    </CommandList>
+                                                </Command>
+                                            </PopoverContent>
+                                        </Popover>
                                         <FormMessage />
                                     </FormItem>
                                 )}
@@ -164,27 +183,37 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                 control={form.control}
                                 name="thickness"
                                 render={({ field }) => (
-                                    <FormItem>
+                                    <FormItem className="flex flex-col">
                                         <FormLabel>Thickness (mm)</FormLabel>
-                                        <Select 
-                                            onValueChange={(value) => {
-                                                field.onChange(Number(value));
-                                                form.setValue('size', '');
-                                            }} 
-                                            value={String(field.value ?? '')} 
-                                            disabled={!watchedValues.boardType}
-                                        >
-                                            <FormControl>
-                                                <SelectTrigger>
-                                                    <SelectValue placeholder="Select thickness" />
-                                                </SelectTrigger>
-                                            </FormControl>
-                                            <SelectContent>
-                                                {availableThicknesses.map(t => (
-                                                    <SelectItem key={t} value={String(t)}>{t}mm</SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
+                                        <Popover>
+                                            <PopoverTrigger asChild>
+                                                <FormControl>
+                                                     <Button variant="outline" role="combobox" disabled={!watchedValues.boardType} className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>
+                                                        {field.value ? `${field.value}mm` : "Select thickness"}
+                                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                    </Button>
+                                                </FormControl>
+                                            </PopoverTrigger>
+                                            <PopoverContent className="w-[300px] p-0">
+                                                <Command>
+                                                    <CommandInput placeholder="Search thickness..." />
+                                                    <CommandList>
+                                                         <CommandEmpty>No thickness found.</CommandEmpty>
+                                                         <CommandGroup>
+                                                            {availableThicknesses.map(t => (
+                                                                <CommandItem value={String(t)} key={t} onSelect={() => {
+                                                                    form.setValue('thickness', t);
+                                                                    form.setValue('size', '');
+                                                                }}>
+                                                                    <Check className={cn("mr-2 h-4 w-4", t === field.value ? "opacity-100" : "opacity-0")} />
+                                                                    {t}mm
+                                                                </CommandItem>
+                                                            ))}
+                                                        </CommandGroup>
+                                                    </CommandList>
+                                                </Command>
+                                            </PopoverContent>
+                                        </Popover>
                                         <FormMessage />
                                     </FormItem>
                                 )}
@@ -193,20 +222,34 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                 control={form.control}
                                 name="size"
                                 render={({ field }) => (
-                                    <FormItem>
+                                    <FormItem className="flex flex-col">
                                         <FormLabel>Size (ft)</FormLabel>
-                                        <Select onValueChange={field.onChange} value={field.value} disabled={!watchedValues.thickness}>
-                                            <FormControl>
-                                                <SelectTrigger>
-                                                    <SelectValue placeholder="Select size" />
-                                                </SelectTrigger>
-                                            </FormControl>
-                                            <SelectContent>
-                                                {availableSizes.map(s => (
-                                                    <SelectItem key={s} value={s}>{s}</SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
+                                         <Popover>
+                                            <PopoverTrigger asChild>
+                                                <FormControl>
+                                                     <Button variant="outline" role="combobox" disabled={!watchedValues.thickness} className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>
+                                                        {field.value || "Select size"}
+                                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                    </Button>
+                                                </FormControl>
+                                            </PopoverTrigger>
+                                            <PopoverContent className="w-[300px] p-0">
+                                                <Command>
+                                                    <CommandInput placeholder="Search size..." />
+                                                    <CommandList>
+                                                         <CommandEmpty>No size found.</CommandEmpty>
+                                                         <CommandGroup>
+                                                            {availableSizes.map(s => (
+                                                                 <CommandItem value={s} key={s} onSelect={() => form.setValue('size', s)}>
+                                                                    <Check className={cn("mr-2 h-4 w-4", s === field.value ? "opacity-100" : "opacity-0")} />
+                                                                    {s}
+                                                                </CommandItem>
+                                                            ))}
+                                                        </CommandGroup>
+                                                    </CommandList>
+                                                </Command>
+                                            </PopoverContent>
+                                        </Popover>
                                         <FormMessage />
                                     </FormItem>
                                 )}
@@ -218,29 +261,39 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                 control={form.control}
                                 name="lamination"
                                 render={({ field }) => (
-                                    <FormItem>
+                                    <FormItem className="flex flex-col">
                                         <FormLabel>Lamination</FormLabel>
-                                        <Select onValueChange={(value) => {
-                                            field.onChange(value);
-                                            if (value === 'OSR' && form.getValues('laminateFinish') === 'Matt-Glossy') {
-                                                form.setValue('laminateFinish', '');
-                                            }
-                                            if (value !== 'OSL') {
-                                                form.setValue('side2Design', form.getValues('side2Design'));
-                                            }
-                                        }} value={field.value} disabled={!watchedValues.size}>
-                                            <FormControl>
-                                                <SelectTrigger>
-                                                    <SelectValue placeholder="Select lamination" />
-                                                </SelectTrigger>
-                                            </FormControl>
-                                            <SelectContent>
-                                                <SelectItem value="BSL">BSL</SelectItem>
-                                                <SelectItem value="OSL">OSL</SelectItem>
-                                                <SelectItem value="OSR">OSR</SelectItem>
-                                                <SelectItem value="Plain">Plain</SelectItem>
-                                            </SelectContent>
-                                        </Select>
+                                         <Popover>
+                                            <PopoverTrigger asChild>
+                                                <FormControl>
+                                                     <Button variant="outline" role="combobox" disabled={!watchedValues.size} className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>
+                                                        {field.value ? laminationOptions.find(l => l.value === field.value)?.label : "Select lamination"}
+                                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                    </Button>
+                                                </FormControl>
+                                            </PopoverTrigger>
+                                            <PopoverContent className="w-[300px] p-0">
+                                                <Command>
+                                                    <CommandInput placeholder="Search lamination..." />
+                                                    <CommandList>
+                                                         <CommandEmpty>No lamination found.</CommandEmpty>
+                                                         <CommandGroup>
+                                                            {laminationOptions.map(l => (
+                                                                <CommandItem value={l.label} key={l.value} onSelect={() => {
+                                                                    field.onChange(l.value);
+                                                                    if (l.value === 'OSR' && form.getValues('laminateFinish') === 'Matt-Glossy') {
+                                                                        form.setValue('laminateFinish', '');
+                                                                    }
+                                                                }}>
+                                                                    <Check className={cn("mr-2 h-4 w-4", l.value === field.value ? "opacity-100" : "opacity-0")} />
+                                                                    {l.label}
+                                                                </CommandItem>
+                                                            ))}
+                                                        </CommandGroup>
+                                                    </CommandList>
+                                                </Command>
+                                            </PopoverContent>
+                                        </Popover>
                                         <FormMessage />
                                     </FormItem>
                                 )}
@@ -250,20 +303,34 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                     control={form.control}
                                     name="laminateFinish"
                                     render={({ field }) => (
-                                        <FormItem>
+                                        <FormItem className="flex flex-col">
                                             <FormLabel>Finish</FormLabel>
-                                            <Select onValueChange={field.onChange} value={field.value || ''} disabled={!watchedValues.lamination}>
-                                                <FormControl>
-                                                    <SelectTrigger>
-                                                        <SelectValue placeholder="Select finish" />
-                                                    </SelectTrigger>
-                                                </FormControl>
-                                                <SelectContent>
-                                                    {availableFinishes.map(finish => (
-                                                        <SelectItem key={finish} value={finish}>{finish}</SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
+                                            <Popover>
+                                                <PopoverTrigger asChild>
+                                                    <FormControl>
+                                                        <Button variant="outline" role="combobox" disabled={!watchedValues.lamination} className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>
+                                                            {field.value || "Select finish"}
+                                                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                        </Button>
+                                                    </FormControl>
+                                                </PopoverTrigger>
+                                                <PopoverContent className="w-[300px] p-0">
+                                                    <Command>
+                                                        <CommandInput placeholder="Search finish..." />
+                                                        <CommandList>
+                                                            <CommandEmpty>No finish found.</CommandEmpty>
+                                                            <CommandGroup>
+                                                                {availableFinishes.map(finish => (
+                                                                    <CommandItem value={finish} key={finish} onSelect={() => form.setValue('laminateFinish', finish)}>
+                                                                        <Check className={cn("mr-2 h-4 w-4", finish === field.value ? "opacity-100" : "opacity-0")} />
+                                                                        {finish}
+                                                                    </CommandItem>
+                                                                ))}
+                                                            </CommandGroup>
+                                                        </CommandList>
+                                                    </Command>
+                                                </PopoverContent>
+                                            </Popover>
                                             <FormMessage />
                                         </FormItem>
                                     )}
@@ -406,20 +473,34 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                     control={form.control}
                                     name="pvc"
                                     render={({ field }) => (
-                                        <FormItem>
+                                        <FormItem className="flex flex-col">
                                             <FormLabel>PVC</FormLabel>
-                                            <Select onValueChange={field.onChange} value={field.value || ''} disabled={!watchedValues.lamination}>
-                                                <FormControl>
-                                                    <SelectTrigger>
-                                                        <SelectValue placeholder="Select PVC option" />
-                                                    </SelectTrigger>
-                                                </FormControl>
-                                                <SelectContent>
-                                                    <SelectItem value="Both Side PVC">Both Side PVC</SelectItem>
-                                                    <SelectItem value="One Side PVC">One Side PVC</SelectItem>
-                                                    <SelectItem value="No PVC">No PVC</SelectItem>
-                                                </SelectContent>
-                                            </Select>
+                                             <Popover>
+                                                <PopoverTrigger asChild>
+                                                    <FormControl>
+                                                        <Button variant="outline" role="combobox" disabled={!watchedValues.lamination} className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>
+                                                            {field.value || "Select PVC option"}
+                                                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                        </Button>
+                                                    </FormControl>
+                                                </PopoverTrigger>
+                                                <PopoverContent className="w-[300px] p-0">
+                                                    <Command>
+                                                        <CommandInput placeholder="Search PVC option..." />
+                                                        <CommandList>
+                                                            <CommandEmpty>No PVC option found.</CommandEmpty>
+                                                            <CommandGroup>
+                                                                {pvcOptions.map(pvc => (
+                                                                     <CommandItem value={pvc} key={pvc} onSelect={() => form.setValue('pvc', pvc)}>
+                                                                        <Check className={cn("mr-2 h-4 w-4", pvc === field.value ? "opacity-100" : "opacity-0")} />
+                                                                        {pvc}
+                                                                    </CommandItem>
+                                                                ))}
+                                                            </CommandGroup>
+                                                        </CommandList>
+                                                    </Command>
+                                                </PopoverContent>
+                                            </Popover>
                                             <FormMessage />
                                         </FormItem>
                                     )}
