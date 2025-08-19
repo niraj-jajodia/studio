@@ -1,6 +1,6 @@
 
 import Link from 'next/link';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -15,19 +15,21 @@ interface StatCardProps {
 export function StatCard({ title, value, icon: Icon, link, className }: StatCardProps) {
   const content = (
     <Card className={cn("hover:border-primary transition-colors", className)}>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1">
-        <CardTitle className="text-xs font-medium">{title}</CardTitle>
-        <Icon className="h-4 w-4 text-muted-foreground" />
-      </CardHeader>
-      <CardContent>
-        <div className="font-headline text-lg font-bold">{value}</div>
+      <CardContent className="flex items-center justify-start gap-4 p-4">
+        <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <Icon className="h-6 w-6" />
+        </div>
+        <div className="flex flex-col">
+          <p className="text-xs text-muted-foreground">{title}</p>
+          <p className="font-headline text-lg font-bold">{value}</p>
+        </div>
       </CardContent>
     </Card>
   );
 
   if (link) {
     return (
-      <Link href={link} className="transition-transform duration-200 hover:-translate-y-1">
+      <Link href={link} className="transition-transform duration-200 hover:-translate-y-1 block">
         {content}
       </Link>
     );
