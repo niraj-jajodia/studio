@@ -1,5 +1,4 @@
 
-<<<<<<< HEAD
 "use client";
 
 import { MainLayout } from "@/components/layout/main-layout";
@@ -58,31 +57,5 @@ export default function SettingsPage() {
                 </Card>
             </div>
         </MainLayout>
-=======
-import { PageHeader } from "@/components/layout/page-header";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-
-export default function SettingsPage() {
-    return (
-        <div className="flex flex-col gap-8">
-            <PageHeader title="Settings" description="Manage your application settings." />
-            <Card>
-                <CardHeader>
-                    <CardTitle>Appearance</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <p>Theme settings will go here.</p>
-                </CardContent>
-            </Card>
-             <Card>
-                <CardHeader>
-                    <CardTitle>Account</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <p>Account settings will go here.</p>
-                </CardContent>
-            </Card>
-        </div>
->>>>>>> 6bef031 (change the settings icon on the header to a user icon. also move the set)
     );
 }
