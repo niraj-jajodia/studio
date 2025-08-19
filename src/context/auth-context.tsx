@@ -2,38 +2,54 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import type { User } from 'firebase/auth';
-
-// This context is no longer used but kept to prevent breaking imports temporarily.
-// It will be fully removed in a subsequent step.
+import { onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut, type User } from 'firebase/auth';
+import { auth } from '@/lib/firebase';
+import { useRouter } from 'next/navigation';
 
 interface AuthContextType {
   user: User | null;
   loading: boolean;
+  login: () => Promise<void>;
   logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType>({
   user: null,
   loading: true,
+  login: async () => {},
   logout: async () => {},
 });
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const router = useRouter();
 
   useEffect(() => {
-    // Simulate a logged-in user to bypass auth checks
-    setUser({} as User); 
-    setLoading(false);
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setUser(user);
+      setLoading(false);
+    });
+
+    return () => unsubscribe();
   }, []);
 
-  const logout = async () => {
-     setUser(null);
+  const login = async () => {
+    const provider = new GoogleAuthProvider();
+    try {
+      await signInWithPopup(auth, provider);
+      router.push('/');
+    } catch (error) {
+      console.error("Error during Google sign-in", error);
+    }
   };
 
-  const value = { user, loading, logout };
+  const logout = async () => {
+     await signOut(auth);
+     router.push('/login');
+  };
+
+  const value = { user, loading, login, logout };
 
   return (
     <AuthContext.Provider value={value}>
@@ -43,10 +59,5 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 };
 
 export const useAuth = () => {
-  // Return a mock user to avoid breaking components that use this hook.
-  return {
-    user: {} as User,
-    loading: false,
-    logout: async () => {}
-  };
+  return useContext(AuthContext);
 };

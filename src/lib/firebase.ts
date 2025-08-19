@@ -8,7 +8,7 @@ import { getAuth } from "firebase/auth";
 const firebaseConfig = {
     projectId: "juordermanagement",
     appId: "1:17922625383:web:2e1494fd84054c9e89a9c2",
-    storageBucket: "juordermanagement.appspot.com",
+    storageBucket: "juordermanagement.firebasestorage.com",
     apiKey: "AIzaSyAzwtwQ27qwr497NXSNflpWcusXUznoR3I",
     authDomain: "juordermanagement.firebaseapp.com",
     measurementId: "G-WH2MD49058",
@@ -20,7 +20,6 @@ const firebaseConfig = {
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 const db = getDatabase(app);
 const storage = getStorage(app);
-// Auth is no longer used
-// const auth = getAuth(app);
+const auth = getAuth(app);
 
-export { db, storage };
+export { db, storage, auth };

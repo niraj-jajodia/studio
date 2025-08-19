@@ -4,6 +4,7 @@ import './globals.css';
 import { Toaster } from "@/components/ui/toaster";
 import { Inter } from 'next/font/google';
 import { SplashScreen } from '@/components/splash-screen';
+import { AuthProvider } from '@/context/auth-context';
 
 const APP_NAME = "JU Polymers PWA";
 const APP_DESCRIPTION = "A Progressive Web App for JU Polymers salespeople to manage orders.";
@@ -42,10 +43,12 @@ export default function RootLayout({
         <link rel="apple-touch-icon" href="/icons/icon-192x192.png"></link>
       </head>
       <body className={`${inter.className} font-body antialiased`}>
-        <SplashScreen>
-          {children}
-        </SplashScreen>
-        <Toaster />
+        <AuthProvider>
+            <SplashScreen>
+            {children}
+            </SplashScreen>
+            <Toaster />
+        </AuthProvider>
       </body>
     </html>
   );
