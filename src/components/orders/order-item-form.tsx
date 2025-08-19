@@ -141,10 +141,7 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
         if (watchedValues.thickness) {
             form.setValue('size', '');
         }
-        if (availableSizes.length === 1 && form.getValues('size') !== availableSizes[0]) {
-            form.setValue('size', availableSizes[0]);
-        }
-    }, [watchedValues.thickness, availableSizes, form]);
+    }, [watchedValues.thickness, form]);
 
     const handleSave = form.handleSubmit((data) => {
         onSave(data);
