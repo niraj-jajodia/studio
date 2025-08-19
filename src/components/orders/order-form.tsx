@@ -16,7 +16,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { PlusCircle } from "lucide-react";
+import { PlusCircle, Trash2, Edit } from "lucide-react";
 import { Textarea } from "../ui/textarea";
 import {
   Popover,
@@ -29,20 +29,18 @@ import { cn, generateWhatsAppMessage, sendWhatsAppMessage } from "@/lib/utils";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
-import type { Order } from "@/lib/types";
+import type { Order, OrderItem } from "@/lib/types";
 import { mockOrders } from "@/data/mock-data";
 import React from "react";
-import {
-  Accordion,
-} from "@/components/ui/accordion";
-import { OrderItemCard } from "./order-item-card";
+import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
+import { OrderItemForm } from "./order-item-form";
 
 export const orderItemSchema = z.object({
   id: z.string().optional(),
   boardType: z.string().min(1, "Required"),
-  thickness: z.coerce.number().min(0.1, "Must be > 0"), 
+  thickness: z.coerce.number({invalid_type_error: "Required"}).min(0.1, "Must be > 0"), 
   size: z.string().min(1, "Required"),
-  quantity: z.coerce.number().min(1, "Must be > 0"),
+  quantity: z.coerce.number({invalid_type_error: "Required"}).min(1, "Must be > 0"),
   lamination: z.string().min(1, "Required"),
   laminateFinish: z.string().optional(),
   pvc: z.string().optional(),
@@ -56,7 +54,9 @@ export const orderFormSchema = z.object({
     (val) => val === "" || val === undefined || /^(?:\d{10}|\d{12})$/.test(val), {
     message: "Invalid phone number. Use 10 digits or 12 (with country code).",
   }),
-  expectedDispatchDate: z.date(),
+  expectedDispatchDate: z.date({
+      required_error: "A dispatch date is required.",
+  }),
   specialNotes: z.string().optional(),
   items: z.array(orderItemSchema).min(1, "At least one item is required"),
 });
@@ -66,15 +66,22 @@ export type OrderFormValues = z.infer<typeof orderFormSchema>;
 export const createEmptyItem = () => ({
     id: `new-${Date.now()}`,
     boardType: "",
-    thickness: undefined,
+    thickness: undefined as any,
     size: "",
-    quantity: undefined,
+    quantity: undefined as any,
     lamination: "",
     laminateFinish: "",
     pvc: "",
     side1Design: "",
     side2Design: "",
 });
+
+type GroupedItems = {
+  [key: string]: {
+    totalQuantity: number;
+    items: (z.infer<typeof orderItemSchema> & { originalIndex: number })[];
+  };
+};
 
 interface OrderFormProps {
     order?: Order;
@@ -83,7 +90,8 @@ interface OrderFormProps {
 export function OrderForm({ order }: OrderFormProps) {
     const { toast } = useToast();
     const router = useRouter();
-    const [openAccordionValue, setOpenAccordionValue] = React.useState<string | undefined>(undefined);
+    const [editingItemIndex, setEditingItemIndex] = React.useState<number | null>(null);
+    const [showNewItemForm, setShowNewItemForm] = React.useState(false);
 
     const isEditMode = !!order;
 
@@ -98,22 +106,23 @@ export function OrderForm({ order }: OrderFormProps) {
       expectedDispatchDate: undefined,
       items: [],
     },
+    mode: 'onBlur'
   });
 
-  const { fields, append, remove } = useFieldArray({
+  const { fields, append, remove, update } = useFieldArray({
     control: form.control,
     name: "items",
   });
   
-  const watchedItems = form.watch("items");
+   const watchedItems = form.watch("items");
 
   React.useEffect(() => {
-    if (!isEditMode && fields.length === 0) {
-      append(createEmptyItem() as any);
-      setOpenAccordionValue('item-0');
+    if (fields.length === 0 && !isEditMode) {
+      setShowNewItemForm(true);
+    } else {
+      setShowNewItemForm(false);
     }
-  }, [isEditMode, fields.length, append]);
-
+  }, [fields.length, isEditMode]);
 
   function onSubmit(data: OrderFormValues) {
     const originalOrder = isEditMode ? mockOrders.find(o => o.id === order.id) : undefined;
@@ -162,189 +171,204 @@ export function OrderForm({ order }: OrderFormProps) {
     router.refresh(); 
   }
   
-  const handleAddItem = () => {
-    const lastItem = watchedItems[watchedItems.length - 1];
-    if (fields.length === 0 || lastItem?.boardType) {
-        const newItem = createEmptyItem();
-        append(newItem as any);
-        setOpenAccordionValue(`item-${fields.length}`);
-    } else {
-        toast({
-            title: "Incomplete Item",
-            description: "Please fill out the current item before adding a new one.",
-            variant: "destructive"
-        });
-    }
+  const handleAddNewItem = (itemData: z.infer<typeof orderItemSchema>) => {
+    append(itemData);
+    setShowNewItemForm(false);
   };
   
-  const handleDoneEditing = (index: number) => {
-    form.trigger(`items.${index}`).then(isValid => {
-        if(isValid) {
-            setOpenAccordionValue(undefined);
-        } else {
-             toast({
-                title: "Incomplete Item",
-                description: "Please fill all required fields for the item.",
-                variant: "destructive",
-            });
-        }
-    });
-  };
-
-  const handleAccordionValueChange = (value: string | undefined) => {
-    const currentlyOpenIndex = openAccordionValue ? parseInt(openAccordionValue.split('-')[1], 10) : -1;
-
-    if (currentlyOpenIndex !== -1 && value !== openAccordionValue) {
-        // an item is open, and user is trying to open another or close the current one
-        form.trigger(`items.${currentlyOpenIndex}`).then(isValid => {
-            if (isValid) {
-                setOpenAccordionValue(value);
-            } else {
-                toast({
-                    title: "Incomplete Item",
-                    description: "Please complete the current item before switching.",
-                    variant: "destructive",
-                });
-                // Keep the current accordion open by not changing the state
-            }
-        });
-    } else {
-        // No item is open, or user is re-clicking the trigger to close it.
-        setOpenAccordionValue(value);
+  const handleUpdateItem = (itemData: z.infer<typeof orderItemSchema>) => {
+    if (editingItemIndex !== null) {
+        update(editingItemIndex, itemData);
+        setEditingItemIndex(null);
     }
   };
+
+  const handleEditItem = (index: number) => {
+    setEditingItemIndex(index);
+    setShowNewItemForm(true);
+  }
+
+  const handleDeleteItem = (index: number) => {
+    remove(index);
+  }
+
+  const groupedItems = watchedItems.reduce<GroupedItems>((acc, item, index) => {
+    const key = `${item.boardType} - ${item.thickness}mm - ${item.size}ft`;
+    if (!acc[key]) {
+      acc[key] = { totalQuantity: 0, items: [] };
+    }
+    acc[key].totalQuantity += item.quantity || 0;
+    acc[key].items.push({ ...item, originalIndex: index });
+    return acc;
+  }, {});
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-        <div className="grid md:grid-cols-2 gap-8">
-          <FormField
-            control={form.control}
-            name="customerName"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Customer Name</FormLabel>
-                <FormControl>
-                  <Input placeholder="e.g. John Doe" {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="contactNumber"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Contact Number (Optional)</FormLabel>
-                <FormControl>
-                  <Input placeholder="e.g. 919876543210" {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="expectedDispatchDate"
-            render={({ field }) => (
-              <FormItem className="flex flex-col">
-                <FormLabel>Expected Dispatch Date</FormLabel>
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <FormControl>
-                      <Button
-                        variant={"outline"}
-                        className={cn(
-                          "w-full pl-3 text-left font-normal",
-                          !field.value && "text-muted-foreground"
-                        )}
-                      >
-                        {field.value ? (
-                          format(field.value, "PPP")
-                        ) : (
-                          <span>Pick a date</span>
-                        )}
-                        <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                      </Button>
-                    </FormControl>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0" align="start">
-                    <Calendar
-                      mode="single"
-                      selected={field.value}
-                      onSelect={field.onChange}
-                      disabled={(date) => date < new Date(new Date().setHours(0,0,0,0))}
-                      initialFocus
-                    />
-                  </PopoverContent>
-                </Popover>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
-
-        <Separator />
-
-        <div>
-          <h3 className="text-lg font-medium mb-4">Order Items</h3>
-          <div className="space-y-4">
-          <Accordion 
-            type="single" 
-            collapsible 
-            className="w-full" 
-            value={openAccordionValue}
-            onValueChange={handleAccordionValueChange}
-          >
-            {fields.map((field, index) => (
-                <OrderItemCard
-                    key={field.id}
-                    form={form}
-                    index={index}
-                    openAccordionValue={openAccordionValue}
-                    handleAccordionValueChange={handleAccordionValueChange}
-                    handleDoneEditing={handleDoneEditing}
-                    remove={remove}
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        <Card>
+          <CardHeader>
+            <CardTitle>Customer Details</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+             <div className="grid md:grid-cols-2 gap-6">
+                <FormField
+                    control={form.control}
+                    name="customerName"
+                    render={({ field }) => (
+                    <FormItem>
+                        <FormLabel>Customer Name</FormLabel>
+                        <FormControl>
+                        <Input placeholder="e.g. John Doe" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                    </FormItem>
+                    )}
                 />
-            ))}
-          </Accordion>
-          </div>
+                <FormField
+                    control={form.control}
+                    name="contactNumber"
+                    render={({ field }) => (
+                    <FormItem>
+                        <FormLabel>Contact Number (Optional)</FormLabel>
+                        <FormControl>
+                        <Input placeholder="e.g. 919876543210" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                    </FormItem>
+                    )}
+                />
+                 <FormField
+                    control={form.control}
+                    name="expectedDispatchDate"
+                    render={({ field }) => (
+                    <FormItem className="flex flex-col">
+                        <FormLabel>Expected Dispatch Date</FormLabel>
+                        <Popover>
+                        <PopoverTrigger asChild>
+                            <FormControl>
+                            <Button
+                                variant={"outline"}
+                                className={cn(
+                                "w-full pl-3 text-left font-normal",
+                                !field.value && "text-muted-foreground"
+                                )}
+                            >
+                                {field.value ? (
+                                format(field.value, "PPP")
+                                ) : (
+                                <span>Pick a date</span>
+                                )}
+                                <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                            </Button>
+                            </FormControl>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                            <Calendar
+                            mode="single"
+                            selected={field.value}
+                            onSelect={field.onChange}
+                            disabled={(date) => date < new Date(new Date().setHours(0,0,0,0))}
+                            initialFocus
+                            />
+                        </PopoverContent>
+                        </Popover>
+                        <FormMessage />
+                    </FormItem>
+                    )}
+                />
+                </div>
+          </CardContent>
+        </Card>
+        
+        {(showNewItemForm || editingItemIndex !== null) && (
+            <OrderItemForm 
+                key={editingItemIndex ?? 'new'}
+                onSave={editingItemIndex !== null ? handleUpdateItem : handleAddNewItem}
+                onCancel={() => {
+                    setShowNewItemForm(false);
+                    setEditingItemIndex(null);
+                }}
+                initialData={editingItemIndex !== null ? fields[editingItemIndex] : undefined}
+            />
+        )}
+
+
+        {fields.length > 0 && (
+           <Card>
+              <CardHeader>
+                <CardTitle>Order Items</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                 {Object.entries(groupedItems).map(([groupKey, group]) => (
+                    <div key={groupKey} className="rounded-lg border p-4 space-y-2">
+                      <h4 className="font-semibold">{groupKey} (Qty: {group.totalQuantity})</h4>
+                      <Separator />
+                       {group.items.map((item) => (
+                         <div key={item.originalIndex} className="flex justify-between items-center text-sm p-2 rounded-md hover:bg-muted/50">
+                            <div>
+                                <span className="font-medium">{item.side1Design || 'Plain'}</span>
+                                {item.lamination !== 'Plain' && ` / ${item.side2Design || '-'}`}
+                                <p className="text-muted-foreground">
+                                    {item.lamination}
+                                    {item.laminateFinish && `, ${item.laminateFinish}`} |{' '}
+                                    {item.quantity} pc(s) | {item.pvc || 'No PVC'}
+                                </p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <Button type="button" variant="ghost" size="icon" onClick={() => handleEditItem(item.originalIndex)}>
+                                    <Edit className="h-4 w-4" />
+                                </Button>
+                                <Button type="button" variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={() => handleDeleteItem(item.originalIndex)}>
+                                    <Trash2 className="h-4 w-4" />
+                                </Button>
+                            </div>
+                        </div>
+                       ))}
+                    </div>
+                ))}
+              </CardContent>
+           </Card>
+        )}
+
+        
+        {!showNewItemForm && editingItemIndex === null && (
           <Button
             type="button"
             variant="outline"
-            size="sm"
-            className="mt-4"
-            onClick={handleAddItem}
-            disabled={openAccordionValue !== undefined}
+            className="w-full"
+            onClick={() => setShowNewItemForm(true)}
           >
             <PlusCircle className="mr-2 h-4 w-4" />
-            Add Item
+            Add Board Item
           </Button>
-        </div>
+        )}
 
-        <Separator />
-
-        <FormField
-          control={form.control}
-          name="specialNotes"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Special Notes</FormLabel>
-              <FormControl>
-                <Textarea
-                  placeholder="Any special instructions for this order..."
-                  className="resize-y"
-                  {...field}
+        <Card>
+            <CardHeader>
+                <CardTitle>Special Notes</CardTitle>
+            </CardHeader>
+            <CardContent>
+                 <FormField
+                    control={form.control}
+                    name="specialNotes"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormControl>
+                            <Textarea
+                            placeholder="Any special instructions for this order..."
+                            className="resize-y"
+                            {...field}
+                            />
+                        </FormControl>
+                        <FormMessage />
+                        </FormItem>
+                    )}
                 />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+            </CardContent>
+        </Card>
         
         <div className="flex justify-end">
-            <Button type="submit" disabled={openAccordionValue !== undefined}>{isEditMode ? "Update Order" : "Create Order"}</Button>
+            <Button type="submit" disabled={showNewItemForm || editingItemIndex !== null || fields.length === 0}>{isEditMode ? "Update & Send" : "Save & Send"}</Button>
         </div>
       </form>
     </Form>

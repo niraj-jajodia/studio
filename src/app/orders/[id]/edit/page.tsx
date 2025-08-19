@@ -1,6 +1,5 @@
 import { PageHeader } from "@/components/layout/page-header";
 import { OrderForm } from "@/components/orders/order-form";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { mockOrders } from "@/data/mock-data";
 import { notFound } from "next/navigation";
 
@@ -16,11 +15,8 @@ export default function EditOrderPage({ params }: { params: { id: string } }) {
         <div className="flex flex-col gap-8">
             <PageHeader 
                 title={`Edit Order ${order.id}`}
-                description="Update the details for this customer order." 
             />
              <OrderForm order={order} />
         </div>
     );
 }
-
-    
