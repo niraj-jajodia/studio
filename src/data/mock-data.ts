@@ -1,0 +1,82 @@
+import type { Order } from '@/lib/types';
+
+export const mockOrders: Order[] = [
+  {
+    id: 'ORD001',
+    customerName: 'Global Builders',
+    contactNumber: '9876543210',
+    expectedDispatchDate: new Date(new Date().setDate(new Date().getDate() + 3)),
+    items: [
+      { id: '1a', boardType: 'PB', thickness: 17, size: '8x4', lamination: 'BSL', side1Design: 'Woodgrain Oak', side2Design: 'Classic Walnut', quantity: 50 },
+      { id: '1b', boardType: 'MDF', thickness: 18, size: '8x4', lamination: 'Plain', quantity: 100 },
+    ],
+    status: 'active',
+    createdAt: new Date(new Date().setDate(new Date().getDate() - 2)),
+    updatedAt: new Date(),
+    specialNotes: 'Urgent delivery required.'
+  },
+  {
+    id: 'ORD002',
+    customerName: 'Modern Kitchens',
+    contactNumber: '8765432109',
+    expectedDispatchDate: new Date(new Date().setDate(new Date().getDate() + 5)),
+    items: [
+      { id: '2a', boardType: 'PB', thickness: 8, size: '7x4', lamination: 'OSL', side1Design: 'Glossy White', quantity: 200 },
+      { id: '2b', boardType: 'PB', thickness: 17, size: '9x4', lamination: 'BSL', side1Design: 'Teak Finish', side2Design: 'Solid Ivory', quantity: 75 },
+    ],
+    status: 'active',
+    createdAt: new Date(new Date().setDate(new Date().getDate() - 1)),
+    updatedAt: new Date(),
+  },
+  {
+    id: 'ORD003',
+    customerName: 'Office Furnishers Inc.',
+    contactNumber: '7654321098',
+    expectedDispatchDate: new Date(new Date().setDate(new Date().getDate() + 10)),
+    items: [
+      { id: '3a', boardType: 'MDF', thickness: 25, size: '8x4', lamination: 'Plain', quantity: 150 },
+    ],
+    status: 'on-hold',
+    createdAt: new Date(new Date().setDate(new Date().getDate() - 5)),
+    updatedAt: new Date(new Date().setDate(new Date().getDate() - 1)),
+    specialNotes: 'Customer requested to hold until further notice.'
+  },
+  {
+    id: 'ORD004',
+    customerName: 'Dream Homes Ltd.',
+    contactNumber: '6543210987',
+    expectedDispatchDate: new Date(new Date().setDate(new Date().getDate() - 10)),
+    items: [
+      { id: '4a', boardType: 'PB', thickness: 17, size: '8x4', lamination: 'BSL', side1Design: 'Mahogany Red', side2Design: 'Matte Black', quantity: 120 },
+    ],
+    status: 'completed',
+    createdAt: new Date(new Date().setDate(new Date().getDate() - 15)),
+    updatedAt: new Date(new Date().setDate(new Date().getDate() - 10)),
+  },
+    {
+    id: 'ORD005',
+    customerName: 'Budget Interiors',
+    contactNumber: '5432109876',
+    expectedDispatchDate: new Date(new Date().setDate(new Date().getDate() - 20)),
+    items: [
+      { id: '5a', boardType: 'MDF', thickness: 12, size: '6x4', lamination: 'OSL', side1Design: 'Frosty White', quantity: 300 },
+    ],
+    status: 'completed',
+    createdAt: new Date(new Date().setDate(new Date().getDate() - 25)),
+    updatedAt: new Date(new Date().setDate(new Date().getDate() - 20)),
+    specialNotes: 'Completed last month.'
+  },
+  {
+    id: 'ORD006',
+    customerName: 'Cancelled Co.',
+    contactNumber: '4321098765',
+    expectedDispatchDate: new Date(new Date().setDate(new Date().getDate() - 30)),
+    items: [
+      { id: '6a', boardType: 'PB', thickness: 25, size: '9x4', lamination: 'Plain', quantity: 50 },
+    ],
+    status: 'cancelled',
+    createdAt: new Date(new Date().setDate(new Date().getDate() - 32)),
+    updatedAt: new Date(new Date().setDate(new Date().getDate() - 30)),
+    specialNotes: 'Payment issue.'
+  },
+];

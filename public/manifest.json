@@ -1,0 +1,22 @@
+{
+  "name": "JU Polymers PWA",
+  "short_name": "JU Polymers",
+  "description": "Order management PWA for JU Polymers salespeople.",
+  "icons": [
+    {
+      "src": "/icons/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "theme_color": "#306BAC",
+  "background_color": "#E6EBF2",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait"
+}
