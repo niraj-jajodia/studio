@@ -143,6 +143,12 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
         }
     }, [watchedValues.thickness, form]);
 
+     React.useEffect(() => {
+        if (availableSizes.length === 1) {
+            form.setValue('size', availableSizes[0]);
+        }
+    }, [availableSizes, form]);
+
     const handleSave = form.handleSubmit((data) => {
         onSave(data);
     });
