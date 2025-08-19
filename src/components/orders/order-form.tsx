@@ -33,6 +33,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { OrderItemForm } from "./order-item-form";
 import { addOrderFirebase, updateOrderFirebase } from "@/data/firebase-data";
 import { OrderItemCard } from "./order-item-card";
+import { Checkbox } from "../ui/checkbox";
+import { Label } from "../ui/label";
 
 export const orderItemSchema = z.object({
   id: z.string().optional(),
@@ -79,6 +81,14 @@ interface OrderFormProps {
     order?: Order | null;
 }
 
+const stickerOptions = [
+    { id: 'colorStar', label: 'Add ColorStar sticker' },
+    { id: 'eastLam', label: 'Add EastLam sticker' },
+    { id: 'designName', label: 'Add Design Name sticker' },
+] as const;
+
+type StickerType = typeof stickerOptions[number]['id'];
+
 export function OrderForm({ order }: OrderFormProps) {
     const { toast } = useToast();
     const router = useRouter();
@@ -88,25 +98,69 @@ export function OrderForm({ order }: OrderFormProps) {
 
     const isEditMode = !!order;
 
-  const form = useForm<OrderFormValues>({
-    resolver: zodResolver(orderFormSchema),
-    defaultValues: isEditMode ? {
-        ...order,
-        expectedDispatchDate: order.expectedDispatchDate ? new Date(order.expectedDispatchDate) : new Date(),
-        items: order.items || [],
-    } : {
-      customerName: "",
-      contactNumber: "",
-      specialNotes: "",
-      expectedDispatchDate: undefined,
-      items: [],
-    },
-  });
+    const form = useForm<OrderFormValues>({
+        resolver: zodResolver(orderFormSchema),
+        defaultValues: isEditMode ? {
+            ...order,
+            expectedDispatchDate: order.expectedDispatchDate ? new Date(order.expectedDispatchDate) : new Date(),
+            items: order.items || [],
+        } : {
+        customerName: "",
+        contactNumber: "",
+        specialNotes: "",
+        expectedDispatchDate: undefined,
+        items: [],
+        },
+    });
 
-  const { fields, append, remove, update } = useFieldArray({
-    control: form.control,
-    name: "items",
-  });
+    const { fields, append, remove, update } = useFieldArray({
+        control: form.control,
+        name: "items",
+    });
+
+    const [stickerState, setStickerState] = React.useState<Record<StickerType, boolean>>({
+        colorStar: false,
+        eastLam: false,
+        designName: false,
+    });
+
+    const specialNotes = form.watch('specialNotes');
+
+    React.useEffect(() => {
+        const initialStickerState: Record<StickerType, boolean> = { colorStar: false, eastLam: false, designName: false };
+        let hasChanges = false;
+        if (specialNotes) {
+            for (const option of stickerOptions) {
+                if (specialNotes.includes(option.label)) {
+                    initialStickerState[option.id] = true;
+                    hasChanges = true;
+                }
+            }
+        }
+        if(hasChanges) setStickerState(initialStickerState);
+    }, []); // Run only once on mount
+
+    React.useEffect(() => {
+        const currentNotes = specialNotes || "";
+        let newNotes = currentNotes;
+        
+        for (const option of stickerOptions) {
+            const isChecked = stickerState[option.id];
+            const hasNote = newNotes.includes(option.label);
+
+            if (isChecked && !hasNote) {
+                newNotes = newNotes ? `${newNotes}\n${option.label}` : option.label;
+            } else if (!isChecked && hasNote) {
+                const lines = newNotes.split('\n').filter(line => line !== option.label && line.trim() !== '');
+                newNotes = lines.join('\n');
+            }
+        }
+
+        if (newNotes !== currentNotes) {
+            form.setValue('specialNotes', newNotes, { shouldDirty: true });
+        }
+    }, [stickerState, form]);
+
   
   React.useEffect(() => {
     if (fields.length === 0 && !isEditMode) {
@@ -334,7 +388,7 @@ export function OrderForm({ order }: OrderFormProps) {
             <CardHeader>
                 <CardTitle>Special Notes</CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-4">
                  <FormField
                     control={form.control}
                     name="specialNotes"
@@ -351,6 +405,20 @@ export function OrderForm({ order }: OrderFormProps) {
                         </FormItem>
                     )}
                 />
+                <div className="space-y-2">
+                    {stickerOptions.map(option => (
+                        <div key={option.id} className="flex items-center space-x-2">
+                            <Checkbox
+                                id={option.id}
+                                checked={stickerState[option.id]}
+                                onCheckedChange={(checked) => {
+                                    setStickerState(prev => ({...prev, [option.id]: !!checked}))
+                                }}
+                            />
+                            <Label htmlFor={option.id} className="font-normal cursor-pointer">{option.label}</Label>
+                        </div>
+                    ))}
+                </div>
             </CardContent>
         </Card>
         
