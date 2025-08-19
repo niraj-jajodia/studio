@@ -119,7 +119,9 @@ export async function uploadOrderFile(orderId: string, file: File, fileType: 'lo
 // --- Shared Documents ---
 
 export async function uploadSharedDocument(docType: SharedDocument, file: File): Promise<string> {
-    const filePath = `shared/${docType}/${file.name}`;
+    const fileExtension = file.name.split('.').pop() || 'pdf';
+    const fileName = `document.${fileExtension}`;
+    const filePath = `shared/${docType}/${fileName}`;
     const fileStorageRef = storageRef(storage, filePath);
     await uploadBytes(fileStorageRef, file);
     const downloadUrl = await getDownloadURL(fileStorageRef);
@@ -174,7 +176,9 @@ export async function updateUserDetails(uid: string, updates: Partial<UserDetail
 }
 
 export async function uploadProfilePicture(uid: string, file: File): Promise<string> {
-    const filePath = `users/${uid}/profile/${file.name}`;
+    const fileExtension = file.name.split('.').pop() || 'png';
+    const fileName = `profile.${fileExtension}`;
+    const filePath = `users/${uid}/profile/${fileName}`;
     const fileStorageRef = storageRef(storage, filePath);
     await uploadBytes(fileStorageRef, file);
     return getDownloadURL(fileStorageRef);
