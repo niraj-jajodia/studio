@@ -44,14 +44,16 @@ export default function RootLayout({
         <link rel="apple-touch-icon" href="/icons/icon-192x192.png"></link>
       </head>
       <body className={`${inter.className} font-body antialiased`}>
-        <ThemeProvider>
-          <AuthProvider>
-            <SplashScreen>
-            {children}
-            </SplashScreen>
-            <Toaster />
-          </AuthProvider>
-        </ThemeProvider>
+        <div className="mx-auto flex min-h-screen w-full max-w-lg flex-col border-x bg-background shadow-2xl">
+          <ThemeProvider>
+            <AuthProvider>
+              <SplashScreen>
+              {children}
+              </SplashScreen>
+              <Toaster />
+            </AuthProvider>
+          </ThemeProvider>
+        </div>
       </body>
     </html>
   );
