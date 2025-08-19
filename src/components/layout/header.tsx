@@ -4,7 +4,7 @@
 import { Logo } from "@/components/logo";
 import { NavMenu } from "./nav-menu";
 import { Button } from "../ui/button";
-import { LogOut, Settings } from "lucide-react";
+import { LogOut, Settings, Sun, Moon, Laptop } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,13 +12,21 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  DropdownMenuSub,
+  DropdownMenuSubTrigger,
+  DropdownMenuPortal,
+  DropdownMenuSubContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
+import { useTheme } from "@/context/theme-context";
 
 export function Header() {
   const { user, userDetails, logout } = useAuth();
+  const { mode, setMode } = useTheme();
 
   const getDisplayName = () => {
     if (userDetails?.firstName && userDetails?.lastName) {
@@ -60,6 +68,31 @@ export function Header() {
                             <p className="text-xs text-muted-foreground font-normal">{user.email}</p>
                         </DropdownMenuLabel>
                         <DropdownMenuSeparator />
+                        <DropdownMenuSub>
+                          <DropdownMenuSubTrigger>
+                            <Sun className="mr-2 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
+                            <Moon className="absolute mr-2 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+                            <span>Theme</span>
+                          </DropdownMenuSubTrigger>
+                          <DropdownMenuPortal>
+                             <DropdownMenuSubContent>
+                                <DropdownMenuRadioGroup value={mode} onValueChange={setMode}>
+                                  <DropdownMenuRadioItem value="light">
+                                    <Sun className="mr-2" />
+                                    Light
+                                  </DropdownMenuRadioItem>
+                                  <DropdownMenuRadioItem value="dark">
+                                    <Moon className="mr-2" />
+                                    Dark
+                                  </DropdownMenuRadioItem>
+                                  <DropdownMenuRadioItem value="system">
+                                    <Laptop className="mr-2" />
+                                    System
+                                  </DropdownMenuRadioItem>
+                                </DropdownMenuRadioGroup>
+                             </DropdownMenuSubContent>
+                          </DropdownMenuPortal>
+                        </DropdownMenuSub>
                          <Link href="/settings">
                             <DropdownMenuItem>
                                 <Settings className="mr-2"/>
