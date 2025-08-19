@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -16,11 +17,14 @@ import {
   ChartTooltipContent,
 } from "@/components/ui/chart";
 import { mockOrders } from "@/data/mock-data";
-import type { Order, OrderItem } from "@/lib/types";
-import { Button } from "../ui/button";
+import type { OrderItem } from "@/lib/types";
 import { ChevronRight, Home } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { startOfMonth, endOfMonth, startOfYear, endOfYear, isWithinInterval } from "date-fns";
 
 type BreakdownLevel = "boardType" | "thickness" | "size";
+type FilterType = "active" | "completedMonth" | "completedYear";
+
 type DrilldownState = {
   level: BreakdownLevel;
   filter: Partial<Pick<OrderItem, "boardType" | "thickness">>;
@@ -32,10 +36,9 @@ const chartConfig = {
   },
 } satisfies ChartConfig;
 
-// Helper to get colors for consistent chart segments
 const colorCache: Record<string, string> = {};
 let colorIndex = 0;
-const chartColors = ["#306BAC", "#AC306B", "#5A9A4D", "#D48C2C", "#8A56E2"]; // Primary, Accent, and others
+const chartColors = ["#306BAC", "#AC306B", "#5A9A4D", "#D48C2C", "#8A56E2"]; 
 function getColor(key: string) {
   if (!colorCache[key]) {
     colorCache[key] = chartColors[colorIndex % chartColors.length];
@@ -44,17 +47,46 @@ function getColor(key: string) {
   return colorCache[key];
 }
 
+const filterTitles: Record<FilterType, string> = {
+    active: "Active Orders Breakdown",
+    completedMonth: "Completed This Month Breakdown",
+    completedYear: "Completed This Year Breakdown",
+};
+
 export function BreakdownChart() {
+  const [activeFilter, setActiveFilter] = React.useState<FilterType>("active");
   const [drilldownPath, setDrilldownPath] = React.useState<DrilldownState[]>([
     { level: "boardType", filter: {} },
   ]);
 
+  React.useEffect(() => {
+    // Reset drilldown when filter changes
+    setDrilldownPath([{ level: "boardType", filter: {} }]);
+    colorIndex = 0; // Reset color index for new data set
+  }, [activeFilter]);
+
   const activeDrilldown = drilldownPath[drilldownPath.length - 1];
 
   const getChartData = React.useMemo(() => {
-    let allItems = mockOrders
-      .filter((o) => o.status === "active")
-      .flatMap((o) => o.items);
+    const now = new Date();
+    let allItems: OrderItem[] = [];
+
+    switch (activeFilter) {
+        case "active":
+            allItems = mockOrders.filter((o) => o.status === "active").flatMap((o) => o.items);
+            break;
+        case "completedMonth":
+            allItems = mockOrders
+                .filter(o => o.status === 'completed' && isWithinInterval(o.createdAt, { start: startOfMonth(now), end: endOfMonth(now) }))
+                .flatMap((o) => o.items);
+            break;
+        case "completedYear":
+             allItems = mockOrders
+                .filter(o => o.status === 'completed' && isWithinInterval(o.createdAt, { start: startOfYear(now), end: endOfYear(now) }))
+                .flatMap((o) => o.items);
+            break;
+    }
+
 
     if (activeDrilldown.filter.boardType) {
       allItems = allItems.filter(
@@ -83,9 +115,11 @@ export function BreakdownChart() {
         ...d,
         fill: getColor(d.name)
     })).sort((a,b) => b.value - a.value);
-  }, [activeDrilldown]);
+  }, [activeFilter, activeDrilldown]);
 
   const handleDrilldown = (name: string) => {
+    if (activeDrilldown.level === "size" || getChartData.length <= 1) return;
+
     if (activeDrilldown.level === "boardType") {
       setDrilldownPath([
         ...drilldownPath,
@@ -117,58 +151,78 @@ export function BreakdownChart() {
 
   return (
     <Card className="flex flex-col">
-      <CardHeader className="items-start pb-0">
-        <div className="w-full">
-            <CardTitle>Active Orders Breakdown</CardTitle>
-            <CardDescription>{levelTitles[activeDrilldown.level]}</CardDescription>
-        </div>
-        <div className="flex items-center text-sm text-muted-foreground">
-          <button onClick={() => handleBreadcrumbClick(0)} className="hover:text-primary"><Home className="h-4 w-4"/></button>
-          {drilldownPath.slice(1).map((path, index) => (
-            <React.Fragment key={index}>
-              <ChevronRight className="h-4 w-4" />
-              <button onClick={() => handleBreadcrumbClick(index + 1)} className="hover:text-primary">
-                {path.filter.boardType}
-                {path.filter.thickness && ` / ${path.filter.thickness}mm`}
-              </button>
-            </React.Fragment>
-          ))}
-        </div>
+       <CardHeader className="items-start pb-0">
+          <div className="w-full flex flex-col sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                  <CardTitle>{filterTitles[activeFilter]}</CardTitle>
+                  <CardDescription>{levelTitles[activeDrilldown.level]}</CardDescription>
+              </div>
+              <Tabs defaultValue="active" onValueChange={(value) => setActiveFilter(value as FilterType)} className="mt-4 sm:mt-0">
+                  <TabsList>
+                      <TabsTrigger value="active">Active</TabsTrigger>
+                      <TabsTrigger value="completedMonth">Month</TabsTrigger>
+                      <TabsTrigger value="completedYear">Year</TabsTrigger>
+                  </TabsList>
+              </Tabs>
+          </div>
+           <div className="flex items-center text-sm text-muted-foreground pt-2">
+            <button onClick={() => handleBreadcrumbClick(0)} className="hover:text-primary flex items-center gap-1">
+                <Home className="h-4 w-4"/>
+                <span>Home</span>
+            </button>
+            {drilldownPath.slice(1).map((path, index) => (
+                <React.Fragment key={index}>
+                <ChevronRight className="h-4 w-4" />
+                <button onClick={() => handleBreadcrumbClick(index + 1)} className="hover:text-primary">
+                    {path.filter.boardType}
+                    {path.filter.thickness && ` / ${path.filter.thickness}mm`}
+                </button>
+                </React.Fragment>
+            ))}
+            </div>
       </CardHeader>
       <CardContent className="flex-1 pb-0">
-        <ChartContainer
-          config={chartConfig}
-          className="mx-auto aspect-square max-h-[300px]"
-        >
-          <PieChart>
-            <ChartTooltip
-              cursor={false}
-              content={<ChartTooltipContent hideLabel />}
-            />
-            <Pie
-              data={getChartData}
-              dataKey="value"
-              nameKey="name"
-              innerRadius={60}
-              strokeWidth={2}
-              onClick={(data) => handleDrilldown(data.name)}
-              className="cursor-pointer"
+        {getChartData.length > 0 ? (
+            <ChartContainer
+            config={chartConfig}
+            className="mx-auto aspect-square max-h-[300px]"
             >
-            {getChartData.map((entry) => (
-                <Cell key={`cell-${entry.name}`} fill={entry.fill} />
-            ))}
-            </Pie>
-          </PieChart>
-        </ChartContainer>
-      </CardContent>
-      <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 p-4 text-sm text-muted-foreground">
-        {getChartData.map((entry) => (
-            <div key={entry.name} className="flex items-center gap-2">
-                <div className="h-2.5 w-2.5 rounded-full" style={{backgroundColor: entry.fill}}/>
-                <span>{entry.name}</span>
+            <PieChart>
+                <ChartTooltip
+                cursor={false}
+                content={<ChartTooltipContent hideLabel />}
+                />
+                <Pie
+                data={getChartData}
+                dataKey="value"
+                nameKey="name"
+                innerRadius={60}
+                strokeWidth={2}
+                onClick={(data) => handleDrilldown(data.name)}
+                className="cursor-pointer"
+                >
+                {getChartData.map((entry) => (
+                    <Cell key={`cell-${entry.name}`} fill={entry.fill} />
+                ))}
+                </Pie>
+            </PieChart>
+            </ChartContainer>
+        ) : (
+            <div className="flex items-center justify-center aspect-square max-h-[300px] text-muted-foreground">
+                No data available for this period.
             </div>
-        ))}
-      </div>
+        )}
+      </CardContent>
+      {getChartData.length > 0 && (
+         <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 p-4 text-sm text-muted-foreground">
+            {getChartData.map((entry) => (
+                <div key={entry.name} className="flex items-center gap-2">
+                    <div className="h-2.5 w-2.5 rounded-full" style={{backgroundColor: entry.fill}}/>
+                    <span>{entry.name}</span>
+                </div>
+            ))}
+         </div>
+      )}
     </Card>
   );
 }
