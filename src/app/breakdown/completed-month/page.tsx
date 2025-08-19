@@ -7,6 +7,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { mockOrders } from "@/data/mock-data";
 import { startOfMonth, endOfMonth, isWithinInterval, format, getMonth, getYear, setMonth, setYear } from "date-fns";
+import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -78,6 +81,14 @@ export default function CompletedMonthBreakdownPage() {
 
     return (
         <div className="flex flex-col gap-8">
+            <div className="flex items-center justify-between">
+                <Button asChild variant="outline">
+                    <Link href="/">
+                        <ArrowLeft />
+                        <span>Back to Dashboard</span>
+                    </Link>
+                </Button>
+            </div>
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <PageHeader
                     title="Completed Orders by Month"

@@ -2,6 +2,9 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { mockOrders } from "@/data/mock-data";
+import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 
 type BreakdownRow = {
     boardType: string;
@@ -37,10 +40,18 @@ export default function ActiveOrdersBreakdownPage() {
 
     return (
         <div className="flex flex-col gap-8">
-            <PageHeader
-                title="Active Orders Breakdown"
-                description="A summary of all items from active orders."
-            />
+            <div className="flex items-center justify-between">
+                <PageHeader
+                    title="Active Orders Breakdown"
+                    description="A summary of all items from active orders."
+                />
+                <Button asChild variant="outline">
+                    <Link href="/">
+                        <ArrowLeft />
+                        <span>Back to Dashboard</span>
+                    </Link>
+                </Button>
+            </div>
             <Card>
                 <CardHeader>
                     <CardTitle>Item Summary</CardTitle>
