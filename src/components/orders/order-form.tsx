@@ -38,6 +38,16 @@ import { Checkbox } from "../ui/checkbox";
 import { Label } from "../ui/label";
 import { designOptions } from "@/data/design-options";
 import useBeforeUnload from "@/hooks/use-before-unloaded";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 
 export const orderItemSchema = z.object({
@@ -102,6 +112,8 @@ export function OrderForm({ order }: OrderFormProps) {
     const [isDatePickerOpen, setIsDatePickerOpen] = React.useState(false);
     const [customers, setCustomers] = React.useState<Customer[]>([]);
     const [isCustomerPopoverOpen, setIsCustomerPopoverOpen] = React.useState(false);
+    const [isConfirmingUpdate, setIsConfirmingUpdate] = React.useState(false);
+    const [formDataToSubmit, setFormDataToSubmit] = React.useState<OrderFormValues | null>(null);
 
     const isEditMode = !!order;
 
@@ -110,7 +122,14 @@ export function OrderForm({ order }: OrderFormProps) {
         defaultValues: isEditMode ? {
             ...order,
             expectedDispatchDate: order.expectedDispatchDate ? new Date(order.expectedDispatchDate) : new Date(),
-            items: order.items || [],
+            items: order.items.map(item => ({
+                ...item,
+                laminateFinish: item.laminateFinish || "",
+                pvc: item.pvc || "",
+                side1Design: item.side1Design || "",
+                side2Design: item.side2Design || "",
+            })) || [],
+            contactNumber: order.contactNumber || "",
         } : {
         customerName: "",
         contactNumber: "",
@@ -190,27 +209,23 @@ export function OrderForm({ order }: OrderFormProps) {
     }
   }, [fields.length, isEditMode]);
 
-  async function onSubmit(data: OrderFormValues) {
+  const proceedWithSubmit = async (data: OrderFormValues) => {
     try {
         let customerId = data.customerId;
-
         const existingCustomer = customers.find(c => c.name.toLowerCase() === data.customerName.toLowerCase());
 
         if (existingCustomer) {
             customerId = existingCustomer.id;
-            // Check if contact number was updated for the existing customer
             if (data.contactNumber && data.contactNumber !== existingCustomer.contactNumber) {
                 await updateCustomerFirebase(existingCustomer.id, { contactNumber: data.contactNumber });
             }
         } else {
-            // It's a new customer, add them to the database
             const newCustomer = await addCustomerFirebase({
                 name: data.customerName,
                 contactNumber: data.contactNumber || ''
             });
             customerId = newCustomer.id;
         }
-
 
         const orderData = { ...data, customerId };
 
@@ -225,12 +240,10 @@ export function OrderForm({ order }: OrderFormProps) {
             await updateOrderFirebase(order.id, updatedData);
             const message = generateWhatsAppMessage({ ...order, ...updatedData } as Order, "Updated", order);
             sendWhatsAppMessage(null, message);
-
             toast({
                 title: "Order Updated!",
                 description: `Order ${order.id.substring(0,6)}... has been successfully updated.`,
             });
-
         } else {
             const newOrderData = {
                 ...orderData,
@@ -240,12 +253,9 @@ export function OrderForm({ order }: OrderFormProps) {
                 contactNumber: orderData.contactNumber || '',
                 items: orderData.items.map((item, index) => ({...item, id: `item-${Date.now()}-${index}`}))
             } as Omit<Order, 'id'>;
-
             const newOrder = await addOrderFirebase(newOrderData);
-            
             const message = generateWhatsAppMessage(newOrder, "Created");
             sendWhatsAppMessage(null, message);
-
             toast({
                 title: "Order Created!",
                 description: `Order for ${orderData.customerName} has been successfully created.`,
@@ -261,6 +271,19 @@ export function OrderForm({ order }: OrderFormProps) {
             description: "There was a problem saving the order.",
             variant: "destructive"
         })
+    } finally {
+        setFormDataToSubmit(null);
+        setIsConfirmingUpdate(false);
+    }
+  };
+
+  async function onSubmit(data: OrderFormValues) {
+    const existingCustomer = customers.find(c => c.id === data.customerId);
+    if (existingCustomer && data.contactNumber !== existingCustomer.contactNumber) {
+        setFormDataToSubmit(data);
+        setIsConfirmingUpdate(true);
+    } else {
+        await proceedWithSubmit(data);
     }
   }
   
@@ -296,7 +319,6 @@ export function OrderForm({ order }: OrderFormProps) {
 
     const getRandom = <T>(arr: T[]) => arr[Math.floor(Math.random() * arr.length)];
     
-    // Clear existing items before adding new ones
     remove();
 
     form.setValue('customerName', getRandom(randomCustomerNames));
@@ -334,6 +356,27 @@ export function OrderForm({ order }: OrderFormProps) {
   return (
     <>
       {UnsavedChangesConfirmationDialog}
+      <AlertDialog open={isConfirmingUpdate} onOpenChange={setIsConfirmingUpdate}>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle>Customer details changed</AlertDialogTitle>
+                <AlertDialogDescription>
+                    The contact number for this customer has been changed. Do you want to proceed and update the customer record?
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel onClick={() => setIsConfirmingUpdate(false)}>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={() => {
+                    if (formDataToSubmit) {
+                        proceedWithSubmit(formDataToSubmit);
+                    }
+                }}>
+                    Proceed & Update
+                </AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
           <Card>
@@ -542,5 +585,3 @@ export function OrderForm({ order }: OrderFormProps) {
     </>
   );
 }
-
-    
