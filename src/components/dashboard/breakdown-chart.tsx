@@ -59,6 +59,8 @@ const CustomTooltipContent = ({ active, payload, activeDrilldown }: any) => {
         let name = data.name;
         if (activeDrilldown.level === 'thickness') {
             name = `${name}mm`;
+        } else if (activeDrilldown.level === 'size') {
+            name = `${name} ft`;
         }
         
         return (
@@ -227,7 +229,7 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
                     innerRadius={60}
                     strokeWidth={2}
                     onClick={(data) => handleDrilldown(data.name)}
-                    className="cursor-pointer"
+                    className={cn(activeDrilldown.level !== 'size' && 'cursor-pointer')}
                 >
                 {getChartData.map((entry) => (
                     <Cell key={`cell-${entry.name}`} fill={entry.fill} />
@@ -246,7 +248,7 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
             {getChartData.map((entry) => (
                 <div key={entry.name} className="flex items-center gap-2">
                     <div className="h-2.5 w-2.5 rounded-full" style={{backgroundColor: entry.fill}}/>
-                    <span>{entry.name}</span>
+                    <span>{entry.name}{activeDrilldown.level === 'thickness' ? 'mm' : activeDrilldown.level === 'size' ? ' ft' : ''}</span>
                 </div>
             ))}
          </div>
