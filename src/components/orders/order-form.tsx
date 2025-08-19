@@ -310,7 +310,29 @@ export function OrderForm({ order }: OrderFormProps) {
         <div>
           <h3 className="text-lg font-medium mb-4">Order Items</h3>
           <div className="space-y-4">
-          <Accordion type="multiple" className="w-full" value={editingIndex !== null ? [`item-${editingIndex}`] : []}>
+          <Accordion 
+            type="single" 
+            collapsible 
+            className="w-full" 
+            value={editingIndex !== null ? `item-${editingIndex}` : undefined}
+            onValueChange={(value) => {
+              if (value) {
+                const newIndex = parseInt(value.split('-')[1], 10);
+                setEditingIndex(newIndex);
+              } else {
+                if (editingIndex !== null) {
+                   form.trigger(`items.${editingIndex}`).then(isValid => {
+                    if (isValid) {
+                      setEditingIndex(null);
+                    } else {
+                      // If not valid, keep it open by resetting the value
+                      form.setValue(`items.${editingIndex}.boardType`, form.getValues(`items.${editingIndex}.boardType`)); // A trick to re-open
+                    }
+                  });
+                }
+              }
+            }}
+          >
             {fields.map((field, index) => {
                 const item = watchedItems[index];
                 const isEditing = editingIndex === index;
@@ -342,8 +364,16 @@ export function OrderForm({ order }: OrderFormProps) {
                  <AccordionItem value={`item-${index}`} key={field.id} className="border bg-card rounded-lg px-4">
                     <AccordionTrigger 
                         className="hover:no-underline" 
-                        onClick={() => isEditing ? handleDoneEditing(index) : setEditingIndex(index)}
-                        disabled={editingIndex !== null && !isEditing}
+                        onClick={(e) => {
+                          if (isEditing) {
+                            e.preventDefault(); // prevent toggle
+                            handleDoneEditing(index);
+                          } else if (editingIndex !== null) {
+                            e.preventDefault();
+                          } else {
+                             setEditingIndex(index);
+                          }
+                        }}
                     >
                         <div className="flex justify-between items-center w-full">
                             <div className="text-left">
@@ -355,9 +385,13 @@ export function OrderForm({ order }: OrderFormProps) {
                                 </p>
                             </div>
                             <div className="flex items-center gap-2 pr-2">
-                               {isEditing && (
+                               {isEditing ? (
                                      <Button type="button" size="icon" variant="ghost" className="text-green-600 hover:text-green-700" onClick={(e) => { e.stopPropagation(); handleDoneEditing(index); }}>
                                         <CheckCircle />
+                                    </Button>
+                                ) : (
+                                    <Button type="button" size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); setEditingIndex(index); }} >
+                                        <Edit />
                                     </Button>
                                 )}
                                 <Button type="button" variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={(e) => { e.stopPropagation(); remove(index); if (editingIndex === index) setEditingIndex(null); }}>
@@ -489,7 +523,7 @@ export function OrderForm({ order }: OrderFormProps) {
                                   render={({ field }) => (
                                   <FormItem>
                                       <FormLabel>Finish</FormLabel>
-                                      <Select onValueChange={field.onChange} value={field.value} disabled={!currentSize}>
+                                      <Select onValueChange={field.onChange} value={field.value} disabled={!currentLamination}>
                                       <FormControl>
                                           <SelectTrigger>
                                           <SelectValue placeholder="Select finish" />
@@ -523,7 +557,7 @@ export function OrderForm({ order }: OrderFormProps) {
                                         <Button
                                             variant="outline"
                                             role="combobox"
-                                            disabled={!currentSize}
+                                            disabled={!currentLamination}
                                             className={cn(
                                             "w-full justify-between",
                                             !field.value && "text-muted-foreground"
@@ -585,7 +619,7 @@ export function OrderForm({ order }: OrderFormProps) {
                                             <Button
                                                 variant="outline"
                                                 role="combobox"
-                                                disabled={!currentSize}
+                                                disabled={!currentLamination}
                                                 className={cn(
                                                 "w-full justify-between",
                                                 !field.value && "text-muted-foreground"
@@ -647,7 +681,7 @@ export function OrderForm({ order }: OrderFormProps) {
                                 render={({ field }) => (
                                   <FormItem>
                                     <FormLabel>PVC</FormLabel>
-                                    <Select onValueChange={field.onChange} value={field.value} disabled={!currentSize}>
+                                    <Select onValueChange={field.onChange} value={field.value} disabled={!currentLamination}>
                                       <FormControl>
                                         <SelectTrigger>
                                           <SelectValue placeholder="Select PVC option" />
@@ -725,7 +759,3 @@ export function OrderForm({ order }: OrderFormProps) {
     </Form>
   );
 }
-
-    
-
-    
