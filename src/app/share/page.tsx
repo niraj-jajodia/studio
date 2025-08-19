@@ -61,8 +61,8 @@ export default function SharePage() {
                 return;
             }
             
-            // Use a CORS proxy to bypass browser restrictions on fetching from Firebase Storage.
-            const proxyUrl = `https://cors-anywhere.herokuapp.com/${url}`;
+            // Use a more reliable CORS proxy to bypass browser restrictions.
+            const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
 
             // Fetch the file from the URL via the proxy
             const response = await fetch(proxyUrl);
