@@ -71,6 +71,7 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
     const { toast } = useToast();
     const form = useForm<z.infer<typeof orderItemSchema>>({
         resolver: zodResolver(orderItemSchema),
+        mode: 'onTouched',
         defaultValues: initialData || {
              boardType: "",
              thickness: undefined,
