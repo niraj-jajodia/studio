@@ -1,0 +1,15 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      // Allow public read access to all files
+      allow read: if true;
+      
+      // Allow write access only if the user is authenticated (which they won't be)
+      // This is a default secure posture for writes. 
+      // You may want to adjust this based on your app's needs.
+      allow write: if request.auth != null;
+    }
+  }
+}
