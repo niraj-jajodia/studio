@@ -2,7 +2,7 @@
 "use client";
 
 import * as React from "react";
-import { Pie, PieChart, Cell } from "recharts";
+import { Pie, PieChart, Cell, ResponsiveContainer, Tooltip } from "recharts";
 import {
   Card,
   CardContent,
@@ -10,12 +10,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  ChartConfig,
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-} from "@/components/ui/chart";
 import type { Order, OrderItem } from "@/lib/types";
 import { ChevronRight, Home } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -35,6 +29,8 @@ const filterTitles: Record<FilterType, string> = {
     completedMonth: "Completed This Month",
     completedYear: "Completed This Year",
 };
+
+const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#AF19FF'];
 
 const CustomTooltipContent = ({ active, payload, activeDrilldown }: any) => {
     if (active && payload && payload.length) {
@@ -133,17 +129,6 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
     return Object.values(groupedData).sort((a,b) => b.value - a.value);
   }, [activeFilter, activeDrilldown, orders]);
 
-  const chartConfig = React.useMemo(() => {
-    const config: ChartConfig = {};
-    getChartData.forEach((item, index) => {
-      config[item.name] = {
-        label: item.name,
-        color: `hsl(var(--chart-${(index % 5) + 1}))`,
-      };
-    });
-    return config;
-  }, [getChartData]);
-
   const handleDrilldown = (data: any) => {
     const name = data.name;
     if (activeDrilldown.level === "size" || getChartData.length <= 1) return;
@@ -211,34 +196,33 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
       </CardHeader>
       <CardContent className="flex-1 pb-0">
         {getChartData.length > 0 ? (
-            <ChartContainer
-            config={chartConfig}
-            className="mx-auto aspect-square max-h-[300px]"
-            >
-            <PieChart>
-                <ChartTooltip
-                    cursor={false}
-                    content={<CustomTooltipContent activeDrilldown={activeDrilldown} />}
-                />
-                <Pie
-                    data={getChartData}
-                    dataKey="value"
-                    nameKey="name"
-                    innerRadius={60}
-                    strokeWidth={2}
-                    onClick={handleDrilldown}
-                    className={cn((activeDrilldown.level !== 'size' && getChartData.length > 1) && 'cursor-pointer')}
-                >
-                    {getChartData.map((entry) => (
-                        <Cell 
-                          key={`cell-${entry.name}`} 
-                          fill={chartConfig[entry.name]?.color}
-                          className="focus:outline-none"
+            <div className="mx-auto aspect-square max-h-[300px]">
+                <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                        <Tooltip
+                            cursor={false}
+                            content={<CustomTooltipContent activeDrilldown={activeDrilldown} />}
                         />
-                    ))}
-                </Pie>
-            </PieChart>
-            </ChartContainer>
+                        <Pie
+                            data={getChartData}
+                            dataKey="value"
+                            nameKey="name"
+                            innerRadius={60}
+                            strokeWidth={2}
+                            onClick={handleDrilldown}
+                            className={cn((activeDrilldown.level !== 'size' && getChartData.length > 1) && 'cursor-pointer')}
+                        >
+                            {getChartData.map((entry, index) => (
+                                <Cell 
+                                key={`cell-${entry.name}`} 
+                                fill={COLORS[index % COLORS.length]}
+                                className="focus:outline-none"
+                                />
+                            ))}
+                        </Pie>
+                    </PieChart>
+                </ResponsiveContainer>
+            </div>
         ) : (
             <div className="flex items-center justify-center aspect-square max-h-[300px] text-muted-foreground">
                 No data available for this period.
@@ -247,9 +231,9 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
       </CardContent>
       {getChartData.length > 0 && (
          <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 p-4 text-xs text-muted-foreground">
-            {getChartData.map((entry) => (
+            {getChartData.map((entry, index) => (
                 <div key={entry.name} className="flex items-center gap-2">
-                    <div className="h-2.5 w-2.5 rounded-full" style={{backgroundColor: chartConfig[entry.name]?.color}}/>
+                    <div className="h-2.5 w-2.5 rounded-full" style={{backgroundColor: COLORS[index % COLORS.length]}}/>
                     <span>{entry.name}{activeDrilldown.level === 'thickness' ? 'mm' : activeDrilldown.level === 'size' ? ' ft' : ''}</span>
                 </div>
             ))}
