@@ -115,8 +115,8 @@ export function OrdersList({ orders, onOrdersChange }: OrdersListProps) {
                                 </p>
                             </div>
                             <div className="flex items-center gap-2 flex-wrap">
-                                 <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => copyOrderDetails(order)}>
-                                    <Copy className="h-4 w-4"/>
+                                 <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => router.push(`/orders/${order.id}`)}>
+                                    <Eye className="h-4 w-4"/>
                                  </Button>
                                  <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => router.push(`/orders/${order.id}/edit`)}>
                                     <Pencil className="h-4 w-4"/>
@@ -144,9 +144,9 @@ export function OrdersList({ orders, onOrdersChange }: OrdersListProps) {
                                     </Button>
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent align="end">
-                                        <DropdownMenuItem onClick={() => router.push(`/orders/${order.id}`)}>
-                                            <Eye className="mr-2 h-4 w-4" />
-                                            <span>View Details</span>
+                                        <DropdownMenuItem onClick={() => copyOrderDetails(order)}>
+                                            <Copy className="mr-2 h-4 w-4" />
+                                            <span>Copy Details</span>
                                         </DropdownMenuItem>
                                         <DropdownMenuSeparator />
                                         <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive" onClick={() => setOrderToDelete(order)}>
