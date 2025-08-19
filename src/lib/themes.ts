@@ -17,7 +17,6 @@ const createChartColors = (primary: string, secondary: string) => ({
 });
 
 const baseLight = {
-  background: '220 20% 98%',
   foreground: '220 10% 25%',
   card: '0 0% 100%',
   'card-foreground': '220 10% 25%',
@@ -37,12 +36,7 @@ const baseLight = {
 };
 
 const baseDark = {
-  background: '220 15% 10%',
   foreground: '220 10% 85%',
-  card: '220 15% 15%',
-  'card-foreground': '220 10% 85%',
-  popover: '220 15% 15%',
-  'popover-foreground': '220 10% 85%',
   'primary-foreground': '0 0% 100%',
   secondary: '220 10% 30%',
   'secondary-foreground': '220 10% 90%',
@@ -57,16 +51,16 @@ const baseDark = {
 };
 
 const themeColorPalettes = {
-    default: { light: { primary: "212 82% 46%", accent: "212 82% 60%" }, dark: { primary: "212 82% 56%", accent: "212 82% 50%" } },
-    ocean: { light: { primary: "198 81% 51%", accent: "198 81% 61%" }, dark: { primary: "198 81% 61%", accent: "198 81% 51%" } },
-    forest: { light: { primary: "135 63% 42%", accent: "135 63% 52%" }, dark: { primary: "135 63% 52%", accent: "135 63% 42%" } },
-    sunset: { light: { primary: "23 90% 56%", accent: "45 93% 58%" }, dark: { primary: "23 90% 66%", accent: "45 93% 68%" } },
-    amethyst: { light: { primary: "265 67% 58%", accent: "265 67% 68%" }, dark: { primary: "265 67% 68%", accent: "265 67% 58%" } },
-    sandstone: { light: { primary: "33 41% 48%", accent: "33 41% 58%" }, dark: { primary: "33 41% 58%", accent: "33 41% 48%" } },
-    rose: { light: { primary: "340 82% 62%", accent: "340 82% 72%" }, dark: { primary: "340 82% 72%", accent: "340 82% 62%" } },
-    slate: { light: { primary: "215 30% 45%", accent: "215 30% 55%" }, dark: { primary: "215 30% 55%", accent: "215 30% 45%" } },
-    cyber: { light: { primary: "250 100% 60%", accent: "180 100% 50%" }, dark: { primary: "250 100% 70%", accent: "180 100% 60%" } },
-    coffee: { light: { primary: "28 56% 47%", accent: "28 56% 57%" }, dark: { primary: "28 56% 57%", accent: "28 56% 47%" } },
+    default: { light: { primary: "212 82% 46%", accent: "212 82% 60%", background: '212 82% 96%' }, dark: { primary: "212 82% 56%", accent: "212 82% 50%", background: '212 82% 6%', 'card-foreground': '212 82% 95%', card: '212 82% 12%', popover: '212 82% 12%', 'popover-foreground': '212 82% 95%'} },
+    ocean: { light: { primary: "198 81% 51%", accent: "198 81% 61%", background: '198 81% 96%' }, dark: { primary: "198 81% 61%", accent: "198 81% 51%", background: '198 81% 6%', 'card-foreground': '198 81% 95%', card: '198 81% 12%', popover: '198 81% 12%', 'popover-foreground': '198 81% 95%'} },
+    forest: { light: { primary: "135 63% 42%", accent: "135 63% 52%", background: '135 63% 96%' }, dark: { primary: "135 63% 52%", accent: "135 63% 42%", background: '135 63% 6%', 'card-foreground': '135 63% 95%', card: '135 63% 12%', popover: '135 63% 12%', 'popover-foreground': '135 63% 95%'} },
+    sunset: { light: { primary: "23 90% 56%", accent: "45 93% 58%", background: '23 90% 96%' }, dark: { primary: "23 90% 66%", accent: "45 93% 68%", background: '23 90% 6%', 'card-foreground': '23 90% 95%', card: '23 90% 12%', popover: '23 90% 12%', 'popover-foreground': '23 90% 95%'} },
+    amethyst: { light: { primary: "265 67% 58%", accent: "265 67% 68%", background: '265 67% 96%' }, dark: { primary: "265 67% 68%", accent: "265 67% 58%", background: '265 67% 6%', 'card-foreground': '265 67% 95%', card: '265 67% 12%', popover: '265 67% 12%', 'popover-foreground': '265 67% 95%'} },
+    sandstone: { light: { primary: "33 41% 48%", accent: "33 41% 58%", background: '33 41% 96%' }, dark: { primary: "33 41% 58%", accent: "33 41% 48%", background: '33 41% 6%', 'card-foreground': '33 41% 95%', card: '33 41% 12%', popover: '33 41% 12%', 'popover-foreground': '33 41% 95%'} },
+    rose: { light: { primary: "340 82% 62%", accent: "340 82% 72%", background: '340 82% 96%' }, dark: { primary: "340 82% 72%", accent: "340 82% 62%", background: '340 82% 6%', 'card-foreground': '340 82% 95%', card: '340 82% 12%', popover: '340 82% 12%', 'popover-foreground': '340 82% 95%'} },
+    slate: { light: { primary: "215 30% 45%", accent: "215 30% 55%", background: '215 30% 96%' }, dark: { primary: "215 30% 55%", accent: "215 30% 45%", background: '215 30% 6%', 'card-foreground': '215 30% 95%', card: '215 30% 12%', popover: '215 30% 12%', 'popover-foreground': '215 30% 95%'} },
+    cyber: { light: { primary: "250 100% 60%", accent: "180 100% 50%", background: '250 100% 96%' }, dark: { primary: "250 100% 70%", accent: "180 100% 60%", background: '250 100% 6%', 'card-foreground': '250 100% 95%', card: '250 100% 12%', popover: '250 100% 12%', 'popover-foreground': '250 100% 95%'} },
+    coffee: { light: { primary: "28 56% 47%", accent: "28 56% 57%", background: '28 56% 96%' }, dark: { primary: "28 56% 57%", accent: "28 56% 47%", background: '28 56% 6%', 'card-foreground': '28 56% 95%', card: '28 56% 12%', popover: '28 56% 12%', 'popover-foreground': '28 56% 95%'} },
 };
 
 const themeLabels: Record<ThemeName, string> = {
