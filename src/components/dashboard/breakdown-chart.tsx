@@ -70,18 +70,20 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
     const now = new Date();
     let allItems: OrderItem[] = [];
 
+    if(!orders) return [];
+
     switch (activeFilter) {
         case "active":
             allItems = orders.filter((o) => o.status === "active").flatMap((o) => o.items);
             break;
         case "completedMonth":
             allItems = orders
-                .filter(o => o.status === 'completed' && isWithinInterval(o.createdAt, { start: startOfMonth(now), end: endOfMonth(now) }))
+                .filter(o => o.status === 'completed' && isWithinInterval(new Date(o.createdAt), { start: startOfMonth(now), end: endOfMonth(now) }))
                 .flatMap((o) => o.items);
             break;
         case "completedYear":
              allItems = orders
-                .filter(o => o.status === 'completed' && isWithinInterval(o.createdAt, { start: startOfYear(now), end: endOfYear(now) }))
+                .filter(o => o.status === 'completed' && isWithinInterval(new Date(o.createdAt), { start: startOfYear(now), end: endOfYear(now) }))
                 .flatMap((o) => o.items);
             break;
     }

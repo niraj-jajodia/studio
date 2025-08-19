@@ -14,8 +14,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
-import { PlusCircle, Trash2, Edit } from "lucide-react";
+import { PlusCircle } from "lucide-react";
 import { Textarea } from "../ui/textarea";
 import {
   Popover,
@@ -28,11 +27,12 @@ import { cn, generateWhatsAppMessage, sendWhatsAppMessage } from "@/lib/utils";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
-import type { Order, OrderItem } from "@/lib/types";
-import { getOrders, saveOrders } from "@/data/mock-data";
+import type { Order } from "@/lib/types";
 import React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { OrderItemForm } from "./order-item-form";
+import { addOrderFirebase, updateOrderFirebase } from "@/data/firebase-data";
+import { OrderItemCard } from "./order-item-card";
 
 export const orderItemSchema = z.object({
   id: z.string().optional(),
@@ -62,7 +62,7 @@ export const orderFormSchema = z.object({
 
 export type OrderFormValues = z.infer<typeof orderFormSchema>;
 
-export const createEmptyItem = () => ({
+const createEmptyItem = () => ({
     id: `new-${Date.now()}`,
     boardType: "",
     thickness: undefined as any,
@@ -75,15 +75,8 @@ export const createEmptyItem = () => ({
     side2Design: "",
 });
 
-type GroupedItems = {
-  [key: string]: {
-    totalQuantity: number;
-    items: (z.infer<typeof orderItemSchema> & { originalIndex: number })[];
-  };
-};
-
 interface OrderFormProps {
-    order?: Order;
+    order?: Order | null;
 }
 
 export function OrderForm({ order }: OrderFormProps) {
@@ -98,6 +91,8 @@ export function OrderForm({ order }: OrderFormProps) {
     resolver: zodResolver(orderFormSchema),
     defaultValues: isEditMode ? {
         ...order,
+        expectedDispatchDate: order.expectedDispatchDate ? new Date(order.expectedDispatchDate) : new Date(),
+        items: order.items || [],
     } : {
       customerName: "",
       contactNumber: "",
@@ -113,8 +108,6 @@ export function OrderForm({ order }: OrderFormProps) {
     name: "items",
   });
   
-   const watchedItems = form.watch("items");
-
   React.useEffect(() => {
     if (fields.length === 0 && !isEditMode) {
       setShowNewItemForm(true);
@@ -123,58 +116,59 @@ export function OrderForm({ order }: OrderFormProps) {
     }
   }, [fields.length, isEditMode]);
 
-  function onSubmit(data: OrderFormValues) {
-    const allOrders = getOrders();
-    const originalOrder = isEditMode ? allOrders.find(o => o.id === order.id) : undefined;
-
-    if (isEditMode && originalOrder) {
-        const orderIndex = allOrders.findIndex(o => o.id === order.id);
-        if (orderIndex !== -1) {
-            const updatedOrder: Order = {
-                ...originalOrder,
+  async function onSubmit(data: OrderFormValues) {
+    try {
+        if (isEditMode && order) {
+            const updatedData: Partial<Order> = {
                 ...data,
-                updatedAt: new Date(),
                 items: data.items.map((item, index) => ({
-                    ...item, 
-                    id: item.id || `new-${Date.now()}-${index}` // Assign a temp ID if new
+                    ...item,
+                    id: item.id && !item.id.startsWith('new-') ? item.id : `item-${Date.now()}-${index}`
                 }))
             };
-            allOrders[orderIndex] = updatedOrder;
-            saveOrders(allOrders);
-            const message = generateWhatsAppMessage(updatedOrder, "Updated", originalOrder);
+            await updateOrderFirebase(order.id, updatedData);
+            const message = generateWhatsAppMessage({ ...order, ...updatedData } as Order, "Updated", order);
             sendWhatsAppMessage(null, message);
-        }
-        toast({
-            title: "Order Updated!",
-            description: `Order ${order.id} has been successfully updated.`,
-        });
-    } else {
-        const newOrder: Order = {
-            id: `ORD${String(allOrders.length + 1).padStart(3, '0')}`,
-            status: 'active',
-            createdAt: new Date(),
-            updatedAt: new Date(),
-            ...data,
-            contactNumber: data.contactNumber || '',
-            items: data.items.map((item, index) => ({...item, id: `item-${Date.now()}-${index}`}))
-        };
-        const updatedOrders = [newOrder, ...allOrders];
-        saveOrders(updatedOrders);
-        
-        const message = generateWhatsAppMessage(newOrder, "Created");
-        sendWhatsAppMessage(null, message);
 
+            toast({
+                title: "Order Updated!",
+                description: `Order ${order.id.substring(0,6)}... has been successfully updated.`,
+            });
+
+        } else {
+            const newOrderData = {
+                ...data,
+                status: 'active',
+                createdAt: new Date(),
+                updatedAt: new Date(),
+                contactNumber: data.contactNumber || '',
+                items: data.items.map((item, index) => ({...item, id: `item-${Date.now()}-${index}`}))
+            } as Omit<Order, 'id'>;
+
+            const newOrder = await addOrderFirebase(newOrderData);
+            
+            const message = generateWhatsAppMessage(newOrder, "Created");
+            sendWhatsAppMessage(null, message);
+
+            toast({
+                title: "Order Created!",
+                description: `Order for ${data.customerName} has been successfully created.`,
+            });
+        }
+        router.push("/orders");
+        router.refresh(); 
+    } catch(e) {
+        console.error("Failed to save order", e);
         toast({
-            title: "Order Created!",
-            description: `Order for ${data.customerName} has been successfully created.`,
-        });
+            title: "Error",
+            description: "There was a problem saving the order.",
+            variant: "destructive"
+        })
     }
-    router.push("/orders");
-    router.refresh(); 
   }
   
   const handleAddNewItem = (itemData: z.infer<typeof orderItemSchema>) => {
-    append(itemData);
+    append({ ...itemData, id: `new-${Date.now()}` });
     setShowNewItemForm(false);
   };
   
@@ -195,54 +189,15 @@ export function OrderForm({ order }: OrderFormProps) {
   }
   
   const addDummyItems = () => {
-    const dummyItems: Omit<OrderItem, 'id'>[] = [
-      {
-        boardType: 'PB',
-        thickness: 17,
-        size: '8x4',
-        quantity: 10,
-        lamination: 'BSL',
-        laminateFinish: 'Glossy',
-        pvc: 'One Side PVC',
-        side1Design: 'Classic Walnut',
-        side2Design: 'Woodgrain Oak',
-      },
-      {
-        boardType: 'MDF',
-        thickness: 18,
-        size: '8x4',
-        quantity: 20,
-        lamination: 'OSL',
-        laminateFinish: 'Matte',
-        pvc: 'No PVC',
-        side1Design: 'Frosty White',
-        side2Design: 'S. White',
-      },
-      {
-        boardType: 'PB',
-        thickness: 17,
-        size: '8x4',
-        quantity: 15,
-        lamination: 'BSL',
-        laminateFinish: 'Glossy',
-        pvc: 'One Side PVC',
-        side1Design: 'Classic Walnut',
-        side2Design: 'F. Wenge Dark',
-      },
+    const dummyItems = [
+      { boardType: 'PB', thickness: 17, size: '8x4', quantity: 10, lamination: 'BSL', laminateFinish: 'Glossy', pvc: 'One Side PVC', side1Design: 'Classic Walnut', side2Design: 'Woodgrain Oak' },
+      { boardType: 'MDF', thickness: 18, size: '8x4', quantity: 20, lamination: 'OSL', laminateFinish: 'Matte', pvc: 'No PVC', side1Design: 'Frosty White', side2Design: 'S. White' },
+      { boardType: 'PB', thickness: 17, size: '8x4', quantity: 15, lamination: 'BSL', laminateFinish: 'Glossy', pvc: 'One Side PVC', side1Design: 'Classic Walnut', side2Design: 'F. Wenge Dark' },
     ];
     dummyItems.forEach(item => append(item));
     setShowNewItemForm(false);
   };
 
-  const groupedItems = watchedItems.reduce<GroupedItems>((acc, item, index) => {
-    const key = `${item.boardType} - ${item.thickness}mm - ${item.size}ft`;
-    if (!acc[key]) {
-      acc[key] = { totalQuantity: 0, items: [] };
-    }
-    acc[key].totalQuantity += item.quantity || 0;
-    acc[key].items.push({ ...item, originalIndex: index });
-    return acc;
-  }, {});
 
   return (
     <Form {...form}>
@@ -322,6 +277,25 @@ export function OrderForm({ order }: OrderFormProps) {
           </CardContent>
         </Card>
         
+        {fields.length > 0 && (
+           <Card>
+              <CardHeader>
+                <CardTitle>Order Items</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                 {fields.map((item, index) => (
+                    <OrderItemCard 
+                        key={item.id}
+                        item={item}
+                        index={index}
+                        onEdit={handleEditItem}
+                        onDelete={handleDeleteItem}
+                    />
+                 ))}
+              </CardContent>
+           </Card>
+        )}
+
         {(showNewItemForm || editingItemIndex !== null) && (
             <OrderItemForm 
                 key={editingItemIndex ?? 'new'}
@@ -333,45 +307,6 @@ export function OrderForm({ order }: OrderFormProps) {
                 initialData={editingItemIndex !== null ? fields[editingItemIndex] : undefined}
             />
         )}
-
-
-        {fields.length > 0 && (
-           <Card>
-              <CardHeader>
-                <CardTitle>Order Items</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                 {Object.entries(groupedItems).map(([groupKey, group]) => (
-                    <div key={groupKey} className="rounded-lg border p-4 space-y-2">
-                      <h4 className="font-semibold">{groupKey} (Qty: {group.totalQuantity})</h4>
-                      <Separator />
-                       {group.items.map((item) => (
-                         <div key={item.originalIndex} className="flex justify-between items-center text-sm p-2 rounded-md hover:bg-muted/50">
-                            <div>
-                                <span className="font-medium">{item.side1Design || 'Plain'}</span>
-                                {item.lamination !== 'Plain' && ` / ${item.side2Design || '-'}`}
-                                <p className="text-muted-foreground">
-                                    {item.lamination}
-                                    {item.laminateFinish && `, ${item.laminateFinish}`} |{' '}
-                                    {item.quantity} pc(s) | {item.pvc || 'No PVC'}
-                                </p>
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <Button type="button" variant="ghost" size="icon" onClick={() => handleEditItem(item.originalIndex)}>
-                                    <Edit className="h-4 w-4" />
-                                </Button>
-                                <Button type="button" variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={() => handleDeleteItem(item.originalIndex)}>
-                                    <Trash2 className="h-4 w-4" />
-                                </Button>
-                            </div>
-                        </div>
-                       ))}
-                    </div>
-                ))}
-              </CardContent>
-           </Card>
-        )}
-
         
         {!showNewItemForm && editingItemIndex === null && (
           <Button

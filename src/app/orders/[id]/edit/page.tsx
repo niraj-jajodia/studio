@@ -4,20 +4,22 @@
 import * as React from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { OrderForm } from "@/components/orders/order-form";
-import { getOrders } from "@/data/mock-data";
 import { notFound } from "next/navigation";
 import { Order } from "@/lib/types";
+import { getOrderByIdFirebase } from "@/data/firebase-data";
 
 
 export default function EditOrderPage({ params }: { params: { id: string } }) {
-    const [order, setOrder] = React.useState<Order | undefined>(undefined);
+    const [order, setOrder] = React.useState<Order | null>(null);
     const [loading, setLoading] = React.useState(true);
 
     React.useEffect(() => {
-        const allOrders = getOrders();
-        const foundOrder = allOrders.find(o => o.id === params.id);
-        setOrder(foundOrder);
-        setLoading(false);
+       const fetchOrder = async () => {
+            const foundOrder = await getOrderByIdFirebase(params.id);
+            setOrder(foundOrder);
+            setLoading(false);
+        }
+        fetchOrder();
     }, [params.id]);
 
 
@@ -32,7 +34,7 @@ export default function EditOrderPage({ params }: { params: { id: string } }) {
     return (
         <div className="flex flex-col gap-8">
             <PageHeader 
-                title={`Edit Order ${order.id}`}
+                title={`Edit Order ${order.id.substring(0,6)}...`}
             />
              <OrderForm order={order} />
         </div>

@@ -24,7 +24,6 @@ import { Button } from "../ui/button";
 import { MoreHorizontal, Play, Pause, XCircle, Eye, Trash2, Pencil } from "lucide-react";
 import { cn, generateWhatsAppMessage, sendWhatsAppMessage } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
-import { getOrders, saveOrders } from "@/data/mock-data";
 import { useRouter } from "next/navigation";
 import {
   AlertDialog,
@@ -36,9 +35,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { deleteOrderFirebase, updateOrderFirebase } from "@/data/firebase-data";
 
 interface OrdersListProps {
   orders: Order[];
+  onOrdersChange: () => void;
 }
 
 const statusColors: Record<Order["status"], string> = {
@@ -49,58 +50,60 @@ const statusColors: Record<Order["status"], string> = {
 };
 
 
-export function OrdersList({ orders: initialOrders }: OrdersListProps) {
-  const [orders, setOrders] = React.useState(initialOrders);
+export function OrdersList({ orders, onOrdersChange }: OrdersListProps) {
   const [orderToDelete, setOrderToDelete] = React.useState<Order | null>(null);
   const { toast } = useToast();
   const router = useRouter();
 
-  React.useEffect(() => {
-    setOrders(getOrders());
-  }, []);
+  const handleUpdateStatus = async (orderId: string, status: OrderStatus) => {
+    try {
+        const orderToUpdate = orders.find(o => o.id === orderId);
+        if (!orderToUpdate) return;
+        
+        await updateOrderFirebase(orderId, { status });
+        onOrdersChange();
 
-  const handleUpdateStatus = (orderId: string, status: OrderStatus) => {
-    const currentOrders = getOrders();
-    let updatedOrder: Order | undefined;
-    const updatedOrders = currentOrders.map((o) => {
-      if (o.id === orderId) {
-        updatedOrder = { ...o, status, updatedAt: new Date() };
-        return updatedOrder;
-      }
-      return o;
-    });
-    
-    saveOrders(updatedOrders);
-    setOrders(updatedOrders);
-    
-    if (updatedOrder) {
         let actionText: string = status.charAt(0).toUpperCase() + status.slice(1);
         if (status === 'active') actionText = 'Resumed';
         if (status === 'on-hold') actionText = 'On Hold';
-        const message = generateWhatsAppMessage(updatedOrder, actionText);
+        
+        const message = generateWhatsAppMessage({...orderToUpdate, status}, actionText);
         sendWhatsAppMessage(null, message);
+        
+        toast({
+          title: "Order Updated",
+          description: `Order ${orderId} has been moved to '${status}'.`,
+        });
+    } catch (error) {
+        console.error("Failed to update status", error);
+        toast({
+          title: "Error",
+          description: "Failed to update order status.",
+          variant: "destructive",
+        });
     }
-
-    toast({
-      title: "Order Updated",
-      description: `Order ${orderId} has been moved to '${status}'.`,
-    });
   };
   
-  const handleDeleteOrder = () => {
+  const handleDeleteOrder = async () => {
     if (!orderToDelete) return;
-
-    const currentOrders = getOrders();
-    const updatedOrders = currentOrders.filter((o) => o.id !== orderToDelete.id);
-    saveOrders(updatedOrders);
-    setOrders(updatedOrders);
-
-    toast({
-      title: "Order Deleted",
-      description: `Order ${orderToDelete.id} has been deleted.`,
-      variant: "destructive",
-    });
-    setOrderToDelete(null);
+    try {
+        await deleteOrderFirebase(orderToDelete.id);
+        onOrdersChange();
+        toast({
+          title: "Order Deleted",
+          description: `Order ${orderToDelete.id} has been deleted.`,
+          variant: "destructive",
+        });
+    } catch (error) {
+         console.error("Failed to delete order", error);
+         toast({
+          title: "Error",
+          description: "Failed to delete order.",
+          variant: "destructive",
+        });
+    } finally {
+        setOrderToDelete(null);
+    }
   };
 
   return (
@@ -120,7 +123,7 @@ export function OrdersList({ orders: initialOrders }: OrdersListProps) {
           <TableBody>
             {orders.map((order) => (
               <TableRow key={order.id}>
-                <TableCell className="font-medium">{order.id}</TableCell>
+                <TableCell className="font-medium">{order.id.substring(0,6)}...</TableCell>
                 <TableCell>{order.customerName}</TableCell>
                 <TableCell>
                   <Badge className={cn("capitalize text-white", statusColors[order.status])}>
@@ -128,10 +131,10 @@ export function OrdersList({ orders: initialOrders }: OrdersListProps) {
                   </Badge>
                 </TableCell>
                 <TableCell>
-                  {format(order.expectedDispatchDate, "PPP")}
+                  {format(new Date(order.expectedDispatchDate), "PPP")}
                 </TableCell>
                 <TableCell className="hidden md:table-cell">
-                  {formatDistanceToNow(order.updatedAt, { addSuffix: true })}
+                  {formatDistanceToNow(new Date(order.updatedAt), { addSuffix: true })}
                 </TableCell>
                 <TableCell className="text-right">
                   <DropdownMenu>
@@ -156,11 +159,17 @@ export function OrdersList({ orders: initialOrders }: OrdersListProps) {
                               <span>Hold Order</span>
                           </DropdownMenuItem>
                       )}
-                      {order.status === 'on-hold' && (
+                       {order.status === 'on-hold' && (
                           <DropdownMenuItem onClick={() => handleUpdateStatus(order.id, 'active')}>
                               <Play />
                               <span>Resume Order</span>
                           </DropdownMenuItem>
+                      )}
+                      {['active', 'on-hold'].includes(order.status) && (
+                           <DropdownMenuItem onClick={() => handleUpdateStatus(order.id, 'completed')}>
+                                <Play />
+                                <span>Mark as Completed</span>
+                           </DropdownMenuItem>
                       )}
                       {['active', 'on-hold'].includes(order.status) && (
                           <DropdownMenuItem onClick={() => handleUpdateStatus(order.id, 'cancelled')}>
@@ -195,7 +204,7 @@ export function OrdersList({ orders: initialOrders }: OrdersListProps) {
             <AlertDialogTitle>Are you sure?</AlertDialogTitle>
             <AlertDialogDescription>
               This action cannot be undone. This will permanently delete the order
-              for <span className="font-semibold">{orderToDelete?.customerName}</span> (ID: {orderToDelete?.id}).
+              for <span className="font-semibold">{orderToDelete?.customerName}</span> (ID: {orderToDelete?.id.substring(0,6)}...).
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

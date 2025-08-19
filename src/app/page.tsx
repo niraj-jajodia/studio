@@ -5,16 +5,22 @@ import { AreaChart, CalendarCheck2, Boxes, TrendingUp } from "lucide-react";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { BreakdownChart } from "@/components/dashboard/breakdown-chart";
 import { PageHeader } from "@/components/layout/page-header";
-import { getOrders } from "@/data/mock-data";
+import { getOrdersFirebase } from "@/data/firebase-data";
 import { isWithinInterval, startOfMonth, endOfMonth, startOfYear, endOfYear } from "date-fns";
 import * as React from "react";
+import { Order } from "@/lib/types";
 
 export default function DashboardPage() {
-  const [orders, setOrders] = React.useState(getOrders());
+  const [orders, setOrders] = React.useState<Order[]>([]);
+  const [loading, setLoading] = React.useState(true);
 
   React.useEffect(() => {
-    // This will run on mount and pick up the latest data from localStorage
-    setOrders(getOrders());
+    const fetchOrders = async () => {
+      const firebaseOrders = await getOrdersFirebase();
+      setOrders(firebaseOrders);
+      setLoading(false);
+    }
+    fetchOrders();
   }, []);
 
   const now = new Date();
@@ -24,12 +30,12 @@ export default function DashboardPage() {
   
   const completedThisMonth = orders.filter(o => 
     o.status === 'completed' && 
-    isWithinInterval(o.createdAt, { start: startOfMonth(now), end: endOfMonth(now) })
+    isWithinInterval(new Date(o.createdAt), { start: startOfMonth(now), end: endOfMonth(now) })
   );
 
   const completedThisYear = orders.filter(o => 
     o.status === 'completed' && 
-    isWithinInterval(o.createdAt, { start: startOfYear(now), end: endOfYear(now) })
+    isWithinInterval(new Date(o.createdAt), { start: startOfYear(now), end: endOfYear(now) })
   );
 
   const stats = {
@@ -38,6 +44,10 @@ export default function DashboardPage() {
     completedMonth: completedThisMonth.length,
     completedYear: completedThisYear.length,
   };
+
+  if (loading) {
+    return <div>Loading Dashboard...</div>
+  }
 
   return (
     <div className="flex flex-col gap-8">

@@ -5,7 +5,6 @@ import * as React from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { getOrders } from "@/data/mock-data";
 import { startOfMonth, endOfMonth, isWithinInterval, format, getMonth, getYear, setMonth, setYear } from "date-fns";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
@@ -18,7 +17,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Order } from "@/lib/types";
-
+import { getOrdersFirebase } from "@/data/firebase-data";
 
 type BreakdownRow = {
     boardType: string;
@@ -30,16 +29,23 @@ type BreakdownRow = {
 export default function CompletedMonthBreakdownPage() {
     const [orders, setOrders] = React.useState<Order[]>([]);
     const [selectedDate, setSelectedDate] = React.useState(new Date());
+    const [loading, setLoading] = React.useState(true);
 
     React.useEffect(() => {
-        setOrders(getOrders());
+       const fetchOrders = async () => {
+            const firebaseOrders = await getOrdersFirebase();
+            setOrders(firebaseOrders);
+            setLoading(false);
+        }
+        fetchOrders();
     }, []);
 
     const availableMonths = React.useMemo(() => {
         const monthMap = orders.reduce((acc, order) => {
             if (order.status === 'completed') {
-                const year = getYear(order.createdAt);
-                const month = getMonth(order.createdAt);
+                const orderDate = new Date(order.createdAt);
+                const year = getYear(orderDate);
+                const month = getMonth(orderDate);
                 const key = `${year}-${month}`;
                 if (!acc.has(key)) {
                     acc.set(key, { year, month });
@@ -63,7 +69,7 @@ export default function CompletedMonthBreakdownPage() {
     const monthEnd = endOfMonth(selectedDate);
 
     const completedThisMonthItems = orders
-        .filter((o) => o.status === "completed" && isWithinInterval(o.createdAt, { start: monthStart, end: monthEnd }))
+        .filter((o) => o.status === "completed" && isWithinInterval(new Date(o.createdAt), { start: monthStart, end: monthEnd }))
         .flatMap((o) => o.items);
 
     const breakdown = completedThisMonthItems.reduce<Record<string, BreakdownRow>>((acc, item) => {
@@ -85,6 +91,10 @@ export default function CompletedMonthBreakdownPage() {
         if (a.thickness !== b.thickness) return a.thickness - b.thickness;
         return a.size.localeCompare(b.size);
     });
+
+    if (loading) {
+        return <div>Loading breakdown...</div>;
+    }
 
     return (
         <div className="flex flex-col gap-8">

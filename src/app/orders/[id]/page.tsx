@@ -7,7 +7,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { getOrders } from "@/data/mock-data";
 import { cn } from "@/lib/utils";
 import { Order, OrderItem, OrderStatus } from "@/lib/types";
 import { format } from "date-fns";
@@ -20,6 +19,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
+import { getOrderByIdFirebase } from "@/data/firebase-data";
 
 const statusColors: Record<OrderStatus, string> = {
     active: "border-blue-500 text-blue-500",
@@ -51,19 +51,21 @@ type GroupedItem = {
 };
 
 export default function OrderDetailsPage({ params }: { params: { id: string } }) {
-    const [order, setOrder] = React.useState<Order | undefined>(undefined);
+    const [order, setOrder] = React.useState<Order | null>(null);
     const [loading, setLoading] = React.useState(true);
 
     React.useEffect(() => {
-        const allOrders = getOrders();
-        const foundOrder = allOrders.find(o => o.id === params.id);
-        setOrder(foundOrder);
-        setLoading(false);
+        const fetchOrder = async () => {
+            const foundOrder = await getOrderByIdFirebase(params.id);
+            setOrder(foundOrder);
+            setLoading(false);
+        }
+        fetchOrder();
     }, [params.id]);
 
 
     const groupedItems = React.useMemo(() => {
-        if (!order) return [];
+        if (!order || !order.items) return [];
         const groups: Record<string, GroupedItem> = {};
         for (const item of order.items) {
             const key = `${item.boardType}-${item.thickness}-${item.size}`;
@@ -94,7 +96,7 @@ export default function OrderDetailsPage({ params }: { params: { id: string } })
         <div className="flex flex-col gap-8">
             <div className="flex items-start justify-between">
                 <PageHeader 
-                    title={`Order ${order.id}`}
+                    title={`Order ${order.id.substring(0,6)}...`}
                     description={`Details for order placed by ${order.customerName}.`}
                 />
                 <div className="flex items-center gap-2">
@@ -118,9 +120,9 @@ export default function OrderDetailsPage({ params }: { params: { id: string } })
                     <CardTitle>Customer & Order Info</CardTitle>
                 </CardHeader>
                 <CardContent className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-                    <InfoPill icon={Hash} label="Order ID" value={order.id} />
+                    <InfoPill icon={Hash} label="Order ID" value={`${order.id.substring(0,6)}...`} />
                     <InfoPill icon={Contact} label="Customer Name" value={order.customerName} />
-                    <InfoPill icon={Truck} label="Expected Dispatch" value={format(order.expectedDispatchDate, "PPP")} />
+                    <InfoPill icon={Truck} label="Expected Dispatch" value={format(new Date(order.expectedDispatchDate), "PPP")} />
                     <div className="flex items-start gap-3 rounded-lg border p-3">
                         <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary">
                             <Calendar className="h-5 w-5" />

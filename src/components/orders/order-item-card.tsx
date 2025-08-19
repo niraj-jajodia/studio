@@ -1,0 +1,44 @@
+
+"use client";
+
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Pencil, Trash2 } from "lucide-react";
+import { OrderItem } from "@/lib/types";
+
+interface OrderItemCardProps {
+    item: OrderItem;
+    index: number;
+    onEdit: (index: number) => void;
+    onDelete: (index: number) => void;
+}
+
+export function OrderItemCard({ item, index, onEdit, onDelete }: OrderItemCardProps) {
+    return (
+        <Card>
+            <CardContent className="p-4 flex justify-between items-center">
+                <div className="space-y-1">
+                    <p className="font-semibold">{item.quantity} x {item.boardType} {item.thickness}mm {item.size}ft</p>
+                    <p className="text-sm text-muted-foreground">
+                        {item.lamination}{item.lamination !== 'Plain' ? ` - ${item.laminateFinish}` : ''}
+                    </p>
+                    {item.lamination !== 'Plain' && (
+                        <p className="text-xs text-muted-foreground">
+                            {item.side1Design} {item.side2Design ? `/ ${item.side2Design}` : ''}
+                        </p>
+                    )}
+                </div>
+                <div className="flex gap-2">
+                    <Button type="button" variant="outline" size="icon" onClick={() => onEdit(index)}>
+                        <Pencil className="h-4 w-4" />
+                        <span className="sr-only">Edit Item</span>
+                    </Button>
+                    <Button type="button" variant="destructive" size="icon" onClick={() => onDelete(index)}>
+                        <Trash2 className="h-4 w-4" />
+                        <span className="sr-only">Delete Item</span>
+                    </Button>
+                </div>
+            </CardContent>
+        </Card>
+    );
+}

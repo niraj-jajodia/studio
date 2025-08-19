@@ -5,8 +5,7 @@ import * as React from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { getOrders } from "@/data/mock-data";
-import { startOfYear, endOfYear, isWithinInterval, getYear, setYear, format } from "date-fns";
+import { startOfYear, endOfYear, isWithinInterval, getYear, setYear } from "date-fns";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -18,6 +17,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Order } from "@/lib/types";
+import { getOrdersFirebase } from "@/data/firebase-data";
+
 
 type BreakdownRow = {
     boardType: string;
@@ -30,16 +31,22 @@ type BreakdownRow = {
 export default function CompletedYearBreakdownPage() {
     const [orders, setOrders] = React.useState<Order[]>([]);
     const [selectedYear, setSelectedYear] = React.useState(getYear(new Date()));
+    const [loading, setLoading] = React.useState(true);
 
     React.useEffect(() => {
-        setOrders(getOrders());
+        const fetchOrders = async () => {
+            const firebaseOrders = await getOrdersFirebase();
+            setOrders(firebaseOrders);
+            setLoading(false);
+        }
+        fetchOrders();
     }, []);
 
     const availableYears = React.useMemo(() => {
         return Array.from(new Set(
             orders
                 .filter(o => o.status === 'completed')
-                .map(o => getYear(o.createdAt))
+                .map(o => getYear(new Date(o.createdAt)))
         )).sort((a, b) => b - a);
     }, [orders]);
 
@@ -53,7 +60,7 @@ export default function CompletedYearBreakdownPage() {
     const yearEnd = endOfYear(yearDate);
 
     const completedThisYearItems = orders
-        .filter((o) => o.status === "completed" && isWithinInterval(o.createdAt, { start: yearStart, end: yearEnd }))
+        .filter((o) => o.status === "completed" && isWithinInterval(new Date(o.createdAt), { start: yearStart, end: yearEnd }))
         .flatMap((o) => o.items);
 
     const breakdown = completedThisYearItems.reduce<Record<string, BreakdownRow>>((acc, item) => {
@@ -75,6 +82,10 @@ export default function CompletedYearBreakdownPage() {
         if (a.thickness !== b.thickness) return a.thickness - b.thickness;
         return a.size.localeCompare(b.size);
     });
+
+     if (loading) {
+        return <div>Loading breakdown...</div>;
+    }
 
     return (
         <div className="flex flex-col gap-8">

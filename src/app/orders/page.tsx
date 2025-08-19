@@ -7,15 +7,27 @@ import { PageHeader } from "@/components/layout/page-header";
 import Link from "next/link";
 import { PlusCircle } from "lucide-react";
 import { OrdersList } from "@/components/orders/orders-list";
-import { getOrders } from "@/data/mock-data";
+import { getOrdersFirebase } from "@/data/firebase-data";
+import { Order } from "@/lib/types";
 
 export default function OrdersPage() {
-    // Reading from localStorage on client-side
-    const [orders, setOrders] = React.useState(getOrders());
+    const [orders, setOrders] = React.useState<Order[]>([]);
+    const [loading, setLoading] = React.useState(true);
+
+    const fetchOrders = async () => {
+        setLoading(true);
+        const firebaseOrders = await getOrdersFirebase();
+        setOrders(firebaseOrders);
+        setLoading(false);
+    };
 
     React.useEffect(() => {
-        setOrders(getOrders());
+        fetchOrders();
     }, []);
+
+    if (loading) {
+        return <div>Loading Orders...</div>;
+    }
 
     return (
         <div className="flex flex-col gap-8">
@@ -28,7 +40,7 @@ export default function OrdersPage() {
                     </Link>
                 </Button>
             </div>
-            <OrdersList orders={orders} />
+            <OrdersList orders={orders} onOrdersChange={fetchOrders} />
         </div>
     );
 }

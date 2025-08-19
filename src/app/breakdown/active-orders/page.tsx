@@ -5,11 +5,11 @@ import * as React from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { getOrders } from "@/data/mock-data";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { Order } from "@/lib/types";
+import { getOrdersFirebase } from "@/data/firebase-data";
 
 type BreakdownRow = {
     boardType: string;
@@ -20,9 +20,15 @@ type BreakdownRow = {
 
 export default function ActiveOrdersBreakdownPage() {
     const [orders, setOrders] = React.useState<Order[]>([]);
+    const [loading, setLoading] = React.useState(true);
 
     React.useEffect(() => {
-        setOrders(getOrders());
+        const fetchOrders = async () => {
+            const firebaseOrders = await getOrdersFirebase();
+            setOrders(firebaseOrders);
+            setLoading(false);
+        }
+        fetchOrders();
     }, []);
 
     const activeOrderItems = orders
@@ -48,6 +54,10 @@ export default function ActiveOrdersBreakdownPage() {
         if (a.thickness !== b.thickness) return a.thickness - b.thickness;
         return a.size.localeCompare(b.size);
     });
+
+    if (loading) {
+        return <div>Loading breakdown...</div>;
+    }
 
     return (
         <div className="flex flex-col gap-8">

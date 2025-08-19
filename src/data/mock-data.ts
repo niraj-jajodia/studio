@@ -1,7 +1,7 @@
 
 import type { Order } from '@/lib/types';
 
-const initialMockOrders: Order[] = [
+export const initialMockOrders: Order[] = [
   {
     id: 'ORD001',
     customerName: 'Global Builders',
@@ -63,7 +63,7 @@ const initialMockOrders: Order[] = [
       { id: '5a', boardType: 'MDF', thickness: 12, size: '6x4', lamination: 'OSL', side1Design: 'Frosty White', quantity: 300 },
     ],
     status: 'completed',
-    createdAt: new Date(new Date().setDate(new Date().getDate() - 25)),
+    createdAt: new Date(new Date().setMonth(new Date().getMonth() - 1)),
     updatedAt: new Date(new Date().setDate(new Date().getDate() - 20)),
     specialNotes: 'Completed last month.'
   },
@@ -87,6 +87,8 @@ const STORAGE_KEY = 'ju-polymers-orders';
 
 // This function runs on the client and is not SSR-compatible.
 export function getOrders(): Order[] {
+  // This function is now deprecated in favor of Firebase.
+  // It's kept for potential fallback or reference, but should not be actively used.
   if (typeof window === 'undefined') {
     return initialMockOrders;
   }
@@ -114,6 +116,7 @@ export function getOrders(): Order[] {
 
 // This function runs on the client and is not SSR-compatible.
 export function saveOrders(orders: Order[]) {
+    // This function is now deprecated in favor of Firebase.
     if (typeof window === 'undefined') {
         return;
     }
@@ -122,15 +125,5 @@ export function saveOrders(orders: Order[]) {
         localStorage.setItem(STORAGE_KEY, dataToStore);
     } catch (error) {
         console.error("Failed to save orders to localStorage", error);
-    }
-}
-
-// We still export this for components that might be using it, but it should be replaced with getOrders()
-export let mockOrders = typeof window !== 'undefined' ? getOrders() : initialMockOrders;
-
-// Function to update the mockOrders in-memory cache if needed, e.g., after a save.
-export function refreshOrdersCache() {
-    if (typeof window !== 'undefined') {
-        mockOrders = getOrders();
     }
 }
