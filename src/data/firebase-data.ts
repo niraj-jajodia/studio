@@ -113,14 +113,14 @@ export async function uploadOrderFile(orderId: string, file: File, fileType: 'lo
 // --- Shared Documents ---
 
 export async function uploadSharedDocument(docType: SharedDocument, file: File): Promise<string> {
-    const filePath = `sharedDocuments/${docType}/${file.name}`;
+    const filePath = `shared/${docType}/${file.name}`;
     const fileStorageRef = storageRef(storage, filePath);
     await uploadBytes(fileStorageRef, file);
     const downloadUrl = await getDownloadURL(fileStorageRef);
 
     // Save the URL to the database
     const docInfoRef = ref(db, `sharedDocuments/${docType}`);
-    await set(docInfoRef, { url: downloadUrl, updatedAt: new Date().toISOString() });
+    await set(docInfoRef, { url: downloadUrl, updatedAt: new Date().toISOString(), name: file.name });
     
     return downloadUrl;
 }
