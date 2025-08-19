@@ -9,7 +9,7 @@ export function Footer() {
         width={400}
         height={67}
         data-ai-hint="contact details banner"
-        className="rounded-lg object-cover dark:grayscale"
+        className="rounded-lg object-cover dark:brightness-0 dark:invert"
       />
     </footer>
   );
