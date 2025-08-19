@@ -1,10 +1,11 @@
+
 import type { Order } from '@/lib/types';
 
 export const mockOrders: Order[] = [
   {
     id: 'ORD001',
     customerName: 'Global Builders',
-    contactNumber: '9876543210',
+    contactNumber: '919876543210',
     expectedDispatchDate: new Date(new Date().setDate(new Date().getDate() + 3)),
     items: [
       { id: '1a', boardType: 'PB', thickness: 17, size: '8x4', lamination: 'BSL', side1Design: 'Woodgrain Oak', side2Design: 'Classic Walnut', quantity: 50 },
@@ -18,7 +19,7 @@ export const mockOrders: Order[] = [
   {
     id: 'ORD002',
     customerName: 'Modern Kitchens',
-    contactNumber: '8765432109',
+    contactNumber: '918765432109',
     expectedDispatchDate: new Date(new Date().setDate(new Date().getDate() + 5)),
     items: [
       { id: '2a', boardType: 'PB', thickness: 8, size: '7x4', lamination: 'OSL', side1Design: 'Glossy White', quantity: 200 },
@@ -31,7 +32,7 @@ export const mockOrders: Order[] = [
   {
     id: 'ORD003',
     customerName: 'Office Furnishers Inc.',
-    contactNumber: '7654321098',
+    contactNumber: '917654321098',
     expectedDispatchDate: new Date(new Date().setDate(new Date().getDate() + 10)),
     items: [
       { id: '3a', boardType: 'MDF', thickness: 25, size: '8x4', lamination: 'Plain', quantity: 150 },
@@ -44,7 +45,7 @@ export const mockOrders: Order[] = [
   {
     id: 'ORD004',
     customerName: 'Dream Homes Ltd.',
-    contactNumber: '6543210987',
+    contactNumber: '916543210987',
     expectedDispatchDate: new Date(new Date().setDate(new Date().getDate() - 10)),
     items: [
       { id: '4a', boardType: 'PB', thickness: 17, size: '8x4', lamination: 'BSL', side1Design: 'Mahogany Red', side2Design: 'Matte Black', quantity: 120 },
@@ -56,7 +57,7 @@ export const mockOrders: Order[] = [
     {
     id: 'ORD005',
     customerName: 'Budget Interiors',
-    contactNumber: '5432109876',
+    contactNumber: '915432109876',
     expectedDispatchDate: new Date(new Date().setDate(new Date().getDate() - 20)),
     items: [
       { id: '5a', boardType: 'MDF', thickness: 12, size: '6x4', lamination: 'OSL', side1Design: 'Frosty White', quantity: 300 },
@@ -69,7 +70,7 @@ export const mockOrders: Order[] = [
   {
     id: 'ORD006',
     customerName: 'Cancelled Co.',
-    contactNumber: '4321098765',
+    contactNumber: '914321098765',
     expectedDispatchDate: new Date(new Date().setDate(new Date().getDate() - 30)),
     items: [
       { id: '6a', boardType: 'PB', thickness: 25, size: '9x4', lamination: 'Plain', quantity: 50 },
@@ -80,3 +81,5 @@ export const mockOrders: Order[] = [
     specialNotes: 'Payment issue.'
   },
 ];
+
+    

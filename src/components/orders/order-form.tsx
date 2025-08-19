@@ -1,3 +1,4 @@
+
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -29,7 +30,7 @@ import {
 } from "@/components/ui/popover";
 import { CalendarIcon } from "lucide-react";
 import { Calendar } from "@/components/ui/calendar";
-import { cn } from "@/lib/utils";
+import { cn, generateWhatsAppMessage, sendWhatsAppMessage } from "@/lib/utils";
 import { format } from "date-fns";
 import {
   Select,
@@ -56,7 +57,7 @@ const orderItemSchema = z.object({
 
 const orderFormSchema = z.object({
   customerName: z.string().min(2, "Name is too short"),
-  contactNumber: z.string().regex(/^\d{10}$/, "Invalid phone number"),
+  contactNumber: z.string().regex(/^(?:\d{10}|\d{12})$/, "Invalid phone number. Use 10 digits or 12 (with country code)."),
   expectedDispatchDate: z.date(),
   specialNotes: z.string().optional(),
   items: z.array(orderItemSchema).min(1, "At least one item is required"),
@@ -94,21 +95,23 @@ export function OrderForm({ order }: OrderFormProps) {
 
   function onSubmit(data: OrderFormValues) {
     if (isEditMode) {
-        // Update existing order in mock data
         const orderIndex = mockOrders.findIndex(o => o.id === order.id);
         if (orderIndex !== -1) {
-            mockOrders[orderIndex] = {
+            const updatedOrder = {
                 ...mockOrders[orderIndex],
                 ...data,
                 updatedAt: new Date(),
             };
+            mockOrders[orderIndex] = updatedOrder;
+
+            const message = generateWhatsAppMessage(updatedOrder, "Updated");
+            sendWhatsAppMessage(updatedOrder.contactNumber, message);
         }
         toast({
             title: "Order Updated!",
             description: `Order ${order.id} has been successfully updated.`,
         });
     } else {
-        // Create new order
         const newOrder: Order = {
             id: `ORD${String(mockOrders.length + 1).padStart(3, '0')}`,
             status: 'active',
@@ -117,14 +120,18 @@ export function OrderForm({ order }: OrderFormProps) {
             ...data,
             items: data.items.map((item, index) => ({...item, id: String(index + 1)}))
         };
-        mockOrders.unshift(newOrder); // Add to the beginning of the array
+        mockOrders.unshift(newOrder); 
+        
+        const message = generateWhatsAppMessage(newOrder, "Created");
+        sendWhatsAppMessage(newOrder.contactNumber, message);
+
         toast({
             title: "Order Created!",
             description: `Order for ${data.customerName} has been successfully created.`,
         });
     }
     router.push("/orders");
-    router.refresh(); // Refresh page to reflect changes
+    router.refresh(); 
   }
 
   return (
@@ -151,7 +158,7 @@ export function OrderForm({ order }: OrderFormProps) {
               <FormItem>
                 <FormLabel>Contact Number</FormLabel>
                 <FormControl>
-                  <Input placeholder="e.g. 9876543210" {...field} />
+                  <Input placeholder="e.g. 919876543210" {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -343,3 +350,5 @@ export function OrderForm({ order }: OrderFormProps) {
     </Form>
   );
 }
+
+    

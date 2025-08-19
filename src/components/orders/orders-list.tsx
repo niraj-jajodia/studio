@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -21,7 +22,7 @@ import {
 } from "../ui/dropdown-menu";
 import { Button } from "../ui/button";
 import { MoreHorizontal, Play, Pause, XCircle, Eye, Trash2, Pencil } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, generateWhatsAppMessage, sendWhatsAppMessage } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { mockOrders } from "@/data/mock-data";
 import { useRouter } from "next/navigation";
@@ -55,16 +56,28 @@ export function OrdersList({ orders: initialOrders }: OrdersListProps) {
   const router = useRouter();
 
   const handleUpdateStatus = (orderId: string, status: OrderStatus) => {
-    // In a real app, you'd make an API call here.
-    const updatedOrders = orders.map((o) =>
-      o.id === orderId ? { ...o, status, updatedAt: new Date() } : o
-    );
+    let updatedOrder: Order | undefined;
+    const updatedOrders = orders.map((o) => {
+      if (o.id === orderId) {
+        updatedOrder = { ...o, status, updatedAt: new Date() };
+        return updatedOrder;
+      }
+      return o;
+    });
     setOrders(updatedOrders);
     
     const mockOrderIndex = mockOrders.findIndex(o => o.id === orderId);
     if(mockOrderIndex !== -1) {
         mockOrders[mockOrderIndex].status = status;
         mockOrders[mockOrderIndex].updatedAt = new Date();
+    }
+
+    if (updatedOrder) {
+        let actionText: string = status.charAt(0).toUpperCase() + status.slice(1);
+        if (status === 'active') actionText = 'Resumed';
+        if (status === 'on-hold') actionText = 'On Hold';
+        const message = generateWhatsAppMessage(updatedOrder, actionText);
+        sendWhatsAppMessage(updatedOrder.contactNumber, message);
     }
 
     toast({
@@ -191,3 +204,5 @@ export function OrdersList({ orders: initialOrders }: OrdersListProps) {
     </>
   );
 }
+
+    
