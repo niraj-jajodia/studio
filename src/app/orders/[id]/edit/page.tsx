@@ -1,6 +1,7 @@
 
 "use client";
 import * as React from "react";
+import { useParams } from 'next/navigation';
 import { PageHeader } from "@/components/layout/page-header";
 import { OrderForm } from "@/components/orders/order-form";
 import { getOrderByIdFirebase } from "@/data/firebase-data";
@@ -8,12 +9,14 @@ import { MainLayout } from "@/components/layout/main-layout";
 import { Order } from "@/lib/types";
 
 
-export default function EditOrderPage({ params }: { params: { id: string } }) {
-    const { id } = params;
+export default function EditOrderPage() {
+    const params = useParams();
+    const id = params.id as string;
     const [order, setOrder] = React.useState<Order | null>(null);
     const [loading, setLoading] = React.useState(true);
 
     React.useEffect(() => {
+      if (!id) return;
       const fetchOrder = async () => {
         const fetchedOrder = await getOrderByIdFirebase(id);
         setOrder(fetchedOrder);
