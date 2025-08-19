@@ -28,6 +28,7 @@ import {
 import { deleteOrderFirebase, updateOrderFirebase } from "@/data/firebase-data";
 import { Card, CardContent } from "../ui/card";
 import { generateWhatsAppMessage, sendWhatsAppMessage } from "@/lib/utils";
+import Link from "next/link";
 
 interface OrdersListProps {
   orders: Order[];
@@ -115,11 +116,15 @@ export function OrdersList({ orders, onOrdersChange }: OrdersListProps) {
                                 </p>
                             </div>
                             <div className="flex items-center gap-2 flex-wrap">
-                                 <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => router.push(`/orders/${order.id}`)}>
-                                    <Eye className="h-4 w-4"/>
+                                 <Button asChild variant="outline" size="icon" className="h-9 w-9">
+                                    <Link href={`/orders/${order.id}`}>
+                                      <Eye className="h-4 w-4"/>
+                                    </Link>
                                  </Button>
-                                 <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => router.push(`/orders/${order.id}/edit`)}>
-                                    <Pencil className="h-4 w-4"/>
+                                 <Button asChild variant="outline" size="icon" className="h-9 w-9">
+                                    <Link href={`/orders/${order.id}/edit`}>
+                                      <Pencil className="h-4 w-4"/>
+                                    </Link>
                                  </Button>
                                  {order.status === 'active' && (
                                      <Button variant="outline" size="icon" className="h-9 w-9 bg-yellow-100 hover:bg-yellow-200" onClick={() => handleUpdateStatus(order, 'on-hold')}>
