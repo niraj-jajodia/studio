@@ -54,13 +54,13 @@ export function CompleteOrderModal({ order, isOpen, onClose, onComplete }: Compl
             <Label htmlFor="loadingSlip">
               <div className="flex items-center gap-2">
                 <Upload className="h-4 w-4" />
-                <span>Loading Slip (PDF)</span>
+                <span>Loading Slip (PDF or Image)</span>
               </div>
             </Label>
             <Input
               id="loadingSlip"
               type="file"
-              accept=".pdf"
+              accept=".pdf,image/*"
               onChange={(e) => handleFileChange(e, setLoadingSlip)}
               className="file:text-primary"
               disabled={isUploading}
