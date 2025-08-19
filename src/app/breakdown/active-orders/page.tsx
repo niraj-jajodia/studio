@@ -2,7 +2,6 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { mockOrders } from "@/data/mock-data";
-import type { OrderItem } from "@/lib/types";
 
 type BreakdownRow = {
     boardType: string;
@@ -57,14 +56,20 @@ export default function ActiveOrdersBreakdownPage() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {breakdownData.map((row) => (
-                                <TableRow key={`${row.boardType}-${row.thickness}-${row.size}`}>
-                                    <TableCell>{row.boardType}</TableCell>
-                                    <TableCell>{row.thickness}mm</TableCell>
-                                    <TableCell>{row.size} ft</TableCell>
-                                    <TableCell className="text-right font-medium">{row.quantity.toLocaleString()}</TableCell>
+                             {breakdownData.length > 0 ? (
+                                breakdownData.map((row) => (
+                                    <TableRow key={`${row.boardType}-${row.thickness}-${row.size}`}>
+                                        <TableCell>{row.boardType}</TableCell>
+                                        <TableCell>{row.thickness}mm</TableCell>
+                                        <TableCell>{row.size} ft</TableCell>
+                                        <TableCell className="text-right font-medium">{row.quantity.toLocaleString()}</TableCell>
+                                    </TableRow>
+                                ))
+                             ) : (
+                                <TableRow>
+                                    <TableCell colSpan={4} className="text-center">No active orders found.</TableCell>
                                 </TableRow>
-                            ))}
+                             )}
                         </TableBody>
                     </Table>
                 </CardContent>

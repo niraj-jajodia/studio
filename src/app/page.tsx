@@ -2,14 +2,30 @@ import { AreaChart, CalendarCheck2, Boxes, TrendingUp } from "lucide-react";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { BreakdownChart } from "@/components/dashboard/breakdown-chart";
 import { PageHeader } from "@/components/layout/page-header";
+import { mockOrders } from "@/data/mock-data";
+import { isWithinInterval, startOfMonth, endOfMonth, startOfYear, endOfYear } from "date-fns";
 
 export default function DashboardPage() {
-  // In a real app, this data would come from Firebase
+  const now = new Date();
+  
+  const activeOrders = mockOrders.filter(o => o.status === 'active');
+  const activeQuantity = activeOrders.flatMap(o => o.items).reduce((sum, item) => sum + item.quantity, 0);
+  
+  const completedThisMonth = mockOrders.filter(o => 
+    o.status === 'completed' && 
+    isWithinInterval(o.createdAt, { start: startOfMonth(now), end: endOfMonth(now) })
+  );
+
+  const completedThisYear = mockOrders.filter(o => 
+    o.status === 'completed' && 
+    isWithinInterval(o.createdAt, { start: startOfYear(now), end: endOfYear(now) })
+  );
+
   const stats = {
-    activeOrders: 24,
-    activeQuantity: 18750,
-    completedMonth: 112,
-    completedYear: 1345,
+    activeOrders: activeOrders.length,
+    activeQuantity: activeQuantity,
+    completedMonth: completedThisMonth.length,
+    completedYear: completedThisYear.length,
   };
 
   return (
@@ -26,7 +42,7 @@ export default function DashboardPage() {
           title="Total Active Quantity"
           value={stats.activeQuantity.toLocaleString()}
           icon={AreaChart}
-          link="/breakdown/active-quantity"
+          link="/breakdown/active-orders"
         />
         <StatCard
           title="Orders Completed This Month"
