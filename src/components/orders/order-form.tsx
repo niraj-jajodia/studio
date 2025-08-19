@@ -178,7 +178,7 @@ export function OrderForm({ order }: OrderFormProps) {
         if (newNotes !== currentNotes) {
             form.setValue('specialNotes', newNotes, { shouldDirty: true });
         }
-    }, [stickerState, form]);
+    }, [stickerState, form, specialNotes]);
 
   
   React.useEffect(() => {
@@ -311,6 +311,7 @@ export function OrderForm({ order }: OrderFormProps) {
         const side2 = lamination === 'BSL' && Math.random() > 0.5 ? side1 : getRandom(designOptions);
 
         const item: z.infer<typeof orderItemSchema> = {
+            id: `new-${Date.now()}-${i}`,
             boardType: getRandom(boardTypes),
             thickness: getRandom(thicknesses),
             size: getRandom(sizes),
