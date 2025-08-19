@@ -46,7 +46,7 @@ export function Header() {
             {user && (
                  <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                         <div className="flex flex-col items-center gap-1 cursor-pointer">
+                         <div className="flex flex-col items-center gap-0 cursor-pointer">
                             <Avatar className="h-10 w-10">
                                 <AvatarImage src={userDetails?.photoURL || user.photoURL || ''} alt={getDisplayName() || 'User'} />
                                 <AvatarFallback>{getFallback()}</AvatarFallback>
