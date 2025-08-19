@@ -79,6 +79,7 @@ const orderItemSchema = z.object({
   quantity: z.coerce.number().min(1, "Must be > 0"),
   lamination: z.string().min(1, "Required"),
   laminateFinish: z.string().optional(),
+  pvc: z.string().optional(),
   side1Design: z.string().optional(),
   side2Design: z.string().optional(),
 });
@@ -112,7 +113,7 @@ export function OrderForm({ order }: OrderFormProps) {
       contactNumber: "",
       specialNotes: "",
       expectedDispatchDate: undefined,
-      items: [{ boardType: "PB", thickness: 17, size: "8x4", quantity: 50, lamination: "BSL", laminateFinish: 'Matte' }],
+      items: [{ boardType: "PB", thickness: 17, size: "8x4", quantity: 50, lamination: "BSL", laminateFinish: 'Matte', pvc: 'No PVC' }],
     },
   });
 
@@ -385,6 +386,28 @@ export function OrderForm({ order }: OrderFormProps) {
                   />
                    <FormField
                     control={form.control}
+                    name={`items.${index}.pvc`}
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>PVC</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select PVC option" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="Both Side PVC">Both Side PVC</SelectItem>
+                            <SelectItem value="One Side PVC">One Side PVC</SelectItem>
+                            <SelectItem value="No PVC">No PVC</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                   <FormField
+                    control={form.control}
                     name={`items.${index}.quantity`}
                     render={({ field }) => (
                       <FormItem>
@@ -405,7 +428,7 @@ export function OrderForm({ order }: OrderFormProps) {
             variant="outline"
             size="sm"
             className="mt-4"
-            onClick={() => append({ boardType: "PB", thickness: 17, size: "8x4", quantity: 50, lamination: "BSL", laminateFinish: 'Matte' })}
+            onClick={() => append({ boardType: "PB", thickness: 17, size: "8x4", quantity: 50, lamination: "BSL", laminateFinish: 'Matte', pvc: 'No PVC' })}
           >
             <PlusCircle className="mr-2 h-4 w-4" />
             Add Item
