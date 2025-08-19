@@ -234,7 +234,7 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
                     className={cn((activeDrilldown.level !== 'size' && getChartData.length > 1) && 'cursor-pointer')}
                 >
                     {getChartData.map((entry) => (
-                        <Cell key={`cell-${entry.name}`} fill={chartConfig[entry.name]?.color} />
+                        <Cell key={`cell-${entry.name}`} name={entry.name} />
                     ))}
                 </Pie>
             </PieChart>
