@@ -6,8 +6,8 @@ export function Footer() {
       <Image
         src="https://firebasestorage.googleapis.com/v0/b/juordermanagement.firebasestorage.app/o/Footer.png?alt=media"
         alt="Contact Information"
-        width={600}
-        height={100}
+        width={400}
+        height={67}
         data-ai-hint="contact details banner"
         className="rounded-lg object-cover"
       />
