@@ -37,6 +37,8 @@ import { OrderItemCard } from "./order-item-card";
 import { Checkbox } from "../ui/checkbox";
 import { Label } from "../ui/label";
 import { designOptions } from "@/data/design-options";
+import useBeforeUnload from "@/hooks/use-before-unloaded";
+
 
 export const orderItemSchema = z.object({
   id: z.string().optional(),
@@ -117,6 +119,10 @@ export function OrderForm({ order }: OrderFormProps) {
         items: [],
         },
     });
+
+    const { formState: { isDirty } } = form;
+
+    useBeforeUnload(isDirty);
 
     React.useEffect(() => {
         const fetchCustomers = async () => {
