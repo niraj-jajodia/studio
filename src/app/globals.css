@@ -23,12 +23,36 @@
     --border: 220 10% 88%;
     --input: 220 10% 95%;
     --ring: 212 82% 46%;
+    --radius: 0.8rem;
     --chart-1: 212 82% 46%;
     --chart-2: 220 10% 80%;
     --chart-3: hsl(from hsl(var(--primary)) h s calc(l - 10%));
     --chart-4: hsl(from hsl(var(--secondary)) h s calc(l + 10%));
     --chart-5: hsl(from hsl(var(--primary)) h calc(s + 10%) l);
-    --radius: 0.8rem;
+  }
+
+  .dark {
+    --background: 220 10% 10%;
+    --foreground: 220 10% 85%;
+    --card: 220 10% 15%;
+    --card-foreground: 220 10% 85%;
+    --popover: 220 10% 15%;
+    --popover-foreground: 220 10% 85%;
+    --primary: 212 82% 56%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 220 10% 30%;
+    --secondary-foreground: 220 10% 90%;
+    --muted: 220 10% 20%;
+    --muted-foreground: 220 10% 60%;
+    --accent: 212 82% 50%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 220 10% 25%;
+    --input: 220 10% 22%;
+    --ring: 212 82% 56%;
+    --chart-1: 212 82% 56%;
+    --chart-2: 220 10% 30%;
   }
 }
  
