@@ -2,7 +2,7 @@
 import { db, storage } from "@/lib/firebase";
 import { Order } from "@/lib/types";
 import { get, ref, remove, set, update, push } from "firebase/database";
-import { uploadBytes, ref as storageRef, getDownloadURL, listAll } from "firebase/storage";
+import { uploadBytes, ref as storageRef, getDownloadURL } from "firebase/storage";
 
 const ordersRef = ref(db, 'orders');
 
@@ -141,39 +141,5 @@ export async function getDocumentUrl(docType: SharedDocument): Promise<string | 
     } catch (error) {
         console.error(`Firebase read failed for document URL (${docType}):`, error);
         return null;
-    }
-}
-
-export async function testStorageConnectivity(): Promise<{success: boolean; message: string; data?: any}> {
-    try {
-        const rootRef = storageRef(storage, '/');
-        const result = await listAll(rootRef);
-        const folders = result.prefixes.map(folderRef => folderRef.name);
-        return {
-            success: true,
-            message: "Successfully connected to Firebase Storage.",
-            data: {
-                folders
-            }
-        };
-    } catch (error: any) {
-        console.error("Firebase Storage connectivity test failed:", error);
-        // Provide more specific error messages if possible
-        if (error.code === 'storage/unauthorized') {
-            return {
-                success: false,
-                message: "Connection failed: You do not have permission to access Firebase Storage. Please check your Storage security rules in the Firebase Console."
-            };
-        }
-        if (error.code === 'storage/object-not-found') {
-             return {
-                success: false,
-                message: "Connection failed: The storage bucket was not found. Please ensure your firebase config is correct."
-            };
-        }
-        return {
-            success: false,
-            message: `An unknown error occurred: ${error.message}`
-        };
     }
 }
