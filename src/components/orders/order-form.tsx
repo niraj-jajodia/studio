@@ -189,6 +189,13 @@ export function OrderForm({ order }: OrderFormProps) {
   }
   
   const addDummyItems = () => {
+    form.setValue('customerName', 'Test Customer');
+    form.setValue('contactNumber', '9876543210');
+    const date = new Date();
+    date.setDate(date.getDate() + 5);
+    form.setValue('expectedDispatchDate', date);
+    form.setValue('specialNotes', 'This is a test order for demonstration purposes.');
+
     const dummyItems = [
       { boardType: 'PB', thickness: 17, size: '8x4', quantity: 10, lamination: 'BSL', laminateFinish: 'Glossy', pvc: 'One Side PVC', side1Design: 'Classic Walnut', side2Design: 'Woodgrain Oak' },
       { boardType: 'MDF', thickness: 18, size: '8x4', quantity: 20, lamination: 'OSL', laminateFinish: 'Matte', pvc: 'No PVC', side1Design: 'Frosty White', side2Design: 'S. White' },
