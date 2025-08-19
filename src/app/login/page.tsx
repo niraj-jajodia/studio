@@ -71,7 +71,7 @@ const LoginPage = () => {
         <div className="mb-8 flex justify-center">
             <Logo />
         </div>
-        <Card className="bg-[#18224D] text-white">
+        <Card className="bg-[#022d8c] text-white">
             <CardHeader>
             <CardTitle>Welcome Back</CardTitle>
             <CardDescription className="text-gray-300">Sign in to continue to your dashboard.</CardDescription>
