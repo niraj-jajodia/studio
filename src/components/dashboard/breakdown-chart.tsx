@@ -38,7 +38,15 @@ const chartConfig = {
 
 const colorCache: Record<string, string> = {};
 let colorIndex = 0;
-const chartColors = ["#306BAC", "#AC306B", "#5A9A4D", "#D48C2C", "#8A56E2", "#C24F4F", "#3B8C8C"]; 
+
+const chartColors = [
+    "hsl(var(--chart-1))",
+    "hsl(var(--chart-2))",
+    "hsl(var(--chart-3))",
+    "hsl(var(--chart-4))",
+    "hsl(var(--chart-5))"
+];
+
 function getColor(key: string) {
   if (!colorCache[key]) {
     colorCache[key] = chartColors[colorIndex % chartColors.length];
