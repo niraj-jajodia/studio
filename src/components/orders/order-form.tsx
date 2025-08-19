@@ -325,8 +325,10 @@ export function OrderForm({ order }: OrderFormProps) {
                     if (isValid) {
                       setEditingIndex(null);
                     } else {
-                      // If not valid, keep it open by resetting the value
-                      form.setValue(`items.${editingIndex}.boardType`, form.getValues(`items.${editingIndex}.boardType`)); // A trick to re-open
+                      // If not valid, keep it open by re-asserting the value.
+                      const currentValue = form.getValues(`items.${editingIndex}.boardType`);
+                      form.setValue(`items.${editingIndex}.boardType`, ''); 
+                      form.setValue(`items.${editingIndex}.boardType`, currentValue);
                     }
                   });
                 }
