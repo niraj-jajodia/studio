@@ -562,7 +562,14 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                     <FormItem>
                                         <FormLabel>Quantity</FormLabel>
                                         <FormControl>
-                                            <Input type="number" placeholder="0" {...field} disabled={!watchedValues.size} onChange={e => field.onChange(e.target.value === '' ? undefined : Number(e.target.value))}/>
+                                            <Input 
+                                                type="number" 
+                                                placeholder="0" 
+                                                {...field} 
+                                                value={field.value ?? ''}
+                                                disabled={!watchedValues.size} 
+                                                onChange={e => field.onChange(e.target.value === '' ? undefined : Number(e.target.value))}
+                                            />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
