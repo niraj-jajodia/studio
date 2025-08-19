@@ -99,6 +99,18 @@ const orderFormSchema = z.object({
 
 type OrderFormValues = z.infer<typeof orderFormSchema>;
 
+const createEmptyItem = () => ({
+    boardType: "",
+    thickness: undefined,
+    size: "",
+    quantity: undefined,
+    lamination: "",
+    laminateFinish: "",
+    pvc: "",
+    side1Design: "",
+    side2Design: "",
+});
+
 interface OrderFormProps {
     order?: Order;
 }
@@ -118,7 +130,7 @@ export function OrderForm({ order }: OrderFormProps) {
       contactNumber: "",
       specialNotes: "",
       expectedDispatchDate: undefined,
-      items: [{ boardType: "PB", thickness: 17, size: "8x4", quantity: 50, lamination: "BSL", laminateFinish: 'Matte', pvc: 'No PVC', side1Design: '', side2Design: '' }],
+      items: [createEmptyItem() as any],
     },
   });
 
@@ -265,6 +277,12 @@ export function OrderForm({ order }: OrderFormProps) {
                 const side2DesignOptions = currentLamination === 'OSL'
                     ? ['S. White', 'Stock White', 'F. White']
                     : designOptions;
+                
+                React.useEffect(() => {
+                    if (availableSizes.length === 1 && form.getValues(`items.${index}.size`) !== availableSizes[0]) {
+                        form.setValue(`items.${index}.size`, availableSizes[0]);
+                    }
+                }, [availableSizes, index, form]);
 
                 return (
               <Card key={field.id} className="relative">
@@ -292,7 +310,7 @@ export function OrderForm({ order }: OrderFormProps) {
                             field.onChange(value);
                             form.setValue(`items.${index}.thickness`, undefined as any);
                             form.setValue(`items.${index}.size`, '');
-                        }} defaultValue={field.value}>
+                        }} value={field.value}>
                           <FormControl>
                             <SelectTrigger>
                               <SelectValue placeholder="Select board" />
@@ -378,7 +396,7 @@ export function OrderForm({ order }: OrderFormProps) {
                               if (value !== 'OSL') {
                                   form.setValue(`items.${index}.side2Design`, form.getValues(`items.${index}.side2Design`));
                               }
-                          }} defaultValue={field.value}>
+                          }} value={field.value}>
                             <FormControl>
                               <SelectTrigger>
                                 <SelectValue placeholder="Select lamination" />
@@ -402,7 +420,7 @@ export function OrderForm({ order }: OrderFormProps) {
                           render={({ field }) => (
                           <FormItem>
                               <FormLabel>Finish</FormLabel>
-                              <Select onValueChange={field.onChange} value={field.value} defaultValue={field.value}>
+                              <Select onValueChange={field.onChange} value={field.value}>
                               <FormControl>
                                   <SelectTrigger>
                                   <SelectValue placeholder="Select finish" />
@@ -558,7 +576,7 @@ export function OrderForm({ order }: OrderFormProps) {
                         render={({ field }) => (
                           <FormItem>
                             <FormLabel>PVC</FormLabel>
-                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <Select onValueChange={field.onChange} value={field.value}>
                               <FormControl>
                                 <SelectTrigger>
                                   <SelectValue placeholder="Select PVC option" />
@@ -582,7 +600,7 @@ export function OrderForm({ order }: OrderFormProps) {
                         <FormItem>
                           <FormLabel>Quantity</FormLabel>
                           <FormControl>
-                            <Input type="number" {...field} />
+                            <Input type="number" placeholder="0" {...field} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -599,7 +617,7 @@ export function OrderForm({ order }: OrderFormProps) {
             variant="outline"
             size="sm"
             className="mt-4"
-            onClick={() => append({ boardType: "PB", thickness: 17, size: "8x4", quantity: 50, lamination: "BSL", laminateFinish: 'Matte', pvc: 'No PVC', side1Design: '', side2Design: '' })}
+            onClick={() => append(createEmptyItem() as any)}
           >
             <PlusCircle className="mr-2 h-4 w-4" />
             Add Item
