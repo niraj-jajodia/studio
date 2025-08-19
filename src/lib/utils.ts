@@ -31,7 +31,9 @@ function formatItems(items: OrderItem[], mark?: string) {
         details.push(item.lamination);
         if (item.laminateFinish) details.push(item.laminateFinish);
         if (item.side1Design) details.push(item.side1Design);
-        if (item.side2Design) details.push(item.side2Design);
+        if (item.side2Design && !(item.lamination === 'BSL' && item.side1Design === item.side2Design)) {
+          details.push(item.side2Design);
+        }
       } else {
         details.push('Plain');
       }

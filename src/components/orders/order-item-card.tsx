@@ -14,6 +14,8 @@ interface OrderItemCardProps {
 }
 
 export function OrderItemCard({ item, index, onEdit, onDelete }: OrderItemCardProps) {
+    const shouldShowSide2 = item.side2Design && !(item.lamination === 'BSL' && item.side1Design === item.side2Design);
+
     return (
         <Card>
             <CardContent className="p-4 flex justify-between items-center">
@@ -24,7 +26,7 @@ export function OrderItemCard({ item, index, onEdit, onDelete }: OrderItemCardPr
                     </p>
                     {item.lamination !== 'Plain' && (
                         <p className="text-xs text-muted-foreground">
-                            {item.side1Design} {item.side2Design ? `/ ${item.side2Design}` : ''}
+                            {item.side1Design} {shouldShowSide2 ? `/ ${item.side2Design}` : ''}
                         </p>
                     )}
                 </div>
