@@ -39,8 +39,7 @@ const filterTitles: Record<FilterType, string> = {
 const CustomTooltipContent = ({ active, payload, activeDrilldown }: any) => {
     if (active && payload && payload.length) {
         const data = payload[0].payload;
-        let name = data.name;
-        let label = "Quantity";
+        let label = data.name;
 
         switch (activeDrilldown.level) {
             case 'boardType':
@@ -259,4 +258,3 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
     </Card>
   );
 }
-
