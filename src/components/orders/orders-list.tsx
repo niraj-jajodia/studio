@@ -72,7 +72,7 @@ export function OrdersList({ orders: initialOrders }: OrdersListProps) {
         mockOrders[mockOrderIndex].updatedAt = new Date();
     }
 
-    if (updatedOrder) {
+    if (updatedOrder && updatedOrder.contactNumber) {
         let actionText: string = status.charAt(0).toUpperCase() + status.slice(1);
         if (status === 'active') actionText = 'Resumed';
         if (status === 'on-hold') actionText = 'On Hold';
@@ -204,5 +204,7 @@ export function OrdersList({ orders: initialOrders }: OrdersListProps) {
     </>
   );
 }
+
+    
 
     

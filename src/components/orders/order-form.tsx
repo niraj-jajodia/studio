@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -89,7 +88,10 @@ const orderItemSchema = z.object({
 
 const orderFormSchema = z.object({
   customerName: z.string().min(2, "Name is too short"),
-  contactNumber: z.string().regex(/^(?:\d{10}|\d{12})$/, "Invalid phone number. Use 10 digits or 12 (with country code)."),
+  contactNumber: z.string().optional().or(z.literal("")).refine(
+    (val) => val === "" || val === undefined || /^(?:\d{10}|\d{12})$/.test(val), {
+    message: "Invalid phone number. Use 10 digits or 12 (with country code).",
+  }),
   expectedDispatchDate: z.date(),
   specialNotes: z.string().optional(),
   items: z.array(orderItemSchema).min(1, "At least one item is required"),
@@ -136,10 +138,12 @@ export function OrderForm({ order }: OrderFormProps) {
                 ...data,
                 updatedAt: new Date(),
             };
-            mockOrders[orderIndex] = updatedOrder;
+            mockOrders[orderIndex] = updatedOrder as Order;
 
-            const message = generateWhatsAppMessage(updatedOrder, "Updated");
-            sendWhatsAppMessage(updatedOrder.contactNumber, message);
+            if (updatedOrder.contactNumber) {
+                const message = generateWhatsAppMessage(updatedOrder as Order, "Updated");
+                sendWhatsAppMessage(updatedOrder.contactNumber, message);
+            }
         }
         toast({
             title: "Order Updated!",
@@ -152,12 +156,15 @@ export function OrderForm({ order }: OrderFormProps) {
             createdAt: new Date(),
             updatedAt: new Date(),
             ...data,
+            contactNumber: data.contactNumber || '',
             items: data.items.map((item, index) => ({...item, id: String(index + 1)}))
         };
         mockOrders.unshift(newOrder); 
         
-        const message = generateWhatsAppMessage(newOrder, "Created");
-        sendWhatsAppMessage(newOrder.contactNumber, message);
+        if (newOrder.contactNumber) {
+            const message = generateWhatsAppMessage(newOrder, "Created");
+            sendWhatsAppMessage(newOrder.contactNumber, message);
+        }
 
         toast({
             title: "Order Created!",
@@ -190,7 +197,7 @@ export function OrderForm({ order }: OrderFormProps) {
             name="contactNumber"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Contact Number</FormLabel>
+                <FormLabel>Contact Number (Optional)</FormLabel>
                 <FormControl>
                   <Input placeholder="e.g. 919876543210" {...field} />
                 </FormControl>
@@ -626,3 +633,5 @@ export function OrderForm({ order }: OrderFormProps) {
     </Form>
   );
 }
+
+    
