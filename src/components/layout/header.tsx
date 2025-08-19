@@ -18,7 +18,22 @@ import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 
 export function Header() {
-  const { user, logout } = useAuth();
+  const { user, userDetails, logout } = useAuth();
+
+  const getDisplayName = () => {
+    if (userDetails?.firstName && userDetails?.lastName) {
+      return `${userDetails.firstName} ${userDetails.lastName}`;
+    }
+    return user?.displayName || user?.email;
+  }
+  
+  const getFallback = () => {
+    if (userDetails?.firstName) {
+      return userDetails.firstName.charAt(0).toUpperCase();
+    }
+    return user?.displayName?.charAt(0).toUpperCase() || 'U';
+  }
+
 
   return (
     <header className="sticky top-0 z-40 w-full border-b bg-background/80 backdrop-blur-sm">
@@ -31,16 +46,20 @@ export function Header() {
             {user && (
                  <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" className="relative h-10 w-10 rounded-full">
+                        <div className="flex items-center gap-3 cursor-pointer">
+                             <div className="text-right hidden sm:block">
+                                <p className="font-semibold text-sm">{getDisplayName()}</p>
+                                <p className="text-xs text-muted-foreground">Salesperson</p>
+                            </div>
                             <Avatar className="h-10 w-10">
-                                <AvatarImage src={user.photoURL || ''} alt={user.displayName || 'User'} />
-                                <AvatarFallback>{user.displayName?.charAt(0)}</AvatarFallback>
+                                <AvatarImage src={userDetails?.photoURL || user.photoURL || ''} alt={getDisplayName() || 'User'} />
+                                <AvatarFallback>{getFallback()}</AvatarFallback>
                             </Avatar>
-                        </Button>
+                        </div>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                         <DropdownMenuLabel>
-                            <p className="font-medium">{user.displayName}</p>
+                            <p className="font-medium">{getDisplayName()}</p>
                             <p className="text-xs text-muted-foreground font-normal">{user.email}</p>
                         </DropdownMenuLabel>
                         <DropdownMenuSeparator />
