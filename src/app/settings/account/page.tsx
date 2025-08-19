@@ -58,6 +58,7 @@ export default function AccountSettingsPage() {
             form.reset({
                 firstName: nameParts[0],
                 lastName: nameParts.slice(1).join(' '),
+                contactNumber: '', // Ensure contactNumber is not undefined
             });
         }
     }, [userDetails, user, form]);
