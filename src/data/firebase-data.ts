@@ -2,33 +2,11 @@
 import { db } from "@/lib/firebase";
 import { Order } from "@/lib/types";
 import { get, ref, remove, set, update, push, child } from "firebase/database";
-import { initialMockOrders } from "./mock-data";
 
 const ordersRef = ref(db, 'orders');
 
-// Function to seed the database if it's empty
-export async function seedDatabase() {
-  const snapshot = await get(ordersRef);
-  if (!snapshot.exists()) {
-    console.log("No data found, seeding database with initial mock orders...");
-    const updates: Record<string, Order> = {};
-    initialMockOrders.forEach(order => {
-        const newOrderRef = push(ordersRef);
-        const newId = newOrderRef.key!;
-        updates[newId] = { ...order, id: newId };
-    });
-
-    for (const [key, value] of Object.entries(updates)) {
-        await set(ref(db, `orders/${key}`), value);
-    }
-    console.log("Database seeded successfully.");
-  }
-}
-
-
 export async function getOrdersFirebase(): Promise<Order[]> {
     try {
-        await seedDatabase(); // Ensure DB is seeded if empty
         const snapshot = await get(ordersRef);
         if (snapshot.exists()) {
             const data = snapshot.val();
