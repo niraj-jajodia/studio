@@ -5,26 +5,31 @@ import { get, ref, remove, set, update, push, child } from "firebase/database";
 
 const ordersRef = ref(db, 'orders');
 
+// Helper to convert order data from Firebase
+function toOrder(id: string, orderData: any): Order {
+    return {
+        ...orderData,
+        id,
+        expectedDispatchDate: new Date(orderData.expectedDispatchDate),
+        createdAt: new Date(orderData.createdAt),
+        updatedAt: new Date(orderData.updatedAt),
+    };
+}
+
+
 export async function getOrdersFirebase(): Promise<Order[]> {
     try {
         const snapshot = await get(ordersRef);
         if (snapshot.exists()) {
             const data = snapshot.val();
-            const orders = Object.entries(data).map(([id, order]) => ({
-                ...(order as Omit<Order, 'id'>),
-                id,
-                expectedDispatchDate: new Date((order as Order).expectedDispatchDate),
-                createdAt: new Date((order as Order).createdAt),
-                updatedAt: new Date((order as Order).updatedAt),
-            }));
-            return orders.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+            const orders = Object.entries(data).map(([id, orderData]) => toOrder(id, orderData));
+            // Sort by creation date descending
+            return orders.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
         } else {
             return [];
         }
     } catch (error) {
         console.error("Firebase read failed:", error);
-        // If permission denied, it will be caught here.
-        // The check in the console will confirm if rules are the issue.
         return [];
     }
 }
@@ -34,14 +39,15 @@ export async function addOrderFirebase(order: Omit<Order, 'id'>): Promise<Order>
     const newId = newOrderRef.key;
     if (!newId) throw new Error("Failed to generate a new order ID.");
 
+    const now = new Date();
     const newOrder: Order = {
         ...order,
         id: newId,
-        createdAt: new Date(),
-        updatedAt: new Date(),
+        createdAt: now,
+        updatedAt: now,
     };
 
-    // Firebase expects plain objects, so convert dates to ISO strings
+    // Firebase expects plain objects, so convert dates to ISO strings for storing
     const savableOrder = {
         ...newOrder,
         expectedDispatchDate: newOrder.expectedDispatchDate.toISOString(),
@@ -54,23 +60,22 @@ export async function addOrderFirebase(order: Omit<Order, 'id'>): Promise<Order>
     return newOrder;
 }
 
-export async function updateOrderFirebase(orderId: string, updates: Partial<Order>): Promise<void> {
+export async function updateOrderFirebase(orderId: string, updates: Partial<Omit<Order, 'id' | 'createdAt'>>): Promise<void> {
     const orderRef = ref(db, `orders/${orderId}`);
     
-    const savableUpdates: Partial<Record<keyof Order, any>> = { ...updates };
+    // Create a new object for Firebase with only the fields to be updated
+    const savableUpdates: Record<string, any> = { ...updates };
     
-    if (updates.expectedDispatchDate) {
+    // Convert any Date objects in updates to ISO strings
+    if (updates.expectedDispatchDate instanceof Date) {
         savableUpdates.expectedDispatchDate = updates.expectedDispatchDate.toISOString();
     }
-     if (updates.createdAt) {
-        savableUpdates.createdAt = updates.createdAt.toISOString();
-    }
-    if (updates.updatedAt) {
-        savableUpdates.updatedAt = updates.updatedAt.toISOString();
-    }
-
-    // Add updatedAt timestamp to every update
+    
+    // Always update the 'updatedAt' timestamp
     savableUpdates.updatedAt = new Date().toISOString();
+
+    // Remove id from updates if it exists to avoid writing it to the database record
+    delete savableUpdates.id;
 
     return update(orderRef, savableUpdates);
 }
@@ -85,13 +90,7 @@ export async function getOrderByIdFirebase(orderId: string): Promise<Order | nul
         const orderRef = ref(db, `orders/${orderId}`);
         const snapshot = await get(orderRef);
         if (snapshot.exists()) {
-            const orderData = snapshot.val() as Order;
-            return {
-                ...orderData,
-                expectedDispatchDate: new Date(orderData.expectedDispatchDate),
-                createdAt: new Date(orderData.createdAt),
-                updatedAt: new Date(orderData.updatedAt),
-            };
+            return toOrder(orderId, snapshot.val());
         }
         return null;
     } catch (error) {
