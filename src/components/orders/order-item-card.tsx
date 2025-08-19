@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import React from 'react';
@@ -98,7 +99,15 @@ export function OrderItemCard({ form, index, remove, openAccordionValue, handleA
 
     return (
         <AccordionItem value={`item-${index}`} className="border bg-card rounded-lg px-4">
-            <AccordionTrigger className="hover:no-underline">
+            <AccordionTrigger
+                className="hover:no-underline"
+                onClick={(e) => {
+                     // Prevent default accordion behavior if we are already editing this item
+                    if (isEditing) {
+                        e.preventDefault();
+                    }
+                }}
+            >
                 <div className="flex justify-between items-center w-full">
                     <div className="text-left">
                         <p className="font-medium">
