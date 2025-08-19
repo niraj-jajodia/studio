@@ -24,23 +24,15 @@ export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
   const applyTheme = useCallback((selectedTheme: Theme) => {
       const root = document.documentElement;
       
-      // Always use the light theme palette for now
       const palette = selectedTheme.light;
       
       root.classList.add('light');
       root.classList.remove('dark');
 
       for (const [key, value] of Object.entries(palette)) {
-          root.style.setProperty(`--${key}`, `hsl(${value})`);
-          if (key.endsWith('-hsl')) {
-            root.style.setProperty(`--${key.replace('-hsl', '')}`, `hsl(${value})`);
-          } else {
-            root.style.setProperty(`--${key}-hsl`, value);
-          }
+          root.style.setProperty(`--${key}`, value);
       }
       
-      document.body.style.backgroundColor = `hsl(${palette.background})`;
-
   }, []);
 
   useEffect(() => {

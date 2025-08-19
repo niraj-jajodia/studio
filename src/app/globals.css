@@ -4,30 +4,30 @@
 
 @layer base {
   :root {
-    --background: var(--background-hsl);
-    --foreground: var(--foreground-hsl);
-    --card: var(--card-hsl);
-    --card-foreground: var(--card-foreground-hsl);
-    --popover: var(--popover-hsl);
-    --popover-foreground: var(--popover-foreground-hsl);
-    --primary: var(--primary-hsl);
-    --primary-foreground: var(--primary-foreground-hsl);
-    --secondary: var(--secondary-hsl);
-    --secondary-foreground: var(--secondary-foreground-hsl);
-    --muted: var(--muted-hsl);
-    --muted-foreground: var(--muted-foreground-hsl);
-    --accent: var(--accent-hsl);
-    --accent-foreground: var(--accent-foreground-hsl);
-    --destructive: var(--destructive-hsl);
-    --destructive-foreground: var(--destructive-foreground-hsl);
-    --border: var(--border-hsl);
-    --input: var(--input-hsl);
-    --ring: var(--ring-hsl);
-    --chart-1: var(--chart-1-hsl);
-    --chart-2: var(--chart-2-hsl);
-    --chart-3: var(--chart-3-hsl);
-    --chart-4: var(--chart-4-hsl);
-    --chart-5: var(--chart-5-hsl);
+    --background: 212 82% 96%;
+    --foreground: 220 10% 25%;
+    --card: 0 0% 100%;
+    --card-foreground: 220 10% 25%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 220 10% 25%;
+    --primary: 212 82% 46%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 220 10% 80%;
+    --secondary-foreground: 220 10% 20%;
+    --muted: 220 10% 92%;
+    --muted-foreground: 220 10% 50%;
+    --accent: 212 82% 60%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 220 10% 88%;
+    --input: 220 10% 95%;
+    --ring: 212 82% 46%;
+    --chart-1: 212 82% 46%;
+    --chart-2: 220 10% 80%;
+    --chart-3: hsl(from hsl(var(--primary)) h s calc(l - 10%));
+    --chart-4: hsl(from hsl(var(--secondary)) h s calc(l + 10%));
+    --chart-5: hsl(from hsl(var(--primary)) h calc(s + 10%) l);
     --radius: 0.8rem;
   }
 }
