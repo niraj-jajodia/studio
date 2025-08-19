@@ -8,6 +8,7 @@ import * as z from "zod";
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -29,7 +30,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { CalendarIcon } from "lucide-react";
+import { CalendarIcon, Check, ChevronsUpDown } from "lucide-react";
 import { Calendar } from "@/components/ui/calendar";
 import { cn, generateWhatsAppMessage, sendWhatsAppMessage } from "@/lib/utils";
 import { format } from "date-fns";
@@ -45,6 +46,8 @@ import { useRouter } from "next/navigation";
 import type { Order } from "@/lib/types";
 import { mockOrders } from "@/data/mock-data";
 import React from "react";
+import { designOptions } from "@/data/design-options";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "../ui/command";
 
 const thicknessOptionsByBoardType: Record<string, number[]> = {
     Bagasse: [11, 17],
@@ -113,7 +116,7 @@ export function OrderForm({ order }: OrderFormProps) {
       contactNumber: "",
       specialNotes: "",
       expectedDispatchDate: undefined,
-      items: [{ boardType: "PB", thickness: 17, size: "8x4", quantity: 50, lamination: "BSL", laminateFinish: 'Matte', pvc: 'No PVC' }],
+      items: [{ boardType: "PB", thickness: 17, size: "8x4", quantity: 50, lamination: "BSL", laminateFinish: 'Matte', pvc: 'No PVC', side1Design: '', side2Design: '' }],
     },
   });
 
@@ -427,6 +430,126 @@ export function OrderForm({ order }: OrderFormProps) {
                       </FormItem>
                     )}
                   />
+                   <FormField
+                    control={form.control}
+                    name={`items.${index}.side1Design`}
+                    render={({ field }) => (
+                      <FormItem className="flex flex-col">
+                        <FormLabel>Design 1</FormLabel>
+                        <Popover>
+                          <PopoverTrigger asChild>
+                            <FormControl>
+                              <Button
+                                variant="outline"
+                                role="combobox"
+                                className={cn(
+                                  "w-full justify-between",
+                                  !field.value && "text-muted-foreground"
+                                )}
+                              >
+                                {field.value
+                                  ? designOptions.find(
+                                      (design) => design === field.value
+                                    )
+                                  : "Select design"}
+                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                              </Button>
+                            </FormControl>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-[300px] p-0">
+                            <Command>
+                              <CommandInput placeholder="Search design..." />
+                              <CommandList>
+                                <CommandEmpty>No design found.</CommandEmpty>
+                                <CommandGroup>
+                                  {designOptions.map((design) => (
+                                    <CommandItem
+                                      value={design}
+                                      key={design}
+                                      onSelect={() => {
+                                        form.setValue(`items.${index}.side1Design`, design)
+                                      }}
+                                    >
+                                      <Check
+                                        className={cn(
+                                          "mr-2 h-4 w-4",
+                                          design === field.value
+                                            ? "opacity-100"
+                                            : "opacity-0"
+                                        )}
+                                      />
+                                      {design}
+                                    </CommandItem>
+                                  ))}
+                                </CommandGroup>
+                              </CommandList>
+                            </Command>
+                          </PopoverContent>
+                        </Popover>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                   <FormField
+                    control={form.control}
+                    name={`items.${index}.side2Design`}
+                    render={({ field }) => (
+                      <FormItem className="flex flex-col">
+                        <FormLabel>Design 2</FormLabel>
+                        <Popover>
+                          <PopoverTrigger asChild>
+                            <FormControl>
+                              <Button
+                                variant="outline"
+                                role="combobox"
+                                className={cn(
+                                  "w-full justify-between",
+                                  !field.value && "text-muted-foreground"
+                                )}
+                              >
+                                {field.value
+                                  ? designOptions.find(
+                                      (design) => design === field.value
+                                    )
+                                  : "Select design"}
+                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                              </Button>
+                            </FormControl>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-[300px] p-0">
+                           <Command>
+                              <CommandInput placeholder="Search design..." />
+                              <CommandList>
+                                <CommandEmpty>No design found.</CommandEmpty>
+                                <CommandGroup>
+                                  {designOptions.map((design) => (
+                                    <CommandItem
+                                      value={design}
+                                      key={design}
+                                      onSelect={() => {
+                                        form.setValue(`items.${index}.side2Design`, design)
+                                      }}
+                                    >
+                                      <Check
+                                        className={cn(
+                                          "mr-2 h-4 w-4",
+                                          design === field.value
+                                            ? "opacity-100"
+                                            : "opacity-0"
+                                        )}
+                                      />
+                                      {design}
+                                    </CommandItem>
+                                  ))}
+                                </CommandGroup>
+                              </CommandList>
+                            </Command>
+                          </PopoverContent>
+                        </Popover>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
                 </CardContent>
               </Card>
             )})}
@@ -436,7 +559,7 @@ export function OrderForm({ order }: OrderFormProps) {
             variant="outline"
             size="sm"
             className="mt-4"
-            onClick={() => append({ boardType: "PB", thickness: 17, size: "8x4", quantity: 50, lamination: "BSL", laminateFinish: 'Matte', pvc: 'No PVC' })}
+            onClick={() => append({ boardType: "PB", thickness: 17, size: "8x4", quantity: 50, lamination: "BSL", laminateFinish: 'Matte', pvc: 'No PVC', side1Design: '', side2Design: '' })}
           >
             <PlusCircle className="mr-2 h-4 w-4" />
             Add Item
