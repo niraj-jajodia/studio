@@ -6,14 +6,9 @@ export default function NewOrderPage() {
     return (
         <div className="flex flex-col gap-8">
             <PageHeader title="New Order" description="Fill out the form to create a new customer order." />
-            <Card>
-                <CardHeader>
-                    <CardTitle>Order Details</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <OrderForm />
-                </CardContent>
-            </Card>
+            <OrderForm />
         </div>
     );
 }
+
+    

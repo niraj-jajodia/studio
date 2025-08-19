@@ -18,14 +18,9 @@ export default function EditOrderPage({ params }: { params: { id: string } }) {
                 title={`Edit Order ${order.id}`}
                 description="Update the details for this customer order." 
             />
-            <Card>
-                <CardHeader>
-                    <CardTitle>Order Details</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <OrderForm order={order} />
-                </CardContent>
-            </Card>
+             <OrderForm order={order} />
         </div>
     );
 }
+
+    
