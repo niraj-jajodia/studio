@@ -49,14 +49,31 @@ const thicknessOptionsByBoardType: Record<string, number[]> = {
     Bagasse: [11, 17],
     PB: [8, 11, 17, 25],
     MDF: [1.9, 3, 4, 5.5, 7, 9.75, 11, 16, 16.5, 17, 18, 25],
-    HDF: [2.5, 3, 4, 5.5, 7, 9.75, 11, 16, 16.5, 17, 18, 25], // Added based on common values, as none were specified
+    HDF: [2.5, 3, 4, 5.5, 7, 9.75, 11, 16, 16.5, 17, 18, 25],
     HDMR: [3, 5.5, 7.5, 11, 16.75],
 };
+
+const sizeOptionsByBoardAndThickness: Record<string, Record<number, string[]>> = {
+  PB: {
+    8: ['8x4', '8x3', '6x4', '6x3'],
+    11: ['8x4', '8x3', '6x4', '6x3'],
+    17: ['8x4', '6x4'],
+  },
+  Bagasse: {
+    11: ['8x4', '8x3', '6x4', '6x3'],
+  },
+  MDF: {
+    16: ['8x4', '7x4', '7x3', '6x4', '6x3', '5x3'],
+  },
+};
+
+const defaultSize = ['8x4'];
+
 
 const orderItemSchema = z.object({
   id: z.string().optional(),
   boardType: z.string().min(1, "Required"),
-  thickness: z.coerce.number().min(0.1, "Must be > 0"), // Min changed to allow for 1.9
+  thickness: z.coerce.number().min(0.1, "Must be > 0"), 
   size: z.string().min(1, "Required"),
   quantity: z.coerce.number().min(1, "Must be > 0"),
   lamination: z.string().min(1, "Required"),
@@ -223,8 +240,10 @@ export function OrderForm({ order }: OrderFormProps) {
           <div className="space-y-4">
             {fields.map((field, index) => {
                 const currentBoardType = watchedItems[index]?.boardType;
+                const currentThickness = watchedItems[index]?.thickness;
                 const availableThicknesses = thicknessOptionsByBoardType[currentBoardType] || [];
-              
+                const availableSizes = (sizeOptionsByBoardAndThickness[currentBoardType] && sizeOptionsByBoardAndThickness[currentBoardType][currentThickness]) || defaultSize;
+
                 return (
               <Card key={field.id} className="relative">
                 <CardHeader>
@@ -249,6 +268,7 @@ export function OrderForm({ order }: OrderFormProps) {
                         <Select onValueChange={(value) => {
                             field.onChange(value);
                             form.setValue(`items.${index}.thickness`, undefined as any);
+                            form.setValue(`items.${index}.size`, '');
                         }} defaultValue={field.value}>
                           <FormControl>
                             <SelectTrigger>
@@ -273,7 +293,10 @@ export function OrderForm({ order }: OrderFormProps) {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Thickness (mm)</FormLabel>
-                        <Select onValueChange={field.onChange} value={String(field.value)} disabled={!currentBoardType}>
+                        <Select onValueChange={(value) => {
+                            field.onChange(value);
+                            form.setValue(`items.${index}.size`, '');
+                        }} value={String(field.value)} disabled={!currentBoardType}>
                           <FormControl>
                             <SelectTrigger>
                               <SelectValue placeholder="Select thickness" />
@@ -295,9 +318,18 @@ export function OrderForm({ order }: OrderFormProps) {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Size (ft)</FormLabel>
-                        <FormControl>
-                          <Input placeholder="e.g. 8x4" {...field} />
-                        </FormControl>
+                        <Select onValueChange={field.onChange} value={field.value} disabled={!currentBoardType || !currentThickness}>
+                            <FormControl>
+                                <SelectTrigger>
+                                <SelectValue placeholder="Select size" />
+                                </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                                {availableSizes.map(s => (
+                                    <SelectItem key={s} value={s}>{s}</SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
                         <FormMessage />
                       </FormItem>
                     )}
