@@ -205,7 +205,7 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
                   </TabsList>
               </Tabs>
           </div>
-           <div className="flex items-center text-sm text-muted-foreground pt-2 flex-wrap">
+           <div className="flex items-center text-xs text-muted-foreground pt-2 flex-wrap">
             <button onClick={() => setDrilldownPath([{ level: 'boardType', filter: {} }])} className="hover:text-primary flex items-center gap-1">
                 <Home className="h-4 w-4"/>
                 <span>Home</span>
