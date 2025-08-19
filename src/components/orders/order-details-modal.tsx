@@ -14,6 +14,8 @@ import { Button } from "@/components/ui/button";
 import type { Order } from "@/lib/types";
 import { generateWhatsAppMessage } from "@/lib/utils";
 import { format } from "date-fns";
+import { useToast } from "@/hooks/use-toast";
+import { Copy } from "lucide-react";
 
 interface OrderDetailsModalProps {
   order: Order | null;
@@ -22,10 +24,20 @@ interface OrderDetailsModalProps {
 }
 
 export function OrderDetailsModal({ order, isOpen, onClose }: OrderDetailsModalProps) {
+  const { toast } = useToast();
   if (!order) return null;
 
   // We use "Created" to get the standard new order format
   const orderDetailsText = generateWhatsAppMessage(order, "Created").replace(/\*/g, ''); // Remove markdown for display
+
+  const handleCopy = () => {
+    const message = generateWhatsAppMessage(order, "Created");
+    navigator.clipboard.writeText(message);
+    toast({
+      title: "Order Copied",
+      description: "Order details copied to clipboard.",
+    });
+  };
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
@@ -43,6 +55,10 @@ export function OrderDetailsModal({ order, isOpen, onClose }: OrderDetailsModalP
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Close</Button>
+          <Button onClick={handleCopy}>
+            <Copy />
+            <span>Copy</span>
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
