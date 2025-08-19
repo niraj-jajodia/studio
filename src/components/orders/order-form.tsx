@@ -346,7 +346,7 @@ export function OrderForm({ order }: OrderFormProps) {
         
         <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={addDummyItems}>Test</Button>
-            <Button type="submit" disabled={showNewItemForm || editingItemIndex !== null || fields.length === 0}>{isEditMode ? "Update & Send" : "Save & Send"}</Button>
+            <Button type="submit" disabled={showNewItem_form || editingItemIndex !== null || fields.length === 0}>{isEditMode ? "Update & Send" : "Save & Send"}</Button>
         </div>
       </form>
     </Form>

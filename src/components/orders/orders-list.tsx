@@ -21,7 +21,7 @@ import {
   DropdownMenuSeparator,
 } from "../ui/dropdown-menu";
 import { Button } from "../ui/button";
-import { MoreHorizontal, Play, Pause, XCircle, Eye, Trash2, Pencil } from "lucide-react";
+import { MoreHorizontal, Play, Pause, XCircle, Eye, Trash2, Pencil, CheckCircle } from "lucide-react";
 import { cn, generateWhatsAppMessage, sendWhatsAppMessage } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
@@ -43,10 +43,10 @@ interface OrdersListProps {
 }
 
 const statusColors: Record<Order["status"], string> = {
-    active: "bg-blue-500 hover:bg-blue-600",
-    "on-hold": "bg-yellow-500 hover:bg-yellow-600",
-    completed: "bg-green-500 hover:bg-green-600",
-    cancelled: "bg-red-500 hover:bg-red-600",
+    active: "border-blue-500 text-blue-500",
+    "on-hold": "border-yellow-500 text-yellow-500",
+    completed: "border-green-500 text-green-500",
+    cancelled: "border-red-500 text-red-500",
 };
 
 
@@ -72,7 +72,7 @@ export function OrdersList({ orders, onOrdersChange }: OrdersListProps) {
         
         toast({
           title: "Order Updated",
-          description: `Order ${orderId} has been moved to '${status}'.`,
+          description: `Order ${orderId.substring(0,6)}... has been moved to '${status}'.`,
         });
     } catch (error) {
         console.error("Failed to update status", error);
@@ -91,7 +91,7 @@ export function OrdersList({ orders, onOrdersChange }: OrdersListProps) {
         onOrdersChange();
         toast({
           title: "Order Deleted",
-          description: `Order ${orderToDelete.id} has been deleted.`,
+          description: `Order ${orderToDelete.id.substring(0,6)}... has been deleted.`,
           variant: "destructive",
         });
     } catch (error) {
@@ -126,7 +126,7 @@ export function OrdersList({ orders, onOrdersChange }: OrdersListProps) {
                 <TableCell className="font-medium">{order.id.substring(0,6)}...</TableCell>
                 <TableCell>{order.customerName}</TableCell>
                 <TableCell>
-                  <Badge className={cn("capitalize text-white", statusColors[order.status])}>
+                  <Badge variant="outline" className={cn("capitalize", statusColors[order.status])}>
                       {order.status.replace('-', ' ')}
                   </Badge>
                 </TableCell>
@@ -145,48 +145,47 @@ export function OrdersList({ orders, onOrdersChange }: OrdersListProps) {
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                        <DropdownMenuItem onClick={() => router.push(`/orders/${order.id}`)}>
-                          <Eye />
+                          <Eye className="mr-2 h-4 w-4" />
                           <span>View Order</span>
                       </DropdownMenuItem>
                       <DropdownMenuItem onClick={() => router.push(`/orders/${order.id}/edit`)}>
-                          <Pencil />
+                          <Pencil className="mr-2 h-4 w-4" />
                           <span>Edit Order</span>
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
                       {order.status === 'active' && (
                           <DropdownMenuItem onClick={() => handleUpdateStatus(order.id, 'on-hold')}>
-                              <Pause />
+                              <Pause className="mr-2 h-4 w-4" />
                               <span>Hold Order</span>
                           </DropdownMenuItem>
                       )}
                        {order.status === 'on-hold' && (
                           <DropdownMenuItem onClick={() => handleUpdateStatus(order.id, 'active')}>
-                              <Play />
+                              <Play className="mr-2 h-4 w-4" />
                               <span>Resume Order</span>
                           </DropdownMenuItem>
                       )}
                       {['active', 'on-hold'].includes(order.status) && (
                            <DropdownMenuItem onClick={() => handleUpdateStatus(order.id, 'completed')}>
-                                <Play />
+                                <CheckCircle className="mr-2 h-4 w-4" />
                                 <span>Mark as Completed</span>
                            </DropdownMenuItem>
                       )}
                       {['active', 'on-hold'].includes(order.status) && (
                           <DropdownMenuItem onClick={() => handleUpdateStatus(order.id, 'cancelled')}>
-                              <XCircle />
+                              <XCircle className="mr-2 h-4 w-4" />
                               <span>Cancel Order</span>
                           </DropdownMenuItem>
                       )}
                        {order.status === 'completed' && (
                           <DropdownMenuItem onClick={() => handleUpdateStatus(order.id, 'active')}>
-                              <Play />
+                              <Play className="mr-2 h-4 w-4" />
                               <span>Re-activate</span>
                           </DropdownMenuItem>
                       )}
-                      {['completed', 'cancelled'].includes(order.status) && !['completed'].includes(order.status) && <DropdownMenuItem disabled>No status actions</DropdownMenuItem>}
                       <DropdownMenuSeparator />
-                       <DropdownMenuItem className="text-destructive" onClick={() => setOrderToDelete(order)}>
-                            <Trash2 />
+                       <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive" onClick={() => setOrderToDelete(order)}>
+                            <Trash2 className="mr-2 h-4 w-4" />
                             <span>Delete Order</span>
                         </DropdownMenuItem>
                     </DropdownMenuContent>
