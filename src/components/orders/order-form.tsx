@@ -126,7 +126,7 @@ interface OrderFormProps {
 export function OrderForm({ order }: OrderFormProps) {
     const { toast } = useToast();
     const router = useRouter();
-    const [editingIndex, setEditingIndex] = React.useState<number | null>(null);
+    const [openAccordionValue, setOpenAccordionValue] = React.useState<string | undefined>(undefined);
 
     const isEditMode = !!order;
 
@@ -153,9 +153,7 @@ export function OrderForm({ order }: OrderFormProps) {
   React.useEffect(() => {
     if (!isEditMode && fields.length === 0) {
       append(createEmptyItem() as any);
-      setEditingIndex(0);
-    } else if (isEditMode) {
-      setEditingIndex(null);
+      setOpenAccordionValue('item-0');
     }
   }, [isEditMode, fields.length, append]);
 
@@ -208,22 +206,24 @@ export function OrderForm({ order }: OrderFormProps) {
   }
   
   const handleAddItem = () => {
-    // Only add a new item if the last one is not blank, or if there are no items
     const lastItem = watchedItems[watchedItems.length - 1];
     if (fields.length === 0 || lastItem?.boardType) {
         const newItem = createEmptyItem();
         append(newItem as any);
-        setEditingIndex(fields.length);
+        setOpenAccordionValue(`item-${fields.length}`);
     } else {
-        // If the last item is blank, just focus it
-        setEditingIndex(fields.length-1);
+        toast({
+            title: "Incomplete Item",
+            description: "Please fill out the current item before adding a new one.",
+            variant: "destructive"
+        });
     }
   };
   
   const handleDoneEditing = (index: number) => {
     form.trigger(`items.${index}`).then(isValid => {
         if(isValid) {
-            setEditingIndex(null);
+            setOpenAccordionValue(undefined);
         } else {
              toast({
                 title: "Incomplete Item",
@@ -234,37 +234,28 @@ export function OrderForm({ order }: OrderFormProps) {
     });
   };
 
-  const handleAccordionToggle = (index: number) => {
-    if (editingIndex === index) { // trying to close the current item
-        form.trigger(`items.${index}`).then(isValid => {
+  const handleAccordionValueChange = (value: string | undefined) => {
+    const currentlyOpenIndex = openAccordionValue ? parseInt(openAccordionValue.split('-')[1], 10) : -1;
+
+    if (currentlyOpenIndex !== -1 && value !== openAccordionValue) {
+        // an item is open, and user is trying to open another or close the current one
+        form.trigger(`items.${currentlyOpenIndex}`).then(isValid => {
             if (isValid) {
-                setEditingIndex(null);
+                setOpenAccordionValue(value);
             } else {
                 toast({
                     title: "Incomplete Item",
-                    description: "Please fill all required fields before closing.",
+                    description: "Please complete the current item before switching.",
                     variant: "destructive",
                 });
+                // Keep the current accordion open by not changing the state
             }
         });
-    } else { // trying to open a new item
-        if (editingIndex !== null) { // if another item is open
-            form.trigger(`items.${editingIndex}`).then(isValid => {
-                if (isValid) {
-                    setEditingIndex(index);
-                } else {
-                    toast({
-                        title: "Incomplete Item",
-                        description: "Please complete the current item before opening another.",
-                        variant: "destructive",
-                    });
-                }
-            });
-        } else { // no item is open
-             setEditingIndex(index);
-        }
+    } else {
+        // No item is open, or user is re-clicking the trigger to close it.
+        setOpenAccordionValue(value);
     }
-};
+  };
 
   return (
     <Form {...form}>
@@ -346,21 +337,12 @@ export function OrderForm({ order }: OrderFormProps) {
             type="single" 
             collapsible 
             className="w-full" 
-            value={editingIndex !== null ? `item-${editingIndex}` : undefined}
-             onValueChange={(value) => {
-                const newIndex = value ? parseInt(value.split('-')[1], 10) : null;
-                if (newIndex === null) { // User is trying to close the item
-                    if (editingIndex !== null) {
-                        handleAccordionToggle(editingIndex);
-                    }
-                } else { // User is trying to open an item
-                    handleAccordionToggle(newIndex);
-                }
-            }}
+            value={openAccordionValue}
+            onValueChange={handleAccordionValueChange}
           >
             {fields.map((field, index) => {
                 const item = watchedItems[index];
-                const isEditing = editingIndex === index;
+                const isEditing = openAccordionValue === `item-${index}`;
 
                 if (!item) return null;
 
@@ -387,10 +369,7 @@ export function OrderForm({ order }: OrderFormProps) {
 
                 return (
                  <AccordionItem value={`item-${index}`} key={field.id} className="border bg-card rounded-lg px-4">
-                    <AccordionTrigger 
-                        className="hover:no-underline" 
-                        onClick={(e) => e.preventDefault()} // Let onValueChange handle it
-                    >
+                    <AccordionTrigger className="hover:no-underline">
                         <div className="flex justify-between items-center w-full">
                             <div className="text-left">
                                 <p className="font-medium">
@@ -406,11 +385,11 @@ export function OrderForm({ order }: OrderFormProps) {
                                         <CheckCircle />
                                     </Button>
                                 ) : (
-                                    <Button type="button" size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); handleAccordionToggle(index); }} >
+                                    <Button type="button" size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); handleAccordionValueChange(`item-${index}`); }} >
                                         <Edit />
                                     </Button>
                                 )}
-                                <Button type="button" variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={(e) => { e.stopPropagation(); remove(index); if (editingIndex === index) setEditingIndex(null); }}>
+                                <Button type="button" variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={(e) => { e.stopPropagation(); remove(index); }}>
                                     <Trash2 />
                                 </Button>
                             </div>
@@ -741,7 +720,7 @@ export function OrderForm({ order }: OrderFormProps) {
             size="sm"
             className="mt-4"
             onClick={handleAddItem}
-            disabled={editingIndex !== null}
+            disabled={openAccordionValue !== undefined}
           >
             <PlusCircle className="mr-2 h-4 w-4" />
             Add Item
@@ -769,7 +748,7 @@ export function OrderForm({ order }: OrderFormProps) {
         />
         
         <div className="flex justify-end">
-            <Button type="submit" disabled={editingIndex !== null}>{isEditMode ? "Update Order" : "Create Order"}</Button>
+            <Button type="submit" disabled={openAccordionValue !== undefined}>{isEditMode ? "Update Order" : "Create Order"}</Button>
         </div>
       </form>
     </Form>
