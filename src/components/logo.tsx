@@ -7,8 +7,8 @@ export function Logo() {
       <Image
         src="https://firebasestorage.googleapis.com/v0/b/juordermanagement.firebasestorage.app/o/JU%20Logo.jpeg?alt=media"
         alt="JU Polymers Logo"
-        width={140}
-        height={40}
+        width={70}
+        height={20}
         data-ai-hint="company logo"
         priority
       />
