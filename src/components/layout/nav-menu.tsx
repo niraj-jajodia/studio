@@ -7,7 +7,6 @@ import { cn } from "@/lib/utils";
 const navLinks = [
   { href: "/", label: "Dashboard" },
   { href: "/orders", label: "Orders" },
-  { href: "/breakdown", label: "Breakdown" },
   { href: "/share", label: "Share" },
   { href: "/settings", label: "Settings" },
 ];
