@@ -3,16 +3,7 @@
 
 import * as React from "react";
 import type { Order, OrderStatus } from "@/lib/types";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
-import { format, formatDistanceToNow } from "date-fns";
+import { format } from "date-fns";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,8 +12,7 @@ import {
   DropdownMenuSeparator,
 } from "../ui/dropdown-menu";
 import { Button } from "../ui/button";
-import { MoreHorizontal, Play, Pause, XCircle, Eye, Trash2, Pencil, CheckCircle } from "lucide-react";
-import { cn, generateWhatsAppMessage, sendWhatsAppMessage } from "@/lib/utils";
+import { MoreHorizontal, Play, Pause, XCircle, Eye, Trash2, Pencil, CheckCircle, Copy } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
 import {
@@ -36,43 +26,34 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { deleteOrderFirebase, updateOrderFirebase } from "@/data/firebase-data";
+import { Card, CardContent } from "../ui/card";
+import { generateWhatsAppMessage, sendWhatsAppMessage } from "@/lib/utils";
 
 interface OrdersListProps {
   orders: Order[];
   onOrdersChange: () => void;
 }
 
-const statusColors: Record<Order["status"], string> = {
-    active: "border-blue-500 text-blue-500",
-    "on-hold": "border-yellow-500 text-yellow-500",
-    completed: "border-green-500 text-green-500",
-    cancelled: "border-red-500 text-red-500",
-};
-
-
 export function OrdersList({ orders, onOrdersChange }: OrdersListProps) {
   const [orderToDelete, setOrderToDelete] = React.useState<Order | null>(null);
   const { toast } = useToast();
   const router = useRouter();
 
-  const handleUpdateStatus = async (orderId: string, status: OrderStatus) => {
+  const handleUpdateStatus = async (order: Order, status: OrderStatus) => {
     try {
-        const orderToUpdate = orders.find(o => o.id === orderId);
-        if (!orderToUpdate) return;
-        
-        await updateOrderFirebase(orderId, { status });
+        await updateOrderFirebase(order.id, { status });
         onOrdersChange();
 
         let actionText: string = status.charAt(0).toUpperCase() + status.slice(1);
         if (status === 'active') actionText = 'Resumed';
         if (status === 'on-hold') actionText = 'On Hold';
         
-        const message = generateWhatsAppMessage({...orderToUpdate, status}, actionText);
+        const message = generateWhatsAppMessage({...order, status}, actionText);
         sendWhatsAppMessage(null, message);
         
         toast({
           title: "Order Updated",
-          description: `Order ${orderId.substring(0,6)}... has been moved to '${status}'.`,
+          description: `Order ${order.id.substring(0,6)}... has been moved to '${status}'.`,
         });
     } catch (error) {
         console.error("Failed to update status", error);
@@ -106,95 +87,79 @@ export function OrdersList({ orders, onOrdersChange }: OrdersListProps) {
     }
   };
 
+  const copyOrderDetails = (order: Order) => {
+    const message = generateWhatsAppMessage(order, "Created");
+    navigator.clipboard.writeText(message);
+    toast({
+      title: "Order Copied",
+      description: "Order details copied to clipboard.",
+    });
+  }
+
+  if (orders.length === 0) {
+    return <div className="text-center text-muted-foreground">No orders found.</div>
+  }
+
   return (
     <>
-      <div className="rounded-lg border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Order ID</TableHead>
-              <TableHead>Customer</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Dispatch Due</TableHead>
-              <TableHead className="hidden md:table-cell">Last Updated</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {orders.map((order) => (
-              <TableRow key={order.id}>
-                <TableCell className="font-medium">{order.id.substring(0,6)}...</TableCell>
-                <TableCell>{order.customerName}</TableCell>
-                <TableCell>
-                  <Badge variant="outline" className={cn("capitalize", statusColors[order.status])}>
-                      {order.status.replace('-', ' ')}
-                  </Badge>
-                </TableCell>
-                <TableCell>
-                  {format(new Date(order.expectedDispatchDate), "PPP")}
-                </TableCell>
-                <TableCell className="hidden md:table-cell">
-                  {formatDistanceToNow(new Date(order.updatedAt), { addSuffix: true })}
-                </TableCell>
-                <TableCell className="text-right">
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon">
-                        <MoreHorizontal />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                       <DropdownMenuItem onClick={() => router.push(`/orders/${order.id}`)}>
-                          <Eye className="mr-2 h-4 w-4" />
-                          <span>View Order</span>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => router.push(`/orders/${order.id}/edit`)}>
-                          <Pencil className="mr-2 h-4 w-4" />
-                          <span>Edit Order</span>
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      {order.status === 'active' && (
-                          <DropdownMenuItem onClick={() => handleUpdateStatus(order.id, 'on-hold')}>
-                              <Pause className="mr-2 h-4 w-4" />
-                              <span>Hold Order</span>
-                          </DropdownMenuItem>
-                      )}
-                       {order.status === 'on-hold' && (
-                          <DropdownMenuItem onClick={() => handleUpdateStatus(order.id, 'active')}>
-                              <Play className="mr-2 h-4 w-4" />
-                              <span>Resume Order</span>
-                          </DropdownMenuItem>
-                      )}
-                      {['active', 'on-hold'].includes(order.status) && (
-                           <DropdownMenuItem onClick={() => handleUpdateStatus(order.id, 'completed')}>
-                                <CheckCircle className="mr-2 h-4 w-4" />
-                                <span>Mark as Completed</span>
-                           </DropdownMenuItem>
-                      )}
-                      {['active', 'on-hold'].includes(order.status) && (
-                          <DropdownMenuItem onClick={() => handleUpdateStatus(order.id, 'cancelled')}>
-                              <XCircle className="mr-2 h-4 w-4" />
-                              <span>Cancel Order</span>
-                          </DropdownMenuItem>
-                      )}
-                       {order.status === 'completed' && (
-                          <DropdownMenuItem onClick={() => handleUpdateStatus(order.id, 'active')}>
-                              <Play className="mr-2 h-4 w-4" />
-                              <span>Re-activate</span>
-                          </DropdownMenuItem>
-                      )}
-                      <DropdownMenuSeparator />
-                       <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive" onClick={() => setOrderToDelete(order)}>
-                            <Trash2 className="mr-2 h-4 w-4" />
-                            <span>Delete Order</span>
-                        </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+      <div className="space-y-4">
+            {orders.map((order) => {
+                const totalQuantity = order.items.reduce((sum, item) => sum + item.quantity, 0);
+                return (
+                    <Card key={order.id}>
+                        <CardContent className="p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                            <div className="flex-1">
+                                <p className="font-semibold text-primary">{order.customerName}</p>
+                                <p className="text-sm text-muted-foreground">
+                                    {format(order.createdAt, "P, p")} • {totalQuantity} pc(s)
+                                </p>
+                            </div>
+                            <div className="flex items-center gap-2 flex-wrap">
+                                 <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => copyOrderDetails(order)}>
+                                    <Copy className="h-4 w-4"/>
+                                 </Button>
+                                 <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => router.push(`/orders/${order.id}/edit`)}>
+                                    <Pencil className="h-4 w-4"/>
+                                 </Button>
+                                 {order.status === 'active' && (
+                                     <Button variant="outline" size="icon" className="h-9 w-9 bg-yellow-100 hover:bg-yellow-200" onClick={() => handleUpdateStatus(order, 'on-hold')}>
+                                        <Pause className="h-4 w-4 text-yellow-600"/>
+                                     </Button>
+                                  )}
+                                  {order.status === 'on-hold' && (
+                                     <Button variant="outline" size="icon" className="h-9 w-9 bg-blue-100 hover:bg-blue-200" onClick={() => handleUpdateStatus(order, 'active')}>
+                                        <Play className="h-4 w-4 text-blue-600"/>
+                                     </Button>
+                                  )}
+                                 <Button variant="outline" size="icon" className="h-9 w-9 bg-red-100 hover:bg-red-200" onClick={() => handleUpdateStatus(order, 'cancelled')}>
+                                    <XCircle className="h-4 w-4 text-red-600"/>
+                                 </Button>
+                                 <Button variant="outline" size="icon" className="h-9 w-9 bg-green-100 hover:bg-green-200" onClick={() => handleUpdateStatus(order, 'completed')}>
+                                    <CheckCircle className="h-4 w-4 text-green-600"/>
+                                 </Button>
+                                 <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                    <Button variant="ghost" size="icon" className="h-9 w-9">
+                                        <MoreHorizontal />
+                                    </Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end">
+                                        <DropdownMenuItem onClick={() => router.push(`/orders/${order.id}`)}>
+                                            <Eye className="mr-2 h-4 w-4" />
+                                            <span>View Details</span>
+                                        </DropdownMenuItem>
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive" onClick={() => setOrderToDelete(order)}>
+                                            <Trash2 className="mr-2 h-4 w-4" />
+                                            <span>Delete Order</span>
+                                        </DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                            </div>
+                        </CardContent>
+                    </Card>
+                );
+            })}
       </div>
 
       <AlertDialog open={!!orderToDelete} onOpenChange={(open) => !open && setOrderToDelete(null)}>

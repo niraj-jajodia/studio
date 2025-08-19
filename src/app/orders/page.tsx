@@ -9,6 +9,7 @@ import { PlusCircle } from "lucide-react";
 import { OrdersList } from "@/components/orders/orders-list";
 import { getOrdersFirebase } from "@/data/firebase-data";
 import { Order } from "@/lib/types";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export default function OrdersPage() {
     const [orders, setOrders] = React.useState<Order[]>([]);
@@ -25,6 +26,8 @@ export default function OrdersPage() {
         fetchOrders();
     }, []);
 
+    const activeOrders = orders.filter(o => ['active', 'on-hold'].includes(o.status));
+
     if (loading) {
         return <div>Loading Orders...</div>;
     }
@@ -32,7 +35,7 @@ export default function OrdersPage() {
     return (
         <div className="flex flex-col gap-8">
             <div className="flex items-center justify-between">
-                <PageHeader title="Orders" description={`You have ${orders.length} total orders.`} />
+                <PageHeader title="Active Orders" description={`You have ${activeOrders.length} active orders.`} />
                 <Button asChild>
                     <Link href="/orders/new">
                         <PlusCircle />
@@ -40,7 +43,7 @@ export default function OrdersPage() {
                     </Link>
                 </Button>
             </div>
-            <OrdersList orders={orders} onOrdersChange={fetchOrders} />
+            <OrdersList orders={activeOrders} onOrdersChange={fetchOrders} />
         </div>
     );
 }
