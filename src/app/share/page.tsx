@@ -60,9 +60,12 @@ export default function SharePage() {
                 });
                 return;
             }
+            
+            // Use a CORS proxy to bypass browser restrictions on fetching from Firebase Storage.
+            const proxyUrl = `https://cors-anywhere.herokuapp.com/${url}`;
 
-            // Fetch the file from the URL
-            const response = await fetch(url);
+            // Fetch the file from the URL via the proxy
+            const response = await fetch(proxyUrl);
             if (!response.ok) {
                 throw new Error('Failed to fetch the document.');
             }
@@ -83,7 +86,6 @@ export default function SharePage() {
                  toast({
                     title: "Cannot Share File",
                     description: "Your browser does not support sharing files directly. Sharing a link instead.",
-                    variant: "destructive",
                 });
                  // Fallback to sharing the link if files are not supported
                 await navigator.share({
@@ -98,8 +100,8 @@ export default function SharePage() {
             if (error.name !== 'AbortError') {
                 console.error("Failed to share document", error);
                 toast({
-                    title: "Error",
-                    description: "Could not share the document. Please try again.",
+                    title: "Error Sharing Document",
+                    description: "Could not share the document. This may be due to a temporary issue with the CORS proxy or network. Please try again.",
                     variant: "destructive",
                 });
             }
