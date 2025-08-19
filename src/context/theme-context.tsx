@@ -34,52 +34,36 @@ export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
     setIsMounted(true);
   }, []);
 
+  const applyTheme = useCallback((selectedTheme: Theme, effectiveMode: 'light' | 'dark') => {
+      const root = document.documentElement;
+      const palette = selectedTheme[effectiveMode];
+
+      for (const [key, value] of Object.entries(palette)) {
+          root.style.setProperty(`--${key}-hsl`, value);
+      }
+      root.classList.remove('light', 'dark');
+      root.classList.add(effectiveMode);
+  }, []);
+
   useEffect(() => {
     if (isMounted) {
-        const selectedTheme = themes.find(t => t.name === themeName);
-        if (!selectedTheme) return;
-
-        const root = document.documentElement;
-
-        // Apply theme palette variables
-        for (const [key, value] of Object.entries(selectedTheme.light)) {
-            root.style.setProperty(`--${key}`, value);
-        }
+        const selectedTheme = themes.find(t => t.name === themeName) || themes[0];
         
-        let styleSheet = document.getElementById('dark-theme-styles');
-        if (!styleSheet) {
-            styleSheet = document.createElement('style');
-            styleSheet.id = 'dark-theme-styles';
-            document.head.appendChild(styleSheet);
-        }
-        const darkStyles = Object.entries(selectedTheme.dark)
-            .map(([key, value]) => `  --${key}: ${value};`)
-            .join('\n');
-        styleSheet.innerHTML = `.dark {\n${darkStyles}\n}`;
-    }
-  }, [themeName, isMounted]);
-
-  useEffect(() => {
-    if (isMounted) {
-        const root = document.documentElement;
-        root.classList.remove('light', 'dark');
-
         if (mode === 'system') {
             const systemTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-            root.classList.add(systemTheme);
+            applyTheme(selectedTheme, systemTheme);
             
             const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
             const handleChange = (e: MediaQueryListEvent) => {
-                root.classList.remove('light', 'dark');
-                root.classList.add(e.matches ? 'dark' : 'light');
+                applyTheme(selectedTheme, e.matches ? 'dark' : 'light');
             };
             mediaQuery.addEventListener('change', handleChange);
             return () => mediaQuery.removeEventListener('change', handleChange);
         } else {
-            root.classList.add(mode);
+            applyTheme(selectedTheme, mode);
         }
     }
-  }, [mode, isMounted]);
+  }, [themeName, mode, isMounted, applyTheme]);
 
   const handleSetTheme = useCallback((name: ThemeName) => {
     localStorage.setItem('app-theme', name);
@@ -101,10 +85,10 @@ export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   if (!isMounted) {
-    // Return a basic provider to avoid flashes of unstyled content
+    // Return a basic provider to avoid flashes of unstyled content, but don't render children yet
      return (
         <ThemeContext.Provider value={{ theme: themes[0], setTheme: () => {}, mode: 'system', setMode: () => {} }}>
-            {children}
+            {null}
         </ThemeContext.Provider>
     );
   }
