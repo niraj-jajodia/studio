@@ -44,38 +44,35 @@ export function Header() {
         </div>
         <div className="flex flex-1 items-center justify-end space-x-4 md:flex-none">
             {user && (
-                 <div className="flex items-center gap-3">
-                    <div className="text-right hidden sm:block">
-                        <p className="font-semibold text-[11px]">{getDisplayName()}</p>
-                        <p className="text-[10px] text-muted-foreground">{userDetails?.role || 'User'}</p>
-                    </div>
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <Avatar className="h-10 w-10 cursor-pointer">
+                 <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                         <div className="flex flex-col items-center gap-1 cursor-pointer">
+                            <Avatar className="h-10 w-10">
                                 <AvatarImage src={userDetails?.photoURL || user.photoURL || ''} alt={getDisplayName() || 'User'} />
                                 <AvatarFallback>{getFallback()}</AvatarFallback>
                             </Avatar>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                            <DropdownMenuLabel>
-                                <p className="font-medium">{getDisplayName()}</p>
-                                <p className="text-xs text-muted-foreground font-normal">{user.email}</p>
-                            </DropdownMenuLabel>
-                            <DropdownMenuSeparator />
-                             <Link href="/settings">
-                                <DropdownMenuItem>
-                                    <Settings className="mr-2"/>
-                                    <span>Settings</span>
-                                </DropdownMenuItem>
-                            </Link>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem onClick={logout}>
-                                <LogOut className="mr-2"/>
-                                <span>Logout</span>
+                            <p className="text-[10px] font-semibold hidden sm:block">{getDisplayName()}</p>
+                        </div>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <DropdownMenuLabel>
+                            <p className="font-medium">{getDisplayName()}</p>
+                            <p className="text-xs text-muted-foreground font-normal">{user.email}</p>
+                        </DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+                         <Link href="/settings">
+                            <DropdownMenuItem>
+                                <Settings className="mr-2"/>
+                                <span>Settings</span>
                             </DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                 </div>
+                        </Link>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onClick={logout}>
+                            <LogOut className="mr-2"/>
+                            <span>Logout</span>
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
             )}
         </div>
       </div>
