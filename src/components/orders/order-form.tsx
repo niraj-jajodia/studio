@@ -36,6 +36,7 @@ import { addOrderFirebase, updateOrderFirebase, getCustomersFirebase, addCustome
 import { OrderItemCard } from "./order-item-card";
 import { Checkbox } from "../ui/checkbox";
 import { Label } from "../ui/label";
+import { designOptions } from "@/data/design-options";
 
 export const orderItemSchema = z.object({
   id: z.string().optional(),
@@ -277,19 +278,46 @@ export function OrderForm({ order }: OrderFormProps) {
   }
   
   const addDummyItems = () => {
-    form.setValue('customerName', 'Test Customer');
-    form.setValue('contactNumber', '9876543210');
-    const date = new Date();
-    date.setDate(date.getDate() + 5);
-    form.setValue('expectedDispatchDate', date);
-    form.setValue('specialNotes', 'This is a test order for demonstration purposes.');
+    const randomCustomerNames = ["ABC Plywood", "Krishna Decor", "Shri Balaji Traders", "Veneer World", "Laminate Palace"];
+    const boardTypes = ["PB", "MDF", "Bagasse"];
+    const thicknesses = [8, 11, 17, 18, 25];
+    const sizes = ["8x4", "6x4", "8x3", "7x4"];
+    const laminations = ["BSL", "OSL", "OSR", "Plain"];
+    const finishes = ["Glossy", "Matte", "Textured - Naagin"];
+    const pvcOptions = ["One Side PVC", "Both Side PVC", "No PVC"];
 
-    const dummyItems = [
-      { boardType: 'PB', thickness: 17, size: '8x4', quantity: 10, lamination: 'BSL', laminateFinish: 'Glossy', pvc: 'One Side PVC', side1Design: 'Classic Walnut', side2Design: 'F. Wenge Dark' },
-      { boardType: 'MDF', thickness: 18, size: '8x4', quantity: 20, lamination: 'OSL', laminateFinish: 'Matte', pvc: 'No PVC', side1Design: 'Frosty White', side2Design: 'S. White' },
-      { boardType: 'PB', thickness: 17, size: '8x4', quantity: 15, lamination: 'BSL', laminateFinish: 'Glossy', pvc: 'One Side PVC', side1Design: 'Classic Walnut', side2Design: 'Classic Walnut' },
-    ];
-    dummyItems.forEach(item => append(item));
+    const getRandom = <T>(arr: T[]) => arr[Math.floor(Math.random() * arr.length)];
+    
+    // Clear existing items before adding new ones
+    remove();
+
+    form.setValue('customerName', getRandom(randomCustomerNames));
+    form.setValue('contactNumber', `98${String(Math.floor(Math.random() * 100000000)).padStart(8, '0')}`);
+    const date = new Date();
+    date.setDate(date.getDate() + Math.floor(Math.random() * 10) + 1);
+    form.setValue('expectedDispatchDate', date);
+    form.setValue('specialNotes', 'This is a test order for demonstration purposes. Please handle with care.');
+
+    const itemCount = Math.floor(Math.random() * 3) + 2; // 2 to 4 items
+    for (let i = 0; i < itemCount; i++) {
+        const lamination = getRandom(laminations);
+        const side1 = getRandom(designOptions);
+        const side2 = lamination === 'BSL' && Math.random() > 0.5 ? side1 : getRandom(designOptions);
+
+        const item: z.infer<typeof orderItemSchema> = {
+            boardType: getRandom(boardTypes),
+            thickness: getRandom(thicknesses),
+            size: getRandom(sizes),
+            quantity: Math.floor(Math.random() * 41) + 10, // 10 to 50
+            lamination,
+            laminateFinish: lamination !== 'Plain' ? getRandom(finishes) : "",
+            pvc: lamination !== 'Plain' ? getRandom(pvcOptions) : "No PVC",
+            side1Design: lamination !== 'Plain' ? side1 : "",
+            side2Design: lamination !== 'Plain' ? side2 : "",
+        };
+        append(item);
+    }
+    
     setShowNewItemForm(false);
   };
 
