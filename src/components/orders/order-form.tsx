@@ -273,7 +273,8 @@ export function OrderForm({ order }: OrderFormProps) {
                     <Trash2 />
                   </Button>
                 </CardHeader>
-                <CardContent className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <CardContent className="flex flex-col gap-4">
+                  {/* Line 1 */}
                   <FormField
                     control={form.control}
                     name={`items.${index}.boardType`}
@@ -302,269 +303,286 @@ export function OrderForm({ order }: OrderFormProps) {
                       </FormItem>
                     )}
                   />
-                  <FormField
-                    control={form.control}
-                    name={`items.${index}.thickness`}
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Thickness (mm)</FormLabel>
-                        <Select onValueChange={(value) => {
-                            field.onChange(value);
-                            form.setValue(`items.${index}.size`, '');
-                        }} value={String(field.value)} disabled={!currentBoardType}>
-                          <FormControl>
-                            <SelectTrigger>
-                              <SelectValue placeholder="Select thickness" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            {availableThicknesses.map(t => (
-                                <SelectItem key={t} value={String(t)}>{t}mm</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                   <FormField
-                    control={form.control}
-                    name={`items.${index}.size`}
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Size (ft)</FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value} disabled={!currentBoardType || !currentThickness}>
-                            <FormControl>
-                                <SelectTrigger>
-                                <SelectValue placeholder="Select size" />
-                                </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                                {availableSizes.map(s => (
-                                    <SelectItem key={s} value={s}>{s}</SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name={`items.${index}.lamination`}
-                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Lamination</FormLabel>
-                        <Select onValueChange={(value) => {
-                            field.onChange(value);
-                            if (value === 'OSR' && form.getValues(`items.${index}.laminateFinish`) === 'Matt-Glossy') {
-                                form.setValue(`items.${index}.laminateFinish`, '');
-                            }
-                            if (value !== 'OSL') {
-                                form.setValue(`items.${index}.side2Design`, form.getValues(`items.${index}.side2Design`));
-                            }
-                        }} defaultValue={field.value}>
-                          <FormControl>
-                            <SelectTrigger>
-                              <SelectValue placeholder="Select lamination" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            <SelectItem value="BSL">BSL</SelectItem>
-                            <SelectItem value="OSL">OSL</SelectItem>
-                            <SelectItem value="OSR">OSR</SelectItem>
-                            <SelectItem value="Plain">Plain</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  {currentLamination !== 'Plain' && (
+
+                  {/* Line 2 */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <FormField
-                        control={form.control}
-                        name={`items.${index}.laminateFinish`}
-                        render={({ field }) => (
+                      control={form.control}
+                      name={`items.${index}.thickness`}
+                      render={({ field }) => (
                         <FormItem>
-                            <FormLabel>Finish</FormLabel>
-                            <Select onValueChange={field.onChange} value={field.value} defaultValue={field.value}>
+                          <FormLabel>Thickness (mm)</FormLabel>
+                          <Select onValueChange={(value) => {
+                              field.onChange(value);
+                              form.setValue(`items.${index}.size`, '');
+                          }} value={String(field.value)} disabled={!currentBoardType}>
                             <FormControl>
-                                <SelectTrigger>
-                                <SelectValue placeholder="Select finish" />
-                                </SelectTrigger>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select thickness" />
+                              </SelectTrigger>
                             </FormControl>
                             <SelectContent>
-                                {availableFinishes.map(finish => (
-                                    <SelectItem key={finish} value={finish}>{finish}</SelectItem>
-                                ))}
+                              {availableThicknesses.map(t => (
+                                  <SelectItem key={t} value={String(t)}>{t}mm</SelectItem>
+                              ))}
                             </SelectContent>
-                            </Select>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name={`items.${index}.size`}
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Size (ft)</FormLabel>
+                          <Select onValueChange={field.onChange} value={field.value} disabled={!currentBoardType || !currentThickness}>
+                              <FormControl>
+                                  <SelectTrigger>
+                                  <SelectValue placeholder="Select size" />
+                                  </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                  {availableSizes.map(s => (
+                                      <SelectItem key={s} value={s}>{s}</SelectItem>
+                                  ))}
+                              </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+
+                  {/* Line 3 */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <FormField
+                      control={form.control}
+                      name={`items.${index}.lamination`}
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Lamination</FormLabel>
+                          <Select onValueChange={(value) => {
+                              field.onChange(value);
+                              if (value === 'OSR' && form.getValues(`items.${index}.laminateFinish`) === 'Matt-Glossy') {
+                                  form.setValue(`items.${index}.laminateFinish`, '');
+                              }
+                              if (value !== 'OSL') {
+                                  form.setValue(`items.${index}.side2Design`, form.getValues(`items.${index}.side2Design`));
+                              }
+                          }} defaultValue={field.value}>
+                            <FormControl>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select lamination" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              <SelectItem value="BSL">BSL</SelectItem>
+                              <SelectItem value="OSL">OSL</SelectItem>
+                              <SelectItem value="OSR">OSR</SelectItem>
+                              <SelectItem value="Plain">Plain</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    {currentLamination !== 'Plain' && (
+                      <FormField
+                          control={form.control}
+                          name={`items.${index}.laminateFinish`}
+                          render={({ field }) => (
+                          <FormItem>
+                              <FormLabel>Finish</FormLabel>
+                              <Select onValueChange={field.onChange} value={field.value} defaultValue={field.value}>
+                              <FormControl>
+                                  <SelectTrigger>
+                                  <SelectValue placeholder="Select finish" />
+                                  </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                  {availableFinishes.map(finish => (
+                                      <SelectItem key={finish} value={finish}>{finish}</SelectItem>
+                                  ))}
+                              </SelectContent>
+                              </Select>
+                              <FormMessage />
+                          </FormItem>
+                          )}
+                      />
+                    )}
+                  </div>
+
+                  {/* Line 4 */}
+                  {currentLamination !== 'Plain' && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormField
+                        control={form.control}
+                        name={`items.${index}.side1Design`}
+                        render={({ field }) => (
+                        <FormItem className="flex flex-col">
+                            <FormLabel>Design 1</FormLabel>
+                            <Popover>
+                            <PopoverTrigger asChild>
+                                <FormControl>
+                                <Button
+                                    variant="outline"
+                                    role="combobox"
+                                    className={cn(
+                                    "w-full justify-between",
+                                    !field.value && "text-muted-foreground"
+                                    )}
+                                >
+                                    {field.value
+                                    ? designOptions.find(
+                                        (design) => design === field.value
+                                        )
+                                    : "Select design"}
+                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                </Button>
+                                </FormControl>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-[300px] p-0">
+                                <Command>
+                                <CommandInput placeholder="Search design..." />
+                                <CommandList>
+                                    <CommandEmpty>No design found.</CommandEmpty>
+                                    <CommandGroup>
+                                    {designOptions.map((design) => (
+                                        <CommandItem
+                                        value={design}
+                                        key={design}
+                                        onSelect={() => {
+                                            form.setValue(`items.${index}.side1Design`, design)
+                                        }}
+                                        >
+                                        <Check
+                                            className={cn(
+                                            "mr-2 h-4 w-4",
+                                            design === field.value
+                                                ? "opacity-100"
+                                                : "opacity-0"
+                                            )}
+                                        />
+                                        {design}
+                                        </CommandItem>
+                                    ))}
+                                    </CommandGroup>
+                                </CommandList>
+                                </Command>
+                            </PopoverContent>
+                            </Popover>
                             <FormMessage />
                         </FormItem>
                         )}
                     />
+                    {currentLamination !== 'OSR' && (
+                        <FormField
+                            control={form.control}
+                            name={`items.${index}.side2Design`}
+                            render={({ field }) => (
+                            <FormItem className="flex flex-col">
+                                <FormLabel>Design 2</FormLabel>
+                                <Popover>
+                                <PopoverTrigger asChild>
+                                    <FormControl>
+                                    <Button
+                                        variant="outline"
+                                        role="combobox"
+                                        className={cn(
+                                        "w-full justify-between",
+                                        !field.value && "text-muted-foreground"
+                                        )}
+                                    >
+                                        {field.value
+                                        ? side2DesignOptions.find(
+                                            (design) => design === field.value
+                                            )
+                                        : "Select design"}
+                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                    </Button>
+                                    </FormControl>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-[300px] p-0">
+                                <Command>
+                                    <CommandInput placeholder="Search design..." />
+                                    <CommandList>
+                                        <CommandEmpty>No design found.</CommandEmpty>
+                                        <CommandGroup>
+                                        {side2DesignOptions.map((design) => (
+                                            <CommandItem
+                                            value={design}
+                                            key={design}
+                                            onSelect={() => {
+                                                form.setValue(`items.${index}.side2Design`, design)
+                                            }}
+                                            >
+                                            <Check
+                                                className={cn(
+                                                "mr-2 h-4 w-4",
+                                                design === field.value
+                                                    ? "opacity-100"
+                                                    : "opacity-0"
+                                                )}
+                                            />
+                                            {design}
+                                            </CommandItem>
+                                        ))}
+                                        </CommandGroup>
+                                    </CommandList>
+                                    </Command>
+                                </PopoverContent>
+                                </Popover>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                    )}
+                    </div>
                   )}
-                  {currentLamination !== 'Plain' && (
-                   <FormField
-                    control={form.control}
-                    name={`items.${index}.pvc`}
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>PVC</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+
+                  {/* Line 5 */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {currentLamination !== 'Plain' && (
+                      <FormField
+                        control={form.control}
+                        name={`items.${index}.pvc`}
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>PVC</FormLabel>
+                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                              <FormControl>
+                                <SelectTrigger>
+                                  <SelectValue placeholder="Select PVC option" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                <SelectItem value="Both Side PVC">Both Side PVC</SelectItem>
+                                <SelectItem value="One Side PVC">One Side PVC</SelectItem>
+                                <SelectItem value="No PVC">No PVC</SelectItem>
+                              </SelectContent>
+                            </Select>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    )}
+                    <FormField
+                      control={form.control}
+                      name={`items.${index}.quantity`}
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Quantity</FormLabel>
                           <FormControl>
-                            <SelectTrigger>
-                              <SelectValue placeholder="Select PVC option" />
-                            </SelectTrigger>
+                            <Input type="number" {...field} />
                           </FormControl>
-                          <SelectContent>
-                            <SelectItem value="Both Side PVC">Both Side PVC</SelectItem>
-                            <SelectItem value="One Side PVC">One Side PVC</SelectItem>
-                            <SelectItem value="No PVC">No PVC</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  )}
-                   <FormField
-                    control={form.control}
-                    name={`items.${index}.quantity`}
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Quantity</FormLabel>
-                        <FormControl>
-                          <Input type="number" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  {currentLamination !== 'Plain' && (
-                   <FormField
-                    control={form.control}
-                    name={`items.${index}.side1Design`}
-                    render={({ field }) => (
-                      <FormItem className="flex flex-col">
-                        <FormLabel>Design 1</FormLabel>
-                        <Popover>
-                          <PopoverTrigger asChild>
-                            <FormControl>
-                              <Button
-                                variant="outline"
-                                role="combobox"
-                                className={cn(
-                                  "w-full justify-between",
-                                  !field.value && "text-muted-foreground"
-                                )}
-                              >
-                                {field.value
-                                  ? designOptions.find(
-                                      (design) => design === field.value
-                                    )
-                                  : "Select design"}
-                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                              </Button>
-                            </FormControl>
-                          </PopoverTrigger>
-                          <PopoverContent className="w-[300px] p-0">
-                            <Command>
-                              <CommandInput placeholder="Search design..." />
-                              <CommandList>
-                                <CommandEmpty>No design found.</CommandEmpty>
-                                <CommandGroup>
-                                  {designOptions.map((design) => (
-                                    <CommandItem
-                                      value={design}
-                                      key={design}
-                                      onSelect={() => {
-                                        form.setValue(`items.${index}.side1Design`, design)
-                                      }}
-                                    >
-                                      <Check
-                                        className={cn(
-                                          "mr-2 h-4 w-4",
-                                          design === field.value
-                                            ? "opacity-100"
-                                            : "opacity-0"
-                                        )}
-                                      />
-                                      {design}
-                                    </CommandItem>
-                                  ))}
-                                </CommandGroup>
-                              </CommandList>
-                            </Command>
-                          </PopoverContent>
-                        </Popover>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  )}
-                  {currentLamination !== 'Plain' && currentLamination !== 'OSR' && (
-                   <FormField
-                    control={form.control}
-                    name={`items.${index}.side2Design`}
-                    render={({ field }) => (
-                      <FormItem className="flex flex-col">
-                        <FormLabel>Design 2</FormLabel>
-                        <Popover>
-                          <PopoverTrigger asChild>
-                            <FormControl>
-                              <Button
-                                variant="outline"
-                                role="combobox"
-                                className={cn(
-                                  "w-full justify-between",
-                                  !field.value && "text-muted-foreground"
-                                )}
-                              >
-                                {field.value
-                                  ? side2DesignOptions.find(
-                                      (design) => design === field.value
-                                    )
-                                  : "Select design"}
-                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                              </Button>
-                            </FormControl>
-                          </PopoverTrigger>
-                          <PopoverContent className="w-[300px] p-0">
-                           <Command>
-                              <CommandInput placeholder="Search design..." />
-                              <CommandList>
-                                <CommandEmpty>No design found.</CommandEmpty>
-                                <CommandGroup>
-                                  {side2DesignOptions.map((design) => (
-                                    <CommandItem
-                                      value={design}
-                                      key={design}
-                                      onSelect={() => {
-                                        form.setValue(`items.${index}.side2Design`, design)
-                                      }}
-                                    >
-                                      <Check
-                                        className={cn(
-                                          "mr-2 h-4 w-4",
-                                          design === field.value
-                                            ? "opacity-100"
-                                            : "opacity-0"
-                                        )}
-                                      />
-                                      {design}
-                                    </CommandItem>
-                                  ))}
-                                </CommandGroup>
-                              </CommandList>
-                            </Command>
-                          </PopoverContent>
-                        </Popover>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  )}
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+
                 </CardContent>
               </Card>
             )})}
