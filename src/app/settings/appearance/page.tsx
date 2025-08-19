@@ -3,19 +3,21 @@
 "use client";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { themes, ThemeName } from "@/lib/themes";
 import { useTheme } from "@/context/theme-context";
 import { cn } from "@/lib/utils";
-import { Check } from "lucide-react";
+import { Check, Laptop, Moon, Sun } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
 
 export default function AppearancePage() {
-    const { theme: currentTheme, setTheme } = useTheme();
+    const { theme: currentTheme, setTheme: setThemePalette, mode, setMode } = useTheme();
     const { updateUser } = useAuth();
 
     const handleThemeChange = (name: ThemeName) => {
-        setTheme(name);
+        setThemePalette(name);
         updateUser({ theme: name });
     }
 
@@ -26,6 +28,25 @@ export default function AppearancePage() {
                     title="Appearance"
                     description="Customize the look and feel of the app."
                 />
+                 <Card>
+                    <CardHeader>
+                        <CardTitle>Color Mode</CardTitle>
+                        <CardDescription>Select the color scheme for the application.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-2">
+                        <div className="grid grid-cols-3 gap-2">
+                            <Button variant={mode === 'light' ? 'default' : 'outline'} onClick={() => setMode('light')}>
+                                <Sun className="mr-2" /> Light
+                            </Button>
+                             <Button variant={mode === 'dark' ? 'default' : 'outline'} onClick={() => setMode('dark')}>
+                                <Moon className="mr-2" /> Dark
+                            </Button>
+                             <Button variant={mode === 'system' ? 'default' : 'outline'} onClick={() => setMode('system')}>
+                                <Laptop className="mr-2" /> System
+                            </Button>
+                        </div>
+                    </CardContent>
+                </Card>
                 <Card>
                     <CardHeader>
                         <CardTitle>Select a Theme</CardTitle>
@@ -39,6 +60,7 @@ export default function AppearancePage() {
                                         "flex flex-col items-start gap-2 rounded-lg border-2 p-2 w-full transition-all",
                                         currentTheme?.name === theme.name ? "border-primary" : "border-transparent hover:border-primary/50"
                                     )}
+                                    aria-label={`Select ${theme.label} theme`}
                                 >
                                     <div className="flex items-center gap-2">
                                         <div
@@ -68,4 +90,3 @@ export default function AppearancePage() {
         </MainLayout>
     );
 }
-
