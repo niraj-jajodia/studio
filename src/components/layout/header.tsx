@@ -14,7 +14,7 @@ import {
 export function Header() {
   return (
     <header className="sticky top-0 z-40 w-full border-b bg-background/80 backdrop-blur-sm">
-      <div className="container flex h-16 items-center">
+      <div className="container flex h-20 items-center">
         <Logo />
         <NavMenu />
         <div className="flex flex-1 items-center justify-end space-x-4">
