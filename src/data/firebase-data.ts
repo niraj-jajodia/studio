@@ -154,6 +154,11 @@ export async function addCustomerFirebase(customer: Omit<Customer, 'id'>): Promi
     return newCustomer;
 }
 
+export async function updateCustomerFirebase(customerId: string, updates: Partial<Omit<Customer, 'id'>>): Promise<void> {
+    const customerRef = ref(db, `customers/${customerId}`);
+    return update(customerRef, updates);
+}
+
 
 // --- Shared Documents ---
 

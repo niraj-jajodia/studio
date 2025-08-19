@@ -32,7 +32,7 @@ import type { Order, Customer } from "@/lib/types";
 import React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { OrderItemForm } from "./order-item-form";
-import { addOrderFirebase, updateOrderFirebase, getCustomersFirebase, addCustomerFirebase } from "@/data/firebase-data";
+import { addOrderFirebase, updateOrderFirebase, getCustomersFirebase, addCustomerFirebase, updateCustomerFirebase } from "@/data/firebase-data";
 import { OrderItemCard } from "./order-item-card";
 import { Checkbox } from "../ui/checkbox";
 import { Label } from "../ui/label";
@@ -186,17 +186,23 @@ export function OrderForm({ order }: OrderFormProps) {
     try {
         let customerId = data.customerId;
 
-        // Check if it's a new customer
         const existingCustomer = customers.find(c => c.name.toLowerCase() === data.customerName.toLowerCase());
-        if (!existingCustomer) {
+
+        if (existingCustomer) {
+            customerId = existingCustomer.id;
+            // Check if contact number was updated for the existing customer
+            if (data.contactNumber && data.contactNumber !== existingCustomer.contactNumber) {
+                await updateCustomerFirebase(existingCustomer.id, { contactNumber: data.contactNumber });
+            }
+        } else {
+            // It's a new customer, add them to the database
             const newCustomer = await addCustomerFirebase({
                 name: data.customerName,
                 contactNumber: data.contactNumber || ''
             });
             customerId = newCustomer.id;
-        } else {
-            customerId = existingCustomer.id;
         }
+
 
         const orderData = { ...data, customerId };
 
