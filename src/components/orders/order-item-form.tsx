@@ -25,7 +25,7 @@ import { Check, ChevronsUpDown, Loader2 } from "lucide-react";
 import { orderItemSchema } from "./order-form";
 import { cn } from "@/lib/utils";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '../ui/card';
-import { ProductConfig, ProductVariable } from '@/lib/types';
+import { ProductConfig, ThicknessOption } from '@/lib/types';
 import { getProductConfig } from '@/data/firebase-data';
 
 interface OrderItemFormProps {
@@ -84,6 +84,12 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
     });
     
     const watchedValues = form.watch();
+
+    const availableThicknesses = React.useMemo(() => {
+        if (!productConfig || !watchedValues.boardType) return [];
+        const selectedBoardType = productConfig.boardTypes.find(bt => bt.value === watchedValues.boardType);
+        return selectedBoardType?.thicknesses || [];
+    }, [productConfig, watchedValues.boardType]);
 
     const side2DesignOptions = React.useMemo(() => {
         if (!productConfig) return [];
@@ -166,6 +172,7 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                                             {productConfig.boardTypes.map((bt) => (
                                                                 <CommandItem value={bt.value} key={bt.id} onSelect={() => {
                                                                     form.setValue('boardType', bt.value);
+                                                                    form.setValue('thickness', undefined as any); // Reset thickness
                                                                     setPopoverOpen('boardType', false);
                                                                 }}>
                                                                     <Check className={cn("mr-2 h-4 w-4", bt.value === field.value ? "opacity-100" : "opacity-0")} />
@@ -203,9 +210,9 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                                 <Command>
                                                     <CommandInput placeholder="Search thickness..." />
                                                     <CommandList>
-                                                         <CommandEmpty>No thickness found.</CommandEmpty>
+                                                         <CommandEmpty>No thickness found for this board type.</CommandEmpty>
                                                          <CommandGroup>
-                                                            {productConfig.thicknessOptions.map(t => (
+                                                            {availableThicknesses.map((t: ThicknessOption) => (
                                                                 <CommandItem value={String(t.value)} key={t.id} onSelect={() => {
                                                                     form.setValue('thickness', Number(t.value));
                                                                     setPopoverOpen('thickness', false);
@@ -549,5 +556,3 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
         </Card>
     )
 }
-
-    

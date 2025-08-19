@@ -54,13 +54,21 @@ export type ProductVariable = {
   value: string;
 };
 
+export type ThicknessOption = {
+  id: string;
+  value: number;
+};
+
+export type BoardType = ProductVariable & {
+  thicknesses: ThicknessOption[];
+};
+
+
 export type ProductConfig = {
-  boardTypes: ProductVariable[];
-  thicknessOptions: ProductVariable[]; // Now a flat list
-  sizeOptions: ProductVariable[];      // Now a flat list
+  boardTypes: BoardType[];
+  sizeOptions: ProductVariable[];
   laminationOptions: ProductVariable[];
   finishOptions: ProductVariable[];
   pvcOptions: ProductVariable[];
   designOptions: ProductVariable[];
 };
-
