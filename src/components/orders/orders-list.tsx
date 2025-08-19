@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import type { Order } from "@/lib/types";
+import type { Order, OrderStatus } from "@/lib/types";
 import {
   Table,
   TableBody,
@@ -19,8 +19,10 @@ import {
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
 import { Button } from "../ui/button";
-import { MoreHorizontal } from "lucide-react";
+import { MoreHorizontal, Play, Pause, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useToast } from "@/hooks/use-toast";
+import { mockOrders } from "@/data/mock-data";
 
 interface OrdersListProps {
   orders: Order[];
@@ -34,7 +36,31 @@ const statusColors: Record<Order["status"], string> = {
 };
 
 
-export function OrdersList({ orders }: OrdersListProps) {
+export function OrdersList({ orders: initialOrders }: OrdersListProps) {
+  const [orders, setOrders] = React.useState(initialOrders);
+  const { toast } = useToast();
+
+  const handleUpdateStatus = (orderId: string, status: OrderStatus) => {
+    // In a real app, you'd make an API call here.
+    // For now, we'll just update the mock data in state.
+    const updatedOrders = orders.map((o) =>
+      o.id === orderId ? { ...o, status, updatedAt: new Date() } : o
+    );
+    setOrders(updatedOrders);
+    
+    // Also update the "master" mock data so changes persist across navigations
+    const mockOrderIndex = mockOrders.findIndex(o => o.id === orderId);
+    if(mockOrderIndex !== -1) {
+        mockOrders[mockOrderIndex].status = status;
+        mockOrders[mockOrderIndex].updatedAt = new Date();
+    }
+
+    toast({
+      title: "Order Updated",
+      description: `Order ${orderId} has been moved to '${status}'.`,
+    });
+  };
+
   return (
     <div className="rounded-lg border">
       <Table>
@@ -44,7 +70,7 @@ export function OrdersList({ orders }: OrdersListProps) {
             <TableHead>Customer</TableHead>
             <TableHead>Status</TableHead>
             <TableHead>Dispatch Due</TableHead>
-            <TableHead className="hidden md:table-cell">Created</TableHead>
+            <TableHead className="hidden md:table-cell">Last Updated</TableHead>
             <TableHead className="text-right">Actions</TableHead>
           </TableRow>
         </TableHeader>
@@ -54,15 +80,15 @@ export function OrdersList({ orders }: OrdersListProps) {
               <TableCell className="font-medium">{order.id}</TableCell>
               <TableCell>{order.customerName}</TableCell>
               <TableCell>
-                <Badge className={cn("text-white", statusColors[order.status])}>
-                    {order.status}
+                <Badge className={cn("capitalize text-white", statusColors[order.status])}>
+                    {order.status.replace('-', ' ')}
                 </Badge>
               </TableCell>
               <TableCell>
                 {format(order.expectedDispatchDate, "PPP")}
               </TableCell>
               <TableCell className="hidden md:table-cell">
-                {formatDistanceToNow(order.createdAt, { addSuffix: true })}
+                {formatDistanceToNow(order.updatedAt, { addSuffix: true })}
               </TableCell>
               <TableCell className="text-right">
                 <DropdownMenu>
@@ -72,11 +98,26 @@ export function OrdersList({ orders }: OrdersListProps) {
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    <DropdownMenuItem>View Details</DropdownMenuItem>
-                    <DropdownMenuItem>Edit</DropdownMenuItem>
-                    <DropdownMenuItem className="text-destructive">
-                      Delete
-                    </DropdownMenuItem>
+                    {order.status === 'active' && (
+                        <DropdownMenuItem onClick={() => handleUpdateStatus(order.id, 'on-hold')}>
+                            <Pause />
+                            <span>Hold Order</span>
+                        </DropdownMenuItem>
+                    )}
+                    {order.status === 'on-hold' && (
+                        <DropdownMenuItem onClick={() => handleUpdateStatus(order.id, 'active')}>
+                            <Play />
+                            <span>Resume Order</span>
+                        </DropdownMenuItem>
+                    )}
+                    {['active', 'on-hold'].includes(order.status) && (
+                        <DropdownMenuItem className="text-destructive" onClick={() => handleUpdateStatus(order.id, 'cancelled')}>
+                            <XCircle />
+                            <span>Cancel Order</span>
+                        </DropdownMenuItem>
+                    )}
+                     {order.status === 'completed' && <DropdownMenuItem disabled>No actions available</DropdownMenuItem>}
+                     {order.status === 'cancelled' && <DropdownMenuItem disabled>No actions available</DropdownMenuItem>}
                   </DropdownMenuContent>
                 </DropdownMenu>
               </TableCell>
