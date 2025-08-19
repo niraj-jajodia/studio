@@ -43,11 +43,20 @@ import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
 import type { Order } from "@/lib/types";
 import { mockOrders } from "@/data/mock-data";
+import React from "react";
+
+const thicknessOptionsByBoardType: Record<string, number[]> = {
+    Bagasse: [11, 17],
+    PB: [8, 11, 17, 25],
+    MDF: [1.9, 3, 4, 5.5, 7, 9.75, 11, 16, 16.5, 17, 18, 25],
+    HDF: [2.5, 3, 4, 5.5, 7, 9.75, 11, 16, 16.5, 17, 18, 25], // Added based on common values, as none were specified
+    HDMR: [3, 5.5, 7.5, 11, 16.75],
+};
 
 const orderItemSchema = z.object({
   id: z.string().optional(),
   boardType: z.string().min(1, "Required"),
-  thickness: z.coerce.number().min(1, "Must be > 0"),
+  thickness: z.coerce.number().min(0.1, "Must be > 0"), // Min changed to allow for 1.9
   size: z.string().min(1, "Required"),
   quantity: z.coerce.number().min(1, "Must be > 0"),
   lamination: z.string().min(1, "Required"),
@@ -92,6 +101,8 @@ export function OrderForm({ order }: OrderFormProps) {
     control: form.control,
     name: "items",
   });
+  
+  const watchedItems = form.watch("items");
 
   function onSubmit(data: OrderFormValues) {
     if (isEditMode) {
@@ -210,7 +221,11 @@ export function OrderForm({ order }: OrderFormProps) {
         <div>
           <h3 className="text-lg font-medium mb-4">Order Items</h3>
           <div className="space-y-4">
-            {fields.map((field, index) => (
+            {fields.map((field, index) => {
+                const currentBoardType = watchedItems[index]?.boardType;
+                const availableThicknesses = thicknessOptionsByBoardType[currentBoardType] || [];
+              
+                return (
               <Card key={field.id} className="relative">
                 <CardHeader>
                   <CardTitle>Item #{index + 1}</CardTitle>
@@ -231,7 +246,10 @@ export function OrderForm({ order }: OrderFormProps) {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Board Type</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <Select onValueChange={(value) => {
+                            field.onChange(value);
+                            form.setValue(`items.${index}.thickness`, undefined as any);
+                        }} defaultValue={field.value}>
                           <FormControl>
                             <SelectTrigger>
                               <SelectValue placeholder="Select board" />
@@ -255,9 +273,18 @@ export function OrderForm({ order }: OrderFormProps) {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Thickness (mm)</FormLabel>
-                        <FormControl>
-                          <Input type="number" {...field} />
-                        </FormControl>
+                        <Select onValueChange={field.onChange} value={String(field.value)} disabled={!currentBoardType}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select thickness" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {availableThicknesses.map(t => (
+                                <SelectItem key={t} value={String(t)}>{t}mm</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -312,7 +339,7 @@ export function OrderForm({ order }: OrderFormProps) {
                   />
                 </CardContent>
               </Card>
-            ))}
+            )})}
           </div>
           <Button
             type="button"
