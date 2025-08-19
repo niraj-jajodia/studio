@@ -18,7 +18,16 @@ export function NavMenu() {
   return (
     <nav className="hidden items-center space-x-4 md:flex md:px-6">
       {navLinks.map(({ href, label }) => {
-        const isActive = href === "/" ? pathname === href : pathname.startsWith(href);
+        let isActive: boolean;
+        if (href === "/") {
+            isActive = pathname === href;
+        } else if (href === "/orders") {
+            // Only highlight "Active Orders" for the main orders page, new order page, or edit page.
+            isActive = pathname === href || pathname.startsWith(`${href}/new`) || /^\/orders\/[^/]+\/edit$/.test(pathname);
+        } else {
+            isActive = pathname.startsWith(href);
+        }
+        
         return (
           <Link
             key={href}
