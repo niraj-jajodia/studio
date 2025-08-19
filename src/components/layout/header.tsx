@@ -36,7 +36,7 @@ export function Header() {
 
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b bg-background/80 backdrop-blur-sm">
+    <header className="sticky top-0 z-40 w-full border-b bg-background">
       <div className="container flex h-20 items-center">
         <Logo />
         <div className="hidden md:block flex-1">
