@@ -165,7 +165,7 @@ export function OrdersList({ initialOrders }: OrdersListProps) {
                             <div className="flex-1">
                                 <p className="font-semibold text-primary">{order.customerName}</p>
                                 <p className="text-sm text-muted-foreground">
-                                    {format(new Date(order.createdAt), "P, p")} • {totalQuantity} pc(s)
+                                    {format(new Date(order.createdAt), "P, p")} • {totalQuantity} pcs
                                 </p>
                             </div>
                             <div className="flex items-center gap-2 flex-wrap">
