@@ -4,7 +4,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { User, onAuthStateChanged, signOut } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
-import { SplashScreen } from '@/components/splash-screen';
 
 interface AuthContextType {
   user: User | null;
@@ -40,7 +39,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   return (
     <AuthContext.Provider value={value}>
-        {loading ? <div className="flex h-screen w-full items-center justify-center">Loading...</div> : children}
+        {children}
     </AuthContext.Provider>
   );
 };

@@ -47,7 +47,7 @@ export default function DashboardPage() {
   };
 
   if (loading) {
-    return <div>Loading Dashboard...</div>
+    return <MainLayout><div>Loading Dashboard...</div></MainLayout>
   }
 
   return (

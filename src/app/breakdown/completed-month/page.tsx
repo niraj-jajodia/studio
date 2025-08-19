@@ -94,7 +94,7 @@ export default function CompletedMonthBreakdownPage() {
     });
 
     if (loading) {
-        return <div>Loading breakdown...</div>;
+        return <MainLayout><div>Loading breakdown...</div></MainLayout>;
     }
 
     return (

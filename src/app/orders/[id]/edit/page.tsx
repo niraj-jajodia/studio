@@ -1,18 +1,34 @@
 
+"use client";
 import * as React from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { OrderForm } from "@/components/orders/order-form";
-import { notFound } from "next/navigation";
 import { getOrderByIdFirebase } from "@/data/firebase-data";
 import { MainLayout } from "@/components/layout/main-layout";
+import { Order } from "@/lib/types";
 
 
-export default async function EditOrderPage({ params }: { params: { id: string } }) {
+export default function EditOrderPage({ params }: { params: { id: string } }) {
     const { id } = params;
-    const order = await getOrderByIdFirebase(id);
+    const [order, setOrder] = React.useState<Order | null>(null);
+    const [loading, setLoading] = React.useState(true);
 
+    React.useEffect(() => {
+      const fetchOrder = async () => {
+        const fetchedOrder = await getOrderByIdFirebase(id);
+        setOrder(fetchedOrder);
+        setLoading(false);
+      }
+      fetchOrder();
+    }, [id]);
+
+
+    if (loading) {
+      return <MainLayout><div>Loading order for editing...</div></MainLayout>;
+    }
+    
     if (!order) {
-        notFound();
+        return <MainLayout><div>Order not found.</div></MainLayout>
     }
 
     return (
