@@ -415,7 +415,7 @@ export function OrderForm({ order }: OrderFormProps) {
                                     setStickerState(prev => ({...prev, [option.id]: !!checked}))
                                 }}
                             />
-                            <Label htmlFor={option.id} className="font-normal cursor-pointer">{option.label}</Label>
+                            <Label htmlFor={option.id} className="text-xs font-normal cursor-pointer">{option.label}</Label>
                         </div>
                     ))}
                 </div>
