@@ -14,7 +14,6 @@ import {
 import { Button } from "../ui/button";
 import { MoreHorizontal, Play, Pause, XCircle, Eye, Trash2, Pencil, CheckCircle, Copy } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { useRouter } from "next/navigation";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,10 +24,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { deleteOrderFirebase, updateOrderFirebase } from "@/data/firebase-data";
+import { deleteOrderFirebase, updateOrderFirebase, uploadOrderFile } from "@/data/firebase-data";
 import { Card, CardContent } from "../ui/card";
 import { generateWhatsAppMessage, sendWhatsAppMessage } from "@/lib/utils";
 import Link from "next/link";
+import { CompleteOrderModal } from "./complete-order-modal";
 
 interface OrdersListProps {
   orders: Order[];
@@ -37,11 +37,16 @@ interface OrdersListProps {
 
 export function OrdersList({ orders, onOrdersChange }: OrdersListProps) {
   const [orderToDelete, setOrderToDelete] = React.useState<Order | null>(null);
+  const [orderToComplete, setOrderToComplete] = React.useState<Order | null>(null);
   const { toast } = useToast();
-  const router = useRouter();
 
   const handleUpdateStatus = async (order: Order, status: OrderStatus) => {
     try {
+        if (status === 'completed') {
+            setOrderToComplete(order);
+            return;
+        }
+
         await updateOrderFirebase(order.id, { status });
         onOrdersChange();
 
@@ -85,6 +90,42 @@ export function OrdersList({ orders, onOrdersChange }: OrdersListProps) {
         });
     } finally {
         setOrderToDelete(null);
+    }
+  };
+
+  const handleCompleteOrder = async (orderId: string, loadingSlip: File | null, invoice: File | null) => {
+    try {
+      const updates: Partial<Order> = { status: 'completed' };
+      if (loadingSlip) {
+        updates.loadingSlipUrl = await uploadOrderFile(orderId, loadingSlip, 'loadingSlip');
+      }
+      if (invoice) {
+        updates.invoiceUrl = await uploadOrderFile(orderId, invoice, 'invoice');
+      }
+
+      await updateOrderFirebase(orderId, updates);
+      
+      onOrdersChange();
+      setOrderToComplete(null);
+      
+      const updatedOrder = orders.find(o => o.id === orderId);
+      if(updatedOrder) {
+        const message = generateWhatsAppMessage({ ...updatedOrder, ...updates }, "Completed");
+        sendWhatsAppMessage(null, message);
+      }
+      
+      toast({
+        title: "Order Completed",
+        description: `Order has been successfully marked as completed.`,
+      });
+
+    } catch (error) {
+       console.error("Failed to complete order", error);
+       toast({
+        title: "Error",
+        description: "Failed to complete order.",
+        variant: "destructive",
+      });
     }
   };
 
@@ -187,6 +228,15 @@ export function OrdersList({ orders, onOrdersChange }: OrdersListProps) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {orderToComplete && (
+        <CompleteOrderModal
+          order={orderToComplete}
+          isOpen={!!orderToComplete}
+          onClose={() => setOrderToComplete(null)}
+          onComplete={handleCompleteOrder}
+        />
+      )}
     </>
   );
 }

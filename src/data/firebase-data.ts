@@ -1,7 +1,8 @@
 
-import { db } from "@/lib/firebase";
+import { db, storage } from "@/lib/firebase";
 import { Order } from "@/lib/types";
-import { get, ref, remove, set, update, push, child } from "firebase/database";
+import { get, ref, remove, set, update, push } from "firebase/database";
+import { uploadBytes, ref as storageRef, getDownloadURL } from "firebase/storage";
 
 const ordersRef = ref(db, 'orders');
 
@@ -97,4 +98,12 @@ export async function getOrderByIdFirebase(orderId: string): Promise<Order | nul
         console.error("Firebase read failed for single order:", error);
         return null;
     }
+}
+
+export async function uploadOrderFile(orderId: string, file: File, fileType: 'loadingSlip' | 'invoice'): Promise<string> {
+    const filePath = `orders/${orderId}/${fileType}/${file.name}`;
+    const fileStorageRef = storageRef(storage, filePath);
+    await uploadBytes(fileStorageRef, file);
+    const downloadUrl = await getDownloadURL(fileStorageRef);
+    return downloadUrl;
 }

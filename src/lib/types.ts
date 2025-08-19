@@ -23,4 +23,6 @@ export type Order = {
   status: OrderStatus;
   createdAt: Date;
   updatedAt: Date;
+  loadingSlipUrl?: string;
+  invoiceUrl?: string;
 };

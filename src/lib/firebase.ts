@@ -1,11 +1,12 @@
 // @ts-nocheck
 import { initializeApp, getApp, getApps } from "firebase/app";
 import { getDatabase } from "firebase/database";
+import { getStorage } from "firebase/storage";
 
 const firebaseConfig = {
     projectId: "juordermanagement",
     appId: "1:17922625383:web:2e1494fd84054c9e89a9c2",
-    storageBucket: "juordermanagement.firebasestorage.app",
+    storageBucket: "juordermanagement.appspot.com",
     apiKey: "AIzaSyAzwtwQ27qwr497NXSNflpWcusXUznoR3I",
     authDomain: "juordermanagement.firebaseapp.com",
     measurementId: "G-WH2MD49058",
@@ -16,5 +17,6 @@ const firebaseConfig = {
 // Initialize Firebase
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 const db = getDatabase(app);
+const storage = getStorage(app);
 
-export { db };
+export { db, storage };

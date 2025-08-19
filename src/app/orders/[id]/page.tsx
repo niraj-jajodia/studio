@@ -10,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cn } from "@/lib/utils";
 import { Order, OrderItem, OrderStatus } from "@/lib/types";
 import { format } from "date-fns";
-import { ArrowLeft, Calendar, Contact, Hash, Info, Pencil, Truck } from "lucide-react";
+import { ArrowLeft, Calendar, Contact, Hash, Info, Pencil, Truck, FileText } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -28,18 +28,24 @@ const statusColors: Record<OrderStatus, string> = {
     cancelled: "border-red-500 text-red-500",
 };
 
-function InfoPill({ icon: Icon, label, value }: { icon: React.ElementType, label: string, value: string }) {
-    return (
-        <div className="flex items-start gap-3 rounded-lg border p-3">
+function InfoPill({ icon: Icon, label, value, href }: { icon: React.ElementType, label: string, value: string, href?: string }) {
+    const content = (
+         <div className="flex items-start gap-3 rounded-lg border p-3">
             <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary">
                 <Icon className="h-5 w-5" />
             </div>
             <div>
                 <p className="text-sm text-muted-foreground">{label}</p>
-                <p className="text-base font-semibold">{value}</p>
+                <p className="text-base font-semibold truncate">{value}</p>
             </div>
         </div>
-    )
+    );
+
+    if (href) {
+        return <a href={href} target="_blank" rel="noopener noreferrer" className="transition-transform duration-200 hover:-translate-y-1 block">{content}</a>
+    }
+
+    return content;
 }
 
 type GroupedItem = {
@@ -50,9 +56,11 @@ type GroupedItem = {
     subItems: OrderItem[];
 };
 
-export default function OrderDetailsPage({ params: { id } }: { params: { id: string } }) {
+export default function OrderDetailsPage({ params }: { params: { id: string } }) {
     const [order, setOrder] = React.useState<Order | null>(null);
     const [loading, setLoading] = React.useState(true);
+    
+    const { id } = params;
 
     React.useEffect(() => {
         const fetchOrder = async () => {
@@ -187,13 +195,32 @@ export default function OrderDetailsPage({ params: { id } }: { params: { id: str
                 </CardContent>
             </Card>
 
+            {(order.loadingSlipUrl || order.invoiceUrl) && (
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2">
+                           <FileText className="h-5 w-5 text-primary"/>
+                           Documents
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+                        {order.loadingSlipUrl && (
+                            <InfoPill icon={FileText} label="Loading Slip" value="View PDF" href={order.loadingSlipUrl} />
+                        )}
+                         {order.invoiceUrl && (
+                            <InfoPill icon={FileText} label="Invoice" value="View PDF" href={order.invoiceUrl} />
+                        )}
+                    </CardContent>
+                </Card>
+            )}
+
             {order.specialNotes && (
                  <Card>
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2">
                             <Info className="h-5 w-5 text-primary"/>
                             Special Notes
-                        </CardTitle>
+                        </Title>
                     </CardHeader>
                     <CardContent>
                        <p className="text-muted-foreground">{order.specialNotes}</p>
