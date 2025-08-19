@@ -9,7 +9,8 @@ import { Order } from "@/lib/types";
 import { getOrderByIdFirebase } from "@/data/firebase-data";
 
 
-export default function EditOrderPage({ params: { id } }: { params: { id: string } }) {
+export default function EditOrderPage({ params }: { params: { id: string } }) {
+    const id = React.use(params).id;
     const [order, setOrder] = React.useState<Order | null>(null);
     const [loading, setLoading] = React.useState(true);
 
