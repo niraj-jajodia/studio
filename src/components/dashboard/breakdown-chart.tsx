@@ -193,9 +193,9 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
     <Card className="flex flex-col">
        <CardHeader className="items-start pb-0">
           <div className="w-full flex flex-col sm:flex-row sm:items-center sm:justify-between">
-              <div>
+              <div className="flex items-baseline gap-2">
                   <CardTitle>{filterTitles[activeFilter]}</CardTitle>
-                  <CardDescription>{levelTitles[activeDrilldown.level]}</CardDescription>
+                  <CardDescription className="hidden sm:block">{levelTitles[activeDrilldown.level]}</CardDescription>
               </div>
               <Tabs defaultValue="active" onValueChange={(value) => setActiveFilter(value as FilterType)} className="mt-4 sm:mt-0">
                   <TabsList>
