@@ -25,8 +25,8 @@ export default function PastOrdersPage() {
 
     const pastOrders = orders.filter(o => ['completed', 'cancelled'].includes(o.status));
 
-    if (loading) {
-        return <div>Loading Past Orders...</div>;
+     if (loading) {
+        return <MainLayout><div>Loading Past Orders...</div></MainLayout>;
     }
 
     return (

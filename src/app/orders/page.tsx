@@ -9,7 +9,6 @@ import { PlusCircle } from "lucide-react";
 import { OrdersList } from "@/components/orders/orders-list";
 import { getOrdersFirebase } from "@/data/firebase-data";
 import { Order } from "@/lib/types";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MainLayout } from "@/components/layout/main-layout";
 
 export default function OrdersPage() {
@@ -30,7 +29,7 @@ export default function OrdersPage() {
     const activeOrders = orders.filter(o => ['active', 'on-hold'].includes(o.status));
 
     if (loading) {
-        return <div>Loading Orders...</div>;
+        return <MainLayout><div>Loading Orders...</div></MainLayout>;
     }
 
     return (
