@@ -59,7 +59,7 @@ interface OrderDetailsClientPageProps {
   order: Order;
 }
 
-export function OrderDetailsClientPage({ order }: OrderDetailsClientPageProps) {
+export const OrderDetailsClientPage: React.FC<OrderDetailsClientPageProps> = ({ order }) => {
     const groupedItems = React.useMemo(() => {
         if (!order || !order.items) return [];
         const groups: Record<string, GroupedItem> = {};
