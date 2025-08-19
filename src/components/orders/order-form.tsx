@@ -1,4 +1,3 @@
-
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -139,11 +138,8 @@ export function OrderForm({ order }: OrderFormProps) {
                 updatedAt: new Date(),
             };
             mockOrders[orderIndex] = updatedOrder as Order;
-
-            if (updatedOrder.contactNumber) {
-                const message = generateWhatsAppMessage(updatedOrder as Order, "Updated");
-                sendWhatsAppMessage(updatedOrder.contactNumber, message);
-            }
+            const message = generateWhatsAppMessage(updatedOrder as Order, "Updated");
+            sendWhatsAppMessage(null, message);
         }
         toast({
             title: "Order Updated!",
@@ -161,10 +157,8 @@ export function OrderForm({ order }: OrderFormProps) {
         };
         mockOrders.unshift(newOrder); 
         
-        if (newOrder.contactNumber) {
-            const message = generateWhatsAppMessage(newOrder, "Created");
-            sendWhatsAppMessage(newOrder.contactNumber, message);
-        }
+        const message = generateWhatsAppMessage(newOrder, "Created");
+        sendWhatsAppMessage(null, message);
 
         toast({
             title: "Order Created!",
@@ -633,5 +627,3 @@ export function OrderForm({ order }: OrderFormProps) {
     </Form>
   );
 }
-
-    

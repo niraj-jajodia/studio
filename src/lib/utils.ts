@@ -38,28 +38,28 @@ JU Polymers
   return message;
 }
 
-export function sendWhatsAppMessage(phoneNumber: string, message: string) {
-  if (!phoneNumber) {
-    console.error("WhatsApp Error: Phone number is missing.");
-    return;
-  }
-  // Remove any non-digit characters and ensure it's a valid length.
-  let cleanedNumber = phoneNumber.replace(/\D/g, '');
+export function sendWhatsAppMessage(phoneNumber: string | null, message: string) {
+    let whatsappUrl: string;
 
-  // Basic validation for Indian numbers (with or without country code)
-  if (cleanedNumber.length === 10) {
-    cleanedNumber = `91${cleanedNumber}`;
-  }
-  
-  if (cleanedNumber.length !== 12) {
-      console.error(`WhatsApp Error: Invalid phone number format: ${phoneNumber}`);
-      // Optionally alert the user
-      alert(`Could not send WhatsApp message. The phone number "${phoneNumber}" is invalid.`);
-      return;
-  }
+    if (phoneNumber) {
+        // Remove any non-digit characters and ensure it's a valid length.
+        let cleanedNumber = phoneNumber.replace(/\D/g, '');
 
-  const whatsappUrl = `https://wa.me/${cleanedNumber}?text=${encodeURIComponent(message)}`;
+        // Basic validation for Indian numbers (with or without country code)
+        if (cleanedNumber.length === 10) {
+            cleanedNumber = `91${cleanedNumber}`;
+        }
+        
+        if (cleanedNumber.length !== 12) {
+            console.error(`WhatsApp Error: Invalid phone number format: ${phoneNumber}`);
+            // Fallback to sending without a number
+            whatsappUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
+        } else {
+             whatsappUrl = `https://wa.me/${cleanedNumber}?text=${encodeURIComponent(message)}`;
+        }
+    } else {
+        whatsappUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
+    }
+
   window.open(whatsappUrl, '_blank');
 }
-
-    

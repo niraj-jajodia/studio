@@ -72,12 +72,12 @@ export function OrdersList({ orders: initialOrders }: OrdersListProps) {
         mockOrders[mockOrderIndex].updatedAt = new Date();
     }
 
-    if (updatedOrder && updatedOrder.contactNumber) {
+    if (updatedOrder) {
         let actionText: string = status.charAt(0).toUpperCase() + status.slice(1);
         if (status === 'active') actionText = 'Resumed';
         if (status === 'on-hold') actionText = 'On Hold';
         const message = generateWhatsAppMessage(updatedOrder, actionText);
-        sendWhatsAppMessage(updatedOrder.contactNumber, message);
+        sendWhatsAppMessage(null, message);
     }
 
     toast({
@@ -197,14 +197,15 @@ export function OrdersList({ orders: initialOrders }: OrdersListProps) {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDeleteOrder}>Delete</AlertDialogAction>
+            <AlertDialogAction
+              onClick={handleDeleteOrder}
+              className="bg-destructive hover:bg-destructive/90"
+            >
+              Delete
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </>
   );
 }
-
-    
-
-    
