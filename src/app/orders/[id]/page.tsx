@@ -3,7 +3,6 @@ import * as React from "react";
 import { notFound } from "next/navigation";
 import { getOrderByIdFirebase } from "@/data/firebase-data";
 import { OrderDetailsClientPage } from "./order-details-client-page";
-import { MainLayout } from "@/components/layout/main-layout";
 
 export default async function OrderDetailsPage({ params }: { params: { id: string } }) {
     const { id } = params;
@@ -14,8 +13,6 @@ export default async function OrderDetailsPage({ params }: { params: { id: strin
     }
 
     return (
-        <MainLayout>
-            <OrderDetailsClientPage order={order} />
-        </MainLayout>
+        <OrderDetailsClientPage order={order} />
     );
 }
