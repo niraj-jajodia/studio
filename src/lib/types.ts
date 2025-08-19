@@ -57,6 +57,7 @@ export type ProductVariable = {
 export type ThicknessOption = {
   id: string;
   value: number;
+  sizes: ProductVariable[];
 };
 
 export type BoardType = ProductVariable & {
@@ -66,7 +67,6 @@ export type BoardType = ProductVariable & {
 
 export type ProductConfig = {
   boardTypes: BoardType[];
-  sizeOptions: ProductVariable[];
   laminationOptions: ProductVariable[];
   finishOptions: ProductVariable[];
   pvcOptions: ProductVariable[];

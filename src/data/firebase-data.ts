@@ -1,7 +1,6 @@
 
-
 import { db, storage } from "@/lib/firebase";
-import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType } from "@/lib/types";
+import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption } from "@/lib/types";
 import { get, ref, remove, set, update, push } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL } from "firebase/storage";
 import { designOptions as defaultDesignOptions } from "./design-options";
@@ -234,8 +233,14 @@ export async function uploadProfilePicture(uid: string, file: File): Promise<str
 // --- Product Configuration ---
 
 const createDefaultConfig = (): ProductConfig => {
-    const toVariable = (value: string) => ({ id: value.toLowerCase().replace(/ /g, '-'), value });
-    const toThickness = (value: number) => ({ id: String(value), value });
+    const toVariable = (value: string): ProductVariable => ({ id: value.toLowerCase().replace(/ /g, '-'), value });
+    const defaultSizes = ["8x4", "8x3", "7x4", "7x3", "6x4", "6x3", "5x3"].map(toVariable);
+    
+    const toThickness = (value: number): ThicknessOption => ({ 
+        id: String(value), 
+        value,
+        sizes: defaultSizes, // Assign default sizes to all thicknesses
+    });
 
     const defaultBoardTypes: BoardType[] = [
         { id: 'bagasse', value: 'Bagasse', thicknesses: [11, 17, 18, 25].map(toThickness) },
@@ -247,7 +252,6 @@ const createDefaultConfig = (): ProductConfig => {
 
     return {
         boardTypes: defaultBoardTypes,
-        sizeOptions: ["8x4", "8x3", "7x4", "7x3", "6x4", "6x3", "5x3"].map(toVariable),
         laminationOptions: ["BSL", "OSL", "OSR", "Plain"].map(toVariable),
         finishOptions: ['Matte', 'Glossy', 'Matt-Glossy', '3D', 'Textured - Naagin', 'Textured - Bricks'].map(toVariable),
         pvcOptions: ['Both Side PVC', 'One Side PVC', 'No PVC'].map(toVariable),
@@ -261,14 +265,21 @@ export async function getProductConfig(): Promise<ProductConfig> {
         if (snapshot.exists()) {
             const config = snapshot.val();
             // Data migration for old structure
-            if (config.thicknessOptions && !config.boardTypes[0].thicknesses) {
-                console.log("Migrating product config to new structure...");
-                const newBoardTypes = config.boardTypes.map((bt: ProductVariable) => ({
+            if (config.boardTypes && config.boardTypes[0].thicknesses && !config.boardTypes[0].thicknesses[0].sizes) {
+                console.log("Migrating product config to new structure with sizes...");
+                const defaultSizes = config.sizeOptions || ["8x4", "8x3", "7x4", "7x3", "6x4", "6x3", "5x3"].map((v: string) => ({ id: v.toLowerCase().replace(/ /g, '-'), value: v }));
+                
+                const newBoardTypes = config.boardTypes.map((bt: BoardType) => ({
                     ...bt,
-                    thicknesses: config.thicknessOptions.map((t: ProductVariable) => ({ id: t.id, value: Number(t.value) }))
+                    thicknesses: bt.thicknesses.map((t: Omit<ThicknessOption, 'sizes'>) => ({
+                        ...t,
+                        sizes: defaultSizes
+                    }))
                 }));
+
                  const newConfig = { ...config, boardTypes: newBoardTypes };
                  delete newConfig.thicknessOptions;
+                 delete newConfig.sizeOptions;
                  await set(configRef, newConfig);
                  return newConfig;
             }

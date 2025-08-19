@@ -26,10 +26,9 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 
-type SimpleConfigKey = keyof Omit<ProductConfig, 'boardTypes'>;
+type SimpleConfigKey = keyof Omit<ProductConfig, 'boardTypes' | 'sizeOptions'>;
 
 const SIMPLE_CONFIG_LABELS: Record<SimpleConfigKey, string> = {
-  sizeOptions: "Size Options",
   laminationOptions: "Lamination Options",
   finishOptions: "Finish Options",
   pvcOptions: "PVC Options",
@@ -102,8 +101,8 @@ export default function ProductSettingsPage() {
   const handleAddThickness = (boardTypeId: string) => {
       const value = newItemValues[`newThickness-${boardTypeId}`]?.trim();
       if (!value || !config || isNaN(Number(value))) return;
-      const newId = value.toLowerCase().replace(/ /g, '-');
-      const newThickness: ThicknessOption = { id: newId, value: Number(value) };
+      const newId = value; // Use value as id for simplicity
+      const newThickness: ThicknessOption = { id: newId, value: Number(value), sizes: [] };
 
       const newBoardTypes = config.boardTypes.map(bt => {
           if (bt.id === boardTypeId) {
@@ -125,6 +124,46 @@ export default function ProductSettingsPage() {
       });
       setConfig({ ...config, boardTypes: newBoardTypes });
   }
+
+  const handleAddSize = (boardTypeId: string, thicknessId: string) => {
+      const value = newItemValues[`newSize-${boardTypeId}-${thicknessId}`]?.trim();
+      if (!value || !config) return;
+      const newId = value.toLowerCase().replace(/ /g, '-');
+      const newSize: ProductVariable = { id: newId, value };
+
+      const newBoardTypes = config.boardTypes.map(bt => {
+          if (bt.id === boardTypeId) {
+              const newThicknesses = bt.thicknesses.map(t => {
+                  if (t.id === thicknessId) {
+                      return { ...t, sizes: [...t.sizes, newSize] };
+                  }
+                  return t;
+              });
+              return { ...bt, thicknesses: newThicknesses };
+          }
+          return bt;
+      });
+      setConfig({ ...config, boardTypes: newBoardTypes });
+      setNewItemValues(prev => ({ ...prev, [`newSize-${boardTypeId}-${thicknessId}`]: '' }));
+  };
+
+  const handleDeleteSize = (boardTypeId: string, thicknessId: string, sizeId: string) => {
+      if (!config) return;
+      const newBoardTypes = config.boardTypes.map(bt => {
+          if (bt.id === boardTypeId) {
+               const newThicknesses = bt.thicknesses.map(t => {
+                  if (t.id === thicknessId) {
+                      return { ...t, sizes: t.sizes.filter(s => s.id !== sizeId) };
+                  }
+                  return t;
+              });
+              return { ...bt, thicknesses: newThicknesses };
+          }
+          return bt;
+      });
+      setConfig({ ...config, boardTypes: newBoardTypes });
+  };
+
 
   if (loading) {
     return (
@@ -192,8 +231,8 @@ export default function ProductSettingsPage() {
   const renderBoardTypeEditor = () => (
     <Card>
         <CardHeader>
-            <CardTitle>Board Types & Thicknesses</CardTitle>
-            <CardDescription>Manage board types and their specific thickness options.</CardDescription>
+            <CardTitle>Board Types, Thicknesses & Sizes</CardTitle>
+            <CardDescription>Manage board types and their specific thickness and size options.</CardDescription>
         </CardHeader>
         <CardContent>
             <div className="space-y-2 mb-4">
@@ -201,7 +240,7 @@ export default function ProductSettingsPage() {
                     <Input
                         placeholder="New Board Type..."
                         value={newItemValues['newBoardType'] || ''}
-                        onChange={(e) => setNewItemValues(prev => ({...prev, newBoardType: e.target.value}))}
+                        onChange={(e) => setNewItemValues(prev => ({...prev, 'newBoardType': e.target.value}))}
                         onKeyDown={(e) => e.key === 'Enter' && handleAddBoardType()}
                     />
                     <Button onClick={handleAddBoardType} size="icon">
@@ -223,6 +262,7 @@ export default function ProductSettingsPage() {
                         </AccordionTrigger>
                         <AccordionContent>
                            <div className="p-4 bg-muted/50 rounded-md">
+                                <h4 className="font-semibold text-sm mb-2">Thicknesses for {boardType.value}</h4>
                                <div className="flex gap-2 mb-2">
                                     <Input
                                         placeholder="New Thickness (mm)..."
@@ -235,26 +275,56 @@ export default function ProductSettingsPage() {
                                         <PlusCircle />
                                     </Button>
                                </div>
-                                <div className="max-h-48 overflow-y-auto border rounded-md bg-background">
-                                    <Table>
-                                        <TableBody>
-                                            {boardType.thicknesses.length > 0 ? boardType.thicknesses.map(t => (
-                                                <TableRow key={t.id}>
-                                                    <TableCell>{t.value}mm</TableCell>
-                                                    <TableCell className="text-right">
-                                                        <Button variant="ghost" size="icon" onClick={() => handleDeleteThickness(boardType.id, t.id)}>
-                                                            <Trash2 className="h-4 w-4 text-destructive" />
+                               <Accordion type="multiple" className="w-full bg-background rounded-md px-2">
+                                   {boardType.thicknesses.map(thickness => (
+                                       <AccordionItem value={thickness.id} key={thickness.id}>
+                                           <AccordionTrigger>
+                                               <div className="flex justify-between items-center w-full pr-4">
+                                                   <span>{thickness.value}mm</span>
+                                                   <Button variant="ghost" size="icon" onClick={(e) => {e.stopPropagation(); handleDeleteThickness(boardType.id, thickness.id)}}>
+                                                       <Trash2 className="h-4 w-4 text-destructive" />
+                                                   </Button>
+                                               </div>
+                                           </AccordionTrigger>
+                                           <AccordionContent>
+                                                <div className="p-4 bg-muted/50 rounded-md">
+                                                     <h5 className="font-semibold text-xs mb-2">Sizes for {thickness.value}mm</h5>
+                                                    <div className="flex gap-2 mb-2">
+                                                        <Input
+                                                            placeholder="New Size (e.g. 8x4)..."
+                                                            value={newItemValues[`newSize-${boardType.id}-${thickness.id}`] || ''}
+                                                            onChange={(e) => setNewItemValues(prev => ({...prev, [`newSize-${boardType.id}-${thickness.id}`]: e.target.value}))}
+                                                            onKeyDown={(e) => e.key === 'Enter' && handleAddSize(boardType.id, thickness.id)}
+                                                        />
+                                                        <Button onClick={() => handleAddSize(boardType.id, thickness.id)} size="icon">
+                                                            <PlusCircle />
                                                         </Button>
-                                                    </TableCell>
-                                                </TableRow>
-                                            )) : (
-                                                 <TableRow>
-                                                    <TableCell className="text-center text-muted-foreground">No thickness options added.</TableCell>
-                                                </TableRow>
-                                            )}
-                                        </TableBody>
-                                    </Table>
-                                </div>
+                                                    </div>
+                                                    <div className="max-h-48 overflow-y-auto border rounded-md bg-background">
+                                                        <Table>
+                                                            <TableBody>
+                                                                {thickness.sizes.length > 0 ? thickness.sizes.map(s => (
+                                                                    <TableRow key={s.id}>
+                                                                        <TableCell>{s.value} ft</TableCell>
+                                                                        <TableCell className="text-right">
+                                                                            <Button variant="ghost" size="icon" onClick={() => handleDeleteSize(boardType.id, thickness.id, s.id)}>
+                                                                                <Trash2 className="h-4 w-4 text-destructive" />
+                                                                            </Button>
+                                                                        </TableCell>
+                                                                    </TableRow>
+                                                                )) : (
+                                                                    <TableRow>
+                                                                        <TableCell className="text-center text-muted-foreground">No size options added.</TableCell>
+                                                                    </TableRow>
+                                                                )}
+                                                            </TableBody>
+                                                        </Table>
+                                                    </div>
+                                                </div>
+                                           </AccordionContent>
+                                       </AccordionItem>
+                                   ))}
+                               </Accordion>
                            </div>
                         </AccordionContent>
                     </AccordionItem>
@@ -280,7 +350,7 @@ export default function ProductSettingsPage() {
         
         <Accordion type="multiple" defaultValue={['boardTypes']}>
             <AccordionItem value="boardTypes">
-                <AccordionTrigger>Board Types & Thicknesses</AccordionTrigger>
+                <AccordionTrigger>Board Types, Thicknesses & Sizes</AccordionTrigger>
                 <AccordionContent>
                     {renderBoardTypeEditor()}
                 </AccordionContent>
