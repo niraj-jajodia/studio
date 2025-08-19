@@ -6,16 +6,17 @@ import { Logo } from './logo';
 import { cn } from '@/lib/utils';
 
 export function SplashScreen({ children }: { children: React.ReactNode }) {
-    const [loading, setLoading] = useState(true);
     const [isClient, setIsClient] = useState(false);
+    const [isSplashVisible, setIsSplashVisible] = useState(true);
 
     useEffect(() => {
         setIsClient(true);
-        const timer = setTimeout(() => setLoading(false), 1500); // 1.5-second splash
+        const timer = setTimeout(() => setIsSplashVisible(false), 1500); // 1.5-second splash
         return () => clearTimeout(timer);
     }, []);
-
-    const showSplash = !isClient || loading;
+    
+    // On the server, always show splash. On client, it will be timed out.
+    const showSplash = !isClient || isSplashVisible;
 
     return (
         <>
@@ -29,7 +30,7 @@ export function SplashScreen({ children }: { children: React.ReactNode }) {
                     <Logo />
                 </div>
             </div>
-            {!showSplash && children}
+            {children}
         </>
     );
 }
