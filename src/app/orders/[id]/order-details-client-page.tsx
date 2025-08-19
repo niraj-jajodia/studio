@@ -29,13 +29,13 @@ const statusColors: Record<OrderStatus, string> = {
 
 const InfoPill: React.FC<{ icon: React.ElementType, label: string, value: string, href?: string }> = ({ icon: Icon, label, value, href }) => {
     const content = (
-         <div className="flex items-start gap-3 rounded-lg border p-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary">
-                <Icon className="h-5 w-5" />
+         <div className="flex items-start gap-2 rounded-lg border p-2">
+            <div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/10 text-primary">
+                <Icon className="h-4 w-4" />
             </div>
             <div>
-                <p className="text-sm text-muted-foreground">{label}</p>
-                <p className="text-base font-semibold truncate">{value}</p>
+                <p className="text-xs text-muted-foreground">{label}</p>
+                <p className="text-sm font-semibold truncate">{value}</p>
             </div>
         </div>
     );
@@ -82,7 +82,7 @@ export const OrderDetailsClientPage: React.FC<OrderDetailsClientPageProps> = ({ 
 
     return (
         <MainLayout>
-            <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-2">
                 <div className="flex items-start justify-between">
                     <PageHeader 
                         title={`Order ${order.id.substring(0,6)}...`}
@@ -92,13 +92,13 @@ export const OrderDetailsClientPage: React.FC<OrderDetailsClientPageProps> = ({ 
                         <Button asChild variant="outline">
                             <Link href="/orders">
                                 <ArrowLeft />
-                                <span>Back to Orders</span>
+                                <span>Back</span>
                             </Link>
                         </Button>
                         <Button asChild>
                             <Link href={`/orders/${order.id}/edit`}>
                                 <Pencil />
-                                <span>Edit Order</span>
+                                <span>Edit</span>
                             </Link>
                         </Button>
                     </div>
@@ -108,17 +108,17 @@ export const OrderDetailsClientPage: React.FC<OrderDetailsClientPageProps> = ({ 
                     <CardHeader>
                         <CardTitle>Customer & Order Info</CardTitle>
                     </CardHeader>
-                    <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                    <CardContent className="grid gap-2 md:grid-cols-2 lg:grid-cols-4">
                         <InfoPill icon={Hash} label="Order ID" value={`${order.id.substring(0,6)}...`} />
                         <InfoPill icon={Contact} label="Customer Name" value={order.customerName} />
                         <InfoPill icon={Truck} label="Expected Dispatch" value={order.expectedDispatchDate ? format(new Date(order.expectedDispatchDate), "PPP") : 'N/A'} />
-                        <div className="flex items-start gap-3 rounded-lg border p-3">
-                            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary">
-                                <Calendar className="h-5 w-5" />
+                        <div className="flex items-start gap-2 rounded-lg border p-2">
+                            <div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/10 text-primary">
+                                <Calendar className="h-4 w-4" />
                             </div>
                             <div>
-                                <p className="text-sm text-muted-foreground">Status</p>
-                                <Badge variant="outline" className={cn("capitalize text-base", statusColors[order.status])}>
+                                <p className="text-xs text-muted-foreground">Status</p>
+                                <Badge variant="outline" className={cn("capitalize text-sm", statusColors[order.status])}>
                                     {order.status.replace('-', ' ')}
                                 </Badge>
                             </div>
@@ -134,7 +134,7 @@ export const OrderDetailsClientPage: React.FC<OrderDetailsClientPageProps> = ({ 
                         <Accordion type="multiple" className="w-full">
                             {groupedItems.map((group, index) => (
                                 <AccordionItem value={`item-${index}`} key={index}>
-                                    <AccordionTrigger className="hover:no-underline">
+                                    <AccordionTrigger className="hover:no-underline text-xs">
                                         <div className="grid grid-cols-4 w-full text-left">
                                             <div className="font-medium">{group.boardType}</div>
                                             <div className="text-muted-foreground">{group.thickness}mm</div>
@@ -184,7 +184,7 @@ export const OrderDetailsClientPage: React.FC<OrderDetailsClientPageProps> = ({ 
                             Documents
                             </CardTitle>
                         </CardHeader>
-                        <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                        <CardContent className="grid gap-2 md:grid-cols-2 lg:grid-cols-4">
                             {order.loadingSlipUrl && (
                                 <InfoPill icon={FileText} label="Loading Slip" value="View PDF" href={order.loadingSlipUrl} />
                             )}
@@ -204,7 +204,7 @@ export const OrderDetailsClientPage: React.FC<OrderDetailsClientPageProps> = ({ 
                             </Title>
                         </CardHeader>
                         <CardContent>
-                        <p className="text-muted-foreground">{order.specialNotes}</p>
+                        <p className="text-sm text-muted-foreground">{order.specialNotes}</p>
                         </CardContent>
                     </Card>
                 )}

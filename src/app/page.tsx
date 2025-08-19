@@ -44,9 +44,9 @@ export default async function DashboardPage() {
 
   return (
     <MainLayout>
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-2">
         <PageHeader title="Dashboard" />
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-4">
           <StatCard 
             title="Total Active Orders" 
             value={stats.activeOrders} 
@@ -72,7 +72,7 @@ export default async function DashboardPage() {
             link="/breakdown/completed-year"
           />
         </div>
-        <div className="grid grid-cols-1 gap-4">
+        <div className="grid grid-cols-1 gap-2">
             <BreakdownChart orders={orders} />
         </div>
       </div>
