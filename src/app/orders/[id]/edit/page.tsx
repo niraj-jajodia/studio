@@ -10,17 +10,18 @@ import { getOrderByIdFirebase } from "@/data/firebase-data";
 
 
 export default function EditOrderPage({ params }: { params: { id: string } }) {
+    const { id } = params;
     const [order, setOrder] = React.useState<Order | null>(null);
     const [loading, setLoading] = React.useState(true);
 
     React.useEffect(() => {
        const fetchOrder = async () => {
-            const foundOrder = await getOrderByIdFirebase(params.id);
+            const foundOrder = await getOrderByIdFirebase(id);
             setOrder(foundOrder);
             setLoading(false);
         }
         fetchOrder();
-    }, [params.id]);
+    }, [id]);
 
 
     if (loading) {
