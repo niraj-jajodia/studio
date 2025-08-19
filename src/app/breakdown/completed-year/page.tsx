@@ -71,6 +71,10 @@ export default function CompletedYearBreakdownPage() {
     return (
         <div className="flex flex-col gap-8">
             <div className="flex items-center justify-between">
+                 <PageHeader
+                    title="Completed Orders by Year"
+                    description="A summary of all items from orders completed in the selected year."
+                />
                  <Button asChild variant="outline">
                     <Link href="/">
                         <ArrowLeft />
@@ -78,32 +82,26 @@ export default function CompletedYearBreakdownPage() {
                     </Link>
                 </Button>
             </div>
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                 <PageHeader
-                    title="Completed Orders by Year"
-                    description="A summary of all items from orders completed in the selected year."
-                />
-                 <div className="w-full sm:w-auto">
-                     <Select
-                        onValueChange={handleYearChange}
-                        defaultValue={String(selectedYear)}
-                    >
-                        <SelectTrigger className="w-full sm:w-[180px]">
-                            <SelectValue placeholder="Select a year" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {availableYears.map(year => (
-                                <SelectItem key={year} value={String(year)}>
-                                    {year}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
-            </div>
             <Card>
-                <CardHeader>
+                <CardHeader className="flex flex-row items-center justify-between">
                     <CardTitle>Item Summary for {selectedYear}</CardTitle>
+                    <div className="w-full sm:w-auto">
+                         <Select
+                            onValueChange={handleYearChange}
+                            defaultValue={String(selectedYear)}
+                        >
+                            <SelectTrigger className="w-full sm:w-[180px]">
+                                <SelectValue placeholder="Select a year" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {availableYears.map(year => (
+                                    <SelectItem key={year} value={String(year)}>
+                                        {year}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
                 </CardHeader>
                 <CardContent>
                     <Table>

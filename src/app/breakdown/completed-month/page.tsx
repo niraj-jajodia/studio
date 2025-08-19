@@ -82,6 +82,10 @@ export default function CompletedMonthBreakdownPage() {
     return (
         <div className="flex flex-col gap-8">
             <div className="flex items-center justify-between">
+                 <PageHeader
+                    title="Completed Orders by Month"
+                    description="A summary of all items from orders completed in the selected month."
+                />
                 <Button asChild variant="outline">
                     <Link href="/">
                         <ArrowLeft />
@@ -89,36 +93,30 @@ export default function CompletedMonthBreakdownPage() {
                     </Link>
                 </Button>
             </div>
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                <PageHeader
-                    title="Completed Orders by Month"
-                    description="A summary of all items from orders completed in the selected month."
-                />
-                <div className="w-full sm:w-auto">
-                     <Select
-                        onValueChange={handleMonthChange}
-                        defaultValue={`${getYear(selectedDate)}-${getMonth(selectedDate)}`}
-                    >
-                        <SelectTrigger className="w-full sm:w-[200px]">
-                            <SelectValue placeholder="Select a month" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {sortedMonths.map(({ year, month }) => {
-                                const date = setMonth(setYear(new Date(), year), month);
-                                const value = `${year}-${month}`;
-                                return (
-                                    <SelectItem key={value} value={value}>
-                                        {format(date, "MMMM yyyy")}
-                                    </SelectItem>
-                                );
-                            })}
-                        </SelectContent>
-                    </Select>
-                </div>
-            </div>
             <Card>
-                <CardHeader>
+                <CardHeader className="flex flex-row items-center justify-between">
                     <CardTitle>Item Summary for {format(selectedDate, "MMMM yyyy")}</CardTitle>
+                    <div className="w-full sm:w-auto">
+                         <Select
+                            onValueChange={handleMonthChange}
+                            defaultValue={`${getYear(selectedDate)}-${getMonth(selectedDate)}`}
+                        >
+                            <SelectTrigger className="w-full sm:w-[200px]">
+                                <SelectValue placeholder="Select a month" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {sortedMonths.map(({ year, month }) => {
+                                    const date = setMonth(setYear(new Date(), year), month);
+                                    const value = `${year}-${month}`;
+                                    return (
+                                        <SelectItem key={value} value={value}>
+                                            {format(date, "MMMM yyyy")}
+                                        </SelectItem>
+                                    );
+                                })}
+                            </SelectContent>
+                        </Select>
+                    </div>
                 </CardHeader>
                 <CardContent>
                     <Table>
