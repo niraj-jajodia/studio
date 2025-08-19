@@ -4,7 +4,7 @@
 
 @layer base {
   :root {
-    --background: hsl(from hsl(var(--primary)) h s 95%);
+    --background: hsl(from hsl(var(--primary)) h s 90%);
     --foreground: 215 25% 27%;
     --card: 0 0% 100%;
     --card-foreground: 215 25% 27%;
@@ -32,11 +32,11 @@
   }
  
   .dark {
-    --background: hsl(from hsl(var(--primary)) h s 10%);
+    --background: hsl(from hsl(var(--primary)) h s 6%);
     --foreground: 210 20% 90%;
-    --card: hsl(from hsl(var(--primary)) h s 15%);
+    --card: hsl(from hsl(var(--primary)) h s 11%);
     --card-foreground: 210 20% 90%;
-    --popover: hsl(from hsl(var(--primary)) h s 15%);
+    --popover: hsl(from hsl(var(--primary)) h s 11%);
     --popover-foreground: 210 20% 90%;
     --primary: 215 75% 65%;
     --primary-foreground: 0 0% 100%;
