@@ -14,7 +14,7 @@ import { auth } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
 import { UserDetails } from '@/lib/types';
 import { getUserDetails, setUserDetails, updateUserDetails as updateUserDetailsFirebase, uploadProfilePicture as uploadProfilePictureFirebase } from '@/data/firebase-data';
-import { useTheme } from 'next-themes';
+import { ThemeName } from '@/lib/themes';
 
 interface AuthContextType {
   user: User | null;
@@ -43,15 +43,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [userDetails, setUserDetailsState] = useState<UserDetails | null>(null);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
-  const { setTheme } = useTheme();
 
   const fetchUserDetails = useCallback(async (firebaseUser: User) => {
     const details = await getUserDetails(firebaseUser.uid);
     if (details) {
         setUserDetailsState(details);
-        if (details.theme) {
-            // The theme context is separate now. We don't set it from here.
-        }
     } else {
         // If no details in DB, create a basic record
         const newUserDetails: UserDetails = {
@@ -60,6 +56,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             displayName: firebaseUser.displayName,
             photoURL: firebaseUser.photoURL,
             role: 'Salesperson', // Default role
+            theme: 'default',
         };
         await setUserDetails(firebaseUser.uid, newUserDetails);
         setUserDetailsState(newUserDetails);
@@ -89,7 +86,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const signup = async (email: string, password: string) => {
     const userCredential = await createUserWithEmailAndPassword(auth, email, password);
     // You might want to ask for first/last name on signup and set displayName here
-    await setUserDetails(userCredential.user.uid, { email, role: 'Salesperson' });
+    await setUserDetails(userCredential.user.uid, { email, role: 'Salesperson', theme: 'default' });
     router.push('/');
   };
 
@@ -115,9 +112,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     // Update local state
     setUserDetailsState(prev => prev ? { ...prev, ...updates } : null);
-    if(updates.theme) {
-       // The theme context is separate now. We don't set it from here.
-    }
   };
 
   const uploadProfilePicture = async (uid: string, file: File): Promise<string> => {
