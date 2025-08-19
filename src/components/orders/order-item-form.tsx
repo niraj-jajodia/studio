@@ -127,7 +127,7 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                  <CardTitle>{initialData ? 'Edit Board Item' : 'Add Board Item'}</CardTitle>
             </CardHeader>
             <Form {...form}>
-                <form>
+                <div>
                     <CardContent className="space-y-4">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                              <FormField
@@ -448,7 +448,7 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                             {initialData ? 'Update Item' : 'Add Item'}
                         </Button>
                     </CardFooter>
-                </form>
+                </div>
             </Form>
         </Card>
     )
