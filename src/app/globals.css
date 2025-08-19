@@ -4,31 +4,31 @@
 
 @layer base {
   :root {
-    --background: 220 60% 97%;
-    --foreground: 220 10% 20%;
+    --background: 200 100% 95%;
+    --foreground: 215 25% 27%;
     --card: 0 0% 100%;
-    --card-foreground: 220 10% 20%;
+    --card-foreground: 215 25% 27%;
     --popover: 0 0% 100%;
-    --popover-foreground: 220 10% 20%;
-    --primary: 215 80% 55%;
+    --popover-foreground: 215 25% 27%;
+    --primary: 200 80% 60%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 210 30% 85%;
-    --secondary-foreground: 210 10% 25%;
-    --muted: 210 30% 94%;
-    --muted-foreground: 210 10% 55%;
-    --accent: 250 85% 65%;
-    --accent-foreground: 0 0% 100%;
+    --secondary: 210 30% 90%;
+    --secondary-foreground: 210 10% 30%;
+    --muted: 210 30% 96%;
+    --muted-foreground: 210 10% 60%;
+    --accent: 200 80% 70%;
+    --accent-foreground: 215 25% 27%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
     --border: 210 20% 88%;
-    --input: 210 20% 96%;
-    --ring: 215 80% 55%;
+    --input: 0 0% 100%;
+    --ring: 200 80% 60%;
     --chart-1: hsl(var(--primary));
     --chart-2: hsl(var(--secondary));
     --chart-3: hsl(from hsl(var(--primary)) h s calc(l - 10%));
     --chart-4: hsl(from hsl(var(--secondary)) h s calc(l + 10%));
     --chart-5: hsl(from hsl(var(--primary)) h calc(s + 10%) l);
-    --radius: 0.5rem;
+    --radius: 0.8rem;
   }
  
   .dark {
