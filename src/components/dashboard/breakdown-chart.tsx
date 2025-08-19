@@ -38,7 +38,7 @@ const chartConfig = {
 
 const colorCache: Record<string, string> = {};
 let colorIndex = 0;
-const chartColors = ["#306BAC", "#AC306B", "#5A9A4D", "#D48C2C", "#8A56E2"]; 
+const chartColors = ["#306BAC", "#AC306B", "#5A9A4D", "#D48C2C", "#8A56E2", "#C24F4F", "#3B8C8C"]; 
 function getColor(key: string) {
   if (!colorCache[key]) {
     colorCache[key] = chartColors[colorIndex % chartColors.length];
@@ -57,15 +57,23 @@ const CustomTooltipContent = ({ active, payload, activeDrilldown }: any) => {
     if (active && payload && payload.length) {
         const data = payload[0].payload;
         let name = data.name;
-        if (activeDrilldown.level === 'thickness') {
-            name = `${name}mm`;
-        } else if (activeDrilldown.level === 'size') {
-            name = `${name} ft`;
+        let label = "Quantity";
+
+        switch (activeDrilldown.level) {
+            case 'boardType':
+                label = data.name;
+                break;
+            case 'thickness':
+                label = `${data.name}mm`;
+                break;
+            case 'size':
+                label = `${data.name} ft`;
+                break;
         }
         
         return (
             <div className="p-2 text-xs bg-background/80 backdrop-blur-sm rounded-lg border">
-                <p className="font-bold">{name}</p>
+                <p className="font-bold">{label}</p>
                 <p className="text-muted-foreground">Quantity: <span className="font-medium text-foreground">{data.value.toLocaleString()} pcs</span></p>
             </div>
         );
@@ -84,7 +92,9 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
   React.useEffect(() => {
     // Reset drilldown when filter changes
     setDrilldownPath([{ level: "boardType", filter: {} }]);
-    colorIndex = 0; // Reset color index for new data set
+    // Reset color cache for new data set
+    Object.keys(colorCache).forEach(key => delete colorCache[key]);
+    colorIndex = 0;
   }, [activeFilter]);
 
   const activeDrilldown = drilldownPath[drilldownPath.length - 1];
@@ -195,15 +205,15 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
                   </TabsList>
               </Tabs>
           </div>
-           <div className="flex items-center text-sm text-muted-foreground pt-2">
-            <button onClick={() => handleBreadcrumbClick(0)} className="hover:text-primary flex items-center gap-1">
+           <div className="flex items-center text-sm text-muted-foreground pt-2 flex-wrap">
+            <button onClick={() => setDrilldownPath([{ level: 'boardType', filter: {} }])} className="hover:text-primary flex items-center gap-1">
                 <Home className="h-4 w-4"/>
                 <span>Home</span>
             </button>
             {drilldownPath.slice(1).map((path, index) => (
                 <React.Fragment key={index}>
                 <ChevronRight className="h-4 w-4" />
-                <button onClick={() => handleBreadcrumbClick(index + 1)} className="hover:text-primary">
+                <button onClick={() => handleBreadcrumbClick(index + 1)} className="hover:text-primary truncate">
                     {path.filter.boardType}
                     {path.filter.thickness && ` / ${path.filter.thickness}mm`}
                 </button>
@@ -229,7 +239,7 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
                     innerRadius={60}
                     strokeWidth={2}
                     onClick={(data) => handleDrilldown(data.name)}
-                    className={cn(activeDrilldown.level !== 'size' && getChartData.length > 1 && 'cursor-pointer')}
+                    className={cn((activeDrilldown.level !== 'size' && getChartData.length > 1) && 'cursor-pointer')}
                 >
                 {getChartData.map((entry) => (
                     <Cell key={`cell-${entry.name}`} fill={entry.fill} />
