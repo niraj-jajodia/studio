@@ -254,6 +254,10 @@ export function OrderForm({ order }: OrderFormProps) {
                 const availableFinishes = currentLamination === 'OSR' 
                     ? allFinishOptions.filter(f => f !== 'Matt-Glossy') 
                     : allFinishOptions;
+                
+                const side2DesignOptions = currentLamination === 'OSL'
+                    ? ['S. White', 'Stock White', 'F. White']
+                    : designOptions;
 
                 return (
               <Card key={field.id} className="relative">
@@ -355,6 +359,9 @@ export function OrderForm({ order }: OrderFormProps) {
                             field.onChange(value);
                             if (value === 'OSR' && form.getValues(`items.${index}.laminateFinish`) === 'Matt-Glossy') {
                                 form.setValue(`items.${index}.laminateFinish`, '');
+                            }
+                            if (value !== 'OSL') {
+                                form.setValue(`items.${index}.side2Design`, form.getValues(`items.${index}.side2Design`));
                             }
                         }} defaultValue={field.value}>
                           <FormControl>
@@ -508,7 +515,7 @@ export function OrderForm({ order }: OrderFormProps) {
                                 )}
                               >
                                 {field.value
-                                  ? designOptions.find(
+                                  ? side2DesignOptions.find(
                                       (design) => design === field.value
                                     )
                                   : "Select design"}
@@ -522,7 +529,7 @@ export function OrderForm({ order }: OrderFormProps) {
                               <CommandList>
                                 <CommandEmpty>No design found.</CommandEmpty>
                                 <CommandGroup>
-                                  {designOptions.map((design) => (
+                                  {side2DesignOptions.map((design) => (
                                     <CommandItem
                                       value={design}
                                       key={design}
