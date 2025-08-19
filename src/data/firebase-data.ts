@@ -5,7 +5,6 @@ import { get, ref, remove, set, update, push } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL } from "firebase/storage";
 
 const ordersRef = ref(db, 'orders');
-const sharedDocumentsRef = ref(db, 'sharedDocuments');
 
 export type SharedDocument = 'productCatalogue' | 'priceList' | 'bankDetails';
 
