@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -77,6 +78,7 @@ const orderItemSchema = z.object({
   size: z.string().min(1, "Required"),
   quantity: z.coerce.number().min(1, "Must be > 0"),
   lamination: z.string().min(1, "Required"),
+  laminateFinish: z.string().optional(),
   side1Design: z.string().optional(),
   side2Design: z.string().optional(),
 });
@@ -110,7 +112,7 @@ export function OrderForm({ order }: OrderFormProps) {
       contactNumber: "",
       specialNotes: "",
       expectedDispatchDate: undefined,
-      items: [{ boardType: "PB", thickness: 17, size: "8x4", quantity: 50, lamination: "BSL" }],
+      items: [{ boardType: "PB", thickness: 17, size: "8x4", quantity: 50, lamination: "BSL", laminateFinish: 'Matte' }],
     },
   });
 
@@ -356,6 +358,31 @@ export function OrderForm({ order }: OrderFormProps) {
                       </FormItem>
                     )}
                   />
+                  <FormField
+                    control={form.control}
+                    name={`items.${index}.laminateFinish`}
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Finish</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select finish" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="Matte">Matte</SelectItem>
+                            <SelectItem value="Glossy">Glossy</SelectItem>
+                            <SelectItem value="Matt-Glossy">Matt-Glossy</SelectItem>
+                            <SelectItem value="3D">3D</SelectItem>
+                            <SelectItem value="Textured - Naagin">Textured - Naagin</SelectItem>
+                            <SelectItem value="Textured - Bricks">Textured - Bricks</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
                    <FormField
                     control={form.control}
                     name={`items.${index}.quantity`}
@@ -378,7 +405,7 @@ export function OrderForm({ order }: OrderFormProps) {
             variant="outline"
             size="sm"
             className="mt-4"
-            onClick={() => append({ boardType: "PB", thickness: 17, size: "8x4", quantity: 50, lamination: "BSL" })}
+            onClick={() => append({ boardType: "PB", thickness: 17, size: "8x4", quantity: 50, lamination: "BSL", laminateFinish: 'Matte' })}
           >
             <PlusCircle className="mr-2 h-4 w-4" />
             Add Item
