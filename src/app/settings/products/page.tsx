@@ -252,14 +252,14 @@ export default function ProductSettingsPage() {
             <Accordion type="multiple" className="w-full">
                 {config.boardTypes.map(boardType => (
                     <AccordionItem value={boardType.id} key={boardType.id}>
-                        <AccordionTrigger>
-                            <div className="flex justify-between items-center w-full pr-4">
-                               <span>{boardType.value}</span>
-                               <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); handleDeleteBoardType(boardType.id);}}>
-                                    <Trash2 className="h-4 w-4 text-destructive" />
-                                </Button>
-                            </div>
-                        </AccordionTrigger>
+                        <div className="flex items-center w-full">
+                            <AccordionTrigger className="flex-1">
+                                {boardType.value}
+                            </AccordionTrigger>
+                            <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); handleDeleteBoardType(boardType.id);}}>
+                                <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
+                        </div>
                         <AccordionContent>
                            <div className="p-4 bg-muted/50 rounded-md">
                                 <h4 className="font-semibold text-sm mb-2">Thicknesses for {boardType.value}</h4>
@@ -278,14 +278,14 @@ export default function ProductSettingsPage() {
                                <Accordion type="multiple" className="w-full bg-background rounded-md px-2">
                                    {boardType.thicknesses.map(thickness => (
                                        <AccordionItem value={thickness.id} key={thickness.id}>
-                                           <AccordionTrigger>
-                                               <div className="flex justify-between items-center w-full pr-4">
-                                                   <span>{thickness.value}mm</span>
-                                                   <Button variant="ghost" size="icon" onClick={(e) => {e.stopPropagation(); handleDeleteThickness(boardType.id, thickness.id)}}>
-                                                       <Trash2 className="h-4 w-4 text-destructive" />
-                                                   </Button>
-                                               </div>
-                                           </AccordionTrigger>
+                                           <div className="flex items-center w-full">
+                                                <AccordionTrigger className="flex-1">
+                                                   {thickness.value}mm
+                                               </AccordionTrigger>
+                                               <Button variant="ghost" size="icon" onClick={(e) => {e.stopPropagation(); handleDeleteThickness(boardType.id, thickness.id)}}>
+                                                   <Trash2 className="h-4 w-4 text-destructive" />
+                                               </Button>
+                                           </div>
                                            <AccordionContent>
                                                 <div className="p-4 bg-muted/50 rounded-md">
                                                      <h5 className="font-semibold text-xs mb-2">Sizes for {thickness.value}mm</h5>
