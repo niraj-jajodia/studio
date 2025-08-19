@@ -19,7 +19,8 @@ export default function DashboardPage() {
         <StatCard 
           title="Total Active Orders" 
           value={stats.activeOrders} 
-          icon={Boxes} 
+          icon={Boxes}
+          link="/breakdown/active-orders"
         />
         <StatCard
           title="Total Active Quantity"
