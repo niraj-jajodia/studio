@@ -138,16 +138,14 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
     }, [watchedValues.boardType, form]);
 
     React.useEffect(() => {
-        // Reset size when thickness changes to allow re-evaluation of default
         form.setValue('size', '');
     }, [watchedValues.thickness, form]);
 
      React.useEffect(() => {
-        // If there's only one size option available, set it as the default.
-        if (availableSizes.length === 1) {
+        if (availableSizes.length === 1 && watchedValues.thickness) {
             form.setValue('size', availableSizes[0]);
         }
-    }, [availableSizes, form]);
+    }, [availableSizes, watchedValues.thickness, form]);
 
     const handleSave = form.handleSubmit((data) => {
         onSave(data);
