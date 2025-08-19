@@ -164,9 +164,9 @@ export function OrdersList({ initialOrders }: OrdersListProps) {
                         <CardContent className="p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                             <div className="flex-1">
                                 <p className="font-semibold text-primary text-sm">{order.customerName}</p>
-                                <p className="text-xs text-muted-foreground">
+                                <span className="text-[10px] text-muted-foreground">
                                     {format(new Date(order.createdAt), "P, p")} • {totalQuantity} pcs
-                                </p>
+                                </span>
                             </div>
                             <div className="flex items-center gap-2 flex-wrap">
                                  <Button asChild variant="outline" size="icon" className="h-9 w-9">
