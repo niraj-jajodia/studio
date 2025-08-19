@@ -142,10 +142,11 @@ export function OrderForm({ order }: OrderFormProps) {
   const watchedItems = form.watch("items");
 
   function onSubmit(data: OrderFormValues) {
-    if (isEditMode) {
+    const originalOrder = isEditMode ? mockOrders.find(o => o.id === order.id) : undefined;
+
+    if (isEditMode && originalOrder) {
         const orderIndex = mockOrders.findIndex(o => o.id === order.id);
         if (orderIndex !== -1) {
-            const originalOrder = mockOrders[orderIndex];
             const updatedOrder: Order = {
                 ...originalOrder,
                 ...data,
@@ -266,6 +267,7 @@ export function OrderForm({ order }: OrderFormProps) {
             {fields.map((field, index) => {
                 const currentBoardType = watchedItems[index]?.boardType;
                 const currentThickness = watchedItems[index]?.thickness;
+                const currentSize = watchedItems[index]?.size;
                 const currentLamination = watchedItems[index]?.lamination;
                 
                 const availableThicknesses = thicknessOptionsByBoardType[currentBoardType] || [];
@@ -340,7 +342,7 @@ export function OrderForm({ order }: OrderFormProps) {
                           <Select onValueChange={(value) => {
                               field.onChange(value);
                               form.setValue(`items.${index}.size`, '');
-                          }} value={String(field.value)} disabled={!currentBoardType}>
+                          }} value={String(field.value ?? '')} disabled={!currentBoardType}>
                             <FormControl>
                               <SelectTrigger>
                                 <SelectValue placeholder="Select thickness" />
@@ -396,7 +398,7 @@ export function OrderForm({ order }: OrderFormProps) {
                               if (value !== 'OSL') {
                                   form.setValue(`items.${index}.side2Design`, form.getValues(`items.${index}.side2Design`));
                               }
-                          }} value={field.value}>
+                          }} value={field.value} disabled={!currentSize}>
                             <FormControl>
                               <SelectTrigger>
                                 <SelectValue placeholder="Select lamination" />
@@ -420,7 +422,7 @@ export function OrderForm({ order }: OrderFormProps) {
                           render={({ field }) => (
                           <FormItem>
                               <FormLabel>Finish</FormLabel>
-                              <Select onValueChange={field.onChange} value={field.value}>
+                              <Select onValueChange={field.onChange} value={field.value} disabled={!currentSize}>
                               <FormControl>
                                   <SelectTrigger>
                                   <SelectValue placeholder="Select finish" />
@@ -454,6 +456,7 @@ export function OrderForm({ order }: OrderFormProps) {
                                 <Button
                                     variant="outline"
                                     role="combobox"
+                                    disabled={!currentSize}
                                     className={cn(
                                     "w-full justify-between",
                                     !field.value && "text-muted-foreground"
@@ -515,6 +518,7 @@ export function OrderForm({ order }: OrderFormProps) {
                                     <Button
                                         variant="outline"
                                         role="combobox"
+                                        disabled={!currentSize}
                                         className={cn(
                                         "w-full justify-between",
                                         !field.value && "text-muted-foreground"
@@ -576,7 +580,7 @@ export function OrderForm({ order }: OrderFormProps) {
                         render={({ field }) => (
                           <FormItem>
                             <FormLabel>PVC</FormLabel>
-                            <Select onValueChange={field.onChange} value={field.value}>
+                            <Select onValueChange={field.onChange} value={field.value} disabled={!currentSize}>
                               <FormControl>
                                 <SelectTrigger>
                                   <SelectValue placeholder="Select PVC option" />
@@ -600,7 +604,7 @@ export function OrderForm({ order }: OrderFormProps) {
                         <FormItem>
                           <FormLabel>Quantity</FormLabel>
                           <FormControl>
-                            <Input type="number" placeholder="0" {...field} />
+                            <Input type="number" placeholder="0" {...field} disabled={!currentSize} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -651,3 +655,5 @@ export function OrderForm({ order }: OrderFormProps) {
     </Form>
   );
 }
+
+    
