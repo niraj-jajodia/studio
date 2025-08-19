@@ -12,6 +12,7 @@ export function Logo() {
         height={22}
         data-ai-hint="company logo"
         priority
+        className="dark:grayscale"
       />
     </Link>
   );
