@@ -19,7 +19,7 @@ import {
 import { mockOrders } from "@/data/mock-data";
 import type { OrderItem } from "@/lib/types";
 import { ChevronRight, Home } from "lucide-react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { startOfMonth, endOfMonth, startOfYear, endOfYear, isWithinInterval } from "date-fns";
 
 type BreakdownLevel = "boardType" | "thickness" | "size";
@@ -48,9 +48,9 @@ function getColor(key: string) {
 }
 
 const filterTitles: Record<FilterType, string> = {
-    active: "Active Orders Breakdown",
-    completedMonth: "Completed This Month Breakdown",
-    completedYear: "Completed This Year Breakdown",
+    active: "Active Orders",
+    completedMonth: "Completed This Month",
+    completedYear: "Completed This Year",
 };
 
 export function BreakdownChart() {
