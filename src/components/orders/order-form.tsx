@@ -122,7 +122,8 @@ export function OrderForm({ order }: OrderFormProps) {
 
     const { formState: { isDirty } } = form;
 
-    useBeforeUnload(isDirty);
+    const UnsavedChangesConfirmationDialog = useBeforeUnload(isDirty);
+
 
     React.useEffect(() => {
         const fetchCustomers = async () => {
@@ -168,10 +169,10 @@ export function OrderForm({ order }: OrderFormProps) {
             const hasNote = newNotes.includes(option.label);
 
             if (isChecked && !hasNote) {
-                newNotes = newNotes ? `${newNotes}\n${option.label}` : option.label;
+                newNotes = newNotes ? `${newNotes}\\n${option.label}` : option.label;
             } else if (!isChecked && hasNote) {
-                const lines = newNotes.split('\n').filter(line => line !== option.label && line.trim() !== '');
-                newNotes = lines.join('\n');
+                const lines = newNotes.split('\\n').filter(line => line !== option.label && line.trim() !== '');
+                newNotes = lines.join('\\n');
             }
         }
 
@@ -250,6 +251,7 @@ export function OrderForm({ order }: OrderFormProps) {
                 description: `Order for ${orderData.customerName} has been successfully created.`,
             });
         }
+        form.reset(); // To reset isDirty state
         router.push("/orders");
         router.refresh(); 
     } catch(e) {
@@ -330,210 +332,215 @@ export function OrderForm({ order }: OrderFormProps) {
 
 
   return (
-    <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-        <Card>
-          <CardHeader>
-            <CardTitle>Customer Details</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-             <div className="grid md:grid-cols-2 gap-4">
-                <FormField
-                    control={form.control}
-                    name="customerName"
-                    render={({ field }) => (
-                    <FormItem>
-                        <FormLabel className="text-xs">Customer Name</FormLabel>
-                        <Popover open={isCustomerPopoverOpen} onOpenChange={setIsCustomerPopoverOpen}>
-                            <PopoverTrigger asChild>
-                                <FormControl>
-                                    <Button variant="outline" role="combobox" className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>
-                                        {field.value || "Select or type a customer name"}
-                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                    </Button>
-                                </FormControl>
-                            </PopoverTrigger>
-                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                <Command>
-                                    <CommandInput 
-                                        placeholder="Search customer..." 
-                                        onValueChange={(search) => field.onChange(search)}
-                                        value={field.value}
-                                    />
-                                    <CommandList>
-                                        <CommandEmpty>No customer found. Add new.</CommandEmpty>
-                                        <CommandGroup>
-                                            {customers
-                                                .filter(c => c.name.toLowerCase().includes(field.value?.toLowerCase() || ''))
-                                                .map((customer) => (
-                                                <CommandItem
-                                                    value={customer.name}
-                                                    key={customer.id}
-                                                    onSelect={() => {
-                                                        form.setValue("customerName", customer.name);
-                                                        form.setValue("contactNumber", customer.contactNumber);
-                                                        form.setValue("customerId", customer.id);
-                                                        setIsCustomerPopoverOpen(false);
-                                                    }}
-                                                >
-                                                    <Check className={cn("mr-2 h-4 w-4", customer.name === field.value ? "opacity-100" : "opacity-0")} />
-                                                    {customer.name}
-                                                </CommandItem>
-                                            ))}
-                                        </CommandGroup>
-                                    </CommandList>
-                                </Command>
-                            </PopoverContent>
-                        </Popover>
-                        <FormMessage />
-                    </FormItem>
-                    )}
-                />
-                <FormField
-                    control={form.control}
-                    name="contactNumber"
-                    render={({ field }) => (
-                    <FormItem>
-                        <FormLabel className="text-xs">Contact Number (Optional)</FormLabel>
-                        <FormControl>
-                        <Input placeholder="e.g. 919876543210" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                    </FormItem>
-                    )}
-                />
-                 <FormField
-                    control={form.control}
-                    name="expectedDispatchDate"
-                    render={({ field }) => (
-                    <FormItem className="flex flex-col">
-                        <FormLabel className="text-xs">Expected Dispatch Date</FormLabel>
-                        <Popover open={isDatePickerOpen} onOpenChange={setIsDatePickerOpen}>
-                        <PopoverTrigger asChild>
-                            <FormControl>
-                            <Button
-                                variant={"outline"}
-                                className={cn(
-                                "w-full pl-3 text-left font-normal",
-                                !field.value && "text-muted-foreground"
-                                )}
-                            >
-                                {field.value ? (
-                                format(field.value, "PPP")
-                                ) : (
-                                <span>Pick a date</span>
-                                )}
-                                <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                            </Button>
-                            </FormControl>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="start">
-                            <Calendar
-                            mode="single"
-                            selected={field.value}
-                            onSelect={(date) => {
-                                field.onChange(date)
-                                setIsDatePickerOpen(false)
-                            }}
-                            disabled={(date) => date < new Date(new Date().setHours(0,0,0,0))}
-                            initialFocus
-                            />
-                        </PopoverContent>
-                        </Popover>
-                        <FormMessage />
-                    </FormItem>
-                    )}
-                />
-                </div>
-          </CardContent>
-        </Card>
-        
-        {fields.length > 0 && (
-           <Card>
-              <CardHeader>
-                <CardTitle>Order Items</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                 {fields.map((item, index) => (
-                    <OrderItemCard 
-                        key={item.id}
-                        item={item}
-                        index={index}
-                        onEdit={handleEditItem}
-                        onDelete={handleDeleteItem}
-                    />
-                 ))}
-              </CardContent>
-           </Card>
-        )}
-
-        {(showNewItemForm || editingItemIndex !== null) && (
-            <OrderItemForm 
-                key={editingItemIndex ?? 'new'}
-                onSave={editingItemIndex !== null ? handleUpdateItem : handleAddNewItem}
-                onCancel={() => {
-                    setShowNewItemForm(false);
-                    setEditingItemIndex(null);
-                }}
-                initialData={editingItemIndex !== null ? fields[editingItemIndex] : undefined}
-            />
-        )}
-        
-        {!showNewItemForm && editingItemIndex === null && (
-          <Button
-            type="button"
-            variant="outline"
-            className="w-full"
-            onClick={() => setShowNewItemForm(true)}
-          >
-            <PlusCircle className="mr-2 h-4 w-4" />
-            Add Board Item
-          </Button>
-        )}
-
-        <Card>
+    <>
+      {UnsavedChangesConfirmationDialog}
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+          <Card>
             <CardHeader>
-                <CardTitle>Special Notes</CardTitle>
+              <CardTitle>Customer Details</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-                 <FormField
-                    control={form.control}
-                    name="specialNotes"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormControl>
-                            <Textarea
-                            placeholder="Any special instructions for this order..."
-                            className="resize-y"
-                            {...field}
-                            />
-                        </FormControl>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                />
-                <div className="space-y-2">
-                    {stickerOptions.map(option => (
-                        <div key={option.id} className="flex items-center space-x-2">
-                            <Checkbox
-                                id={option.id}
-                                checked={stickerState[option.id]}
-                                onCheckedChange={(checked) => {
-                                    setStickerState(prev => ({...prev, [option.id]: !!checked}))
-                                }}
-                            />
-                            <Label htmlFor={option.id} className="text-xs font-normal cursor-pointer">{option.label}</Label>
-                        </div>
-                    ))}
-                </div>
+               <div className="grid md:grid-cols-2 gap-4">
+                  <FormField
+                      control={form.control}
+                      name="customerName"
+                      render={({ field }) => (
+                      <FormItem>
+                          <FormLabel className="text-xs">Customer Name</FormLabel>
+                          <Popover open={isCustomerPopoverOpen} onOpenChange={setIsCustomerPopoverOpen}>
+                              <PopoverTrigger asChild>
+                                  <FormControl>
+                                      <Button variant="outline" role="combobox" className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>
+                                          {field.value || "Select or type a customer name"}
+                                          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                      </Button>
+                                  </FormControl>
+                              </PopoverTrigger>
+                              <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                  <Command>
+                                      <CommandInput 
+                                          placeholder="Search customer..." 
+                                          onValueChange={(search) => field.onChange(search)}
+                                          value={field.value}
+                                      />
+                                      <CommandList>
+                                          <CommandEmpty>No customer found. Add new.</CommandEmpty>
+                                          <CommandGroup>
+                                              {customers
+                                                  .filter(c => c.name.toLowerCase().includes(field.value?.toLowerCase() || ''))
+                                                  .map((customer) => (
+                                                  <CommandItem
+                                                      value={customer.name}
+                                                      key={customer.id}
+                                                      onSelect={() => {
+                                                          form.setValue("customerName", customer.name);
+                                                          form.setValue("contactNumber", customer.contactNumber);
+                                                          form.setValue("customerId", customer.id);
+                                                          setIsCustomerPopoverOpen(false);
+                                                      }}
+                                                  >
+                                                      <Check className={cn("mr-2 h-4 w-4", customer.name === field.value ? "opacity-100" : "opacity-0")} />
+                                                      {customer.name}
+                                                  </CommandItem>
+                                              ))}
+                                          </CommandGroup>
+                                      </CommandList>
+                                  </Command>
+                              </PopoverContent>
+                          </Popover>
+                          <FormMessage />
+                      </FormItem>
+                      )}
+                  />
+                  <FormField
+                      control={form.control}
+                      name="contactNumber"
+                      render={({ field }) => (
+                      <FormItem>
+                          <FormLabel className="text-xs">Contact Number (Optional)</FormLabel>
+                          <FormControl>
+                          <Input placeholder="e.g. 919876543210" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                      </FormItem>
+                      )}
+                  />
+                   <FormField
+                      control={form.control}
+                      name="expectedDispatchDate"
+                      render={({ field }) => (
+                      <FormItem className="flex flex-col">
+                          <FormLabel className="text-xs">Expected Dispatch Date</FormLabel>
+                          <Popover open={isDatePickerOpen} onOpenChange={setIsDatePickerOpen}>
+                          <PopoverTrigger asChild>
+                              <FormControl>
+                              <Button
+                                  variant={"outline"}
+                                  className={cn(
+                                  "w-full pl-3 text-left font-normal",
+                                  !field.value && "text-muted-foreground"
+                                  )}
+                              >
+                                  {field.value ? (
+                                  format(field.value, "PPP")
+                                  ) : (
+                                  <span>Pick a date</span>
+                                  )}
+                                  <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                              </Button>
+                              </FormControl>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-auto p-0" align="start">
+                              <Calendar
+                              mode="single"
+                              selected={field.value}
+                              onSelect={(date) => {
+                                  field.onChange(date)
+                                  setIsDatePickerOpen(false)
+                              }}
+                              disabled={(date) => date < new Date(new Date().setHours(0,0,0,0))}
+                              initialFocus
+                              />
+                          </PopoverContent>
+                          </Popover>
+                          <FormMessage />
+                      </FormItem>
+                      )}
+                  />
+                  </div>
             </CardContent>
-        </Card>
-        
-        <div className="flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={addDummyItems}>Test</Button>
-            <Button type="submit" disabled={showNewItemForm || editingItemIndex !== null || fields.length === 0}>{isEditMode ? "Update & Send" : "Save & Send"}</Button>
-        </div>
-      </form>
-    </Form>
+          </Card>
+          
+          {fields.length > 0 && (
+             <Card>
+                <CardHeader>
+                  <CardTitle>Order Items</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                   {fields.map((item, index) => (
+                      <OrderItemCard 
+                          key={item.id}
+                          item={item}
+                          index={index}
+                          onEdit={handleEditItem}
+                          onDelete={handleDeleteItem}
+                      />
+                   ))}
+                </CardContent>
+             </Card>
+          )}
+
+          {(showNewItemForm || editingItemIndex !== null) && (
+              <OrderItemForm 
+                  key={editingItemIndex ?? 'new'}
+                  onSave={editingItemIndex !== null ? handleUpdateItem : handleAddNewItem}
+                  onCancel={() => {
+                      setShowNewItemForm(false);
+                      setEditingItemIndex(null);
+                  }}
+                  initialData={editingItemIndex !== null ? fields[editingItemIndex] : undefined}
+              />
+          )}
+          
+          {!showNewItemForm && editingItemIndex === null && (
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              onClick={() => setShowNewItemForm(true)}
+            >
+              <PlusCircle className="mr-2 h-4 w-4" />
+              Add Board Item
+            </Button>
+          )}
+
+          <Card>
+              <CardHeader>
+                  <CardTitle>Special Notes</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                   <FormField
+                      control={form.control}
+                      name="specialNotes"
+                      render={({ field }) => (
+                          <FormItem>
+                          <FormControl>
+                              <Textarea
+                              placeholder="Any special instructions for this order..."
+                              className="resize-y"
+                              {...field}
+                              />
+                          </FormControl>
+                          <FormMessage />
+                          </FormItem>
+                      )}
+                  />
+                  <div className="space-y-2">
+                      {stickerOptions.map(option => (
+                          <div key={option.id} className="flex items-center space-x-2">
+                              <Checkbox
+                                  id={option.id}
+                                  checked={stickerState[option.id]}
+                                  onCheckedChange={(checked) => {
+                                      setStickerState(prev => ({...prev, [option.id]: !!checked}))
+                                  }}
+                              />
+                              <Label htmlFor={option.id} className="text-xs font-normal cursor-pointer">{option.label}</Label>
+                          </div>
+                      ))}
+                  </div>
+              </CardContent>
+          </Card>
+          
+          <div className="flex justify-end gap-2">
+              <Button type="button" variant="secondary" onClick={addDummyItems}>Test</Button>
+              <Button type="submit" disabled={showNewItemForm || editingItemIndex !== null || fields.length === 0}>{isEditMode ? "Update & Send" : "Save & Send"}</Button>
+          </div>
+        </form>
+      </Form>
+    </>
   );
 }
+
+    

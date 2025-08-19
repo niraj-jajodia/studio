@@ -1,28 +1,51 @@
 
-"use client"
+"use client";
 
-import { useEffect } from 'react';
+import { useEffect, useState, useCallback, MouseEvent } from 'react';
+import { useRouter } from 'next/navigation';
+import { useUnsavedChanges } from './use-unsaved-changes';
 
-const useBeforeUnload = (
-  isDirty: boolean,
-  message = 'You have unsaved changes. Are you sure you want to leave?'
-) => {
-  useEffect(() => {
-    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (isDirty) {
-        event.preventDefault();
-        // Modern browsers show a generic message, but this is required for older ones.
-        event.returnValue = message;
-        return message;
-      }
-    };
+const useBeforeUnload = (isDirty: boolean) => {
+    const router = useRouter();
+    const { showDialog, UnsavedChangesConfirmationDialog } = useUnsavedChanges(isDirty);
 
-    window.addEventListener('beforeunload', handleBeforeUnload);
+    useEffect(() => {
+        const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+            if (isDirty) {
+                event.preventDefault();
+                event.returnValue = 'You have unsaved changes. Are you sure you want to leave?';
+                return 'You have unsaved changes. Are you sure you want to leave?';
+            }
+        };
 
-    return () => {
-      window.removeEventListener('beforeunload', handleBeforeUnload);
-    };
-  }, [isDirty, message]);
+        const handleClick = (event: Event) => {
+            const target = event.target as HTMLElement;
+            const link = target.closest('a');
+
+            if (link && link.href && isDirty) {
+                 const destination = new URL(link.href);
+                 const current = new URL(window.location.href);
+
+                // Check if it's an internal navigation to a different path
+                if (destination.origin === current.origin && destination.pathname !== current.pathname) {
+                    event.preventDefault();
+                    showDialog(destination.pathname);
+                }
+            }
+        };
+
+        window.addEventListener('beforeunload', handleBeforeUnload);
+        document.addEventListener('click', handleClick, true); // Use capture phase
+
+        return () => {
+            window.removeEventListener('beforeunload', handleBeforeUnload);
+            document.removeEventListener('click', handleClick, true);
+        };
+    }, [isDirty, showDialog]);
+
+    return UnsavedChangesConfirmationDialog;
 };
 
 export default useBeforeUnload;
+
+    
