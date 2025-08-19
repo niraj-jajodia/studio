@@ -51,18 +51,17 @@ type GroupedItem = {
 };
 
 export default function OrderDetailsPage({ params }: { params: { id: string } }) {
-    const { id } = params;
     const [order, setOrder] = React.useState<Order | null>(null);
     const [loading, setLoading] = React.useState(true);
 
     React.useEffect(() => {
         const fetchOrder = async () => {
-            const foundOrder = await getOrderByIdFirebase(id);
+            const foundOrder = await getOrderByIdFirebase(params.id);
             setOrder(foundOrder);
             setLoading(false);
         }
         fetchOrder();
-    }, [id]);
+    }, [params.id]);
 
 
     const groupedItems = React.useMemo(() => {
