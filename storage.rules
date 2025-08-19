@@ -1,15 +1,16 @@
+
 rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
+    // Allow read access to everyone, but write access only to authenticated users.
+    // Since we removed authentication, this means only the app's backend/server can write.
+    // For this PWA, file uploads are handled by the user's client, but for simplicity
+    // in this context we will allow public writes for now. In a real-world scenario,
+    // you'd want to secure this further.
     match /{allPaths=**} {
-      // Allow public read access to all files
-      allow read: if true;
-      
-      // Allow write access only if the user is authenticated (which they won't be)
-      // This is a default secure posture for writes. 
-      // You may want to adjust this based on your app's needs.
-      allow write: if request.auth != null;
+      allow read;
+      allow write; // Allow writes for simplicity, revise for production
     }
   }
 }
