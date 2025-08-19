@@ -69,7 +69,7 @@ const sizeOptionsByBoardAndThickness: Record<string, Record<number, string[]>> =
 };
 
 const defaultSize = ['8x4'];
-
+const allFinishOptions = ['Matte', 'Glossy', 'Matt-Glossy', '3D', 'Textured - Naagin', 'Textured - Bricks'];
 
 const orderItemSchema = z.object({
   id: z.string().optional(),
@@ -244,8 +244,13 @@ export function OrderForm({ order }: OrderFormProps) {
             {fields.map((field, index) => {
                 const currentBoardType = watchedItems[index]?.boardType;
                 const currentThickness = watchedItems[index]?.thickness;
+                const currentLamination = watchedItems[index]?.lamination;
+                
                 const availableThicknesses = thicknessOptionsByBoardType[currentBoardType] || [];
                 const availableSizes = (sizeOptionsByBoardAndThickness[currentBoardType] && sizeOptionsByBoardAndThickness[currentBoardType][currentThickness]) || defaultSize;
+                const availableFinishes = currentLamination === 'OSR' 
+                    ? allFinishOptions.filter(f => f !== 'Matt-Glossy') 
+                    : allFinishOptions;
 
                 return (
               <Card key={field.id} className="relative">
@@ -343,7 +348,12 @@ export function OrderForm({ order }: OrderFormProps) {
                      render={({ field }) => (
                       <FormItem>
                         <FormLabel>Lamination</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <Select onValueChange={(value) => {
+                            field.onChange(value);
+                            if (value === 'OSR' && form.getValues(`items.${index}.laminateFinish`) === 'Matt-Glossy') {
+                                form.setValue(`items.${index}.laminateFinish`, '');
+                            }
+                        }} defaultValue={field.value}>
                           <FormControl>
                             <SelectTrigger>
                               <SelectValue placeholder="Select lamination" />
@@ -366,19 +376,16 @@ export function OrderForm({ order }: OrderFormProps) {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Finish</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <Select onValueChange={field.onChange} value={field.value} defaultValue={field.value}>
                           <FormControl>
                             <SelectTrigger>
                               <SelectValue placeholder="Select finish" />
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            <SelectItem value="Matte">Matte</SelectItem>
-                            <SelectItem value="Glossy">Glossy</SelectItem>
-                            <SelectItem value="Matt-Glossy">Matt-Glossy</SelectItem>
-                            <SelectItem value="3D">3D</SelectItem>
-                            <SelectItem value="Textured - Naagin">Textured - Naagin</SelectItem>
-                            <SelectItem value="Textured - Bricks">Textured - Bricks</SelectItem>
+                            {availableFinishes.map(finish => (
+                                <SelectItem key={finish} value={finish}>{finish}</SelectItem>
+                            ))}
                           </SelectContent>
                         </Select>
                         <FormMessage />
