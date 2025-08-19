@@ -18,7 +18,7 @@ export function OrderItemCard({ item, index, onEdit, onDelete }: OrderItemCardPr
         <Card>
             <CardContent className="p-4 flex justify-between items-center">
                 <div className="space-y-1">
-                    <p className="font-semibold">{item.quantity} x {item.boardType} {item.thickness}mm {item.size}ft</p>
+                    <p className="font-semibold">{item.quantity} pcs x {item.boardType} {item.thickness}mm {item.size}ft</p>
                     <p className="text-sm text-muted-foreground">
                         {item.lamination}{item.lamination !== 'Plain' ? ` - ${item.laminateFinish}` : ''}
                     </p>
