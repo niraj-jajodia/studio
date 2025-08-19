@@ -6,11 +6,11 @@ interface PageHeaderProps {
 export function PageHeader({ title, description }: PageHeaderProps) {
     return (
         <div>
-            <h1 className="font-headline text-3xl font-bold tracking-tight text-foreground md:text-4xl">
+            <h1 className="font-headline text-2xl font-bold tracking-tight text-foreground md:text-3xl">
                 {title}
             </h1>
             {description && (
-                <p className="mt-2 text-lg text-muted-foreground">
+                <p className="mt-1 text-base text-muted-foreground">
                     {description}
                 </p>
             )}

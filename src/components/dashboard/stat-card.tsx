@@ -14,12 +14,12 @@ interface StatCardProps {
 export function StatCard({ title, value, icon: Icon, link, className }: StatCardProps) {
   const content = (
     <Card className={cn("hover:border-primary transition-colors", className)}>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1">
         <CardTitle className="text-sm font-medium">{title}</CardTitle>
         <Icon className="h-4 w-4 text-muted-foreground" />
       </CardHeader>
       <CardContent>
-        <div className="font-headline text-2xl font-bold">{value}</div>
+        <div className="font-headline text-xl font-bold">{value}</div>
       </CardContent>
     </Card>
   );

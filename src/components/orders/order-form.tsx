@@ -208,13 +208,13 @@ export function OrderForm({ order }: OrderFormProps) {
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
         <Card>
           <CardHeader>
             <CardTitle>Customer Details</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-             <div className="grid md:grid-cols-2 gap-6">
+             <div className="grid md:grid-cols-2 gap-4">
                 <FormField
                     control={form.control}
                     name="customerName"
@@ -292,7 +292,7 @@ export function OrderForm({ order }: OrderFormProps) {
               <CardHeader>
                 <CardTitle>Order Items</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4">
+              <CardContent className="space-y-2">
                  {fields.map((item, index) => (
                     <OrderItemCard 
                         key={item.id}

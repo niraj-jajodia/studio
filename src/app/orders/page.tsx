@@ -14,7 +14,7 @@ export default async function OrdersPage() {
 
     return (
         <MainLayout>
-            <div className="flex flex-col gap-8">
+            <div className="flex flex-col gap-4">
                 <div className="flex items-center justify-between">
                     <PageHeader title="Active Orders" description={`You have ${activeOrders.length} active orders.`} />
                     <Button asChild>

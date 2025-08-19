@@ -44,7 +44,7 @@ export default async function DashboardPage() {
 
   return (
     <MainLayout>
-      <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-4">
         <PageHeader title="Dashboard" />
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           <StatCard 

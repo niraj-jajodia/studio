@@ -82,7 +82,7 @@ export const OrderDetailsClientPage: React.FC<OrderDetailsClientPageProps> = ({ 
 
     return (
         <MainLayout>
-            <div className="flex flex-col gap-8">
+            <div className="flex flex-col gap-4">
                 <div className="flex items-start justify-between">
                     <PageHeader 
                         title={`Order ${order.id.substring(0,6)}...`}
@@ -108,7 +108,7 @@ export const OrderDetailsClientPage: React.FC<OrderDetailsClientPageProps> = ({ 
                     <CardHeader>
                         <CardTitle>Customer & Order Info</CardTitle>
                     </CardHeader>
-                    <CardContent className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+                    <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                         <InfoPill icon={Hash} label="Order ID" value={`${order.id.substring(0,6)}...`} />
                         <InfoPill icon={Contact} label="Customer Name" value={order.customerName} />
                         <InfoPill icon={Truck} label="Expected Dispatch" value={order.expectedDispatchDate ? format(new Date(order.expectedDispatchDate), "PPP") : 'N/A'} />
@@ -184,7 +184,7 @@ export const OrderDetailsClientPage: React.FC<OrderDetailsClientPageProps> = ({ 
                             Documents
                             </CardTitle>
                         </CardHeader>
-                        <CardContent className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+                        <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                             {order.loadingSlipUrl && (
                                 <InfoPill icon={FileText} label="Loading Slip" value="View PDF" href={order.loadingSlipUrl} />
                             )}
