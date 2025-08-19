@@ -30,10 +30,20 @@ import { generateWhatsAppMessage, sendWhatsAppMessage } from "@/lib/utils";
 import Link from "next/link";
 import { CompleteOrderModal } from "./complete-order-modal";
 import { OrderDetailsModal } from "./order-details-modal";
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 
 interface OrdersListProps {
   initialOrders: Order[];
 }
+
+const statusColors: Record<OrderStatus, string> = {
+    active: "border-blue-500 text-blue-500",
+    "on-hold": "border-yellow-500 text-yellow-500",
+    completed: "border-green-500 text-green-500",
+    cancelled: "border-red-500 text-red-500",
+};
+
 
 export function OrdersList({ initialOrders }: OrdersListProps) {
   const [orders, setOrders] = React.useState<Order[]>(initialOrders);
@@ -46,11 +56,10 @@ export function OrdersList({ initialOrders }: OrdersListProps) {
 
   const handleOrdersChange = React.useCallback(async () => {
     const freshOrders = await getOrdersFirebase();
-    if (isPastOrders) {
-        setOrders(freshOrders.filter(o => ['completed', 'cancelled'].includes(o.status)));
-    } else {
-        setOrders(freshOrders.filter(o => ['active', 'on-hold'].includes(o.status)));
-    }
+    const relevantOrders = isPastOrders
+        ? freshOrders.filter(o => ['completed', 'cancelled'].includes(o.status))
+        : freshOrders.filter(o => ['active', 'on-hold'].includes(o.status));
+    setOrders(relevantOrders);
   }, [isPastOrders]);
 
 
@@ -165,7 +174,12 @@ export function OrdersList({ initialOrders }: OrdersListProps) {
                     <Card key={order.id}>
                         <CardContent className="p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                             <div className="flex-1">
-                                <p className="font-semibold text-primary text-sm">{order.customerName}</p>
+                                <div className="flex items-center gap-2">
+                                     <p className="font-semibold text-primary text-sm">{order.customerName}</p>
+                                     <Badge variant="outline" className={cn("capitalize text-xs px-1.5 py-0", statusColors[order.status])}>
+                                        {order.status.replace('-', ' ')}
+                                     </Badge>
+                                </div>
                                 <span className="text-[10px] text-muted-foreground">
                                     {format(new Date(order.createdAt), "P, p")} • {totalQuantity} pcs
                                 </span>
