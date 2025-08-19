@@ -229,7 +229,7 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
                     innerRadius={60}
                     strokeWidth={2}
                     onClick={(data) => handleDrilldown(data.name)}
-                    className={cn(activeDrilldown.level !== 'size' && 'cursor-pointer')}
+                    className={cn(activeDrilldown.level !== 'size' && getChartData.length > 1 && 'cursor-pointer')}
                 >
                 {getChartData.map((entry) => (
                     <Cell key={`cell-${entry.name}`} fill={entry.fill} />
