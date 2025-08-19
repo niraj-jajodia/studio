@@ -20,6 +20,7 @@ import type { Order, OrderItem } from "@/lib/types";
 import { ChevronRight, Home } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { startOfMonth, endOfMonth, startOfYear, endOfYear, isWithinInterval } from "date-fns";
+import { cn } from "@/lib/utils";
 
 type BreakdownLevel = "boardType" | "thickness" | "size";
 type FilterType = "active" | "completedMonth" | "completedYear";
@@ -51,6 +52,26 @@ const filterTitles: Record<FilterType, string> = {
     completedMonth: "Completed This Month",
     completedYear: "Completed This Year",
 };
+
+const CustomTooltipContent = ({ active, payload, activeDrilldown }: any) => {
+    if (active && payload && payload.length) {
+        const data = payload[0].payload;
+        let name = data.name;
+        if (activeDrilldown.level === 'thickness') {
+            name = `${name}mm`;
+        }
+        
+        return (
+            <div className="p-2 text-xs bg-background/80 backdrop-blur-sm rounded-lg border">
+                <p className="font-bold">{name}</p>
+                <p className="text-muted-foreground">Quantity: <span className="font-medium text-foreground">{data.value.toLocaleString()} pcs</span></p>
+            </div>
+        );
+    }
+
+    return null;
+};
+
 
 export function BreakdownChart({ orders }: { orders: Order[] }) {
   const [activeFilter, setActiveFilter] = React.useState<FilterType>("active");
@@ -196,17 +217,17 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
             >
             <PieChart>
                 <ChartTooltip
-                cursor={false}
-                content={<ChartTooltipContent hideLabel />}
+                    cursor={false}
+                    content={<CustomTooltipContent activeDrilldown={activeDrilldown} />}
                 />
                 <Pie
-                data={getChartData}
-                dataKey="value"
-                nameKey="name"
-                innerRadius={60}
-                strokeWidth={2}
-                onClick={(data) => handleDrilldown(data.name)}
-                className="cursor-pointer"
+                    data={getChartData}
+                    dataKey="value"
+                    nameKey="name"
+                    innerRadius={60}
+                    strokeWidth={2}
+                    onClick={(data) => handleDrilldown(data.name)}
+                    className="cursor-pointer"
                 >
                 {getChartData.map((entry) => (
                     <Cell key={`cell-${entry.name}`} fill={entry.fill} />
@@ -221,7 +242,7 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
         )}
       </CardContent>
       {getChartData.length > 0 && (
-         <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 p-4 text-sm text-muted-foreground">
+         <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 p-4 text-xs text-muted-foreground">
             {getChartData.map((entry) => (
                 <div key={entry.name} className="flex items-center gap-2">
                     <div className="h-2.5 w-2.5 rounded-full" style={{backgroundColor: entry.fill}}/>
