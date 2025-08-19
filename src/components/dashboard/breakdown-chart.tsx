@@ -30,31 +30,6 @@ type DrilldownState = {
   filter: Partial<Pick<OrderItem, "boardType" | "thickness">>;
 };
 
-const chartConfig = {
-  quantity: {
-    label: "Quantity",
-  },
-} satisfies ChartConfig;
-
-const colorCache: Record<string, string> = {};
-let colorIndex = 0;
-
-const chartColors = [
-    "hsl(var(--chart-1))",
-    "hsl(var(--chart-2))",
-    "hsl(var(--chart-3))",
-    "hsl(var(--chart-4))",
-    "hsl(var(--chart-5))"
-];
-
-function getColor(key: string) {
-  if (!colorCache[key]) {
-    colorCache[key] = chartColors[colorIndex % chartColors.length];
-    colorIndex++;
-  }
-  return colorCache[key];
-}
-
 const filterTitles: Record<FilterType, string> = {
     active: "Active Orders",
     completedMonth: "Completed This Month",
@@ -100,9 +75,6 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
   React.useEffect(() => {
     // Reset drilldown when filter changes
     setDrilldownPath([{ level: "boardType", filter: {} }]);
-    // Reset color cache for new data set
-    Object.keys(colorCache).forEach(key => delete colorCache[key]);
-    colorIndex = 0;
   }, [activeFilter]);
 
   const activeDrilldown = drilldownPath[drilldownPath.length - 1];
@@ -159,13 +131,26 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
       return acc;
     }, {} as Record<string, { name: string; value: number }>);
     
-    return Object.values(groupedData).map(d => ({
-        ...d,
-        fill: getColor(d.name)
-    })).sort((a,b) => b.value - a.value);
+    return Object.values(groupedData).sort((a,b) => b.value - a.value);
   }, [activeFilter, activeDrilldown, orders]);
 
-  const handleDrilldown = (name: string) => {
+  const chartConfig = React.useMemo(() => {
+    const config: ChartConfig = {
+      quantity: {
+        label: "Quantity",
+      },
+    };
+    getChartData.forEach((item, index) => {
+      config[item.name] = {
+        label: item.name,
+        color: `hsl(var(--chart-${(index % 5) + 1}))`,
+      };
+    });
+    return config;
+  }, [getChartData]);
+
+  const handleDrilldown = (data: any) => {
+    const name = data.name;
     if (activeDrilldown.level === "size" || getChartData.length <= 1) return;
 
     if (activeDrilldown.level === "boardType") {
@@ -246,12 +231,12 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
                     nameKey="name"
                     innerRadius={60}
                     strokeWidth={2}
-                    onClick={(data) => handleDrilldown(data.name)}
+                    onClick={handleDrilldown}
                     className={cn((activeDrilldown.level !== 'size' && getChartData.length > 1) && 'cursor-pointer')}
                 >
-                {getChartData.map((entry) => (
-                    <Cell key={`cell-${entry.name}`} fill={entry.fill} />
-                ))}
+                    {getChartData.map((entry) => (
+                        <Cell key={`cell-${entry.name}`} fill={chartConfig[entry.name]?.color} />
+                    ))}
                 </Pie>
             </PieChart>
             </ChartContainer>
@@ -265,7 +250,7 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
          <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 p-4 text-xs text-muted-foreground">
             {getChartData.map((entry) => (
                 <div key={entry.name} className="flex items-center gap-2">
-                    <div className="h-2.5 w-2.5 rounded-full" style={{backgroundColor: entry.fill}}/>
+                    <div className="h-2.5 w-2.5 rounded-full" style={{backgroundColor: chartConfig[entry.name]?.color}}/>
                     <span>{entry.name}{activeDrilldown.level === 'thickness' ? 'mm' : activeDrilldown.level === 'size' ? ' ft' : ''}</span>
                 </div>
             ))}
@@ -274,3 +259,4 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
     </Card>
   );
 }
+
