@@ -4,7 +4,7 @@ export function Footer() {
   return (
     <footer className="mt-auto flex justify-center py-8 pb-24 md:pb-8">
       <Image
-        src="https://placehold.co/600x100.png"
+        src="https://firebasestorage.googleapis.com/v0/b/juordermanagement.firebasestorage.app/o/Footer.png?alt=media"
         alt="Contact Information"
         width={600}
         height={100}
