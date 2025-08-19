@@ -238,8 +238,11 @@ export function OrderForm({ order }: OrderFormProps) {
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
+                            <SelectItem value="Bagasse">Bagasse</SelectItem>
                             <SelectItem value="PB">Particle Board</SelectItem>
                             <SelectItem value="MDF">MDF</SelectItem>
+                            <SelectItem value="HDF">HDF</SelectItem>
+                            <SelectItem value="HDMR">HDMR</SelectItem>
                           </SelectContent>
                         </Select>
                         <FormMessage />
@@ -350,5 +353,3 @@ export function OrderForm({ order }: OrderFormProps) {
     </Form>
   );
 }
-
-    
