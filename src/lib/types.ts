@@ -39,4 +39,5 @@ export interface UserDetails {
   contactNumber?: string;
   photoURL?: string;
   theme?: ThemeName;
+  role?: string;
 }

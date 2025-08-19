@@ -194,6 +194,11 @@ export default function AccountSettingsPage() {
                                     <Input value={user?.email || ''} disabled />
                                     <p className="text-xs text-muted-foreground">Your email address cannot be changed.</p>
                                 </div>
+                                <div className="grid gap-2">
+                                    <Label>Role</Label>
+                                    <Input value={userDetails?.role || ''} disabled />
+                                    <p className="text-xs text-muted-foreground">Your role cannot be changed.</p>
+                                </div>
                             </CardContent>
                              <div className="p-6 pt-0 flex justify-end">
                                  <Button type="submit" disabled={isSubmitting}>
