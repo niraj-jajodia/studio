@@ -23,11 +23,11 @@
     --border: 220 10% 88%;
     --input: 220 10% 95%;
     --ring: 212 82% 46%;
-    --chart-1: 212 82% 46%;
-    --chart-2: 0 0% 50%;
-    --chart-3: 173 58% 39%;
-    --chart-4: 43 74% 66%;
-    --chart-5: 27 87% 67%;
+    --chart-1: hsl(var(--primary));
+    --chart-2: hsl(var(--secondary));
+    --chart-3: hsl(from hsl(var(--primary)) h s calc(l - 10%));
+    --chart-4: hsl(from hsl(var(--secondary)) h s calc(l + 10%));
+    --chart-5: hsl(from hsl(var(--primary)) h calc(s + 10%) l);
     --radius: 0.5rem;
   }
  
@@ -51,11 +51,11 @@
     --border: 220 10% 25%;
     --input: 220 10% 22%;
     --ring: 212 82% 56%;
-    --chart-1: 212 82% 56%;
-    --chart-2: 0 0% 60%;
-    --chart-3: 173 58% 49%;
-    --chart-4: 43 74% 56%;
-    --chart-5: 27 87% 57%;
+    --chart-1: hsl(var(--primary));
+    --chart-2: hsl(var(--secondary));
+    --chart-3: hsl(from hsl(var(--primary)) h s calc(l - 10%));
+    --chart-4: hsl(from hsl(var(--secondary)) h s calc(l + 10%));
+    --chart-5: hsl(from hsl(var(--primary)) h calc(s + 10%) l);
   }
 }
  

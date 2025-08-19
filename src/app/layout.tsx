@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Inter } from 'next/font/google';
 import { SplashScreen } from '@/components/splash-screen';
 import { AuthProvider } from '@/context/auth-context';
+import { ThemeProvider } from '@/context/theme-context';
 
 const APP_NAME = "JU Polymers PWA";
 const APP_DESCRIPTION = "A Progressive Web App for JU Polymers salespeople to manage orders.";
@@ -44,10 +45,12 @@ export default function RootLayout({
       </head>
       <body className={`${inter.className} font-body antialiased`}>
         <AuthProvider>
+          <ThemeProvider>
             <SplashScreen>
             {children}
             </SplashScreen>
             <Toaster />
+          </ThemeProvider>
         </AuthProvider>
       </body>
     </html>
