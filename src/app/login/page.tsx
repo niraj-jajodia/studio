@@ -71,10 +71,10 @@ const LoginPage = () => {
         <div className="mb-8 flex justify-center">
             <Logo />
         </div>
-        <Card>
+        <Card className="bg-[#18224D] text-white">
             <CardHeader>
             <CardTitle>Welcome Back</CardTitle>
-            <CardDescription>Sign in to continue to your dashboard.</CardDescription>
+            <CardDescription className="text-gray-300">Sign in to continue to your dashboard.</CardDescription>
             </CardHeader>
             <CardContent>
             <Form {...form}>
@@ -82,18 +82,18 @@ const LoginPage = () => {
                     <FormField control={form.control} name="email" render={({ field }) => (
                         <FormItem>
                             <FormLabel>Email</FormLabel>
-                            <FormControl><Input placeholder="you@example.com" {...field} /></FormControl>
+                            <FormControl><Input placeholder="you@example.com" {...field} className="bg-white/10 text-white placeholder:text-gray-400" /></FormControl>
                             <FormMessage />
                         </FormItem>
                     )} />
                         <FormField control={form.control} name="password" render={({ field }) => (
                         <FormItem>
                             <FormLabel>Password</FormLabel>
-                            <FormControl><Input type="password" placeholder="••••••••" {...field} /></FormControl>
+                            <FormControl><Input type="password" placeholder="••••••••" {...field} className="bg-white/10 text-white placeholder:text-gray-400" /></FormControl>
                             <FormMessage />
                         </FormItem>
                     )} />
-                    <Button type="submit" className="w-full" disabled={isSubmitting}>
+                    <Button type="submit" className="w-full bg-white text-[#18224D] hover:bg-gray-200" disabled={isSubmitting}>
                         {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         Sign In
                     </Button>
