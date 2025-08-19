@@ -232,7 +232,7 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
                     {getChartData.map((entry) => (
                         <Cell 
                           key={`cell-${entry.name}`} 
-                          fill={`var(--color-${entry.name})`}
+                          fill={chartConfig[entry.name]?.color}
                           className="focus:outline-none"
                         />
                     ))}
@@ -249,7 +249,7 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
          <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 p-4 text-xs text-muted-foreground">
             {getChartData.map((entry) => (
                 <div key={entry.name} className="flex items-center gap-2">
-                    <div className="h-2.5 w-2.5 rounded-full" style={{backgroundColor: `var(--color-${entry.name})`}}/>
+                    <div className="h-2.5 w-2.5 rounded-full" style={{backgroundColor: chartConfig[entry.name]?.color}}/>
                     <span>{entry.name}{activeDrilldown.level === 'thickness' ? 'mm' : activeDrilldown.level === 'size' ? ' ft' : ''}</span>
                 </div>
             ))}
