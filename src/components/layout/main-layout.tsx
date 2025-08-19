@@ -13,18 +13,27 @@ type Props = {
 };
 
 export function MainLayout({ children }: Props) {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
+
+  if (loading) {
+     return (
+      <div className="flex h-screen items-center justify-center">
+        <div>Loading...</div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return null; // Or a redirect component, handled by PrivateRoute logic
+  }
+
   return (
     <PrivateRoute>
       <div className="relative flex min-h-screen w-full flex-col">
         <Header />
         <main className="container flex-1 py-6">{children}</main>
-        {user &&
         <Footer />
-        }
-        {user &&
         <BottomNav />
-        }
       </div>
     </PrivateRoute>
   );

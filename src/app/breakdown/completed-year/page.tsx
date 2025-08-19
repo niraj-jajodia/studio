@@ -46,7 +46,7 @@ export default function CompletedYearBreakdownPage() {
     const availableYears = React.useMemo(() => {
         return Array.from(new Set(
             orders
-                .filter(o => o.status === 'completed')
+                .filter(o => o.status === 'completed' && o.createdAt)
                 .map(o => getYear(new Date(o.createdAt)))
         )).sort((a, b) => b - a);
     }, [orders]);
@@ -61,7 +61,7 @@ export default function CompletedYearBreakdownPage() {
     const yearEnd = endOfYear(yearDate);
 
     const completedThisYearItems = orders
-        .filter((o) => o.status === "completed" && isWithinInterval(new Date(o.createdAt), { start: yearStart, end: yearEnd }))
+        .filter((o) => o.status === "completed" && o.createdAt && isWithinInterval(new Date(o.createdAt), { start: yearStart, end: yearEnd }))
         .flatMap((o) => o.items);
 
     const breakdown = completedThisYearItems.reduce<Record<string, BreakdownRow>>((acc, item) => {

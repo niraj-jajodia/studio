@@ -55,7 +55,7 @@ type GroupedItem = {
     subItems: OrderItem[];
 };
 
-export function OrderDetailsClientPage({ order }: { order: Order }) {
+export const OrderDetailsClientPage: React.FC<{ order: Order }> = ({ order }) => {
     const groupedItems = React.useMemo(() => {
         if (!order || !order.items) return [];
         const groups: Record<string, GroupedItem> = {};
@@ -107,7 +107,7 @@ export function OrderDetailsClientPage({ order }: { order: Order }) {
                     <CardContent className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
                         <InfoPill icon={Hash} label="Order ID" value={`${order.id.substring(0,6)}...`} />
                         <InfoPill icon={Contact} label="Customer Name" value={order.customerName} />
-                        <InfoPill icon={Truck} label="Expected Dispatch" value={format(new Date(order.expectedDispatchDate), "PPP")} />
+                        <InfoPill icon={Truck} label="Expected Dispatch" value={order.expectedDispatchDate ? format(new Date(order.expectedDispatchDate), "PPP") : 'N/A'} />
                         <div className="flex items-start gap-3 rounded-lg border p-3">
                             <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary">
                                 <Calendar className="h-5 w-5" />

@@ -43,7 +43,7 @@ export default function CompletedMonthBreakdownPage() {
 
     const availableMonths = React.useMemo(() => {
         const monthMap = orders.reduce((acc, order) => {
-            if (order.status === 'completed') {
+            if (order.status === 'completed' && order.createdAt) {
                 const orderDate = new Date(order.createdAt);
                 const year = getYear(orderDate);
                 const month = getMonth(orderDate);
@@ -70,7 +70,7 @@ export default function CompletedMonthBreakdownPage() {
     const monthEnd = endOfMonth(selectedDate);
 
     const completedThisMonthItems = orders
-        .filter((o) => o.status === "completed" && isWithinInterval(new Date(o.createdAt), { start: monthStart, end: monthEnd }))
+        .filter((o) => o.status === "completed" && o.createdAt && isWithinInterval(new Date(o.createdAt), { start: monthStart, end: monthEnd }))
         .flatMap((o) => o.items);
 
     const breakdown = completedThisMonthItems.reduce<Record<string, BreakdownRow>>((acc, item) => {

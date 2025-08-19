@@ -31,11 +31,13 @@ export default function DashboardPage() {
   
   const completedThisMonth = orders.filter(o => 
     o.status === 'completed' && 
+    o.createdAt &&
     isWithinInterval(new Date(o.createdAt), { start: startOfMonth(now), end: endOfMonth(now) })
   );
 
   const completedThisYear = orders.filter(o => 
     o.status === 'completed' && 
+    o.createdAt &&
     isWithinInterval(new Date(o.createdAt), { start: startOfYear(now), end: endOfYear(now) })
   );
 

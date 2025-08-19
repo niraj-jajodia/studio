@@ -13,9 +13,10 @@ function toOrder(id: string, orderData: any): Order {
     return {
         ...orderData,
         id,
-        expectedDispatchDate: new Date(orderData.expectedDispatchDate),
-        createdAt: new Date(orderData.createdAt),
-        updatedAt: new Date(orderData.updatedAt),
+        // Safely convert date strings to Date objects
+        expectedDispatchDate: orderData.expectedDispatchDate ? new Date(orderData.expectedDispatchDate) : new Date(),
+        createdAt: orderData.createdAt ? new Date(orderData.createdAt) : new Date(),
+        updatedAt: orderData.updatedAt ? new Date(orderData.updatedAt) : new Date(),
     };
 }
 
@@ -27,7 +28,11 @@ export async function getOrdersFirebase(): Promise<Order[]> {
             const data = snapshot.val();
             const orders = Object.entries(data).map(([id, orderData]) => toOrder(id, orderData));
             // Sort by creation date descending
-            return orders.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+            return orders.sort((a, b) => {
+                const timeA = a.createdAt ? a.createdAt.getTime() : 0;
+                const timeB = b.createdAt ? b.createdAt.getTime() : 0;
+                return timeB - timeA;
+            });
         } else {
             return [];
         }
