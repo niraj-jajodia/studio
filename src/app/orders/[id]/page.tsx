@@ -1,16 +1,25 @@
+
+"use client";
+
+import * as React from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { mockOrders } from "@/data/mock-data";
 import { cn } from "@/lib/utils";
-import { Order, OrderStatus } from "@/lib/types";
+import { Order, OrderItem, OrderStatus } from "@/lib/types";
 import { format } from "date-fns";
 import { Calendar, Contact, Hash, Info, Pencil, Truck } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 
 const statusColors: Record<OrderStatus, string> = {
     active: "border-blue-500 text-blue-500",
@@ -33,12 +42,39 @@ function InfoPill({ icon: Icon, label, value }: { icon: React.ElementType, label
     )
 }
 
+type GroupedItem = {
+    boardType: string;
+    thickness: number;
+    size: string;
+    totalQuantity: number;
+    subItems: OrderItem[];
+};
+
 export default function OrderDetailsPage({ params }: { params: { id: string } }) {
     const order = mockOrders.find(o => o.id === params.id);
 
     if (!order) {
         notFound();
     }
+
+    const groupedItems = React.useMemo(() => {
+        const groups: Record<string, GroupedItem> = {};
+        for (const item of order.items) {
+            const key = `${item.boardType}-${item.thickness}-${item.size}`;
+            if (!groups[key]) {
+                groups[key] = {
+                    boardType: item.boardType,
+                    thickness: item.thickness,
+                    size: item.size,
+                    totalQuantity: 0,
+                    subItems: [],
+                };
+            }
+            groups[key].totalQuantity += item.quantity;
+            groups[key].subItems.push(item);
+        }
+        return Object.values(groups);
+    }, [order.items]);
 
     return (
         <div className="flex flex-col gap-8">
@@ -82,28 +118,48 @@ export default function OrderDetailsPage({ params }: { params: { id: string } })
                     <CardTitle>Order Items</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Board Type</TableHead>
-                                <TableHead>Thickness</TableHead>
-                                <TableHead>Size</TableHead>
-                                <TableHead>Lamination</TableHead>
-                                <TableHead className="text-right">Quantity</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {order.items.map(item => (
-                                <TableRow key={item.id}>
-                                    <TableCell>{item.boardType}</TableCell>
-                                    <TableCell>{item.thickness}mm</TableCell>
-                                    <TableCell>{item.size} ft</TableCell>
-                                    <TableCell>{item.lamination}</TableCell>
-                                    <TableCell className="text-right">{item.quantity}</TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
+                    <Accordion type="multiple" className="w-full">
+                        {groupedItems.map((group, index) => (
+                            <AccordionItem value={`item-${index}`} key={index}>
+                                <AccordionTrigger className="hover:no-underline">
+                                    <div className="grid grid-cols-4 w-full text-left">
+                                        <div className="font-medium">{group.boardType}</div>
+                                        <div className="text-muted-foreground">{group.thickness}mm</div>
+                                        <div className="text-muted-foreground">{group.size} ft</div>
+                                        <div className="font-medium text-right pr-4">{group.totalQuantity}</div>
+                                    </div>
+                                </AccordionTrigger>
+                                <AccordionContent>
+                                    <div className="px-4 py-2 bg-muted/50 rounded-md">
+                                        <Table>
+                                            <TableHeader>
+                                                <TableRow>
+                                                    <TableHead>Lamination</TableHead>
+                                                    <TableHead>Finish</TableHead>
+                                                    <TableHead>Design 1</TableHead>
+                                                    <TableHead>Design 2</TableHead>
+                                                    <TableHead>PVC</TableHead>
+                                                    <TableHead className="text-right">Quantity</TableHead>
+                                                </TableRow>
+                                            </TableHeader>
+                                            <TableBody>
+                                                {group.subItems.map(item => (
+                                                    <TableRow key={item.id}>
+                                                        <TableCell>{item.lamination || '-'}</TableCell>
+                                                        <TableCell>{item.laminateFinish || '-'}</TableCell>
+                                                        <TableCell>{item.side1Design || '-'}</TableCell>
+                                                        <TableCell>{item.side2Design || '-'}</TableCell>
+                                                        <TableCell>{item.pvc || '-'}</TableCell>
+                                                        <TableCell className="text-right">{item.quantity}</TableCell>
+                                                    </TableRow>
+                                                ))}
+                                            </TableBody>
+                                        </Table>
+                                    </div>
+                                </AccordionContent>
+                            </AccordionItem>
+                        ))}
+                    </Accordion>
                 </CardContent>
             </Card>
 
