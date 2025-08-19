@@ -163,8 +163,8 @@ export function OrdersList({ initialOrders }: OrdersListProps) {
                     <Card key={order.id}>
                         <CardContent className="p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                             <div className="flex-1">
-                                <p className="font-semibold text-primary">{order.customerName}</p>
-                                <p className="text-sm text-muted-foreground">
+                                <p className="font-semibold text-primary text-sm">{order.customerName}</p>
+                                <p className="text-xs text-muted-foreground">
                                     {format(new Date(order.createdAt), "P, p")} • {totalQuantity} pcs
                                 </p>
                             </div>
