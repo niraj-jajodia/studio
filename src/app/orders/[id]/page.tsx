@@ -11,7 +11,7 @@ import { mockOrders } from "@/data/mock-data";
 import { cn } from "@/lib/utils";
 import { Order, OrderItem, OrderStatus } from "@/lib/types";
 import { format } from "date-fns";
-import { Calendar, Contact, Hash, Info, Pencil, Truck } from "lucide-react";
+import { ArrowLeft, Calendar, Contact, Hash, Info, Pencil, Truck } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -83,12 +83,20 @@ export default function OrderDetailsPage({ params }: { params: { id: string } })
                     title={`Order ${order.id}`}
                     description={`Details for order placed by ${order.customerName}.`}
                 />
-                 <Button asChild>
-                    <Link href={`/orders/${order.id}/edit`}>
-                        <Pencil />
-                        <span>Edit Order</span>
-                    </Link>
-                </Button>
+                <div className="flex items-center gap-2">
+                     <Button asChild variant="outline">
+                        <Link href="/orders">
+                            <ArrowLeft />
+                            <span>Back to Orders</span>
+                        </Link>
+                    </Button>
+                    <Button asChild>
+                        <Link href={`/orders/${order.id}/edit`}>
+                            <Pencil />
+                            <span>Edit Order</span>
+                        </Link>
+                    </Button>
+                </div>
             </div>
 
             <Card>
