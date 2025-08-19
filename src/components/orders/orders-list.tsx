@@ -29,6 +29,7 @@ import { Card, CardContent } from "../ui/card";
 import { generateWhatsAppMessage, sendWhatsAppMessage } from "@/lib/utils";
 import Link from "next/link";
 import { CompleteOrderModal } from "./complete-order-modal";
+import { OrderDetailsModal } from "./order-details-modal";
 
 interface OrdersListProps {
   initialOrders: Order[];
@@ -38,20 +39,19 @@ export function OrdersList({ initialOrders }: OrdersListProps) {
   const [orders, setOrders] = React.useState<Order[]>(initialOrders);
   const [orderToDelete, setOrderToDelete] = React.useState<Order | null>(null);
   const [orderToComplete, setOrderToComplete] = React.useState<Order | null>(null);
+  const [orderToView, setOrderToView] = React.useState<Order | null>(null);
   const { toast } = useToast();
 
   const isPastOrders = initialOrders.some(o => ['completed', 'cancelled'].includes(o.status));
 
   const handleOrdersChange = React.useCallback(async () => {
     const freshOrders = await getOrdersFirebase();
-    // Assuming the list should reflect the same filter as the initial load
-    const currentStatusFilter = initialOrders.length > 0 ? initialOrders[0].status : null;
-    if (currentStatusFilter && ['completed', 'cancelled'].includes(currentStatusFilter)) {
+    if (isPastOrders) {
         setOrders(freshOrders.filter(o => ['completed', 'cancelled'].includes(o.status)));
     } else {
         setOrders(freshOrders.filter(o => ['active', 'on-hold'].includes(o.status)));
     }
-  }, [initialOrders]);
+  }, [isPastOrders]);
 
 
   const handleUpdateStatus = async (order: Order, status: OrderStatus) => {
@@ -171,10 +171,8 @@ export function OrdersList({ initialOrders }: OrdersListProps) {
                                 </span>
                             </div>
                             <div className="flex items-center gap-2 flex-wrap">
-                                 <Button asChild variant="outline" size="icon" className="h-9 w-9">
-                                    <Link href={`/orders/${order.id}`}>
+                                 <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => setOrderToView(order)}>
                                       <Eye className="h-4 w-4"/>
-                                    </Link>
                                  </Button>
                                  {!isPastOrders && (
                                     <>
@@ -253,6 +251,14 @@ export function OrdersList({ initialOrders }: OrdersListProps) {
           isOpen={!!orderToComplete}
           onClose={() => setOrderToComplete(null)}
           onComplete={handleCompleteOrder}
+        />
+      )}
+      
+      {orderToView && (
+        <OrderDetailsModal 
+            order={orderToView}
+            isOpen={!!orderToView}
+            onClose={() => setOrderToView(null)}
         />
       )}
     </>
