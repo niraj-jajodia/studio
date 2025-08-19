@@ -21,53 +21,12 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "../ui/command";
-import { Check, ChevronsUpDown } from "lucide-react";
+import { Check, ChevronsUpDown, Loader2 } from "lucide-react";
 import { orderItemSchema } from "./order-form";
-import { designOptions } from "@/data/design-options";
 import { cn } from "@/lib/utils";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '../ui/card';
-
-const boardTypeOptions = [
-    { value: "Bagasse", label: "Bagasse" },
-    { value: "PB", label: "Particle Board" },
-    { value: "MDF", label: "MDF" },
-    { value: "HDF", label: "HDF" },
-    { value: "HDMR", label: "HDMR" },
-];
-
-const thicknessOptionsByBoardType: Record<string, number[]> = {
-    Bagasse: [11, 17],
-    PB: [8, 11, 17, 25],
-    MDF: [1.9, 3, 4, 5.5, 7, 9.75, 11, 16, 16.5, 17, 18, 25],
-    HDF: [2.5, 3, 4, 5.5, 7, 9.75, 11, 16, 16.5, 17, 18, 25],
-    HDMR: [3, 5.5, 7.5, 11, 16.75],
-};
-
-const sizeOptionsByBoardAndThickness: Record<string, Record<number, string[]>> = {
-  PB: {
-    8: ['8x4', '8x3', '6x4', '6x3'],
-    11: ['8x4', '8x3', '6x4', '6x3'],
-    17: ['8x4', '6x4'],
-  },
-  Bagasse: {
-    11: ['8x4', '8x3', '6x4', '6x3'],
-  },
-  MDF: {
-    16: ['8x4', '7x4', '7x3', '6x4', '6x3', '5x3'],
-  },
-};
-
-const laminationOptions = [
-    { value: "BSL", label: "BSL" },
-    { value: "OSL", label: "OSL" },
-    { value: "OSR", label: "OSR" },
-    { value: "Plain", label: "Plain" },
-];
-
-const defaultSize = ['8x4'];
-const allFinishOptions = ['Matte', 'Glossy', 'Matt-Glossy', '3D', 'Textured - Naagin', 'Textured - Bricks'];
-const pvcOptions = ['Both Side PVC', 'One Side PVC', 'No PVC'];
-
+import { ProductConfig, ProductVariable } from '@/lib/types';
+import { getProductConfig } from '@/data/firebase-data';
 
 interface OrderItemFormProps {
     onSave: (data: z.infer<typeof orderItemSchema>) => void;
@@ -88,16 +47,22 @@ type PopoverState = {
 
 
 export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormProps) {
+    const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
+    const [loadingConfig, setLoadingConfig] = React.useState(true);
+
     const [openPopovers, setOpenPopovers] = React.useState<PopoverState>({
-        boardType: false,
-        thickness: false,
-        size: false,
-        lamination: false,
-        laminateFinish: false,
-        pvc: false,
-        side1Design: false,
-        side2Design: false,
+        boardType: false, thickness: false, size: false, lamination: false,
+        laminateFinish: false, pvc: false, side1Design: false, side2Design: false,
     });
+    
+    React.useEffect(() => {
+      const fetchConfig = async () => {
+        const config = await getProductConfig();
+        setProductConfig(config);
+        setLoadingConfig(false);
+      }
+      fetchConfig();
+    }, []);
 
     const setPopoverOpen = (popover: keyof PopoverState, open: boolean) => {
         setOpenPopovers((prev) => ({ ...prev, [popover]: open }));
@@ -120,34 +85,21 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
     
     const watchedValues = form.watch();
 
-    const availableThicknesses = thicknessOptionsByBoardType[watchedValues.boardType] || [];
-    const availableSizes = (sizeOptionsByBoardAndThickness[watchedValues.boardType] && sizeOptionsByBoardAndThickness[watchedValues.boardType][watchedValues.thickness]) || defaultSize;
-    const availableFinishes = watchedValues.lamination === 'OSR'
-        ? allFinishOptions.filter(f => f !== 'Matt-Glossy')
-        : allFinishOptions;
-
-    const side2DesignOptions = watchedValues.lamination === 'OSL'
-        ? ['S. White', 'Stock White', 'F. White']
-        : designOptions;
+    const side2DesignOptions = React.useMemo(() => {
+        if (!productConfig) return [];
+        if (watchedValues.lamination === 'OSL') {
+            return productConfig.designOptions.filter(d => ['S. White', 'Stock White', 'F. White'].includes(d.value));
+        }
+        return productConfig.designOptions;
+    }, [productConfig, watchedValues.lamination]);
     
-    React.useEffect(() => {
-        if (!form.formState.isDirty && !initialData) {
-            form.setValue('size', '');
-            form.setValue('thickness', undefined as any);
+    const availableFinishes = React.useMemo(() => {
+        if (!productConfig) return [];
+         if (watchedValues.lamination === 'OSR') {
+            return productConfig.finishOptions.filter(f => f.value !== 'Matt-Glossy');
         }
-    }, [watchedValues.boardType, form.formState.isDirty, initialData, form]);
-
-    React.useEffect(() => {
-         if (!form.formState.isDirty && !initialData) {
-            form.setValue('size', '');
-        }
-    }, [watchedValues.thickness, form.formState.isDirty, initialData, form]);
-
-     React.useEffect(() => {
-        if (availableSizes.length === 1 && watchedValues.thickness) {
-            form.setValue('size', availableSizes[0]);
-        }
-    }, [availableSizes, watchedValues.thickness, form]);
+        return productConfig.finishOptions;
+    }, [productConfig, watchedValues.lamination]);
 
     const handleSave = form.handleSubmit((data) => {
         onSave(data);
@@ -165,6 +117,20 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
             side1Design: "",
             side2Design: "",
         });
+    }
+    
+    if (loadingConfig || !productConfig) {
+        return (
+            <Card>
+                <CardHeader>
+                    <CardTitle>{initialData ? 'Edit Board Item' : 'Add Board Item'}</CardTitle>
+                </CardHeader>
+                <CardContent className="flex items-center justify-center p-8">
+                     <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                     <p className="ml-4">Loading product options...</p>
+                </CardContent>
+            </Card>
+        );
     }
 
     return (
@@ -186,7 +152,7 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                             <PopoverTrigger asChild>
                                                 <FormControl>
                                                     <Button variant="outline" role="combobox" className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>
-                                                        {field.value ? boardTypeOptions.find((bt) => bt.value === field.value)?.label : "Select board"}
+                                                        {field.value || "Select board"}
                                                         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                     </Button>
                                                 </FormControl>
@@ -197,13 +163,13 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                                     <CommandList>
                                                         <CommandEmpty>No board type found.</CommandEmpty>
                                                         <CommandGroup>
-                                                            {boardTypeOptions.map((bt) => (
-                                                                <CommandItem value={bt.label} key={bt.value} onSelect={() => {
+                                                            {productConfig.boardTypes.map((bt) => (
+                                                                <CommandItem value={bt.value} key={bt.id} onSelect={() => {
                                                                     form.setValue('boardType', bt.value);
                                                                     setPopoverOpen('boardType', false);
                                                                 }}>
                                                                     <Check className={cn("mr-2 h-4 w-4", bt.value === field.value ? "opacity-100" : "opacity-0")} />
-                                                                    {bt.label}
+                                                                    {bt.value}
                                                                 </CommandItem>
                                                             ))}
                                                         </CommandGroup>
@@ -239,13 +205,13 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                                     <CommandList>
                                                          <CommandEmpty>No thickness found.</CommandEmpty>
                                                          <CommandGroup>
-                                                            {availableThicknesses.map(t => (
-                                                                <CommandItem value={String(t)} key={t} onSelect={() => {
-                                                                    form.setValue('thickness', t);
+                                                            {productConfig.thicknessOptions.map(t => (
+                                                                <CommandItem value={String(t.value)} key={t.id} onSelect={() => {
+                                                                    form.setValue('thickness', Number(t.value));
                                                                     setPopoverOpen('thickness', false);
                                                                 }}>
-                                                                    <Check className={cn("mr-2 h-4 w-4", t === field.value ? "opacity-100" : "opacity-0")} />
-                                                                    {t}mm
+                                                                    <Check className={cn("mr-2 h-4 w-4", Number(t.value) === field.value ? "opacity-100" : "opacity-0")} />
+                                                                    {t.value}mm
                                                                 </CommandItem>
                                                             ))}
                                                         </CommandGroup>
@@ -278,13 +244,13 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                                     <CommandList>
                                                          <CommandEmpty>No size found.</CommandEmpty>
                                                          <CommandGroup>
-                                                            {availableSizes.map(s => (
-                                                                 <CommandItem value={s} key={s} onSelect={() => {
-                                                                    form.setValue('size', s);
+                                                            {productConfig.sizeOptions.map(s => (
+                                                                 <CommandItem value={s.value} key={s.id} onSelect={() => {
+                                                                    form.setValue('size', s.value);
                                                                     setPopoverOpen('size', false);
                                                                  }}>
-                                                                    <Check className={cn("mr-2 h-4 w-4", s === field.value ? "opacity-100" : "opacity-0")} />
-                                                                    {s}
+                                                                    <Check className={cn("mr-2 h-4 w-4", s.value === field.value ? "opacity-100" : "opacity-0")} />
+                                                                    {s.value}
                                                                 </CommandItem>
                                                             ))}
                                                         </CommandGroup>
@@ -309,7 +275,7 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                             <PopoverTrigger asChild>
                                                 <FormControl>
                                                      <Button variant="outline" role="combobox" disabled={!watchedValues.size} className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>
-                                                        {field.value ? laminationOptions.find(l => l.value === field.value)?.label : "Select lamination"}
+                                                        {field.value || "Select lamination"}
                                                         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                     </Button>
                                                 </FormControl>
@@ -320,8 +286,8 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                                     <CommandList>
                                                          <CommandEmpty>No lamination found.</CommandEmpty>
                                                          <CommandGroup>
-                                                            {laminationOptions.map(l => (
-                                                                <CommandItem value={l.label} key={l.value} onSelect={() => {
+                                                            {productConfig.laminationOptions.map(l => (
+                                                                <CommandItem value={l.value} key={l.id} onSelect={() => {
                                                                     field.onChange(l.value);
                                                                     if (l.value === 'OSR' && form.getValues('laminateFinish') === 'Matt-Glossy') {
                                                                         form.setValue('laminateFinish', '');
@@ -329,7 +295,7 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                                                     setPopoverOpen('lamination', false);
                                                                 }}>
                                                                     <Check className={cn("mr-2 h-4 w-4", l.value === field.value ? "opacity-100" : "opacity-0")} />
-                                                                    {l.label}
+                                                                    {l.value}
                                                                 </CommandItem>
                                                             ))}
                                                         </CommandGroup>
@@ -364,12 +330,12 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                                             <CommandEmpty>No finish found.</CommandEmpty>
                                                             <CommandGroup>
                                                                 {availableFinishes.map(finish => (
-                                                                    <CommandItem value={finish} key={finish} onSelect={() => {
-                                                                        form.setValue('laminateFinish', finish);
+                                                                    <CommandItem value={finish.value} key={finish.id} onSelect={() => {
+                                                                        form.setValue('laminateFinish', finish.value);
                                                                         setPopoverOpen('laminateFinish', false);
                                                                     }}>
-                                                                        <Check className={cn("mr-2 h-4 w-4", finish === field.value ? "opacity-100" : "opacity-0")} />
-                                                                        {finish}
+                                                                        <Check className={cn("mr-2 h-4 w-4", finish.value === field.value ? "opacity-100" : "opacity-0")} />
+                                                                        {finish.value}
                                                                     </CommandItem>
                                                                 ))}
                                                             </CommandGroup>
@@ -404,11 +370,7 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                                                 !field.value && "text-muted-foreground"
                                                             )}
                                                         >
-                                                            {field.value
-                                                                ? designOptions.find(
-                                                                    (design) => design === field.value
-                                                                )
-                                                                : "Select design"}
+                                                            {field.value || "Select design"}
                                                             <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                         </Button>
                                                     </FormControl>
@@ -419,24 +381,24 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                                         <CommandList>
                                                             <CommandEmpty>No design found.</CommandEmpty>
                                                             <CommandGroup>
-                                                                {designOptions.map((design) => (
+                                                                {productConfig.designOptions.map((design) => (
                                                                     <CommandItem
-                                                                        value={design}
-                                                                        key={design}
+                                                                        value={design.value}
+                                                                        key={design.id}
                                                                         onSelect={() => {
-                                                                            form.setValue('side1Design', design, { shouldValidate: true });
+                                                                            form.setValue('side1Design', design.value, { shouldValidate: true });
                                                                             setPopoverOpen('side1Design', false);
                                                                         }}
                                                                     >
                                                                         <Check
                                                                             className={cn(
                                                                                 "mr-2 h-4 w-4",
-                                                                                design === field.value
+                                                                                design.value === field.value
                                                                                     ? "opacity-100"
                                                                                     : "opacity-0"
                                                                             )}
                                                                         />
-                                                                        {design}
+                                                                        {design.value}
                                                                     </CommandItem>
                                                                 ))}
                                                             </CommandGroup>
@@ -467,11 +429,7 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                                                     !field.value && "text-muted-foreground"
                                                                 )}
                                                             >
-                                                                {field.value
-                                                                    ? side2DesignOptions.find(
-                                                                        (design) => design === field.value
-                                                                    )
-                                                                    : "Select design"}
+                                                                {field.value || "Select design"}
                                                                 <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                             </Button>
                                                         </FormControl>
@@ -484,22 +442,22 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                                                 <CommandGroup>
                                                                     {side2DesignOptions.map((design) => (
                                                                         <CommandItem
-                                                                            value={design}
-                                                                            key={design}
+                                                                            value={design.value}
+                                                                            key={design.id}
                                                                             onSelect={() => {
-                                                                                form.setValue('side2Design', design, { shouldValidate: true });
+                                                                                form.setValue('side2Design', design.value, { shouldValidate: true });
                                                                                 setPopoverOpen('side2Design', false);
                                                                             }}
                                                                         >
                                                                             <Check
                                                                                 className={cn(
                                                                                     "mr-2 h-4 w-4",
-                                                                                    design === field.value
+                                                                                    design.value === field.value
                                                                                         ? "opacity-100"
                                                                                         : "opacity-0"
                                                                                 )}
                                                                             />
-                                                                            {design}
+                                                                            {design.value}
                                                                         </CommandItem>
                                                                     ))}
                                                                 </CommandGroup>
@@ -538,13 +496,13 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                                         <CommandList>
                                                             <CommandEmpty>No PVC option found.</CommandEmpty>
                                                             <CommandGroup>
-                                                                {pvcOptions.map(pvc => (
-                                                                     <CommandItem value={pvc} key={pvc} onSelect={() => {
-                                                                        form.setValue('pvc', pvc);
+                                                                {productConfig.pvcOptions.map(pvc => (
+                                                                     <CommandItem value={pvc.value} key={pvc.id} onSelect={() => {
+                                                                        form.setValue('pvc', pvc.value);
                                                                         setPopoverOpen('pvc', false);
                                                                      }}>
-                                                                        <Check className={cn("mr-2 h-4 w-4", pvc === field.value ? "opacity-100" : "opacity-0")} />
-                                                                        {pvc}
+                                                                        <Check className={cn("mr-2 h-4 w-4", pvc.value === field.value ? "opacity-100" : "opacity-0")} />
+                                                                        {pvc.value}
                                                                     </CommandItem>
                                                                 ))}
                                                             </CommandGroup>

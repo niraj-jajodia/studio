@@ -1,12 +1,15 @@
 
 
 import { db, storage } from "@/lib/firebase";
-import { Order, UserDetails, Customer } from "@/lib/types";
+import { Order, UserDetails, Customer, ProductConfig, ProductVariable } from "@/lib/types";
 import { get, ref, remove, set, update, push } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL } from "firebase/storage";
+import { designOptions as defaultDesignOptions } from "./design-options";
 
 const ordersRef = ref(db, 'orders');
 const customersRef = ref(db, 'customers');
+const configRef = ref(db, 'productConfiguration');
+
 
 export type SharedDocument = 'productCatalogue' | 'priceList' | 'bankDetails';
 
@@ -226,4 +229,48 @@ export async function uploadProfilePicture(uid: string, file: File): Promise<str
     const fileStorageRef = storageRef(storage, filePath);
     await uploadBytes(fileStorageRef, file);
     return getDownloadURL(fileStorageRef);
+}
+
+// --- Product Configuration ---
+
+const createDefaultConfig = (): ProductConfig => {
+    const toVariable = (value: string) => ({ id: value.toLowerCase().replace(/ /g, '-'), value });
+    const toVariableNumber = (value: number) => ({ id: String(value), value: String(value) });
+
+    return {
+        boardTypes: ["Bagasse", "PB", "MDF", "HDF", "HDMR"].map(toVariable),
+        thicknessOptions: [1.9, 3, 4, 5.5, 7, 7.5, 8, 9.75, 11, 16, 16.5, 16.75, 17, 18, 25].map(toVariableNumber),
+        sizeOptions: ["8x4", "8x3", "7x4", "7x3", "6x4", "6x3", "5x3"].map(toVariable),
+        laminationOptions: ["BSL", "OSL", "OSR", "Plain"].map(toVariable),
+        finishOptions: ['Matte', 'Glossy', 'Matt-Glossy', '3D', 'Textured - Naagin', 'Textured - Bricks'].map(toVariable),
+        pvcOptions: ['Both Side PVC', 'One Side PVC', 'No PVC'].map(toVariable),
+        designOptions: defaultDesignOptions.map(toVariable)
+    };
+};
+
+export async function getProductConfig(): Promise<ProductConfig> {
+    try {
+        const snapshot = await get(configRef);
+        if (snapshot.exists()) {
+            return snapshot.val();
+        } else {
+            // If no config exists, create and return the default one
+            const defaultConfig = createDefaultConfig();
+            await set(configRef, defaultConfig);
+            return defaultConfig;
+        }
+    } catch (error) {
+        console.error("Firebase product config read failed:", error);
+        // Fallback to a memory-only default config on error
+        return createDefaultConfig();
+    }
+}
+
+export async function updateProductConfig(config: ProductConfig): Promise<void> {
+    try {
+        return await set(configRef, config);
+    } catch (error) {
+        console.error("Firebase product config update failed:", error);
+        throw error;
+    }
 }

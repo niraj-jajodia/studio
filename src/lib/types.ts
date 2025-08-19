@@ -48,3 +48,19 @@ export interface UserDetails {
   theme?: ThemeName;
   role?: string;
 }
+
+export type ProductVariable = {
+  id: string;
+  value: string;
+};
+
+export type ProductConfig = {
+  boardTypes: ProductVariable[];
+  thicknessOptions: ProductVariable[]; // Now a flat list
+  sizeOptions: ProductVariable[];      // Now a flat list
+  laminationOptions: ProductVariable[];
+  finishOptions: ProductVariable[];
+  pvcOptions: ProductVariable[];
+  designOptions: ProductVariable[];
+};
+
