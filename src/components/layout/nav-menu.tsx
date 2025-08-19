@@ -24,8 +24,10 @@ export function NavMenu() {
             key={href}
             href={href}
             className={cn(
-              "text-sm font-medium transition-colors hover:text-primary",
-              isActive ? "text-primary" : "text-muted-foreground"
+              "text-xs font-medium transition-colors hover:text-primary",
+              isActive
+                ? "text-primary underline underline-offset-4"
+                : "text-muted-foreground"
             )}
           >
             {label}

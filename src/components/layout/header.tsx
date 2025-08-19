@@ -46,7 +46,7 @@ export function Header() {
             {user && (
                  <div className="flex items-center gap-3">
                     <div className="text-right hidden sm:block">
-                        <p className="font-semibold text-sm">{getDisplayName()}</p>
+                        <p className="font-semibold text-xs">{getDisplayName()}</p>
                         <p className="text-xs text-muted-foreground">{userDetails?.role || 'User'}</p>
                     </div>
                     <DropdownMenu>
