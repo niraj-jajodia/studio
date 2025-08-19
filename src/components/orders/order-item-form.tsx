@@ -82,7 +82,6 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
              side1Design: "",
              side2Design: "",
         },
-        mode: 'onBlur'
     });
     
     const watchedValues = form.watch();

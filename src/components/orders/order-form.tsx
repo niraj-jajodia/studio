@@ -100,7 +100,6 @@ export function OrderForm({ order }: OrderFormProps) {
       expectedDispatchDate: undefined,
       items: [],
     },
-    mode: 'onBlur'
   });
 
   const { fields, append, remove, update } = useFieldArray({
