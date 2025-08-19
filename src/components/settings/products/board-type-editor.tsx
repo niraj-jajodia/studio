@@ -26,15 +26,18 @@ interface BoardTypeEditorProps {
 }
 
 export function BoardTypeEditor({ config, onConfigChange }: BoardTypeEditorProps) {
-    const [newItemValues, setNewItemValues] = React.useState<Record<string, string>>({});
+    const [newBoardTypeValue, setNewBoardTypeValue] = React.useState('');
+    const [newThicknessValues, setNewThicknessValues] = React.useState<Record<string, string>>({});
+    const [newSizeValues, setNewSizeValues] = React.useState<Record<string, string>>({});
+
 
     const handleAddBoardType = () => {
-        const value = newItemValues['newBoardType']?.trim();
+        const value = newBoardTypeValue.trim();
         if (!value) return;
         const newId = value.toLowerCase().replace(/ /g, '-');
         const newBoardType: BoardType = { id: newId, value, thicknesses: [] };
         onConfigChange({ ...config, boardTypes: [...config.boardTypes, newBoardType] });
-        setNewItemValues(prev => ({ ...prev, newBoardType: '' }));
+        setNewBoardTypeValue('');
     };
 
     const handleDeleteBoardType = (id: string) => {
@@ -42,9 +45,9 @@ export function BoardTypeEditor({ config, onConfigChange }: BoardTypeEditorProps
     };
 
     const handleAddThickness = (boardTypeId: string) => {
-        const value = newItemValues[`newThickness-${boardTypeId}`]?.trim();
+        const value = newThicknessValues[boardTypeId]?.trim();
         if (!value || isNaN(Number(value))) return;
-        const newId = value; // Use value as id for simplicity
+        const newId = value; 
         const newThickness: ThicknessOption = { id: newId, value: Number(value), sizes: [] };
 
         const newBoardTypes = config.boardTypes.map(bt => {
@@ -55,7 +58,7 @@ export function BoardTypeEditor({ config, onConfigChange }: BoardTypeEditorProps
             return bt;
         });
         onConfigChange({ ...config, boardTypes: newBoardTypes });
-        setNewItemValues(prev => ({ ...prev, [`newThickness-${boardTypeId}`]: '' }));
+        setNewThicknessValues(prev => ({ ...prev, [boardTypeId]: '' }));
     };
 
     const handleDeleteThickness = (boardTypeId: string, thicknessId: string) => {
@@ -69,7 +72,8 @@ export function BoardTypeEditor({ config, onConfigChange }: BoardTypeEditorProps
     }
 
     const handleAddSize = (boardTypeId: string, thicknessId: string) => {
-        const value = newItemValues[`newSize-${boardTypeId}-${thicknessId}`]?.trim();
+        const key = `${boardTypeId}-${thicknessId}`;
+        const value = newSizeValues[key]?.trim();
         if (!value) return;
         const newId = value.toLowerCase().replace(/ /g, '-');
         const newSize: ProductVariable = { id: newId, value };
@@ -88,7 +92,7 @@ export function BoardTypeEditor({ config, onConfigChange }: BoardTypeEditorProps
             return bt;
         });
         onConfigChange({ ...config, boardTypes: newBoardTypes });
-        setNewItemValues(prev => ({ ...prev, [`newSize-${boardTypeId}-${thicknessId}`]: '' }));
+        setNewSizeValues(prev => ({ ...prev, [key]: '' }));
     };
 
     const handleDeleteSize = (boardTypeId: string, thicknessId: string, sizeId: string) => {
@@ -118,8 +122,8 @@ export function BoardTypeEditor({ config, onConfigChange }: BoardTypeEditorProps
                     <div className="flex gap-2">
                         <Input
                             placeholder="New Board Type..."
-                            value={newItemValues['newBoardType'] || ''}
-                            onChange={(e) => setNewItemValues(prev => ({...prev, 'newBoardType': e.target.value}))}
+                            value={newBoardTypeValue}
+                            onChange={(e) => setNewBoardTypeValue(e.target.value)}
                             onKeyDown={(e) => e.key === 'Enter' && handleAddBoardType()}
                         />
                         <Button onClick={handleAddBoardType} size="icon">
@@ -146,8 +150,8 @@ export function BoardTypeEditor({ config, onConfigChange }: BoardTypeEditorProps
                                         <Input
                                             placeholder="New Thickness (mm)..."
                                             type="number"
-                                            value={newItemValues[`newThickness-${boardType.id}`] || ''}
-                                            onChange={(e) => setNewItemValues(prev => ({...prev, [`newThickness-${boardType.id}`]: e.target.value}))}
+                                            value={newThicknessValues[boardType.id] || ''}
+                                            onChange={(e) => setNewThicknessValues(prev => ({...prev, [boardType.id]: e.target.value}))}
                                             onKeyDown={(e) => e.key === 'Enter' && handleAddThickness(boardType.id)}
                                         />
                                         <Button onClick={() => handleAddThickness(boardType.id)} size="icon">
@@ -171,8 +175,8 @@ export function BoardTypeEditor({ config, onConfigChange }: BoardTypeEditorProps
                                                         <div className="flex gap-2 mb-2">
                                                             <Input
                                                                 placeholder="New Size (e.g. 8x4)..."
-                                                                value={newItemValues[`newSize-${boardType.id}-${thickness.id}`] || ''}
-                                                                onChange={(e) => setNewItemValues(prev => ({...prev, [`newSize-${boardType.id}-${thickness.id}`]: e.target.value}))}
+                                                                value={newSizeValues[`${boardType.id}-${thickness.id}`] || ''}
+                                                                onChange={(e) => setNewSizeValues(prev => ({...prev, [`${boardType.id}-${thickness.id}`]: e.target.value}))}
                                                                 onKeyDown={(e) => e.key === 'Enter' && handleAddSize(boardType.id, thickness.id)}
                                                             />
                                                             <Button onClick={() => handleAddSize(boardType.id, thickness.id)} size="icon">
