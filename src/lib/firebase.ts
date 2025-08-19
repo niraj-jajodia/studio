@@ -8,7 +8,7 @@ import { getAuth } from "firebase/auth";
 const firebaseConfig = {
     projectId: "juordermanagement",
     appId: "1:17922625383:web:2e1494fd84054c9e89a9c2",
-    storageBucket: "juordermanagement.firebasestorage.com",
+    storageBucket: "gs://juordermanagement.firebasestorage.app",
     apiKey: "AIzaSyAzwtwQ27qwr497NXSNflpWcusXUznoR3I",
     authDomain: "juordermanagement.firebaseapp.com",
     measurementId: "G-WH2MD49058",

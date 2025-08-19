@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { FileText, Share2, Banknote, BookOpen, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { getDocumentUrl, SharedDocument } from "@/data/firebase-data";
-import { sendWhatsAppMessage } from "@/lib/utils";
 import { MainLayout } from "@/components/layout/main-layout";
 
 const shareableDocs: { type: SharedDocument, title: string, icon: React.ElementType, message: string }[] = [
@@ -40,29 +39,70 @@ export default function SharePage() {
         bankDetails: false,
     });
 
-    const handleShare = async (docType: SharedDocument, message: string) => {
+    const handleShare = async (docType: SharedDocument, title: string, message: string) => {
+        if (!navigator.share) {
+            toast({
+                title: "Sharing Not Supported",
+                description: "Your browser does not support the Web Share API.",
+                variant: "destructive",
+            });
+            return;
+        }
+
         setLoading(prev => ({...prev, [docType]: true}));
         try {
             const url = await getDocumentUrl(docType);
             if (!url) {
                 toast({
                     title: "Document Not Found",
-                    description: "Please upload the document in Settings first.",
+                    description: `Please upload the ${title.toLowerCase()} in Settings first.`,
                     variant: "destructive",
                 });
                 return;
             }
 
-            const fullMessage = `${message}\n\nYou can view it here: ${url}`;
-            sendWhatsAppMessage(null, fullMessage);
+            // Fetch the file from the URL
+            const response = await fetch(url);
+            if (!response.ok) {
+                throw new Error('Failed to fetch the document.');
+            }
+            const blob = await response.blob();
+            const file = new File([blob], `${docType}.pdf`, { type: 'application/pdf' });
+            
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                 await navigator.share({
+                    files: [file],
+                    title: title,
+                    text: message,
+                });
+                 toast({
+                    title: "Shared Successfully!",
+                    description: `The ${title.toLowerCase()} has been shared.`,
+                });
+            } else {
+                 toast({
+                    title: "Cannot Share File",
+                    description: "Your browser does not support sharing files directly. Sharing a link instead.",
+                    variant: "destructive",
+                });
+                 // Fallback to sharing the link if files are not supported
+                await navigator.share({
+                    title: title,
+                    text: `${message}\n\nYou can view it here: ${url}`,
+                    url: url,
+                });
+            }
 
-        } catch (error) {
-            console.error("Failed to share document", error);
-            toast({
-                title: "Error",
-                description: "Could not share the document. Please try again.",
-                variant: "destructive",
-            });
+        } catch (error: any) {
+            // Don't show an error if the user cancels the share dialog
+            if (error.name !== 'AbortError') {
+                console.error("Failed to share document", error);
+                toast({
+                    title: "Error",
+                    description: "Could not share the document. Please try again.",
+                    variant: "destructive",
+                });
+            }
         } finally {
             setLoading(prev => ({...prev, [docType]: false}));
         }
@@ -85,18 +125,18 @@ export default function SharePage() {
                             <CardContent>
                                 <Button 
                                     className="w-full" 
-                                    onClick={() => handleShare(type, message)}
+                                    onClick={() => handleShare(type, title, message)}
                                     disabled={loading[type]}
                                 >
                                     {loading[type] ? (
                                         <>
                                             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                            <span>Sharing...</span>
+                                            <span>Preparing...</span>
                                         </>
                                     ) : (
                                         <>
                                             <Share2 />
-                                            <span>Share via WhatsApp</span>
+                                            <span>Share Document</span>
                                         </>
                                     )}
                                 </Button>
