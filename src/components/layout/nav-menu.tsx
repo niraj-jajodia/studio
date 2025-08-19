@@ -18,36 +18,14 @@ export function NavMenu() {
   return (
     <nav className="hidden items-center space-x-4 md:flex md:px-6">
       {navLinks.map(({ href, label }) => {
-        const isActive = href === "/" ? pathname === href : pathname.startsWith(href) && (pathname === href || pathname.startsWith(`${href}/`)) && href !== '/orders/past';
-        
-        // A special case for /orders to not be active for /orders/past
-        if (href === "/orders" && pathname.startsWith("/orders/past")) {
-           const isActive = false;
-            return (
-              <Link
-                key={href}
-                href={href}
-                className={cn(
-                  "text-xs font-medium transition-colors hover:text-primary",
-                  isActive
-                    ? "text-primary underline underline-offset-4"
-                    : "text-muted-foreground"
-                )}
-              >
-                {label}
-              </Link>
-            );
-        }
-
-        const isCurrentlyActive = href === "/" ? pathname === href : pathname.startsWith(href);
-
+        const isActive = href === "/" ? pathname === href : pathname.startsWith(href);
         return (
           <Link
             key={href}
             href={href}
             className={cn(
               "text-xs font-medium transition-colors hover:text-primary",
-              isCurrentlyActive
+              isActive
                 ? "text-primary underline underline-offset-4"
                 : "text-muted-foreground"
             )}
