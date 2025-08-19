@@ -137,8 +137,8 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                         <FormLabel>Board Type</FormLabel>
                                         <Select onValueChange={(value) => {
                                             field.onChange(value);
-                                            form.setValue('thickness', undefined as any, { shouldValidate: true });
-                                            form.setValue('size', '', { shouldValidate: true });
+                                            form.setValue('thickness', undefined as any);
+                                            form.setValue('size', '');
                                         }} value={field.value}>
                                             <FormControl>
                                                 <SelectTrigger>
@@ -169,7 +169,7 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                         <Select 
                                             onValueChange={(value) => {
                                                 field.onChange(Number(value));
-                                                form.setValue('size', '', { shouldValidate: true });
+                                                form.setValue('size', '');
                                             }} 
                                             value={String(field.value ?? '')} 
                                             disabled={!watchedValues.boardType}
@@ -223,10 +223,10 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                         <Select onValueChange={(value) => {
                                             field.onChange(value);
                                             if (value === 'OSR' && form.getValues('laminateFinish') === 'Matt-Glossy') {
-                                                form.setValue('laminateFinish', '', { shouldValidate: true });
+                                                form.setValue('laminateFinish', '');
                                             }
                                             if (value !== 'OSL') {
-                                                form.setValue('side2Design', form.getValues('side2Design'), { shouldValidate: true });
+                                                form.setValue('side2Design', form.getValues('side2Design'));
                                             }
                                         }} value={field.value} disabled={!watchedValues.size}>
                                             <FormControl>
