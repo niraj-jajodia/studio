@@ -3,17 +3,15 @@
 "use client";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { themes, ThemeName } from "@/lib/themes";
 import { useTheme } from "@/context/theme-context";
 import { cn } from "@/lib/utils";
-import { Check, Laptop, Moon, Sun } from "lucide-react";
+import { Check } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
-import { Label } from "@/components/ui/label";
-import { Button } from "@/components/ui/button";
 
 export default function AppearancePage() {
-    const { theme: currentTheme, setTheme: setThemePalette, mode, setMode } = useTheme();
+    const { theme: currentTheme, setTheme: setThemePalette } = useTheme();
     const { updateUser } = useAuth();
 
     const handleThemeChange = (name: ThemeName) => {
@@ -28,25 +26,6 @@ export default function AppearancePage() {
                     title="Appearance"
                     description="Customize the look and feel of the app."
                 />
-                 <Card>
-                    <CardHeader>
-                        <CardTitle>Color Mode</CardTitle>
-                        <CardDescription>Select the color scheme for the application.</CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-2">
-                        <div className="grid grid-cols-3 gap-2">
-                            <Button variant={mode === 'light' ? 'default' : 'outline'} onClick={() => setMode('light')}>
-                                <Sun className="mr-2" /> Light
-                            </Button>
-                             <Button variant={mode === 'dark' ? 'default' : 'outline'} onClick={() => setMode('dark')}>
-                                <Moon className="mr-2" /> Dark
-                            </Button>
-                             <Button variant={mode === 'system' ? 'default' : 'outline'} onClick={() => setMode('system')}>
-                                <Laptop className="mr-2" /> System
-                            </Button>
-                        </div>
-                    </CardContent>
-                </Card>
                 <Card>
                     <CardHeader>
                         <CardTitle>Select a Theme</CardTitle>
