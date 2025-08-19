@@ -14,7 +14,7 @@ import { auth } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
 import { UserDetails } from '@/lib/types';
 import { getUserDetails, setUserDetails, updateUserDetails as updateUserDetailsFirebase, uploadProfilePicture as uploadProfilePictureFirebase } from '@/data/firebase-data';
-import { useTheme } from './theme-context';
+import { useTheme } from 'next-themes';
 
 interface AuthContextType {
   user: User | null;
@@ -50,7 +50,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     if (details) {
         setUserDetailsState(details);
         if (details.theme) {
-            setTheme(details.theme);
+            // The theme context is separate now. We don't set it from here.
         }
     } else {
         // If no details in DB, create a basic record
@@ -64,7 +64,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         await setUserDetails(firebaseUser.uid, newUserDetails);
         setUserDetailsState(newUserDetails);
     }
-  }, [setTheme]);
+  }, []);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
@@ -116,7 +116,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     // Update local state
     setUserDetailsState(prev => prev ? { ...prev, ...updates } : null);
     if(updates.theme) {
-      setTheme(updates.theme);
+       // The theme context is separate now. We don't set it from here.
     }
   };
 
