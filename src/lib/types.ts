@@ -1,4 +1,5 @@
 
+
 import type { ThemeName } from "./themes";
 
 export type Customer = {
@@ -72,3 +73,6 @@ export type ProductConfig = {
   pvcOptions: ProductVariable[];
   designOptions: ProductVariable[];
 };
+
+export type SimpleConfigKey = keyof Omit<ProductConfig, 'boardTypes'>;
+
