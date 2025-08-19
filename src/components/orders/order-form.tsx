@@ -18,7 +18,6 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  CardFooter,
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { PlusCircle, Trash2 } from "lucide-react";
@@ -41,8 +40,11 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
+import type { Order } from "@/lib/types";
+import { mockOrders } from "@/data/mock-data";
 
 const orderItemSchema = z.object({
+  id: z.string().optional(),
   boardType: z.string().min(1, "Required"),
   thickness: z.coerce.number().min(1, "Must be > 0"),
   size: z.string().min(1, "Required"),
@@ -62,15 +64,25 @@ const orderFormSchema = z.object({
 
 type OrderFormValues = z.infer<typeof orderFormSchema>;
 
-export function OrderForm() {
+interface OrderFormProps {
+    order?: Order;
+}
+
+export function OrderForm({ order }: OrderFormProps) {
     const { toast } = useToast();
     const router = useRouter();
+
+    const isEditMode = !!order;
+
   const form = useForm<OrderFormValues>({
     resolver: zodResolver(orderFormSchema),
-    defaultValues: {
+    defaultValues: isEditMode ? {
+        ...order,
+    } : {
       customerName: "",
       contactNumber: "",
       specialNotes: "",
+      expectedDispatchDate: undefined,
       items: [{ boardType: "PB", thickness: 17, size: "8x4", quantity: 50, lamination: "BSL" }],
     },
   });
@@ -81,12 +93,38 @@ export function OrderForm() {
   });
 
   function onSubmit(data: OrderFormValues) {
-    console.log(data);
-    toast({
-        title: "Order Created!",
-        description: `Order for ${data.customerName} has been successfully created.`,
-    });
+    if (isEditMode) {
+        // Update existing order in mock data
+        const orderIndex = mockOrders.findIndex(o => o.id === order.id);
+        if (orderIndex !== -1) {
+            mockOrders[orderIndex] = {
+                ...mockOrders[orderIndex],
+                ...data,
+                updatedAt: new Date(),
+            };
+        }
+        toast({
+            title: "Order Updated!",
+            description: `Order ${order.id} has been successfully updated.`,
+        });
+    } else {
+        // Create new order
+        const newOrder: Order = {
+            id: `ORD${String(mockOrders.length + 1).padStart(3, '0')}`,
+            status: 'active',
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            ...data,
+            items: data.items.map((item, index) => ({...item, id: String(index + 1)}))
+        };
+        mockOrders.unshift(newOrder); // Add to the beginning of the array
+        toast({
+            title: "Order Created!",
+            description: `Order for ${data.customerName} has been successfully created.`,
+        });
+    }
     router.push("/orders");
+    router.refresh(); // Refresh page to reflect changes
   }
 
   return (
@@ -149,7 +187,7 @@ export function OrderForm() {
                       mode="single"
                       selected={field.value}
                       onSelect={field.onChange}
-                      disabled={(date) => date < new Date()}
+                      disabled={!isEditMode ? (date) => date < new Date() : undefined}
                       initialFocus
                     />
                   </PopoverContent>
@@ -299,7 +337,7 @@ export function OrderForm() {
         />
         
         <div className="flex justify-end">
-            <Button type="submit">Create Order</Button>
+            <Button type="submit">{isEditMode ? "Update Order" : "Create Order"}</Button>
         </div>
       </form>
     </Form>
