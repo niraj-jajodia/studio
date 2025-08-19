@@ -1,7 +1,7 @@
 
 import type { Order } from '@/lib/types';
 
-export const mockOrders: Order[] = [
+const initialMockOrders: Order[] = [
   {
     id: 'ORD001',
     customerName: 'Global Builders',
@@ -82,4 +82,55 @@ export const mockOrders: Order[] = [
   },
 ];
 
-    
+
+const STORAGE_KEY = 'ju-polymers-orders';
+
+// This function runs on the client and is not SSR-compatible.
+export function getOrders(): Order[] {
+  if (typeof window === 'undefined') {
+    return initialMockOrders;
+  }
+  try {
+    const storedData = localStorage.getItem(STORAGE_KEY);
+    if (storedData) {
+      const parsed = JSON.parse(storedData) as Order[];
+      // Dates need to be converted back to Date objects
+      return parsed.map(order => ({
+        ...order,
+        expectedDispatchDate: new Date(order.expectedDispatchDate),
+        createdAt: new Date(order.createdAt),
+        updatedAt: new Date(order.updatedAt),
+      }));
+    } else {
+      // If no data in local storage, initialize with mock data
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(initialMockOrders));
+      return initialMockOrders;
+    }
+  } catch (error) {
+    console.error("Failed to read orders from localStorage", error);
+    return initialMockOrders;
+  }
+}
+
+// This function runs on the client and is not SSR-compatible.
+export function saveOrders(orders: Order[]) {
+    if (typeof window === 'undefined') {
+        return;
+    }
+    try {
+        const dataToStore = JSON.stringify(orders);
+        localStorage.setItem(STORAGE_KEY, dataToStore);
+    } catch (error) {
+        console.error("Failed to save orders to localStorage", error);
+    }
+}
+
+// We still export this for components that might be using it, but it should be replaced with getOrders()
+export let mockOrders = typeof window !== 'undefined' ? getOrders() : initialMockOrders;
+
+// Function to update the mockOrders in-memory cache if needed, e.g., after a save.
+export function refreshOrdersCache() {
+    if (typeof window !== 'undefined') {
+        mockOrders = getOrders();
+    }
+}

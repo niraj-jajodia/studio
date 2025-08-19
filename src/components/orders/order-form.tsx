@@ -29,7 +29,7 @@ import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
 import type { Order, OrderItem } from "@/lib/types";
-import { mockOrders } from "@/data/mock-data";
+import { getOrders, saveOrders } from "@/data/mock-data";
 import React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { OrderItemForm } from "./order-item-form";
@@ -124,10 +124,11 @@ export function OrderForm({ order }: OrderFormProps) {
   }, [fields.length, isEditMode]);
 
   function onSubmit(data: OrderFormValues) {
-    const originalOrder = isEditMode ? mockOrders.find(o => o.id === order.id) : undefined;
+    const allOrders = getOrders();
+    const originalOrder = isEditMode ? allOrders.find(o => o.id === order.id) : undefined;
 
     if (isEditMode && originalOrder) {
-        const orderIndex = mockOrders.findIndex(o => o.id === order.id);
+        const orderIndex = allOrders.findIndex(o => o.id === order.id);
         if (orderIndex !== -1) {
             const updatedOrder: Order = {
                 ...originalOrder,
@@ -135,10 +136,11 @@ export function OrderForm({ order }: OrderFormProps) {
                 updatedAt: new Date(),
                 items: data.items.map((item, index) => ({
                     ...item, 
-                    id: item.id || `new-${index}` // Assign a temp ID if new
+                    id: item.id || `new-${Date.now()}-${index}` // Assign a temp ID if new
                 }))
             };
-            mockOrders[orderIndex] = updatedOrder;
+            allOrders[orderIndex] = updatedOrder;
+            saveOrders(allOrders);
             const message = generateWhatsAppMessage(updatedOrder, "Updated", originalOrder);
             sendWhatsAppMessage(null, message);
         }
@@ -148,15 +150,16 @@ export function OrderForm({ order }: OrderFormProps) {
         });
     } else {
         const newOrder: Order = {
-            id: `ORD${String(mockOrders.length + 1).padStart(3, '0')}`,
+            id: `ORD${String(allOrders.length + 1).padStart(3, '0')}`,
             status: 'active',
             createdAt: new Date(),
             updatedAt: new Date(),
             ...data,
             contactNumber: data.contactNumber || '',
-            items: data.items.map((item, index) => ({...item, id: String(index + 1)}))
+            items: data.items.map((item, index) => ({...item, id: `item-${Date.now()}-${index}`}))
         };
-        mockOrders.unshift(newOrder); 
+        const updatedOrders = [newOrder, ...allOrders];
+        saveOrders(updatedOrders);
         
         const message = generateWhatsAppMessage(newOrder, "Created");
         sendWhatsAppMessage(null, message);

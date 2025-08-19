@@ -24,7 +24,7 @@ import { Button } from "../ui/button";
 import { MoreHorizontal, Play, Pause, XCircle, Eye, Trash2, Pencil } from "lucide-react";
 import { cn, generateWhatsAppMessage, sendWhatsAppMessage } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
-import { mockOrders } from "@/data/mock-data";
+import { getOrders, saveOrders } from "@/data/mock-data";
 import { useRouter } from "next/navigation";
 import {
   AlertDialog,
@@ -55,23 +55,24 @@ export function OrdersList({ orders: initialOrders }: OrdersListProps) {
   const { toast } = useToast();
   const router = useRouter();
 
+  React.useEffect(() => {
+    setOrders(getOrders());
+  }, []);
+
   const handleUpdateStatus = (orderId: string, status: OrderStatus) => {
+    const currentOrders = getOrders();
     let updatedOrder: Order | undefined;
-    const updatedOrders = orders.map((o) => {
+    const updatedOrders = currentOrders.map((o) => {
       if (o.id === orderId) {
         updatedOrder = { ...o, status, updatedAt: new Date() };
         return updatedOrder;
       }
       return o;
     });
+    
+    saveOrders(updatedOrders);
     setOrders(updatedOrders);
     
-    const mockOrderIndex = mockOrders.findIndex(o => o.id === orderId);
-    if(mockOrderIndex !== -1) {
-        mockOrders[mockOrderIndex].status = status;
-        mockOrders[mockOrderIndex].updatedAt = new Date();
-    }
-
     if (updatedOrder) {
         let actionText: string = status.charAt(0).toUpperCase() + status.slice(1);
         if (status === 'active') actionText = 'Resumed';
@@ -89,14 +90,10 @@ export function OrdersList({ orders: initialOrders }: OrdersListProps) {
   const handleDeleteOrder = () => {
     if (!orderToDelete) return;
 
-    // In a real app, you'd make an API call here.
-    const updatedOrders = orders.filter((o) => o.id !== orderToDelete.id);
+    const currentOrders = getOrders();
+    const updatedOrders = currentOrders.filter((o) => o.id !== orderToDelete.id);
+    saveOrders(updatedOrders);
     setOrders(updatedOrders);
-
-    const mockOrderIndex = mockOrders.findIndex(o => o.id === orderToDelete.id);
-    if(mockOrderIndex !== -1) {
-        mockOrders.splice(mockOrderIndex, 1);
-    }
 
     toast({
       title: "Order Deleted",
@@ -171,7 +168,13 @@ export function OrdersList({ orders: initialOrders }: OrdersListProps) {
                               <span>Cancel Order</span>
                           </DropdownMenuItem>
                       )}
-                      {['completed', 'cancelled'].includes(order.status) && <DropdownMenuItem disabled>No status actions</DropdownMenuItem>}
+                       {order.status === 'completed' && (
+                          <DropdownMenuItem onClick={() => handleUpdateStatus(order.id, 'active')}>
+                              <Play />
+                              <span>Re-activate</span>
+                          </DropdownMenuItem>
+                      )}
+                      {['completed', 'cancelled'].includes(order.status) && !['completed'].includes(order.status) && <DropdownMenuItem disabled>No status actions</DropdownMenuItem>}
                       <DropdownMenuSeparator />
                        <DropdownMenuItem className="text-destructive" onClick={() => setOrderToDelete(order)}>
                             <Trash2 />

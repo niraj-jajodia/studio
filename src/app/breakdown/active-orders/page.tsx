@@ -1,10 +1,15 @@
+
+"use client";
+
+import * as React from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { mockOrders } from "@/data/mock-data";
+import { getOrders } from "@/data/mock-data";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { Order } from "@/lib/types";
 
 type BreakdownRow = {
     boardType: string;
@@ -14,7 +19,13 @@ type BreakdownRow = {
 }
 
 export default function ActiveOrdersBreakdownPage() {
-    const activeOrderItems = mockOrders
+    const [orders, setOrders] = React.useState<Order[]>([]);
+
+    React.useEffect(() => {
+        setOrders(getOrders());
+    }, []);
+
+    const activeOrderItems = orders
         .filter((o) => o.status === "active")
         .flatMap((o) => o.items);
 

@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { mockOrders } from "@/data/mock-data";
+import { getOrders } from "@/data/mock-data";
 import { cn } from "@/lib/utils";
 import { Order, OrderItem, OrderStatus } from "@/lib/types";
 import { format } from "date-fns";
@@ -51,13 +51,19 @@ type GroupedItem = {
 };
 
 export default function OrderDetailsPage({ params }: { params: { id: string } }) {
-    const order = mockOrders.find(o => o.id === params.id);
+    const [order, setOrder] = React.useState<Order | undefined>(undefined);
+    const [loading, setLoading] = React.useState(true);
 
-    if (!order) {
-        notFound();
-    }
+    React.useEffect(() => {
+        const allOrders = getOrders();
+        const foundOrder = allOrders.find(o => o.id === params.id);
+        setOrder(foundOrder);
+        setLoading(false);
+    }, [params.id]);
+
 
     const groupedItems = React.useMemo(() => {
+        if (!order) return [];
         const groups: Record<string, GroupedItem> = {};
         for (const item of order.items) {
             const key = `${item.boardType}-${item.thickness}-${item.size}`;
@@ -74,7 +80,15 @@ export default function OrderDetailsPage({ params }: { params: { id: string } })
             groups[key].subItems.push(item);
         }
         return Object.values(groups);
-    }, [order.items]);
+    }, [order]);
+    
+    if (loading) {
+        return <div>Loading...</div>;
+    }
+
+    if (!order) {
+        notFound();
+    }
 
     return (
         <div className="flex flex-col gap-8">

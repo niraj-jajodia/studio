@@ -1,22 +1,33 @@
+
+"use client";
+
 import { AreaChart, CalendarCheck2, Boxes, TrendingUp } from "lucide-react";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { BreakdownChart } from "@/components/dashboard/breakdown-chart";
 import { PageHeader } from "@/components/layout/page-header";
-import { mockOrders } from "@/data/mock-data";
+import { getOrders } from "@/data/mock-data";
 import { isWithinInterval, startOfMonth, endOfMonth, startOfYear, endOfYear } from "date-fns";
+import * as React from "react";
 
 export default function DashboardPage() {
+  const [orders, setOrders] = React.useState(getOrders());
+
+  React.useEffect(() => {
+    // This will run on mount and pick up the latest data from localStorage
+    setOrders(getOrders());
+  }, []);
+
   const now = new Date();
   
-  const activeOrders = mockOrders.filter(o => o.status === 'active');
+  const activeOrders = orders.filter(o => o.status === 'active');
   const activeQuantity = activeOrders.flatMap(o => o.items).reduce((sum, item) => sum + item.quantity, 0);
   
-  const completedThisMonth = mockOrders.filter(o => 
+  const completedThisMonth = orders.filter(o => 
     o.status === 'completed' && 
     isWithinInterval(o.createdAt, { start: startOfMonth(now), end: endOfMonth(now) })
   );
 
-  const completedThisYear = mockOrders.filter(o => 
+  const completedThisYear = orders.filter(o => 
     o.status === 'completed' && 
     isWithinInterval(o.createdAt, { start: startOfYear(now), end: endOfYear(now) })
   );
@@ -58,7 +69,7 @@ export default function DashboardPage() {
         />
       </div>
       <div className="grid grid-cols-1 gap-4">
-          <BreakdownChart />
+          <BreakdownChart orders={orders} />
       </div>
     </div>
   );

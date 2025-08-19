@@ -5,7 +5,7 @@ import * as React from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { mockOrders } from "@/data/mock-data";
+import { getOrders } from "@/data/mock-data";
 import { startOfYear, endOfYear, isWithinInterval, getYear, setYear, format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
@@ -17,6 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Order } from "@/lib/types";
 
 type BreakdownRow = {
     boardType: string;
@@ -25,16 +26,23 @@ type BreakdownRow = {
     quantity: number;
 }
 
-// Get unique years from the data to populate dropdown
-const availableYears = Array.from(new Set(
-    mockOrders
-        .filter(o => o.status === 'completed')
-        .map(o => getYear(o.createdAt))
-)).sort((a, b) => b - a);
-
 
 export default function CompletedYearBreakdownPage() {
+    const [orders, setOrders] = React.useState<Order[]>([]);
     const [selectedYear, setSelectedYear] = React.useState(getYear(new Date()));
+
+    React.useEffect(() => {
+        setOrders(getOrders());
+    }, []);
+
+    const availableYears = React.useMemo(() => {
+        return Array.from(new Set(
+            orders
+                .filter(o => o.status === 'completed')
+                .map(o => getYear(o.createdAt))
+        )).sort((a, b) => b - a);
+    }, [orders]);
+
 
     const handleYearChange = (value: string) => {
         setSelectedYear(Number(value));
@@ -44,7 +52,7 @@ export default function CompletedYearBreakdownPage() {
     const yearStart = startOfYear(yearDate);
     const yearEnd = endOfYear(yearDate);
 
-    const completedThisYearItems = mockOrders
+    const completedThisYearItems = orders
         .filter((o) => o.status === "completed" && isWithinInterval(o.createdAt, { start: yearStart, end: yearEnd }))
         .flatMap((o) => o.items);
 

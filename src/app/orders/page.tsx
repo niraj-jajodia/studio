@@ -1,12 +1,21 @@
+
+"use client";
+
+import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/layout/page-header";
 import Link from "next/link";
 import { PlusCircle } from "lucide-react";
 import { OrdersList } from "@/components/orders/orders-list";
-import { mockOrders } from "@/data/mock-data";
+import { getOrders } from "@/data/mock-data";
 
 export default function OrdersPage() {
-    const orders = mockOrders; // In a real app, you'd fetch this from a database
+    // Reading from localStorage on client-side
+    const [orders, setOrders] = React.useState(getOrders());
+
+    React.useEffect(() => {
+        setOrders(getOrders());
+    }, []);
 
     return (
         <div className="flex flex-col gap-8">

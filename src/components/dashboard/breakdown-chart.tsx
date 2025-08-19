@@ -16,8 +16,7 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/chart";
-import { mockOrders } from "@/data/mock-data";
-import type { OrderItem } from "@/lib/types";
+import type { Order, OrderItem } from "@/lib/types";
 import { ChevronRight, Home } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { startOfMonth, endOfMonth, startOfYear, endOfYear, isWithinInterval } from "date-fns";
@@ -53,7 +52,7 @@ const filterTitles: Record<FilterType, string> = {
     completedYear: "Completed This Year",
 };
 
-export function BreakdownChart() {
+export function BreakdownChart({ orders }: { orders: Order[] }) {
   const [activeFilter, setActiveFilter] = React.useState<FilterType>("active");
   const [drilldownPath, setDrilldownPath] = React.useState<DrilldownState[]>([
     { level: "boardType", filter: {} },
@@ -73,15 +72,15 @@ export function BreakdownChart() {
 
     switch (activeFilter) {
         case "active":
-            allItems = mockOrders.filter((o) => o.status === "active").flatMap((o) => o.items);
+            allItems = orders.filter((o) => o.status === "active").flatMap((o) => o.items);
             break;
         case "completedMonth":
-            allItems = mockOrders
+            allItems = orders
                 .filter(o => o.status === 'completed' && isWithinInterval(o.createdAt, { start: startOfMonth(now), end: endOfMonth(now) }))
                 .flatMap((o) => o.items);
             break;
         case "completedYear":
-             allItems = mockOrders
+             allItems = orders
                 .filter(o => o.status === 'completed' && isWithinInterval(o.createdAt, { start: startOfYear(now), end: endOfYear(now) }))
                 .flatMap((o) => o.items);
             break;
@@ -115,7 +114,7 @@ export function BreakdownChart() {
         ...d,
         fill: getColor(d.name)
     })).sort((a,b) => b.value - a.value);
-  }, [activeFilter, activeDrilldown]);
+  }, [activeFilter, activeDrilldown, orders]);
 
   const handleDrilldown = (name: string) => {
     if (activeDrilldown.level === "size" || getChartData.length <= 1) return;

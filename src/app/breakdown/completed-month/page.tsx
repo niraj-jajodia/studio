@@ -5,7 +5,7 @@ import * as React from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { mockOrders } from "@/data/mock-data";
+import { getOrders } from "@/data/mock-data";
 import { startOfMonth, endOfMonth, isWithinInterval, format, getMonth, getYear, setMonth, setYear } from "date-fns";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
@@ -17,6 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Order } from "@/lib/types";
 
 
 type BreakdownRow = {
@@ -26,26 +27,32 @@ type BreakdownRow = {
     quantity: number;
 }
 
-// Get unique year/month combinations from the data to populate dropdowns
-const availableMonths = mockOrders.reduce((acc, order) => {
-    if (order.status === 'completed') {
-        const year = getYear(order.createdAt);
-        const month = getMonth(order.createdAt);
-        const key = `${year}-${month}`;
-        if (!acc.has(key)) {
-            acc.set(key, { year, month });
-        }
-    }
-    return acc;
-}, new Map<string, { year: number, month: number }>());
-
-const sortedMonths = Array.from(availableMonths.values()).sort((a, b) => {
-    if (a.year !== b.year) return b.year - a.year;
-    return b.month - a.month;
-});
-
 export default function CompletedMonthBreakdownPage() {
+    const [orders, setOrders] = React.useState<Order[]>([]);
     const [selectedDate, setSelectedDate] = React.useState(new Date());
+
+    React.useEffect(() => {
+        setOrders(getOrders());
+    }, []);
+
+    const availableMonths = React.useMemo(() => {
+        const monthMap = orders.reduce((acc, order) => {
+            if (order.status === 'completed') {
+                const year = getYear(order.createdAt);
+                const month = getMonth(order.createdAt);
+                const key = `${year}-${month}`;
+                if (!acc.has(key)) {
+                    acc.set(key, { year, month });
+                }
+            }
+            return acc;
+        }, new Map<string, { year: number, month: number }>());
+
+        return Array.from(monthMap.values()).sort((a, b) => {
+            if (a.year !== b.year) return b.year - a.year;
+            return b.month - a.month;
+        });
+    }, [orders]);
 
     const handleMonthChange = (value: string) => {
         const [year, month] = value.split('-').map(Number);
@@ -55,7 +62,7 @@ export default function CompletedMonthBreakdownPage() {
     const monthStart = startOfMonth(selectedDate);
     const monthEnd = endOfMonth(selectedDate);
 
-    const completedThisMonthItems = mockOrders
+    const completedThisMonthItems = orders
         .filter((o) => o.status === "completed" && isWithinInterval(o.createdAt, { start: monthStart, end: monthEnd }))
         .flatMap((o) => o.items);
 
@@ -105,7 +112,7 @@ export default function CompletedMonthBreakdownPage() {
                                 <SelectValue placeholder="Select a month" />
                             </SelectTrigger>
                             <SelectContent>
-                                {sortedMonths.map(({ year, month }) => {
+                                {availableMonths.map(({ year, month }) => {
                                     const date = setMonth(setYear(new Date(), year), month);
                                     const value = `${year}-${month}`;
                                     return (
