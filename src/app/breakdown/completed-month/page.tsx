@@ -1,9 +1,20 @@
 
+"use client";
+
+import * as React from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { mockOrders } from "@/data/mock-data";
-import { startOfMonth, endOfMonth, isWithinInterval } from "date-fns";
+import { startOfMonth, endOfMonth, isWithinInterval, format, getMonth, getYear, setMonth, setYear } from "date-fns";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
 
 type BreakdownRow = {
     boardType: string;
@@ -12,10 +23,34 @@ type BreakdownRow = {
     quantity: number;
 }
 
+// Get unique year/month combinations from the data to populate dropdowns
+const availableMonths = mockOrders.reduce((acc, order) => {
+    if (order.status === 'completed') {
+        const year = getYear(order.createdAt);
+        const month = getMonth(order.createdAt);
+        const key = `${year}-${month}`;
+        if (!acc.has(key)) {
+            acc.set(key, { year, month });
+        }
+    }
+    return acc;
+}, new Map<string, { year: number, month: number }>());
+
+const sortedMonths = Array.from(availableMonths.values()).sort((a, b) => {
+    if (a.year !== b.year) return b.year - a.year;
+    return b.month - a.month;
+});
+
 export default function CompletedMonthBreakdownPage() {
-    const now = new Date();
-    const monthStart = startOfMonth(now);
-    const monthEnd = endOfMonth(now);
+    const [selectedDate, setSelectedDate] = React.useState(new Date());
+
+    const handleMonthChange = (value: string) => {
+        const [year, month] = value.split('-').map(Number);
+        setSelectedDate(setMonth(setYear(new Date(), year), month));
+    };
+    
+    const monthStart = startOfMonth(selectedDate);
+    const monthEnd = endOfMonth(selectedDate);
 
     const completedThisMonthItems = mockOrders
         .filter((o) => o.status === "completed" && isWithinInterval(o.createdAt, { start: monthStart, end: monthEnd }))
@@ -43,13 +78,36 @@ export default function CompletedMonthBreakdownPage() {
 
     return (
         <div className="flex flex-col gap-8">
-            <PageHeader
-                title="Completed Orders: This Month"
-                description="A summary of all items from orders completed this month."
-            />
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <PageHeader
+                    title="Completed Orders by Month"
+                    description="A summary of all items from orders completed in the selected month."
+                />
+                <div className="w-full sm:w-auto">
+                     <Select
+                        onValueChange={handleMonthChange}
+                        defaultValue={`${getYear(selectedDate)}-${getMonth(selectedDate)}`}
+                    >
+                        <SelectTrigger className="w-full sm:w-[200px]">
+                            <SelectValue placeholder="Select a month" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {sortedMonths.map(({ year, month }) => {
+                                const date = setMonth(setYear(new Date(), year), month);
+                                const value = `${year}-${month}`;
+                                return (
+                                    <SelectItem key={value} value={value}>
+                                        {format(date, "MMMM yyyy")}
+                                    </SelectItem>
+                                );
+                            })}
+                        </SelectContent>
+                    </Select>
+                </div>
+            </div>
             <Card>
                 <CardHeader>
-                    <CardTitle>Item Summary</CardTitle>
+                    <CardTitle>Item Summary for {format(selectedDate, "MMMM yyyy")}</CardTitle>
                 </CardHeader>
                 <CardContent>
                     <Table>
@@ -73,7 +131,7 @@ export default function CompletedMonthBreakdownPage() {
                                 ))
                             ) : (
                                 <TableRow>
-                                    <TableCell colSpan={4} className="text-center">No completed orders this month.</TableCell>
+                                    <TableCell colSpan={4} className="text-center">No completed orders found for this month.</TableCell>
                                 </TableRow>
                             )}
                         </TableBody>
