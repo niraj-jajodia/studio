@@ -24,21 +24,33 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { deleteOrderFirebase, updateOrderFirebase, uploadOrderFile } from "@/data/firebase-data";
+import { deleteOrderFirebase, getOrdersFirebase, updateOrderFirebase, uploadOrderFile } from "@/data/firebase-data";
 import { Card, CardContent } from "../ui/card";
 import { generateWhatsAppMessage, sendWhatsAppMessage } from "@/lib/utils";
 import Link from "next/link";
 import { CompleteOrderModal } from "./complete-order-modal";
 
 interface OrdersListProps {
-  orders: Order[];
-  onOrdersChange: () => void;
+  initialOrders: Order[];
 }
 
-export function OrdersList({ orders, onOrdersChange }: OrdersListProps) {
+export function OrdersList({ initialOrders }: OrdersListProps) {
+  const [orders, setOrders] = React.useState<Order[]>(initialOrders);
   const [orderToDelete, setOrderToDelete] = React.useState<Order | null>(null);
   const [orderToComplete, setOrderToComplete] = React.useState<Order | null>(null);
   const { toast } = useToast();
+
+  const handleOrdersChange = React.useCallback(async () => {
+    const freshOrders = await getOrdersFirebase();
+    // Assuming the list should reflect the same filter as the initial load
+    const currentStatusFilter = initialOrders.length > 0 ? initialOrders[0].status : null;
+    if (currentStatusFilter && ['completed', 'cancelled'].includes(currentStatusFilter)) {
+        setOrders(freshOrders.filter(o => ['completed', 'cancelled'].includes(o.status)));
+    } else {
+        setOrders(freshOrders.filter(o => ['active', 'on-hold'].includes(o.status)));
+    }
+  }, [initialOrders]);
+
 
   const handleUpdateStatus = async (order: Order, status: OrderStatus) => {
     try {
@@ -48,7 +60,7 @@ export function OrdersList({ orders, onOrdersChange }: OrdersListProps) {
         }
 
         await updateOrderFirebase(order.id, { status });
-        onOrdersChange();
+        await handleOrdersChange();
 
         let actionText: string = status.charAt(0).toUpperCase() + status.slice(1);
         if (status === 'active') actionText = 'Resumed';
@@ -75,7 +87,7 @@ export function OrdersList({ orders, onOrdersChange }: OrdersListProps) {
     if (!orderToDelete) return;
     try {
         await deleteOrderFirebase(orderToDelete.id);
-        onOrdersChange();
+        await handleOrdersChange();
         toast({
           title: "Order Deleted",
           description: `Order ${orderToDelete.id.substring(0,6)}... has been deleted.`,
@@ -105,7 +117,7 @@ export function OrdersList({ orders, onOrdersChange }: OrdersListProps) {
 
       await updateOrderFirebase(orderId, updates);
       
-      onOrdersChange();
+      await handleOrdersChange();
       setOrderToComplete(null);
       
       const updatedOrder = orders.find(o => o.id === orderId);

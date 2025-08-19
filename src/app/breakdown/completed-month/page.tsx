@@ -42,6 +42,7 @@ export default function CompletedMonthBreakdownPage() {
     }, []);
 
     const availableMonths = React.useMemo(() => {
+        if (!orders) return [];
         const monthMap = orders.reduce((acc, order) => {
             if (order.status === 'completed' && order.createdAt) {
                 const orderDate = new Date(order.createdAt);

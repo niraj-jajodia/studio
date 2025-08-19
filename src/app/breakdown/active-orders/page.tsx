@@ -1,6 +1,4 @@
 
-"use client";
-
 import * as React from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,7 +6,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { Order } from "@/lib/types";
 import { getOrdersFirebase } from "@/data/firebase-data";
 import { MainLayout } from "@/components/layout/main-layout";
 
@@ -19,18 +16,8 @@ type BreakdownRow = {
     quantity: number;
 }
 
-export default function ActiveOrdersBreakdownPage() {
-    const [orders, setOrders] = React.useState<Order[]>([]);
-    const [loading, setLoading] = React.useState(true);
-
-    React.useEffect(() => {
-        const fetchOrders = async () => {
-            const firebaseOrders = await getOrdersFirebase();
-            setOrders(firebaseOrders);
-            setLoading(false);
-        }
-        fetchOrders();
-    }, []);
+export default async function ActiveOrdersBreakdownPage() {
+    const orders = await getOrdersFirebase();
 
     const activeOrderItems = orders
         .filter((o) => o.status === "active")
@@ -55,10 +42,6 @@ export default function ActiveOrdersBreakdownPage() {
         if (a.thickness !== b.thickness) return a.thickness - b.thickness;
         return a.size.localeCompare(b.size);
     });
-
-    if (loading) {
-        return <MainLayout><div>Loading breakdown...</div></MainLayout>;
-    }
 
     return (
         <MainLayout>

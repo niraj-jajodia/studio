@@ -71,19 +71,25 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
     let allItems: OrderItem[] = [];
 
     if(!orders) return [];
+    
+    // Safely parse dates before filtering
+    const parsedOrders = orders.map(o => ({
+      ...o,
+      createdAt: o.createdAt ? new Date(o.createdAt) : null
+    }));
 
     switch (activeFilter) {
         case "active":
-            allItems = orders.filter((o) => o.status === "active").flatMap((o) => o.items);
+            allItems = parsedOrders.filter((o) => o.status === "active").flatMap((o) => o.items);
             break;
         case "completedMonth":
-            allItems = orders
-                .filter(o => o.status === 'completed' && o.createdAt && isWithinInterval(new Date(o.createdAt), { start: startOfMonth(now), end: endOfMonth(now) }))
+            allItems = parsedOrders
+                .filter(o => o.status === 'completed' && o.createdAt && isWithinInterval(o.createdAt, { start: startOfMonth(now), end: endOfMonth(now) }))
                 .flatMap((o) => o.items);
             break;
         case "completedYear":
-             allItems = orders
-                .filter(o => o.status === 'completed' && o.createdAt && isWithinInterval(new Date(o.createdAt), { start: startOfYear(now), end: endOfYear(now) }))
+             allItems = parsedOrders
+                .filter(o => o.status === 'completed' && o.createdAt && isWithinInterval(o.createdAt, { start: startOfYear(now), end: endOfYear(now) }))
                 .flatMap((o) => o.items);
             break;
     }

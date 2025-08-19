@@ -27,7 +27,7 @@ const statusColors: Record<OrderStatus, string> = {
     cancelled: "border-red-500 text-red-500",
 };
 
-function InfoPill({ icon: Icon, label, value, href }: { icon: React.ElementType, label: string, value: string, href?: string }) {
+const InfoPill: React.FC<{ icon: React.ElementType, label: string, value: string, href?: string }> = ({ icon: Icon, label, value, href }) => {
     const content = (
          <div className="flex items-start gap-3 rounded-lg border p-3">
             <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary">
@@ -55,7 +55,11 @@ type GroupedItem = {
     subItems: OrderItem[];
 };
 
-export const OrderDetailsClientPage: React.FC<{ order: Order }> = ({ order }) => {
+interface OrderDetailsClientPageProps {
+  order: Order;
+}
+
+export function OrderDetailsClientPage({ order }: OrderDetailsClientPageProps) {
     const groupedItems = React.useMemo(() => {
         if (!order || !order.items) return [];
         const groups: Record<string, GroupedItem> = {};

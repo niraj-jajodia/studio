@@ -1,6 +1,4 @@
 
-"use client";
-
 import { AreaChart, CalendarCheck2, Boxes, TrendingUp } from "lucide-react";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { BreakdownChart } from "@/components/dashboard/breakdown-chart";
@@ -11,46 +9,38 @@ import * as React from "react";
 import { Order } from "@/lib/types";
 import { MainLayout } from "@/components/layout/main-layout";
 
-export default function DashboardPage() {
-  const [orders, setOrders] = React.useState<Order[]>([]);
-  const [loading, setLoading] = React.useState(true);
-
-  React.useEffect(() => {
-    const fetchOrders = async () => {
-      const firebaseOrders = await getOrdersFirebase();
-      setOrders(firebaseOrders);
-      setLoading(false);
-    }
-    fetchOrders();
-  }, []);
-
+async function getStats() {
+  const orders = await getOrdersFirebase();
   const now = new Date();
   
-  const activeOrders = orders.filter(o => o.status === 'active');
+  const activeOrders = orders.filter((o: Order) => o.status === 'active');
   const activeQuantity = activeOrders.flatMap(o => o.items).reduce((sum, item) => sum + item.quantity, 0);
   
-  const completedThisMonth = orders.filter(o => 
+  const completedThisMonth = orders.filter((o: Order) => 
     o.status === 'completed' && 
     o.createdAt &&
     isWithinInterval(new Date(o.createdAt), { start: startOfMonth(now), end: endOfMonth(now) })
   );
 
-  const completedThisYear = orders.filter(o => 
+  const completedThisYear = orders.filter((o: Order) => 
     o.status === 'completed' && 
     o.createdAt &&
     isWithinInterval(new Date(o.createdAt), { start: startOfYear(now), end: endOfYear(now) })
   );
 
-  const stats = {
-    activeOrders: activeOrders.length,
-    activeQuantity: activeQuantity,
-    completedMonth: completedThisMonth.length,
-    completedYear: completedThisYear.length,
+  return {
+    orders,
+    stats: {
+      activeOrders: activeOrders.length,
+      activeQuantity: activeQuantity,
+      completedMonth: completedThisMonth.length,
+      completedYear: completedThisYear.length,
+    }
   };
+}
 
-  if (loading) {
-    return <MainLayout><div>Loading Dashboard...</div></MainLayout>
-  }
+export default async function DashboardPage() {
+  const { orders, stats } = await getStats();
 
   return (
     <MainLayout>

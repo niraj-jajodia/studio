@@ -44,6 +44,7 @@ export default function CompletedYearBreakdownPage() {
     }, []);
 
     const availableYears = React.useMemo(() => {
+        if (!orders) return [];
         return Array.from(new Set(
             orders
                 .filter(o => o.status === 'completed' && o.createdAt)
