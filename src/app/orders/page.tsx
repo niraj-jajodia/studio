@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -10,6 +11,7 @@ import { OrdersList } from "@/components/orders/orders-list";
 import { getOrdersFirebase } from "@/data/firebase-data";
 import { Order } from "@/lib/types";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { MainLayout } from "@/components/layout/main-layout";
 
 export default function OrdersPage() {
     const [orders, setOrders] = React.useState<Order[]>([]);
@@ -33,17 +35,19 @@ export default function OrdersPage() {
     }
 
     return (
-        <div className="flex flex-col gap-8">
-            <div className="flex items-center justify-between">
-                <PageHeader title="Active Orders" description={`You have ${activeOrders.length} active orders.`} />
-                <Button asChild>
-                    <Link href="/orders/new">
-                        <PlusCircle />
-                        <span>New Order</span>
-                    </Link>
-                </Button>
+        <MainLayout>
+            <div className="flex flex-col gap-8">
+                <div className="flex items-center justify-between">
+                    <PageHeader title="Active Orders" description={`You have ${activeOrders.length} active orders.`} />
+                    <Button asChild>
+                        <Link href="/orders/new">
+                            <PlusCircle />
+                            <span>New Order</span>
+                        </Link>
+                    </Button>
+                </div>
+                <OrdersList orders={activeOrders} onOrdersChange={fetchOrders} />
             </div>
-            <OrdersList orders={activeOrders} onOrdersChange={fetchOrders} />
-        </div>
+        </MainLayout>
     );
 }

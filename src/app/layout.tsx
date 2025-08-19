@@ -1,11 +1,13 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster";
-import { MainLayout } from '@/components/layout/main-layout';
-import { SplashScreen } from '@/components/splash-screen';
+import { AuthProvider } from '@/context/auth-context';
+import { Inter } from 'next/font/google';
 
 const APP_NAME = "JU Polymers PWA";
 const APP_DESCRIPTION = "A Progressive Web App for JU Polymers salespeople to manage orders.";
+
+const inter = Inter({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
   title: APP_NAME,
@@ -38,12 +40,10 @@ export default function RootLayout({
         <link rel="manifest" href="/manifest.json" />
         <link rel="apple-touch-icon" href="/icons/icon-192x192.png"></link>
       </head>
-      <body className="font-body antialiased">
-        <SplashScreen>
-          <MainLayout>
+      <body className={`${inter.className} font-body antialiased`}>
+        <AuthProvider>
             {children}
-          </MainLayout>
-        </SplashScreen>
+        </AuthProvider>
         <Toaster />
       </body>
     </html>

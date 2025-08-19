@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -11,6 +12,7 @@ import { Loader2, Upload, FileText, CheckCircle, XCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { uploadSharedDocument, getDocumentUrl, SharedDocument } from "@/data/firebase-data";
 import Link from "next/link";
+import { MainLayout } from "@/components/layout/main-layout";
 
 
 const documentTypes: SharedDocument[] = ['productCatalogue', 'priceList', 'bankDetails'];
@@ -108,68 +110,70 @@ export default function DocumentsSettingsPage() {
     }
 
     return (
-        <div className="flex flex-col gap-8">
-            <PageHeader title="Manage Documents" description="Upload and update shared company documents." />
-            
-            <div className="grid gap-6 md:grid-cols-1">
-                {documentTypes.map(type => (
-                    <Card key={type}>
-                        <CardHeader>
-                            <CardTitle>{documentLabels[type]}</CardTitle>
-                            <CardDescription>
-                                Upload a PDF for the {documentLabels[type].toLowerCase()}.
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                            <div className="space-y-2">
-                                <Label htmlFor={type}>
-                                    <div className="flex items-center gap-2">
-                                        <Upload className="h-4 w-4" />
-                                        <span>Upload New PDF</span>
-                                    </div>
-                                </Label>
-                                <Input
-                                  id={type}
-                                  type="file"
-                                  accept=".pdf"
-                                  onChange={(e) => handleFileChange(e, type)}
-                                  className="file:text-primary"
-                                  disabled={loading[type]}
-                                />
-                            </div>
-                             <div className="flex items-center justify-between rounded-lg border p-3 bg-muted/30">
-                                <div className="flex items-center gap-3">
-                                   {existingUrls[type] ? (
-                                        <CheckCircle className="h-5 w-5 text-green-500" />
-                                    ) : (
-                                        <XCircle className="h-5 w-5 text-red-500" />
-                                    )}
-                                    <div>
-                                        <p className="text-sm font-medium">
-                                            {existingUrls[type] ? "Document is available" : "Document not uploaded"}
-                                        </p>
-                                        {existingUrls[type] && (
-                                            <Link href={existingUrls[type]!} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline">
-                                                View current document
-                                            </Link>
+        <MainLayout>
+            <div className="flex flex-col gap-8">
+                <PageHeader title="Manage Documents" description="Upload and update shared company documents." />
+                
+                <div className="grid gap-6 md:grid-cols-1">
+                    {documentTypes.map(type => (
+                        <Card key={type}>
+                            <CardHeader>
+                                <CardTitle>{documentLabels[type]}</CardTitle>
+                                <CardDescription>
+                                    Upload a PDF for the {documentLabels[type].toLowerCase()}.
+                                </CardDescription>
+                            </CardHeader>
+                            <CardContent className="space-y-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor={type}>
+                                        <div className="flex items-center gap-2">
+                                            <Upload className="h-4 w-4" />
+                                            <span>Upload New PDF</span>
+                                        </div>
+                                    </Label>
+                                    <Input
+                                      id={type}
+                                      type="file"
+                                      accept=".pdf"
+                                      onChange={(e) => handleFileChange(e, type)}
+                                      className="file:text-primary"
+                                      disabled={loading[type]}
+                                    />
+                                </div>
+                                 <div className="flex items-center justify-between rounded-lg border p-3 bg-muted/30">
+                                    <div className="flex items-center gap-3">
+                                       {existingUrls[type] ? (
+                                            <CheckCircle className="h-5 w-5 text-green-500" />
+                                        ) : (
+                                            <XCircle className="h-5 w-5 text-red-500" />
                                         )}
+                                        <div>
+                                            <p className="text-sm font-medium">
+                                                {existingUrls[type] ? "Document is available" : "Document not uploaded"}
+                                            </p>
+                                            {existingUrls[type] && (
+                                                <Link href={existingUrls[type]!} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline">
+                                                    View current document
+                                                </Link>
+                                            )}
+                                        </div>
                                     </div>
                                 </div>
+                            </CardContent>
+                             <div className="p-6 pt-0 flex justify-end">
+                                 <Button onClick={() => handleUpload(type)} disabled={loading[type] || !files[type]}>
+                                    {loading[type] ? (
+                                        <>
+                                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                            <span>Uploading...</span>
+                                        </>
+                                    ) : "Save & Upload"}
+                                </Button>
                             </div>
-                        </CardContent>
-                         <div className="p-6 pt-0 flex justify-end">
-                             <Button onClick={() => handleUpload(type)} disabled={loading[type] || !files[type]}>
-                                {loading[type] ? (
-                                    <>
-                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                        <span>Uploading...</span>
-                                    </>
-                                ) : "Save & Upload"}
-                            </Button>
-                        </div>
-                    </Card>
-                ))}
+                        </Card>
+                    ))}
+                </div>
             </div>
-        </div>
+        </MainLayout>
     );
 }

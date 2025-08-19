@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -7,6 +8,7 @@ import { OrderForm } from "@/components/orders/order-form";
 import { notFound } from "next/navigation";
 import { Order } from "@/lib/types";
 import { getOrderByIdFirebase } from "@/data/firebase-data";
+import { MainLayout } from "@/components/layout/main-layout";
 
 
 export default function EditOrderPage({ params }: { params: { id: string } }) {
@@ -33,11 +35,13 @@ export default function EditOrderPage({ params }: { params: { id: string } }) {
     }
 
     return (
-        <div className="flex flex-col gap-8">
-            <PageHeader 
-                title={`Edit Order ${order.id.substring(0,6)}...`}
-            />
-             <OrderForm order={order} />
-        </div>
+        <MainLayout>
+            <div className="flex flex-col gap-8">
+                <PageHeader 
+                    title={`Edit Order ${order.id.substring(0,6)}...`}
+                />
+                 <OrderForm order={order} />
+            </div>
+        </MainLayout>
     );
 }

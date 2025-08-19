@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -10,6 +11,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { Order } from "@/lib/types";
 import { getOrdersFirebase } from "@/data/firebase-data";
+import { MainLayout } from "@/components/layout/main-layout";
 
 type BreakdownRow = {
     boardType: string;
@@ -60,52 +62,54 @@ export default function ActiveOrdersBreakdownPage() {
     }
 
     return (
-        <div className="flex flex-col gap-8">
-            <div className="flex items-center justify-between">
-                <PageHeader
-                    title="Active Orders Breakdown"
-                    description="A summary of all items from active orders."
-                />
-                <Button asChild variant="outline">
-                    <Link href="/">
-                        <ArrowLeft />
-                        <span>Back to Dashboard</span>
-                    </Link>
-                </Button>
-            </div>
-            <Card>
-                <CardHeader>
-                    <CardTitle>Item Summary</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Board Type</TableHead>
-                                <TableHead>Thickness</TableHead>
-                                <TableHead>Size</TableHead>
-                                <TableHead className="text-right">Total Quantity</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                             {breakdownData.length > 0 ? (
-                                breakdownData.map((row) => (
-                                    <TableRow key={`${row.boardType}-${row.thickness}-${row.size}`}>
-                                        <TableCell>{row.boardType}</TableCell>
-                                        <TableCell>{row.thickness}mm</TableCell>
-                                        <TableCell>{row.size} ft</TableCell>
-                                        <TableCell className="text-right font-medium">{row.quantity.toLocaleString()}</TableCell>
-                                    </TableRow>
-                                ))
-                             ) : (
+        <MainLayout>
+            <div className="flex flex-col gap-8">
+                <div className="flex items-center justify-between">
+                    <PageHeader
+                        title="Active Orders Breakdown"
+                        description="A summary of all items from active orders."
+                    />
+                    <Button asChild variant="outline">
+                        <Link href="/">
+                            <ArrowLeft />
+                            <span>Back to Dashboard</span>
+                        </Link>
+                    </Button>
+                </div>
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Item Summary</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <Table>
+                            <TableHeader>
                                 <TableRow>
-                                    <TableCell colSpan={4} className="text-center">No active orders found.</TableCell>
+                                    <TableHead>Board Type</TableHead>
+                                    <TableHead>Thickness</TableHead>
+                                    <TableHead>Size</TableHead>
+                                    <TableHead className="text-right">Total Quantity</TableHead>
                                 </TableRow>
-                             )}
-                        </TableBody>
-                    </Table>
-                </CardContent>
-            </Card>
-        </div>
+                            </TableHeader>
+                            <TableBody>
+                                 {breakdownData.length > 0 ? (
+                                    breakdownData.map((row) => (
+                                        <TableRow key={`${row.boardType}-${row.thickness}-${row.size}`}>
+                                            <TableCell>{row.boardType}</TableCell>
+                                            <TableCell>{row.thickness}mm</TableCell>
+                                            <TableCell>{row.size} ft</TableCell>
+                                            <TableCell className="text-right font-medium">{row.quantity.toLocaleString()}</TableCell>
+                                        </TableRow>
+                                    ))
+                                 ) : (
+                                    <TableRow>
+                                        <TableCell colSpan={4} className="text-center">No active orders found.</TableCell>
+                                    </TableRow>
+                                 )}
+                            </TableBody>
+                        </Table>
+                    </CardContent>
+                </Card>
+            </div>
+        </MainLayout>
     );
 }

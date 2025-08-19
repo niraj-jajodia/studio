@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -18,6 +19,7 @@ import {
 } from "@/components/ui/select";
 import { Order } from "@/lib/types";
 import { getOrdersFirebase } from "@/data/firebase-data";
+import { MainLayout } from "@/components/layout/main-layout";
 
 type BreakdownRow = {
     boardType: string;
@@ -97,73 +99,75 @@ export default function CompletedMonthBreakdownPage() {
     }
 
     return (
-        <div className="flex flex-col gap-8">
-            <div className="flex items-center justify-between">
-                 <PageHeader
-                    title="Completed Orders by Month"
-                    description="A summary of all items from orders completed in the selected month."
-                />
-                <Button asChild variant="outline">
-                    <Link href="/">
-                        <ArrowLeft />
-                        <span>Back to Dashboard</span>
-                    </Link>
-                </Button>
-            </div>
-            <Card>
-                <CardHeader className="flex flex-row items-center justify-between">
-                    <CardTitle>Item Summary for {format(selectedDate, "MMMM yyyy")}</CardTitle>
-                    <div className="w-full sm:w-auto">
-                         <Select
-                            onValueChange={handleMonthChange}
-                            defaultValue={`${getYear(selectedDate)}-${getMonth(selectedDate)}`}
-                        >
-                            <SelectTrigger className="w-full sm:w-[200px]">
-                                <SelectValue placeholder="Select a month" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {availableMonths.map(({ year, month }) => {
-                                    const date = setMonth(setYear(new Date(), year), month);
-                                    const value = `${year}-${month}`;
-                                    return (
-                                        <SelectItem key={value} value={value}>
-                                            {format(date, "MMMM yyyy")}
-                                        </SelectItem>
-                                    );
-                                })}
-                            </SelectContent>
-                        </Select>
-                    </div>
-                </CardHeader>
-                <CardContent>
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Board Type</TableHead>
-                                <TableHead>Thickness</TableHead>
-                                <TableHead>Size</TableHead>
-                                <TableHead className="text-right">Total Quantity</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {breakdownData.length > 0 ? (
-                                breakdownData.map((row) => (
-                                    <TableRow key={`${row.boardType}-${row.thickness}-${row.size}`}>
-                                        <TableCell>{row.boardType}</TableCell>
-                                        <TableCell>{row.thickness}mm</TableCell>
-                                        <TableCell>{row.size} ft</TableCell>
-                                        <TableCell className="text-right font-medium">{row.quantity.toLocaleString()}</TableCell>
-                                    </TableRow>
-                                ))
-                            ) : (
+        <MainLayout>
+            <div className="flex flex-col gap-8">
+                <div className="flex items-center justify-between">
+                     <PageHeader
+                        title="Completed Orders by Month"
+                        description="A summary of all items from orders completed in the selected month."
+                    />
+                    <Button asChild variant="outline">
+                        <Link href="/">
+                            <ArrowLeft />
+                            <span>Back to Dashboard</span>
+                        </Link>
+                    </Button>
+                </div>
+                <Card>
+                    <CardHeader className="flex flex-row items-center justify-between">
+                        <CardTitle>Item Summary for {format(selectedDate, "MMMM yyyy")}</CardTitle>
+                        <div className="w-full sm:w-auto">
+                             <Select
+                                onValueChange={handleMonthChange}
+                                defaultValue={`${getYear(selectedDate)}-${getMonth(selectedDate)}`}
+                            >
+                                <SelectTrigger className="w-full sm:w-[200px]">
+                                    <SelectValue placeholder="Select a month" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {availableMonths.map(({ year, month }) => {
+                                        const date = setMonth(setYear(new Date(), year), month);
+                                        const value = `${year}-${month}`;
+                                        return (
+                                            <SelectItem key={value} value={value}>
+                                                {format(date, "MMMM yyyy")}
+                                            </SelectItem>
+                                        );
+                                    })}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </CardHeader>
+                    <CardContent>
+                        <Table>
+                            <TableHeader>
                                 <TableRow>
-                                    <TableCell colSpan={4} className="text-center">No completed orders found for this month.</TableCell>
+                                    <TableHead>Board Type</TableHead>
+                                    <TableHead>Thickness</TableHead>
+                                    <TableHead>Size</TableHead>
+                                    <TableHead className="text-right">Total Quantity</TableHead>
                                 </TableRow>
-                            )}
-                        </TableBody>
-                    </Table>
-                </CardContent>
-            </Card>
-        </div>
+                            </TableHeader>
+                            <TableBody>
+                                {breakdownData.length > 0 ? (
+                                    breakdownData.map((row) => (
+                                        <TableRow key={`${row.boardType}-${row.thickness}-${row.size}`}>
+                                            <TableCell>{row.boardType}</TableCell>
+                                            <TableCell>{row.thickness}mm</TableCell>
+                                            <TableCell>{row.size} ft</TableCell>
+                                            <TableCell className="text-right font-medium">{row.quantity.toLocaleString()}</TableCell>
+                                        </TableRow>
+                                    ))
+                                ) : (
+                                    <TableRow>
+                                        <TableCell colSpan={4} className="text-center">No completed orders found for this month.</TableCell>
+                                    </TableRow>
+                                )}
+                            </TableBody>
+                        </Table>
+                    </CardContent>
+                </Card>
+            </div>
+        </MainLayout>
     );
 }

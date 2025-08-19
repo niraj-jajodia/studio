@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -9,6 +10,7 @@ import { FileText, Share2, Banknote, BookOpen, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { getDocumentUrl, SharedDocument } from "@/data/firebase-data";
 import { sendWhatsAppMessage } from "@/lib/utils";
+import { MainLayout } from "@/components/layout/main-layout";
 
 const shareableDocs: { type: SharedDocument, title: string, icon: React.ElementType, message: string }[] = [
     {
@@ -68,40 +70,42 @@ export default function SharePage() {
     };
 
     return (
-        <div className="flex flex-col gap-8">
-            <PageHeader title="Share Documents" description="Easily share documents with your customers via WhatsApp." />
+        <MainLayout>
+            <div className="flex flex-col gap-8">
+                <PageHeader title="Share Documents" description="Easily share documents with your customers via WhatsApp." />
 
-            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {shareableDocs.map(({ type, title, icon: Icon, message }) => (
-                     <Card key={type}>
-                        <CardHeader className="flex flex-row items-center gap-4 space-y-0">
-                            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-                                <Icon className="h-6 w-6" />
-                            </div>
-                            <CardTitle>{title}</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <Button 
-                                className="w-full" 
-                                onClick={() => handleShare(type, message)}
-                                disabled={loading[type]}
-                            >
-                                {loading[type] ? (
-                                    <>
-                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                        <span>Sharing...</span>
-                                    </>
-                                ) : (
-                                    <>
-                                        <Share2 />
-                                        <span>Share via WhatsApp</span>
-                                    </>
-                                )}
-                            </Button>
-                        </CardContent>
-                    </Card>
-                ))}
+                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                    {shareableDocs.map(({ type, title, icon: Icon, message }) => (
+                         <Card key={type}>
+                            <CardHeader className="flex flex-row items-center gap-4 space-y-0">
+                                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+                                    <Icon className="h-6 w-6" />
+                                </div>
+                                <CardTitle>{title}</CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <Button 
+                                    className="w-full" 
+                                    onClick={() => handleShare(type, message)}
+                                    disabled={loading[type]}
+                                >
+                                    {loading[type] ? (
+                                        <>
+                                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                            <span>Sharing...</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Share2 />
+                                            <span>Share via WhatsApp</span>
+                                        </>
+                                    )}
+                                </Button>
+                            </CardContent>
+                        </Card>
+                    ))}
+                </div>
             </div>
-        </div>
+        </MainLayout>
     );
 }
