@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -191,6 +190,46 @@ export function OrderForm({ order }: OrderFormProps) {
   const handleDeleteItem = (index: number) => {
     remove(index);
   }
+  
+  const addDummyItems = () => {
+    const dummyItems: Omit<OrderItem, 'id'>[] = [
+      {
+        boardType: 'PB',
+        thickness: 17,
+        size: '8x4',
+        quantity: 10,
+        lamination: 'BSL',
+        laminateFinish: 'Glossy',
+        pvc: 'One Side PVC',
+        side1Design: 'Classic Walnut',
+        side2Design: 'Woodgrain Oak',
+      },
+      {
+        boardType: 'MDF',
+        thickness: 18,
+        size: '8x4',
+        quantity: 20,
+        lamination: 'OSL',
+        laminateFinish: 'Matte',
+        pvc: 'No PVC',
+        side1Design: 'Frosty White',
+        side2Design: 'S. White',
+      },
+      {
+        boardType: 'PB',
+        thickness: 17,
+        size: '8x4',
+        quantity: 15,
+        lamination: 'BSL',
+        laminateFinish: 'Glossy',
+        pvc: 'One Side PVC',
+        side1Design: 'Classic Walnut',
+        side2Design: 'F. Wenge Dark',
+      },
+    ];
+    dummyItems.forEach(item => append(item));
+    setShowNewItemForm(false);
+  };
 
   const groupedItems = watchedItems.reduce<GroupedItems>((acc, item, index) => {
     const key = `${item.boardType} - ${item.thickness}mm - ${item.size}ft`;
@@ -367,7 +406,8 @@ export function OrderForm({ order }: OrderFormProps) {
             </CardContent>
         </Card>
         
-        <div className="flex justify-end">
+        <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={addDummyItems}>Test</Button>
             <Button type="submit" disabled={showNewItemForm || editingItemIndex !== null || fields.length === 0}>{isEditMode ? "Update & Send" : "Save & Send"}</Button>
         </div>
       </form>
