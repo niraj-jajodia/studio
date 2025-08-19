@@ -380,28 +380,31 @@ export function OrderForm({ order }: OrderFormProps) {
                       </FormItem>
                     )}
                   />
-                  <FormField
-                    control={form.control}
-                    name={`items.${index}.laminateFinish`}
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Finish</FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value} defaultValue={field.value}>
-                          <FormControl>
-                            <SelectTrigger>
-                              <SelectValue placeholder="Select finish" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            {availableFinishes.map(finish => (
-                                <SelectItem key={finish} value={finish}>{finish}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                  {currentLamination !== 'Plain' && (
+                    <FormField
+                        control={form.control}
+                        name={`items.${index}.laminateFinish`}
+                        render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Finish</FormLabel>
+                            <Select onValueChange={field.onChange} value={field.value} defaultValue={field.value}>
+                            <FormControl>
+                                <SelectTrigger>
+                                <SelectValue placeholder="Select finish" />
+                                </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                                {availableFinishes.map(finish => (
+                                    <SelectItem key={finish} value={finish}>{finish}</SelectItem>
+                                ))}
+                            </SelectContent>
+                            </Select>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
+                  )}
+                  {currentLamination !== 'Plain' && (
                    <FormField
                     control={form.control}
                     name={`items.${index}.pvc`}
@@ -424,6 +427,7 @@ export function OrderForm({ order }: OrderFormProps) {
                       </FormItem>
                     )}
                   />
+                  )}
                    <FormField
                     control={form.control}
                     name={`items.${index}.quantity`}
@@ -437,6 +441,7 @@ export function OrderForm({ order }: OrderFormProps) {
                       </FormItem>
                     )}
                   />
+                  {currentLamination !== 'Plain' && (
                    <FormField
                     control={form.control}
                     name={`items.${index}.side1Design`}
@@ -497,6 +502,8 @@ export function OrderForm({ order }: OrderFormProps) {
                       </FormItem>
                     )}
                   />
+                  )}
+                  {currentLamination !== 'Plain' && currentLamination !== 'OSR' && (
                    <FormField
                     control={form.control}
                     name={`items.${index}.side2Design`}
@@ -557,6 +564,7 @@ export function OrderForm({ order }: OrderFormProps) {
                       </FormItem>
                     )}
                   />
+                  )}
                 </CardContent>
               </Card>
             )})}
