@@ -179,7 +179,7 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                 name="boardType"
                                 render={({ field }) => (
                                     <FormItem className="flex flex-col">
-                                        <FormLabel>Board Type</FormLabel>
+                                        <FormLabel className="text-xs">Board Type</FormLabel>
                                         <Popover open={openPopovers.boardType} onOpenChange={(open) => setPopoverOpen('boardType', open)}>
                                             <PopoverTrigger asChild>
                                                 <FormControl>
@@ -221,7 +221,7 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                 name="thickness"
                                 render={({ field }) => (
                                     <FormItem className="flex flex-col">
-                                        <FormLabel>Thickness (mm)</FormLabel>
+                                        <FormLabel className="text-xs">Thickness (mm)</FormLabel>
                                         <Popover open={openPopovers.thickness} onOpenChange={(open) => setPopoverOpen('thickness', open)}>
                                             <PopoverTrigger asChild>
                                                 <FormControl>
@@ -260,7 +260,7 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                 name="size"
                                 render={({ field }) => (
                                     <FormItem className="flex flex-col">
-                                        <FormLabel>Size (ft)</FormLabel>
+                                        <FormLabel className="text-xs">Size (ft)</FormLabel>
                                          <Popover open={openPopovers.size} onOpenChange={(open) => setPopoverOpen('size', open)}>
                                             <PopoverTrigger asChild>
                                                 <FormControl>
@@ -302,7 +302,7 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                 name="lamination"
                                 render={({ field }) => (
                                     <FormItem className="flex flex-col">
-                                        <FormLabel>Lamination</FormLabel>
+                                        <FormLabel className="text-xs">Lamination</FormLabel>
                                          <Popover open={openPopovers.lamination} onOpenChange={(open) => setPopoverOpen('lamination', open)}>
                                             <PopoverTrigger asChild>
                                                 <FormControl>
@@ -345,7 +345,7 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                     name="laminateFinish"
                                     render={({ field }) => (
                                         <FormItem className="flex flex-col">
-                                            <FormLabel>Finish</FormLabel>
+                                            <FormLabel className="text-xs">Finish</FormLabel>
                                             <Popover open={openPopovers.laminateFinish} onOpenChange={(open) => setPopoverOpen('laminateFinish', open)}>
                                                 <PopoverTrigger asChild>
                                                     <FormControl>
@@ -389,7 +389,7 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                     name="side1Design"
                                     render={({ field }) => (
                                         <FormItem className="flex flex-col">
-                                            <FormLabel>Design 1</FormLabel>
+                                            <FormLabel className="text-xs">Design 1</FormLabel>
                                             <Popover open={openPopovers.side1Design} onOpenChange={(open) => setPopoverOpen('side1Design', open)}>
                                                 <PopoverTrigger asChild>
                                                     <FormControl>
@@ -452,7 +452,7 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                         name="side2Design"
                                         render={({ field }) => (
                                             <FormItem className="flex flex-col">
-                                                <FormLabel>Design 2</FormLabel>
+                                                <FormLabel className="text-xs">Design 2</FormLabel>
                                                 <Popover open={openPopovers.side2Design} onOpenChange={(open) => setPopoverOpen('side2Design', open)}>
                                                     <PopoverTrigger asChild>
                                                         <FormControl>
@@ -520,7 +520,7 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                     name="pvc"
                                     render={({ field }) => (
                                         <FormItem className="flex flex-col">
-                                            <FormLabel>PVC</FormLabel>
+                                            <FormLabel className="text-xs">PVC</FormLabel>
                                              <Popover open={openPopovers.pvc} onOpenChange={(open) => setPopoverOpen('pvc', open)}>
                                                 <PopoverTrigger asChild>
                                                     <FormControl>
@@ -560,7 +560,7 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                 name="quantity"
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Quantity</FormLabel>
+                                        <FormLabel className="text-xs">Quantity</FormLabel>
                                         <FormControl>
                                             <Input 
                                                 type="number" 

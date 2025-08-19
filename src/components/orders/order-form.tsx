@@ -274,7 +274,7 @@ export function OrderForm({ order }: OrderFormProps) {
                     name="customerName"
                     render={({ field }) => (
                     <FormItem>
-                        <FormLabel>Customer Name</FormLabel>
+                        <FormLabel className="text-xs">Customer Name</FormLabel>
                         <FormControl>
                         <Input placeholder="e.g. John Doe" {...field} />
                         </FormControl>
@@ -287,7 +287,7 @@ export function OrderForm({ order }: OrderFormProps) {
                     name="contactNumber"
                     render={({ field }) => (
                     <FormItem>
-                        <FormLabel>Contact Number (Optional)</FormLabel>
+                        <FormLabel className="text-xs">Contact Number (Optional)</FormLabel>
                         <FormControl>
                         <Input placeholder="e.g. 919876543210" {...field} />
                         </FormControl>
@@ -300,7 +300,7 @@ export function OrderForm({ order }: OrderFormProps) {
                     name="expectedDispatchDate"
                     render={({ field }) => (
                     <FormItem className="flex flex-col">
-                        <FormLabel>Expected Dispatch Date</FormLabel>
+                        <FormLabel className="text-xs">Expected Dispatch Date</FormLabel>
                         <Popover open={isDatePickerOpen} onOpenChange={setIsDatePickerOpen}>
                         <PopoverTrigger asChild>
                             <FormControl>
