@@ -3,7 +3,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, ListOrdered, History, Share2, Settings } from "lucide-react";
+import { Home, ListOrdered, History, Share2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const navLinks = [
@@ -11,7 +11,6 @@ const navLinks = [
   { href: "/orders", label: "Active", icon: ListOrdered },
   { href: "/orders/past", label: "Past", icon: History },
   { href: "/share", label: "Share", icon: Share2 },
-  { href: "/settings", label: "Settings", icon: Settings },
 ];
 
 export function BottomNav() {
@@ -19,7 +18,7 @@ export function BottomNav() {
 
   return (
     <nav className="fixed bottom-0 left-0 z-50 w-full border-t bg-background/95 backdrop-blur-sm md:hidden">
-      <div className="grid h-16 grid-cols-5">
+      <div className="grid h-16 grid-cols-4">
         {navLinks.map(({ href, label, icon: Icon }) => {
           const isActive = pathname === href;
           return (

@@ -10,7 +10,6 @@ const navLinks = [
   { href: "/orders", label: "Active Orders" },
   { href: "/orders/past", label: "Past Orders" },
   { href: "/share", label: "Share" },
-  { href: "/settings", label: "Settings" },
 ];
 
 export function NavMenu() {
