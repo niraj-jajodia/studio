@@ -213,26 +213,30 @@ export function OrdersList({}: OrdersListProps) {
                                             <Pencil className="h-4 w-4"/>
                                             </Link>
                                         </Button>
+
                                         {order.status === 'active' && (
                                             <Button variant="outline" size="icon" className="h-9 w-9 bg-yellow-100 hover:bg-yellow-200" onClick={() => handleUpdateStatus(order, 'on-hold')}>
                                                 <Pause className="h-4 w-4 text-yellow-600"/>
                                             </Button>
                                         )}
+
                                         {order.status === 'on-hold' && (
                                             <Button variant="outline" size="icon" className="h-9 w-9 bg-blue-100 hover:bg-blue-200" onClick={() => handleUpdateStatus(order, 'active')}>
                                                 <Play className="h-4 w-4 text-blue-600"/>
                                             </Button>
                                         )}
-                                        {order.status !== 'completed' && order.status !== 'cancelled' && (
+
+                                        {order.status !== 'completed' && order.status !== 'cancelled' && order.status !== 'draft' && (
                                             <>
-                                            <Button variant="outline" size="icon" className="h-9 w-9 bg-red-100 hover:bg-red-200" onClick={() => handleUpdateStatus(order, 'cancelled')}>
-                                                <XCircle className="h-4 w-4 text-red-600"/>
-                                            </Button>
-                                            <Button variant="outline" size="icon" className="h-9 w-9 bg-green-100 hover:bg-green-200" onClick={() => handleUpdateStatus(order, 'completed')}>
-                                                <CheckCircle className="h-4 w-4 text-green-600"/>
-                                            </Button>
+                                                <Button variant="outline" size="icon" className="h-9 w-9 bg-red-100 hover:bg-red-200" onClick={() => handleUpdateStatus(order, 'cancelled')}>
+                                                    <XCircle className="h-4 w-4 text-red-600"/>
+                                                </Button>
+                                                <Button variant="outline" size="icon" className="h-9 w-9 bg-green-100 hover:bg-green-200" onClick={() => handleUpdateStatus(order, 'completed')}>
+                                                    <CheckCircle className="h-4 w-4 text-green-600"/>
+                                                </Button>
                                             </>
                                         )}
+
                                         <DropdownMenu>
                                             <DropdownMenuTrigger asChild>
                                             <Button variant="ghost" size="icon" className="h-9 w-9">
@@ -244,11 +248,16 @@ export function OrdersList({}: OrdersListProps) {
                                                     <Copy className="mr-2 h-4 w-4" />
                                                     <span>Copy Details</span>
                                                 </DropdownMenuItem>
-                                                <DropdownMenuSeparator />
-                                                <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive" onClick={() => setOrderToDelete(order)}>
-                                                    <Trash2 className="mr-2 h-4 w-4" />
-                                                    <span>Delete Order</span>
-                                                </DropdownMenuItem>
+                                                
+                                                {order.status !== 'active' && (
+                                                    <>
+                                                        <DropdownMenuSeparator />
+                                                        <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive" onClick={() => setOrderToDelete(order)}>
+                                                            <Trash2 className="mr-2 h-4 w-4" />
+                                                            <span>Delete Order</span>
+                                                        </DropdownMenuItem>
+                                                    </>
+                                                )}
                                             </DropdownMenuContent>
                                         </DropdownMenu>
                                     </>
