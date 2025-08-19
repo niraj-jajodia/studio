@@ -131,15 +131,17 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
         : designOptions;
     
     React.useEffect(() => {
-        if (watchedValues.boardType) {
-            form.setValue('thickness', undefined as any);
+        if (!form.formState.isDirty && !initialData) {
             form.setValue('size', '');
+            form.setValue('thickness', undefined as any);
         }
-    }, [watchedValues.boardType, form]);
+    }, [watchedValues.boardType, form.formState.isDirty, initialData, form]);
 
     React.useEffect(() => {
-        form.setValue('size', '');
-    }, [watchedValues.thickness, form]);
+         if (!form.formState.isDirty && !initialData) {
+            form.setValue('size', '');
+        }
+    }, [watchedValues.thickness, form.formState.isDirty, initialData, form]);
 
      React.useEffect(() => {
         if (availableSizes.length === 1 && watchedValues.thickness) {
@@ -589,3 +591,5 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
         </Card>
     )
 }
+
+    
