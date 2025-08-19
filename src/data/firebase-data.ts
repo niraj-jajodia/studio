@@ -5,6 +5,9 @@ import { get, ref, remove, set, update, push } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL } from "firebase/storage";
 
 const ordersRef = ref(db, 'orders');
+const documentsRef = ref(db, 'sharedDocuments');
+
+export type SharedDocument = 'productCatalogue' | 'priceList' | 'bankDetails';
 
 // Helper to convert order data from Firebase
 function toOrder(id: string, orderData: any): Order {
@@ -106,4 +109,33 @@ export async function uploadOrderFile(orderId: string, file: File, fileType: 'lo
     await uploadBytes(fileStorageRef, file);
     const downloadUrl = await getDownloadURL(fileStorageRef);
     return downloadUrl;
+}
+
+// --- Shared Documents ---
+
+export async function uploadSharedDocument(docType: SharedDocument, file: File): Promise<string> {
+    const filePath = `sharedDocuments/${docType}/${file.name}`;
+    const fileStorageRef = storageRef(storage, filePath);
+    await uploadBytes(fileStorageRef, file);
+    const downloadUrl = await getDownloadURL(fileStorageRef);
+
+    // Save the URL to the database
+    const docRef = ref(db, `sharedDocuments/${docType}`);
+    await set(docRef, { url: downloadUrl, updatedAt: new Date().toISOString() });
+    
+    return downloadUrl;
+}
+
+export async function getDocumentUrl(docType: SharedDocument): Promise<string | null> {
+    try {
+        const docRef = ref(db, `sharedDocuments/${docType}/url`);
+        const snapshot = await get(docRef);
+        if (snapshot.exists()) {
+            return snapshot.val();
+        }
+        return null;
+    } catch (error) {
+        console.error(`Firebase read failed for document URL (${docType}):`, error);
+        return null;
+    }
 }
