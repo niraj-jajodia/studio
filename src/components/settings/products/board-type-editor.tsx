@@ -49,7 +49,8 @@ export function BoardTypeEditor({ config, onConfigChange }: BoardTypeEditorProps
 
         const newBoardTypes = config.boardTypes.map(bt => {
             if (bt.id === boardTypeId) {
-                return { ...bt, thicknesses: [...bt.thicknesses, newThickness].sort((a,b) => a.value - b.value) };
+                const updatedThicknesses = bt.thicknesses ? [...bt.thicknesses, newThickness] : [newThickness];
+                return { ...bt, thicknesses: updatedThicknesses.sort((a,b) => a.value - b.value) };
             }
             return bt;
         });
@@ -77,7 +78,8 @@ export function BoardTypeEditor({ config, onConfigChange }: BoardTypeEditorProps
             if (bt.id === boardTypeId) {
                 const newThicknesses = bt.thicknesses.map(t => {
                     if (t.id === thicknessId) {
-                        return { ...t, sizes: [...t.sizes, newSize] };
+                        const updatedSizes = t.sizes ? [...t.sizes, newSize] : [newSize];
+                        return { ...t, sizes: updatedSizes };
                     }
                     return t;
                 });
@@ -153,7 +155,7 @@ export function BoardTypeEditor({ config, onConfigChange }: BoardTypeEditorProps
                                         </Button>
                                 </div>
                                 <Accordion type="multiple" className="w-full bg-background rounded-md px-2">
-                                    {boardType.thicknesses.map(thickness => (
+                                    {boardType.thicknesses && boardType.thicknesses.map(thickness => (
                                         <AccordionItem value={thickness.id} key={thickness.id}>
                                             <div className="flex items-center w-full">
                                                     <AccordionTrigger className="flex-1">
@@ -180,7 +182,7 @@ export function BoardTypeEditor({ config, onConfigChange }: BoardTypeEditorProps
                                                         <div className="max-h-48 overflow-y-auto border rounded-md bg-background">
                                                             <Table>
                                                                 <TableBody>
-                                                                    {thickness.sizes.length > 0 ? thickness.sizes.map(s => (
+                                                                    {thickness.sizes && thickness.sizes.length > 0 ? thickness.sizes.map(s => (
                                                                         <TableRow key={s.id}>
                                                                             <TableCell>{s.value} ft</TableCell>
                                                                             <TableCell className="text-right">
@@ -211,4 +213,3 @@ export function BoardTypeEditor({ config, onConfigChange }: BoardTypeEditorProps
         </Card>
     );
 }
-
