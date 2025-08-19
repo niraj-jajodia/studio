@@ -15,6 +15,7 @@ import { ChevronRight, Home } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { startOfMonth, endOfMonth, startOfYear, endOfYear, isWithinInterval } from "date-fns";
 import { cn } from "@/lib/utils";
+import { ChartConfig, ChartContainer, ChartTooltipContent, ChartLegend, ChartLegendContent } from "@/components/ui/chart";
 
 type BreakdownLevel = "boardType" | "thickness" | "size";
 type FilterType = "active" | "completedMonth" | "completedYear";
@@ -29,37 +30,6 @@ const filterTitles: Record<FilterType, string> = {
     completedMonth: "Completed This Month",
     completedYear: "Completed This Year",
 };
-
-const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#AF19FF'];
-
-const CustomTooltipContent = ({ active, payload, activeDrilldown }: any) => {
-    if (active && payload && payload.length) {
-        const data = payload[0].payload;
-        let label = data.name;
-
-        switch (activeDrilldown.level) {
-            case 'boardType':
-                label = data.name;
-                break;
-            case 'thickness':
-                label = `${data.name}mm`;
-                break;
-            case 'size':
-                label = `${data.name} ft`;
-                break;
-        }
-        
-        return (
-            <div className="p-2 text-xs bg-background/80 backdrop-blur-sm rounded-lg border">
-                <p className="font-bold">{label}</p>
-                <p className="text-muted-foreground">Quantity: <span className="font-medium text-foreground">{data.value.toLocaleString()} pcs</span></p>
-            </div>
-        );
-    }
-
-    return null;
-};
-
 
 export function BreakdownChart({ orders }: { orders: Order[] }) {
   const [activeFilter, setActiveFilter] = React.useState<FilterType>("active");
@@ -80,7 +50,6 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
 
     if(!orders) return [];
     
-    // Safely parse dates before filtering
     const parsedOrders = orders.map(o => ({
       ...o,
       createdAt: o.createdAt ? new Date(o.createdAt) : null
@@ -129,6 +98,18 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
     return Object.values(groupedData).sort((a,b) => b.value - a.value);
   }, [activeFilter, activeDrilldown, orders]);
 
+
+  const chartConfig = React.useMemo(() => {
+    const config: ChartConfig = {};
+    getChartData.forEach((item, index) => {
+      config[item.name] = {
+        label: item.name,
+        color: `hsl(var(--chart-${(index % 5) + 1}))`,
+      };
+    });
+    return config;
+  }, [getChartData]);
+
   const handleDrilldown = (data: any) => {
     const name = data.name;
     if (activeDrilldown.level === "size" || getChartData.length <= 1) return;
@@ -161,6 +142,32 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
     thickness: "by Thickness (mm)",
     size: "by Size (ft)",
   }
+
+  const CustomTooltip = ({ active, payload }: any) => {
+    if (active && payload && payload.length) {
+      const data = payload[0].payload;
+      let label = data.name;
+       switch (activeDrilldown.level) {
+            case 'boardType':
+                label = data.name;
+                break;
+            case 'thickness':
+                label = `${data.name}mm`;
+                break;
+            case 'size':
+                label = `${data.name} ft`;
+                break;
+        }
+
+      return (
+        <div className="p-2 text-xs bg-background/80 backdrop-blur-sm rounded-lg border">
+            <p className="font-bold">{label}</p>
+            <p className="text-muted-foreground">Quantity: <span className="font-medium text-foreground">{data.value.toLocaleString()} pcs</span></p>
+        </div>
+      );
+    }
+    return null;
+  };
 
   return (
     <Card className="flex flex-col">
@@ -196,12 +203,12 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
       </CardHeader>
       <CardContent className="flex-1 pb-0">
         {getChartData.length > 0 ? (
-            <div className="mx-auto aspect-square max-h-[300px]">
+           <ChartContainer config={chartConfig} className="mx-auto aspect-square max-h-[300px]">
                 <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                         <Tooltip
                             cursor={false}
-                            content={<CustomTooltipContent activeDrilldown={activeDrilldown} />}
+                            content={<CustomTooltip />}
                         />
                         <Pie
                             data={getChartData}
@@ -212,17 +219,17 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
                             onClick={handleDrilldown}
                             className={cn((activeDrilldown.level !== 'size' && getChartData.length > 1) && 'cursor-pointer')}
                         >
-                            {getChartData.map((entry, index) => (
+                            {getChartData.map((entry) => (
                                 <Cell 
-                                key={`cell-${entry.name}`} 
-                                fill={COLORS[index % COLORS.length]}
-                                className="focus:outline-none"
+                                    key={`cell-${entry.name}`} 
+                                    fill={`var(--color-${entry.name})`}
+                                    className="focus:outline-none"
                                 />
                             ))}
                         </Pie>
                     </PieChart>
                 </ResponsiveContainer>
-            </div>
+            </ChartContainer>
         ) : (
             <div className="flex items-center justify-center aspect-square max-h-[300px] text-muted-foreground">
                 No data available for this period.
@@ -231,9 +238,9 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
       </CardContent>
       {getChartData.length > 0 && (
          <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 p-4 text-xs text-muted-foreground">
-            {getChartData.map((entry, index) => (
+            {getChartData.map((entry) => (
                 <div key={entry.name} className="flex items-center gap-2">
-                    <div className="h-2.5 w-2.5 rounded-full" style={{backgroundColor: COLORS[index % COLORS.length]}}/>
+                    <div className="h-2.5 w-2.5 rounded-full" style={{backgroundColor: chartConfig[entry.name]?.color}}/>
                     <span>{entry.name}{activeDrilldown.level === 'thickness' ? 'mm' : activeDrilldown.level === 'size' ? ' ft' : ''}</span>
                 </div>
             ))}
