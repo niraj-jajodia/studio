@@ -1,46 +1,84 @@
 
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { 
     onAuthStateChanged, 
     signOut, 
     type User, 
     createUserWithEmailAndPassword, 
-    signInWithEmailAndPassword
+    signInWithEmailAndPassword,
+    updateProfile,
 } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
+import { UserDetails } from '@/lib/types';
+import { getUserDetails, setUserDetails, updateUserDetails as updateUserDetailsFirebase, uploadProfilePicture as uploadProfilePictureFirebase } from '@/data/firebase-data';
+import { useTheme } from './theme-context';
 
 interface AuthContextType {
   user: User | null;
+  userDetails: UserDetails | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
   signup: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  updateUser: (updates: Partial<UserDetails>) => Promise<void>;
+  uploadProfilePicture: (uid: string, file: File) => Promise<string>;
 }
 
 const AuthContext = createContext<AuthContextType>({
   user: null,
+  userDetails: null,
   loading: true,
   login: async () => {},
   signup: async () => {},
   logout: async () => {},
+  updateUser: async () => {},
+  uploadProfilePicture: async () => '',
 });
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
+  const [userDetails, setUserDetailsState] = useState<UserDetails | null>(null);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
+  const { setTheme } = useTheme();
+
+  const fetchUserDetails = useCallback(async (firebaseUser: User) => {
+    const details = await getUserDetails(firebaseUser.uid);
+    if (details) {
+        setUserDetailsState(details);
+        if (details.theme) {
+            setTheme(details.theme);
+        }
+    } else {
+        // If no details in DB, create a basic record
+        const newUserDetails: UserDetails = {
+            uid: firebaseUser.uid,
+            email: firebaseUser.email!,
+            displayName: firebaseUser.displayName,
+            photoURL: firebaseUser.photoURL,
+        };
+        await setUserDetails(firebaseUser.uid, newUserDetails);
+        setUserDetailsState(newUserDetails);
+    }
+  }, [setTheme]);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setUser(user);
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        setUser(user);
+        await fetchUserDetails(user);
+      } else {
+        setUser(null);
+        setUserDetailsState(null);
+      }
       setLoading(false);
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [fetchUserDetails]);
 
   const login = async (email: string, password: string) => {
     await signInWithEmailAndPassword(auth, email, password);
@@ -48,7 +86,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
   
   const signup = async (email: string, password: string) => {
-    await createUserWithEmailAndPassword(auth, email, password);
+    const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+    // You might want to ask for first/last name on signup and set displayName here
+    await setUserDetails(userCredential.user.uid, { email });
     router.push('/');
   };
 
@@ -58,7 +98,32 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
      router.push('/login');
   };
 
-  const value = { user, loading, login, signup, logout };
+  const updateUser = async (updates: Partial<UserDetails>) => {
+    if (!user) throw new Error("Not authenticated");
+
+    // Update Firebase Auth profile
+    if (updates.displayName || updates.photoURL) {
+      await updateProfile(user, {
+        displayName: updates.displayName,
+        photoURL: updates.photoURL,
+      });
+    }
+
+    // Update Realtime Database
+    await updateUserDetailsFirebase(user.uid, updates);
+
+    // Update local state
+    setUserDetailsState(prev => prev ? { ...prev, ...updates } : null);
+    if(updates.theme) {
+      setTheme(updates.theme);
+    }
+  };
+
+  const uploadProfilePicture = async (uid: string, file: File): Promise<string> => {
+    return uploadProfilePictureFirebase(uid, file);
+  };
+
+  const value = { user, userDetails, loading, login, signup, logout, updateUser, uploadProfilePicture };
 
   return (
     <AuthContext.Provider value={value}>

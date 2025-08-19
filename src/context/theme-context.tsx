@@ -1,7 +1,8 @@
 
+
 "use client";
 
-import React, { createContext, useContext, useEffect, useState, useMemo } from 'react';
+import React, { createContext, useContext, useEffect, useState, useMemo, useCallback } from 'react';
 import { themes, Theme, ThemeName } from '@/lib/themes';
 
 interface ThemeContextType {
@@ -13,6 +14,7 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
   const [themeName, setThemeName] = useState<ThemeName | null>(null);
+  const [isMounted, setIsMounted] = useState(false);
 
   useEffect(() => {
     // On mount, get theme from localStorage or default to 'Default'
@@ -22,10 +24,11 @@ export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
     } else {
         setThemeName('default');
     }
+    setIsMounted(true);
   }, []);
 
   useEffect(() => {
-    if (themeName) {
+    if (themeName && isMounted) {
         const selectedTheme = themes.find(t => t.name === themeName);
         if (!selectedTheme) return;
 
@@ -51,12 +54,12 @@ export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
         
         styleSheet.innerHTML = `${darkThemeQuery} {\n${darkStyles}\n}`;
     }
-  }, [themeName]);
+  }, [themeName, isMounted]);
 
-  const handleSetTheme = (name: ThemeName) => {
+  const handleSetTheme = useCallback((name: ThemeName) => {
     localStorage.setItem('app-theme', name);
     setThemeName(name);
-  };
+  }, []);
   
   const activeTheme = useMemo(() => themes.find(t => t.name === themeName) || null, [themeName]);
 
@@ -64,6 +67,10 @@ export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
     theme: activeTheme,
     setTheme: handleSetTheme,
   };
+
+  if (!isMounted) {
+    return null; // or a loading spinner
+  }
 
   return (
     <ThemeContext.Provider value={value}>

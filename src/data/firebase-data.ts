@@ -1,6 +1,7 @@
 
+
 import { db, storage } from "@/lib/firebase";
-import { Order } from "@/lib/types";
+import { Order, UserDetails } from "@/lib/types";
 import { get, ref, remove, set, update, push } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL } from "firebase/storage";
 
@@ -142,4 +143,39 @@ export async function getDocumentUrl(docType: SharedDocument): Promise<string | 
         console.error(`Firebase read failed for document URL (${docType}):`, error);
         return null;
     }
+}
+
+// --- User Details ---
+
+export async function getUserDetails(uid: string): Promise<UserDetails | null> {
+    try {
+        const userRef = ref(db, `users/${uid}`);
+        const snapshot = await get(userRef);
+        if (snapshot.exists()) {
+            return snapshot.val() as UserDetails;
+        }
+        return null;
+    } catch (error) {
+        console.error("Firebase read failed for user details:", error);
+        return null;
+    }
+}
+
+export async function setUserDetails(uid: string, details: Partial<UserDetails>): Promise<void> {
+    const userRef = ref(db, `users/${uid}`);
+    const existingDetails = await getUserDetails(uid);
+    const newDetails = { ...existingDetails, ...details, uid, email: details.email || existingDetails?.email };
+    return set(userRef, newDetails);
+}
+
+export async function updateUserDetails(uid: string, updates: Partial<UserDetails>): Promise<void> {
+    const userRef = ref(db, `users/${uid}`);
+    return update(userRef, updates);
+}
+
+export async function uploadProfilePicture(uid: string, file: File): Promise<string> {
+    const filePath = `users/${uid}/profile/${file.name}`;
+    const fileStorageRef = storageRef(storage, filePath);
+    await uploadBytes(fileStorageRef, file);
+    return getDownloadURL(fileStorageRef);
 }

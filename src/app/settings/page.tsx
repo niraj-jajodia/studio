@@ -5,7 +5,7 @@ import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ChevronRight, Palette, FileText } from "lucide-react";
+import { ChevronRight, Palette, FileText, User as UserIcon } from "lucide-react";
 import Link from "next/link";
 
 export default function SettingsPage() {
@@ -65,9 +65,25 @@ export default function SettingsPage() {
                  <Card>
                     <CardHeader>
                         <CardTitle>Account</CardTitle>
+                         <CardDescription>
+                            Manage your personal information and preferences.
+                        </CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <p>Account settings will go here.</p>
+                         <Link href="/settings/account" className="block">
+                             <div className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-muted/50 h-full">
+                                <div className="flex items-center gap-4">
+                                    <UserIcon className="h-6 w-6 text-primary" />
+                                    <div>
+                                        <p className="font-semibold">Manage Account</p>
+                                        <p className="text-sm text-muted-foreground">Update your profile and settings</p>
+                                    </div>
+                                </div>
+                                <Button variant="ghost" size="icon">
+                                    <ChevronRight className="h-5 w-5" />
+                                </Button>
+                            </div>
+                        </Link>
                     </CardContent>
                 </Card>
             </div>

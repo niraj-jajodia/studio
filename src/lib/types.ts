@@ -1,3 +1,6 @@
+
+import type { ThemeName } from "./themes";
+
 export type OrderItem = {
   id: string;
   boardType: string;
@@ -26,3 +29,14 @@ export type Order = {
   loadingSlipUrl?: string;
   invoiceUrl?: string;
 };
+
+export interface UserDetails {
+  uid: string;
+  email: string;
+  firstName?: string;
+  lastName?: string;
+  displayName?: string;
+  contactNumber?: string;
+  photoURL?: string;
+  theme?: ThemeName;
+}

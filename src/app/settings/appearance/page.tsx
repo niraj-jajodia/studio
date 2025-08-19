@@ -1,15 +1,23 @@
 
+
 "use client";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { themes } from "@/lib/themes";
+import { themes, ThemeName } from "@/lib/themes";
 import { useTheme } from "@/context/theme-context";
 import { cn } from "@/lib/utils";
 import { Check } from "lucide-react";
+import { useAuth } from "@/context/auth-context";
 
 export default function AppearancePage() {
     const { theme: currentTheme, setTheme } = useTheme();
+    const { updateUser } = useAuth();
+
+    const handleThemeChange = (name: ThemeName) => {
+        setTheme(name);
+        updateUser({ theme: name });
+    }
 
     return (
         <MainLayout>
@@ -26,7 +34,7 @@ export default function AppearancePage() {
                         {themes.map((theme) => (
                              <div key={theme.name} className="space-y-2">
                                 <button
-                                    onClick={() => setTheme(theme.name)}
+                                    onClick={() => handleThemeChange(theme.name)}
                                     className={cn(
                                         "flex flex-col items-start gap-2 rounded-lg border-2 p-2 w-full transition-all",
                                         currentTheme?.name === theme.name ? "border-primary" : "border-transparent hover:border-primary/50"
