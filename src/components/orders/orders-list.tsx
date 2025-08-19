@@ -40,6 +40,8 @@ export function OrdersList({ initialOrders }: OrdersListProps) {
   const [orderToComplete, setOrderToComplete] = React.useState<Order | null>(null);
   const { toast } = useToast();
 
+  const isPastOrders = initialOrders.some(o => ['completed', 'cancelled'].includes(o.status));
+
   const handleOrdersChange = React.useCallback(async () => {
     const freshOrders = await getOrdersFirebase();
     // Assuming the list should reflect the same filter as the initial load
@@ -174,45 +176,49 @@ export function OrdersList({ initialOrders }: OrdersListProps) {
                                       <Eye className="h-4 w-4"/>
                                     </Link>
                                  </Button>
-                                 <Button asChild variant="outline" size="icon" className="h-9 w-9">
-                                    <Link href={`/orders/${order.id}/edit`}>
-                                      <Pencil className="h-4 w-4"/>
-                                    </Link>
-                                 </Button>
-                                 {order.status === 'active' && (
-                                     <Button variant="outline" size="icon" className="h-9 w-9 bg-yellow-100 hover:bg-yellow-200" onClick={() => handleUpdateStatus(order, 'on-hold')}>
-                                        <Pause className="h-4 w-4 text-yellow-600"/>
-                                     </Button>
-                                  )}
-                                  {order.status === 'on-hold' && (
-                                     <Button variant="outline" size="icon" className="h-9 w-9 bg-blue-100 hover:bg-blue-200" onClick={() => handleUpdateStatus(order, 'active')}>
-                                        <Play className="h-4 w-4 text-blue-600"/>
-                                     </Button>
-                                  )}
-                                 <Button variant="outline" size="icon" className="h-9 w-9 bg-red-100 hover:bg-red-200" onClick={() => handleUpdateStatus(order, 'cancelled')}>
-                                    <XCircle className="h-4 w-4 text-red-600"/>
-                                 </Button>
-                                 <Button variant="outline" size="icon" className="h-9 w-9 bg-green-100 hover:bg-green-200" onClick={() => handleUpdateStatus(order, 'completed')}>
-                                    <CheckCircle className="h-4 w-4 text-green-600"/>
-                                 </Button>
-                                 <DropdownMenu>
-                                    <DropdownMenuTrigger asChild>
-                                    <Button variant="ghost" size="icon" className="h-9 w-9">
-                                        <MoreHorizontal />
-                                    </Button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end">
-                                        <DropdownMenuItem onClick={() => copyOrderDetails(order)}>
-                                            <Copy className="mr-2 h-4 w-4" />
-                                            <span>Copy Details</span>
-                                        </DropdownMenuItem>
-                                        <DropdownMenuSeparator />
-                                        <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive" onClick={() => setOrderToDelete(order)}>
-                                            <Trash2 className="mr-2 h-4 w-4" />
-                                            <span>Delete Order</span>
-                                        </DropdownMenuItem>
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
+                                 {!isPastOrders && (
+                                    <>
+                                        <Button asChild variant="outline" size="icon" className="h-9 w-9">
+                                            <Link href={`/orders/${order.id}/edit`}>
+                                            <Pencil className="h-4 w-4"/>
+                                            </Link>
+                                        </Button>
+                                        {order.status === 'active' && (
+                                            <Button variant="outline" size="icon" className="h-9 w-9 bg-yellow-100 hover:bg-yellow-200" onClick={() => handleUpdateStatus(order, 'on-hold')}>
+                                                <Pause className="h-4 w-4 text-yellow-600"/>
+                                            </Button>
+                                        )}
+                                        {order.status === 'on-hold' && (
+                                            <Button variant="outline" size="icon" className="h-9 w-9 bg-blue-100 hover:bg-blue-200" onClick={() => handleUpdateStatus(order, 'active')}>
+                                                <Play className="h-4 w-4 text-blue-600"/>
+                                            </Button>
+                                        )}
+                                        <Button variant="outline" size="icon" className="h-9 w-9 bg-red-100 hover:bg-red-200" onClick={() => handleUpdateStatus(order, 'cancelled')}>
+                                            <XCircle className="h-4 w-4 text-red-600"/>
+                                        </Button>
+                                        <Button variant="outline" size="icon" className="h-9 w-9 bg-green-100 hover:bg-green-200" onClick={() => handleUpdateStatus(order, 'completed')}>
+                                            <CheckCircle className="h-4 w-4 text-green-600"/>
+                                        </Button>
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger asChild>
+                                            <Button variant="ghost" size="icon" className="h-9 w-9">
+                                                <MoreHorizontal />
+                                            </Button>
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent align="end">
+                                                <DropdownMenuItem onClick={() => copyOrderDetails(order)}>
+                                                    <Copy className="mr-2 h-4 w-4" />
+                                                    <span>Copy Details</span>
+                                                </DropdownMenuItem>
+                                                <DropdownMenuSeparator />
+                                                <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive" onClick={() => setOrderToDelete(order)}>
+                                                    <Trash2 className="mr-2 h-4 w-4" />
+                                                    <span>Delete Order</span>
+                                                </DropdownMenuItem>
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
+                                    </>
+                                 )}
                             </div>
                         </CardContent>
                     </Card>
