@@ -1,11 +1,12 @@
 
 
 import { db, storage } from "@/lib/firebase";
-import { Order, UserDetails } from "@/lib/types";
+import { Order, UserDetails, Customer } from "@/lib/types";
 import { get, ref, remove, set, update, push } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL } from "firebase/storage";
 
 const ordersRef = ref(db, 'orders');
+const customersRef = ref(db, 'customers');
 
 export type SharedDocument = 'productCatalogue' | 'priceList' | 'bankDetails';
 
@@ -115,6 +116,44 @@ export async function uploadOrderFile(orderId: string, file: File, fileType: 'lo
     const downloadUrl = await getDownloadURL(fileStorageRef);
     return downloadUrl;
 }
+
+// --- Customers ---
+export async function getCustomersFirebase(): Promise<Customer[]> {
+    try {
+        const snapshot = await get(customersRef);
+        if (snapshot.exists()) {
+            const data = snapshot.val();
+            return Object.entries(data).map(([id, customerData]: [string, any]) => ({
+                id,
+                name: customerData.name,
+                contactNumber: customerData.contactNumber,
+            }));
+        } else {
+            return [];
+        }
+    } catch (error) {
+        console.error("Firebase customer read failed:", error);
+        return [];
+    }
+}
+
+export async function addCustomerFirebase(customer: Omit<Customer, 'id'>): Promise<Customer> {
+    const newCustomerRef = push(customersRef);
+    const newId = newCustomerRef.key;
+    if (!newId) throw new Error("Failed to generate a new customer ID.");
+
+    const newCustomer: Customer = {
+        ...customer,
+        id: newId,
+    };
+    
+    await set(newCustomerRef, {
+        name: newCustomer.name,
+        contactNumber: newCustomer.contactNumber
+    });
+    return newCustomer;
+}
+
 
 // --- Shared Documents ---
 

@@ -1,6 +1,12 @@
 
 import type { ThemeName } from "./themes";
 
+export type Customer = {
+  id: string;
+  name: string;
+  contactNumber: string;
+};
+
 export type OrderItem = {
   id: string;
   boardType: string;
@@ -19,6 +25,7 @@ export type OrderStatus = 'active' | 'on-hold' | 'completed' | 'cancelled';
 export type Order = {
   id: string;
   customerName: string;
+  customerId?: string;
   contactNumber: string;
   expectedDispatchDate: Date;
   items: OrderItem[];

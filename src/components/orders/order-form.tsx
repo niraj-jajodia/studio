@@ -14,24 +14,25 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { PlusCircle } from "lucide-react";
+import { PlusCircle, ChevronsUpDown, Check } from "lucide-react";
 import { Textarea } from "../ui/textarea";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { CalendarIcon } from "lucide-react";
 import { Calendar } from "@/components/ui/calendar";
 import { cn, generateWhatsAppMessage, sendWhatsAppMessage } from "@/lib/utils";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
-import type { Order } from "@/lib/types";
+import type { Order, Customer } from "@/lib/types";
 import React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { OrderItemForm } from "./order-item-form";
-import { addOrderFirebase, updateOrderFirebase } from "@/data/firebase-data";
+import { addOrderFirebase, updateOrderFirebase, getCustomersFirebase, addCustomerFirebase } from "@/data/firebase-data";
 import { OrderItemCard } from "./order-item-card";
 import { Checkbox } from "../ui/checkbox";
 import { Label } from "../ui/label";
@@ -51,6 +52,7 @@ export const orderItemSchema = z.object({
 
 export const orderFormSchema = z.object({
   customerName: z.string().min(2, "Name is too short"),
+  customerId: z.string().optional(),
   contactNumber: z.string().optional().or(z.literal("")).refine(
     (val) => val === "" || val === undefined || /^(?:\d{10}|\d{12})$/.test(val), {
     message: "Invalid phone number. Use 10 digits or 12 (with country code).",
@@ -95,6 +97,8 @@ export function OrderForm({ order }: OrderFormProps) {
     const [editingItemIndex, setEditingItemIndex] = React.useState<number | null>(null);
     const [showNewItemForm, setShowNewItemForm] = React.useState(false);
     const [isDatePickerOpen, setIsDatePickerOpen] = React.useState(false);
+    const [customers, setCustomers] = React.useState<Customer[]>([]);
+    const [isCustomerPopoverOpen, setIsCustomerPopoverOpen] = React.useState(false);
 
     const isEditMode = !!order;
 
@@ -112,6 +116,14 @@ export function OrderForm({ order }: OrderFormProps) {
         items: [],
         },
     });
+
+    React.useEffect(() => {
+        const fetchCustomers = async () => {
+            const fetchedCustomers = await getCustomersFirebase();
+            setCustomers(fetchedCustomers);
+        };
+        fetchCustomers();
+    }, []);
 
     const { fields, append, remove, update } = useFieldArray({
         control: form.control,
@@ -172,10 +184,26 @@ export function OrderForm({ order }: OrderFormProps) {
 
   async function onSubmit(data: OrderFormValues) {
     try {
+        let customerId = data.customerId;
+
+        // Check if it's a new customer
+        const existingCustomer = customers.find(c => c.name.toLowerCase() === data.customerName.toLowerCase());
+        if (!existingCustomer) {
+            const newCustomer = await addCustomerFirebase({
+                name: data.customerName,
+                contactNumber: data.contactNumber || ''
+            });
+            customerId = newCustomer.id;
+        } else {
+            customerId = existingCustomer.id;
+        }
+
+        const orderData = { ...data, customerId };
+
         if (isEditMode && order) {
             const updatedData: Partial<Order> = {
-                ...data,
-                items: data.items.map((item, index) => ({
+                ...orderData,
+                items: orderData.items.map((item, index) => ({
                     ...item,
                     id: item.id && !item.id.startsWith('new-') ? item.id : `item-${Date.now()}-${index}`
                 }))
@@ -191,12 +219,12 @@ export function OrderForm({ order }: OrderFormProps) {
 
         } else {
             const newOrderData = {
-                ...data,
+                ...orderData,
                 status: 'active',
                 createdAt: new Date(),
                 updatedAt: new Date(),
-                contactNumber: data.contactNumber || '',
-                items: data.items.map((item, index) => ({...item, id: `item-${Date.now()}-${index}`}))
+                contactNumber: orderData.contactNumber || '',
+                items: orderData.items.map((item, index) => ({...item, id: `item-${Date.now()}-${index}`}))
             } as Omit<Order, 'id'>;
 
             const newOrder = await addOrderFirebase(newOrderData);
@@ -206,7 +234,7 @@ export function OrderForm({ order }: OrderFormProps) {
 
             toast({
                 title: "Order Created!",
-                description: `Order for ${data.customerName} has been successfully created.`,
+                description: `Order for ${orderData.customerName} has been successfully created.`,
             });
         }
         router.push("/orders");
@@ -251,9 +279,9 @@ export function OrderForm({ order }: OrderFormProps) {
     form.setValue('specialNotes', 'This is a test order for demonstration purposes.');
 
     const dummyItems = [
-      { boardType: 'PB', thickness: 17, size: '8x4', quantity: 10, lamination: 'BSL', laminateFinish: 'Glossy', pvc: 'One Side PVC', side1Design: 'Classic Walnut', side2Design: 'Woodgrain Oak' },
+      { boardType: 'PB', thickness: 17, size: '8x4', quantity: 10, lamination: 'BSL', laminateFinish: 'Glossy', pvc: 'One Side PVC', side1Design: 'Classic Walnut', side2Design: 'F. Wenge Dark' },
       { boardType: 'MDF', thickness: 18, size: '8x4', quantity: 20, lamination: 'OSL', laminateFinish: 'Matte', pvc: 'No PVC', side1Design: 'Frosty White', side2Design: 'S. White' },
-      { boardType: 'PB', thickness: 17, size: '8x4', quantity: 15, lamination: 'BSL', laminateFinish: 'Glossy', pvc: 'One Side PVC', side1Design: 'Classic Walnut', side2Design: 'F. Wenge Dark' },
+      { boardType: 'PB', thickness: 17, size: '8x4', quantity: 15, lamination: 'BSL', laminateFinish: 'Glossy', pvc: 'One Side PVC', side1Design: 'Classic Walnut', side2Design: 'Classic Walnut' },
     ];
     dummyItems.forEach(item => append(item));
     setShowNewItemForm(false);
@@ -275,9 +303,47 @@ export function OrderForm({ order }: OrderFormProps) {
                     render={({ field }) => (
                     <FormItem>
                         <FormLabel className="text-xs">Customer Name</FormLabel>
-                        <FormControl>
-                        <Input placeholder="e.g. John Doe" {...field} />
-                        </FormControl>
+                        <Popover open={isCustomerPopoverOpen} onOpenChange={setIsCustomerPopoverOpen}>
+                            <PopoverTrigger asChild>
+                                <FormControl>
+                                    <Button variant="outline" role="combobox" className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>
+                                        {field.value || "Select or type a customer name"}
+                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                    </Button>
+                                </FormControl>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                <Command>
+                                    <CommandInput 
+                                        placeholder="Search customer..." 
+                                        onValueChange={(search) => field.onChange(search)}
+                                        value={field.value}
+                                    />
+                                    <CommandList>
+                                        <CommandEmpty>No customer found. Add new.</CommandEmpty>
+                                        <CommandGroup>
+                                            {customers
+                                                .filter(c => c.name.toLowerCase().includes(field.value?.toLowerCase() || ''))
+                                                .map((customer) => (
+                                                <CommandItem
+                                                    value={customer.name}
+                                                    key={customer.id}
+                                                    onSelect={() => {
+                                                        form.setValue("customerName", customer.name);
+                                                        form.setValue("contactNumber", customer.contactNumber);
+                                                        form.setValue("customerId", customer.id);
+                                                        setIsCustomerPopoverOpen(false);
+                                                    }}
+                                                >
+                                                    <Check className={cn("mr-2 h-4 w-4", customer.name === field.value ? "opacity-100" : "opacity-0")} />
+                                                    {customer.name}
+                                                </CommandItem>
+                                            ))}
+                                        </CommandGroup>
+                                    </CommandList>
+                                </Command>
+                            </PopoverContent>
+                        </Popover>
                         <FormMessage />
                     </FormItem>
                     )}
