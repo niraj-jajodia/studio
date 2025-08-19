@@ -134,11 +134,7 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
   }, [activeFilter, activeDrilldown, orders]);
 
   const chartConfig = React.useMemo(() => {
-    const config: ChartConfig = {
-      quantity: {
-        label: "Quantity",
-      },
-    };
+    const config: ChartConfig = {};
     getChartData.forEach((item, index) => {
       config[item.name] = {
         label: item.name,
@@ -234,7 +230,11 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
                     className={cn((activeDrilldown.level !== 'size' && getChartData.length > 1) && 'cursor-pointer')}
                 >
                     {getChartData.map((entry) => (
-                        <Cell key={`cell-${entry.name}`} name={entry.name} />
+                        <Cell 
+                          key={`cell-${entry.name}`} 
+                          fill={`var(--color-${entry.name})`}
+                          className="focus:outline-none"
+                        />
                     ))}
                 </Pie>
             </PieChart>
@@ -249,7 +249,7 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
          <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 p-4 text-xs text-muted-foreground">
             {getChartData.map((entry) => (
                 <div key={entry.name} className="flex items-center gap-2">
-                    <div className="h-2.5 w-2.5 rounded-full" style={{backgroundColor: chartConfig[entry.name]?.color}}/>
+                    <div className="h-2.5 w-2.5 rounded-full" style={{backgroundColor: `var(--color-${entry.name})`}}/>
                     <span>{entry.name}{activeDrilldown.level === 'thickness' ? 'mm' : activeDrilldown.level === 'size' ? ' ft' : ''}</span>
                 </div>
             ))}
