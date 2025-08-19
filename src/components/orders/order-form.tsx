@@ -1,3 +1,4 @@
+
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -132,13 +133,18 @@ export function OrderForm({ order }: OrderFormProps) {
     if (isEditMode) {
         const orderIndex = mockOrders.findIndex(o => o.id === order.id);
         if (orderIndex !== -1) {
-            const updatedOrder = {
-                ...mockOrders[orderIndex],
+            const originalOrder = mockOrders[orderIndex];
+            const updatedOrder: Order = {
+                ...originalOrder,
                 ...data,
                 updatedAt: new Date(),
+                items: data.items.map((item, index) => ({
+                    ...item, 
+                    id: item.id || `new-${index}` // Assign a temp ID if new
+                }))
             };
-            mockOrders[orderIndex] = updatedOrder as Order;
-            const message = generateWhatsAppMessage(updatedOrder as Order, "Updated");
+            mockOrders[orderIndex] = updatedOrder;
+            const message = generateWhatsAppMessage(updatedOrder, "Updated", originalOrder);
             sendWhatsAppMessage(null, message);
         }
         toast({
