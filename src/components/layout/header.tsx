@@ -44,38 +44,38 @@ export function Header() {
         </div>
         <div className="flex flex-1 items-center justify-end space-x-4 md:flex-none">
             {user && (
-                 <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <div className="flex items-center gap-3 cursor-pointer">
-                             <div className="text-right hidden sm:block">
-                                <p className="font-semibold text-sm">{getDisplayName()}</p>
-                                <p className="text-xs text-muted-foreground">Salesperson</p>
-                            </div>
-                            <Avatar className="h-10 w-10">
+                 <div className="flex items-center gap-3">
+                    <div className="text-right hidden sm:block">
+                        <p className="font-semibold text-sm">{getDisplayName()}</p>
+                        <p className="text-xs text-muted-foreground">Salesperson</p>
+                    </div>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Avatar className="h-10 w-10 cursor-pointer">
                                 <AvatarImage src={userDetails?.photoURL || user.photoURL || ''} alt={getDisplayName() || 'User'} />
                                 <AvatarFallback>{getFallback()}</AvatarFallback>
                             </Avatar>
-                        </div>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                        <DropdownMenuLabel>
-                            <p className="font-medium">{getDisplayName()}</p>
-                            <p className="text-xs text-muted-foreground font-normal">{user.email}</p>
-                        </DropdownMenuLabel>
-                        <DropdownMenuSeparator />
-                         <Link href="/settings">
-                            <DropdownMenuItem>
-                                <Settings className="mr-2"/>
-                                <span>Settings</span>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                            <DropdownMenuLabel>
+                                <p className="font-medium">{getDisplayName()}</p>
+                                <p className="text-xs text-muted-foreground font-normal">{user.email}</p>
+                            </DropdownMenuLabel>
+                            <DropdownMenuSeparator />
+                             <Link href="/settings">
+                                <DropdownMenuItem>
+                                    <Settings className="mr-2"/>
+                                    <span>Settings</span>
+                                </DropdownMenuItem>
+                            </Link>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem onClick={logout}>
+                                <LogOut className="mr-2"/>
+                                <span>Logout</span>
                             </DropdownMenuItem>
-                        </Link>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={logout}>
-                            <LogOut className="mr-2"/>
-                            <span>Logout</span>
-                        </DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                 </div>
             )}
         </div>
       </div>
