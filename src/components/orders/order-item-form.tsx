@@ -107,9 +107,9 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
         resolver: zodResolver(orderItemSchema),
         defaultValues: initialData || {
              boardType: "",
-             thickness: undefined,
+             thickness: undefined as any,
              size: "",
-             quantity: undefined,
+             quantity: undefined as any,
              lamination: "",
              laminateFinish: "",
              pvc: "",
@@ -131,10 +131,20 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
         : designOptions;
     
     React.useEffect(() => {
+        if (watchedValues.boardType) {
+            form.setValue('thickness', undefined as any);
+            form.setValue('size', '');
+        }
+    }, [watchedValues.boardType, form]);
+
+    React.useEffect(() => {
+        if (watchedValues.thickness) {
+            form.setValue('size', '');
+        }
         if (availableSizes.length === 1 && form.getValues('size') !== availableSizes[0]) {
             form.setValue('size', availableSizes[0]);
         }
-    }, [availableSizes, form]);
+    }, [watchedValues.thickness, availableSizes, form]);
 
     const handleSave = form.handleSubmit((data) => {
         onSave(data);
@@ -143,9 +153,9 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
     const handleClear = () => {
         form.reset({
             boardType: "",
-            thickness: undefined,
+            thickness: undefined as any,
             size: "",
-            quantity: undefined,
+            quantity: undefined as any,
             lamination: "",
             laminateFinish: "",
             pvc: "",
@@ -187,8 +197,6 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                                             {boardTypeOptions.map((bt) => (
                                                                 <CommandItem value={bt.label} key={bt.value} onSelect={() => {
                                                                     form.setValue('boardType', bt.value);
-                                                                    form.setValue('thickness', undefined as any);
-                                                                    form.setValue('size', '');
                                                                     setPopoverOpen('boardType', false);
                                                                 }}>
                                                                     <Check className={cn("mr-2 h-4 w-4", bt.value === field.value ? "opacity-100" : "opacity-0")} />
@@ -231,7 +239,6 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                                             {availableThicknesses.map(t => (
                                                                 <CommandItem value={String(t)} key={t} onSelect={() => {
                                                                     form.setValue('thickness', t);
-                                                                    form.setValue('size', '');
                                                                     setPopoverOpen('thickness', false);
                                                                 }}>
                                                                     <Check className={cn("mr-2 h-4 w-4", t === field.value ? "opacity-100" : "opacity-0")} />
@@ -554,7 +561,7 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                     <FormItem>
                                         <FormLabel>Quantity</FormLabel>
                                         <FormControl>
-                                            <Input type="number" placeholder="0" {...field} disabled={!watchedValues.size} onChange={e => field.onChange(Number(e.target.value))}/>
+                                            <Input type="number" placeholder="0" {...field} disabled={!watchedValues.size} onChange={e => field.onChange(e.target.value === '' ? undefined : Number(e.target.value))}/>
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
