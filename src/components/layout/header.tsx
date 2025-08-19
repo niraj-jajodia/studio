@@ -4,7 +4,7 @@
 import { Logo } from "@/components/logo";
 import { NavMenu } from "./nav-menu";
 import { Button } from "../ui/button";
-import { LogOut, Settings, LayoutDashboard, FileText } from "lucide-react";
+import { LogOut, Settings, FileText } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -44,12 +44,6 @@ export function Header() {
                             <p className="text-xs text-muted-foreground font-normal">{user.email}</p>
                         </DropdownMenuLabel>
                         <DropdownMenuSeparator />
-                        <Link href="/">
-                             <DropdownMenuItem>
-                                <LayoutDashboard className="mr-2"/>
-                                <span>Dashboard</span>
-                            </DropdownMenuItem>
-                        </Link>
                          <Link href="/settings">
                             <DropdownMenuItem>
                                 <Settings className="mr-2"/>
