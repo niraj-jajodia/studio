@@ -120,8 +120,8 @@ export async function uploadSharedDocument(docType: SharedDocument, file: File):
     const downloadUrl = await getDownloadURL(fileStorageRef);
 
     // Save the URL to the database
-    const docRef = ref(db, `sharedDocuments/${docType}`);
-    await set(docRef, { url: downloadUrl, updatedAt: new Date().toISOString() });
+    const docInfoRef = ref(db, `sharedDocuments/${docType}`);
+    await set(docInfoRef, { url: downloadUrl, updatedAt: new Date().toISOString() });
     
     return downloadUrl;
 }
