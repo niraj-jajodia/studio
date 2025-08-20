@@ -4,7 +4,7 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Pencil, Trash2 } from "lucide-react";
-import { OrderItem, RawBoardWeightConfig } from "@/lib/types";
+import { OrderItem } from "@/lib/types";
 import { Badge } from "../ui/badge";
 
 interface OrderItemCardProps {
@@ -12,16 +12,10 @@ interface OrderItemCardProps {
     index: number;
     onEdit: (index: number) => void;
     onDelete: (index: number) => void;
-    weightConfig: RawBoardWeightConfig;
 }
 
-export function OrderItemCard({ item, index, onEdit, onDelete, weightConfig }: OrderItemCardProps) {
+export function OrderItemCard({ item, index, onEdit, onDelete }: OrderItemCardProps) {
     const shouldShowSide2 = item.side2Design && !(item.lamination === 'BSL' && item.side1Design === item.side2Design);
-
-    const weightKey = `${item.boardType}-${String(item.thickness).replace('.', '_')}-${item.size}`;
-    const perItemWeight = weightConfig[weightKey] || 0;
-    const totalWeight = perItemWeight * item.quantity;
-
 
     return (
         <Card>
@@ -30,7 +24,7 @@ export function OrderItemCard({ item, index, onEdit, onDelete, weightConfig }: O
                     <div className="flex items-center gap-2 flex-wrap">
                         <p className="font-semibold">{item.quantity} pcs x {item.boardType} {item.thickness}mm {item.size}ft</p>
                         {item.orderItemStatus && <Badge variant="secondary">{item.orderItemStatus}</Badge>}
-                        {totalWeight > 0 && <Badge variant="outline">~{totalWeight.toFixed(2)} kgs</Badge>}
+                        {item.weight && item.weight > 0 && <Badge variant="outline">~{item.weight.toFixed(2)} kgs</Badge>}
                     </div>
                     <p className="text-sm text-muted-foreground">
                         {item.lamination}{item.lamination !== 'Plain' ? ` - ${item.laminateFinish}` : ''}

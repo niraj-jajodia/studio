@@ -3,7 +3,7 @@
 "use client";
 
 import * as React from "react";
-import type { Order, OrderStatus, RawBoardWeightConfig } from "@/lib/types";
+import type { Order, OrderStatus } from "@/lib/types";
 import { format } from "date-fns";
 import {
   DropdownMenu,
@@ -41,7 +41,6 @@ interface OrdersListProps {
   orders: Order[];
   onOrdersChange: () => void;
   isPastOrders: boolean;
-  weightConfig: RawBoardWeightConfig;
 }
 
 const statusColors: Record<OrderStatus, string> = {
@@ -53,7 +52,7 @@ const statusColors: Record<OrderStatus, string> = {
 };
 
 
-export function OrdersList({ orders, onOrdersChange, isPastOrders, weightConfig }: OrdersListProps) {
+export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListProps) {
   const [orderToDelete, setOrderToDelete] = React.useState<Order | null>(null);
   const [orderToComplete, setOrderToComplete] = React.useState<Order | null>(null);
   const [orderToView, setOrderToView] = React.useState<Order | null>(null);
@@ -164,11 +163,6 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders, weightConfig 
         ) : (
             orders.map((order) => {
                 const totalQuantity = order.items.reduce((sum, item) => sum + item.quantity, 0);
-                const totalWeight = order.items.reduce((sum, item) => {
-                    const weightKey = `${item.boardType}-${String(item.thickness).replace('.', '_')}-${item.size}`;
-                    const itemWeight = weightConfig[weightKey] || 0;
-                    return sum + (itemWeight * item.quantity);
-                }, 0);
 
                 return (
                     <AccordionItem value={order.id} key={order.id} className="border-b-0">
@@ -184,7 +178,7 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders, weightConfig 
                                         </div>
                                         <span className="text-[10px] text-muted-foreground">
                                             {order.createdAt ? format(new Date(order.createdAt), "P, p") : 'Date not set'} • {totalQuantity} pcs
-                                            {totalWeight > 0 && ` • ~${totalWeight.toFixed(2)} kgs`}
+                                            {order.totalWeight && order.totalWeight > 0 && ` • ~${order.totalWeight.toFixed(2)} kgs`}
                                         </span>
                                     </div>
                                 </AccordionTrigger>
@@ -324,6 +318,3 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders, weightConfig 
     </>
   );
 }
-
-
-    

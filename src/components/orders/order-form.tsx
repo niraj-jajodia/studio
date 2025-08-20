@@ -28,7 +28,7 @@ import { cn, generateWhatsAppMessage, sendWhatsAppMessage } from "@/lib/utils";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
-import type { Order, Customer, OrderStatus, RawBoardWeightConfig } from "@/lib/types";
+import type { Order, Customer, OrderStatus, RawBoardWeightConfig, OrderItem } from "@/lib/types";
 import React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { OrderItemForm } from "./order-item-form";
@@ -49,6 +49,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
+import { Badge } from "../ui/badge";
 
 
 export const orderItemSchema = z.object({
@@ -63,6 +64,7 @@ export const orderItemSchema = z.object({
   side1Design: z.string().optional(),
   side2Design: z.string().optional(),
   orderItemStatus: z.string().optional(),
+  weight: z.number().optional(),
 });
 
 const orderFormSchema = z.object({
@@ -72,6 +74,7 @@ const orderFormSchema = z.object({
     specialNotes: z.string().optional(),
     items: z.array(orderItemSchema).min(1, 'Order must have at least one item.'),
     customerId: z.string().optional(),
+    totalWeight: z.number().optional(),
 });
 
 
@@ -142,8 +145,18 @@ export function OrderForm({ order }: OrderFormProps) {
         },
     });
 
-    const { formState: { isDirty } } = form;
+    const { formState: { isDirty }, watch } = form;
     const { showDialog, UnsavedChangesConfirmationDialog } = useUnsavedChanges(isDirty);
+    
+    const watchedItems = watch('items');
+    const totalWeight = React.useMemo(() => {
+        return watchedItems.reduce((sum, item) => {
+            const weightKey = `${item.boardType}-${String(item.thickness).replace('.', '_')}-${item.size}`;
+            const itemWeight = weightConfig[weightKey] || 0;
+            return sum + (itemWeight * item.quantity);
+        }, 0);
+    }, [watchedItems, weightConfig]);
+
 
     useBeforeUnload(isDirty);
 
@@ -243,16 +256,29 @@ export function OrderForm({ order }: OrderFormProps) {
             customerId = newCustomer.id;
         }
 
-        const orderData = { ...data, customerId };
+        const itemsWithWeight = data.items.map((item, index) => {
+            const weightKey = `${item.boardType}-${String(item.thickness).replace('.', '_')}-${item.size}`;
+            const itemWeight = (weightConfig[weightKey] || 0) * item.quantity;
+            return {
+                ...item,
+                id: item.id && !item.id.startsWith('new-') ? item.id : `item-${Date.now()}-${index}`,
+                weight: itemWeight,
+            };
+        });
+
+        const totalOrderWeight = itemsWithWeight.reduce((sum, item) => sum + (item.weight || 0), 0);
+
+        const orderData = { 
+            ...data,
+            customerId,
+            items: itemsWithWeight,
+            totalWeight: totalOrderWeight
+        };
 
         if (isEditMode && order) {
             const updatedData: Partial<Order> = {
                 ...orderData,
                 status,
-                items: orderData.items.map((item, index) => ({
-                    ...item,
-                    id: item.id && !item.id.startsWith('new-') ? item.id : `item-${Date.now()}-${index}`
-                }))
             };
             await updateOrderFirebase(order.id, updatedData);
             
@@ -272,7 +298,6 @@ export function OrderForm({ order }: OrderFormProps) {
                 createdAt: new Date(),
                 updatedAt: new Date(),
                 contactNumber: orderData.contactNumber || '',
-                items: orderData.items.map((item, index) => ({...item, id: `item-${Date.now()}-${index}`}))
             } as Omit<Order, 'id'>;
             const newOrder = await addOrderFirebase(newOrderData);
 
@@ -492,7 +517,12 @@ export function OrderForm({ order }: OrderFormProps) {
                       name="expectedDispatchDate"
                       render={({ field }) => (
                       <FormItem className="flex flex-col">
-                          <FormLabel className="text-xs">Expected Dispatch Date</FormLabel>
+                            <div className="flex items-center justify-between">
+                                <FormLabel className="text-xs">Expected Dispatch Date</FormLabel>
+                                 {totalWeight > 0 && (
+                                    <Badge variant="secondary">~{totalWeight.toFixed(2)} kgs</Badge>
+                                )}
+                            </div>
                           <Popover open={isDatePickerOpen} onOpenChange={setIsDatePickerOpen}>
                           <PopoverTrigger asChild>
                               <FormControl>
@@ -546,7 +576,6 @@ export function OrderForm({ order }: OrderFormProps) {
                           index={index}
                           onEdit={handleEditItem}
                           onDelete={handleDeleteItem}
-                          weightConfig={weightConfig}
                       />
                    ))}
                 </CardContent>
