@@ -82,7 +82,6 @@ export default function ReadyBoardStockPage() {
     }
 
     const handleExport = () => {
-        if (stockData.length === 0) return;
         const headers = ["Order ID", "Board Type", "Thickness", "Size", "Design 1", "Design 2", "Lamination", "Finish", "PVC", "Ready Quantity", "Customer Name", "Order Item ID"];
         const rows = stockData.map(item => [
             `"${item.orderId}"`,
@@ -311,4 +310,3 @@ export default function ReadyBoardStockPage() {
         </MainLayout>
     );
 }
-
