@@ -28,7 +28,7 @@ import { cn, generateWhatsAppMessage, sendWhatsAppMessage } from "@/lib/utils";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
-import type { Order, Customer, OrderStatus, ProductConfig, ProductVariable, RawBoardWeightConfig, ThicknessOption } from "@/lib/types";
+import type { Order, Customer, OrderStatus, ProductConfig } from "@/lib/types";
 import React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { OrderItemForm } from "./order-item-form";
@@ -340,6 +340,7 @@ export function OrderForm({ order }: OrderFormProps) {
     if (editingItemIndex !== null) {
         update(editingItemIndex, itemData);
         setEditingItemIndex(null);
+        setShowNewItemForm(false);
     }
   };
 
@@ -380,6 +381,8 @@ export function OrderForm({ order }: OrderFormProps) {
         if (!thickness?.sizes || thickness.sizes.length === 0) continue;
 
         const size = getRandom(thickness.sizes);
+        if (!productConfig.laminationOptions.length || !productConfig.designOptions.length || !productConfig.finishOptions.length || !productConfig.pvcOptions.length) continue;
+
         const lamination = getRandom(productConfig.laminationOptions);
         const side1 = getRandom(productConfig.designOptions);
         const side2 = lamination.value === 'BSL' && Math.random() > 0.5 ? side1 : getRandom(productConfig.designOptions);
