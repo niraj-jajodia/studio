@@ -25,14 +25,14 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { deleteOrderFirebase, updateOrderFirebase, uploadOrderFile } from "@/data/firebase-data";
-import { Card, CardContent } from "../ui/card";
+import { Card } from "../ui/card";
 import { generateWhatsAppMessage, sendWhatsAppMessage } from "@/lib/utils";
 import Link from "next/link";
 import { CompleteOrderModal } from "./complete-order-modal";
 import { OrderDetailsModal } from "./order-details-modal";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "../ui/accordion";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, AccordionHeader } from "../ui/accordion";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 
 
@@ -165,8 +165,8 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
                 return (
                     <AccordionItem value={order.id} key={order.id} className="border-b-0">
                          <Card>
-                            <AccordionTrigger className="p-4 hover:no-underline [&[data-state=open]>svg]:-rotate-180">
-                                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 w-full">
+                            <AccordionHeader className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 w-full p-4">
+                                <AccordionTrigger className="p-0 flex-1 hover:no-underline [&[data-state=open]>svg]:-rotate-180">
                                     <div className="flex-1 text-left">
                                         <div className="flex items-center gap-2">
                                             <p className="font-semibold text-primary text-sm">{order.customerName}</p>
@@ -178,69 +178,69 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
                                             {order.createdAt ? format(new Date(order.createdAt), "P, p") : 'Date not set'} • {totalQuantity} pcs
                                         </span>
                                     </div>
-                                    <div className="flex items-center gap-2 flex-wrap" onClick={(e) => e.stopPropagation()}>
-                                        <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => setOrderToView(order)}>
-                                            <Eye className="h-4 w-4"/>
-                                        </Button>
-                                        {!isPastOrders && (
-                                            <>
-                                                <Button asChild variant="outline" size="icon" className="h-9 w-9">
-                                                    <Link href={`/orders/${order.id}/edit`}>
-                                                    <Pencil className="h-4 w-4"/>
-                                                    </Link>
+                                </AccordionTrigger>
+                                <div className="flex items-center gap-2 flex-wrap">
+                                    <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => setOrderToView(order)}>
+                                        <Eye className="h-4 w-4"/>
+                                    </Button>
+                                    {!isPastOrders && (
+                                        <>
+                                            <Button asChild variant="outline" size="icon" className="h-9 w-9">
+                                                <Link href={`/orders/${order.id}/edit`}>
+                                                <Pencil className="h-4 w-4"/>
+                                                </Link>
+                                            </Button>
+
+                                            {order.status === 'active' && (
+                                                <Button variant="outline" size="icon" className="h-9 w-9 bg-yellow-100 hover:bg-yellow-200" onClick={() => handleUpdateStatus(order, 'on-hold')}>
+                                                    <Pause className="h-4 w-4 text-yellow-600"/>
                                                 </Button>
+                                            )}
 
-                                                {order.status === 'active' && (
-                                                    <Button variant="outline" size="icon" className="h-9 w-9 bg-yellow-100 hover:bg-yellow-200" onClick={() => handleUpdateStatus(order, 'on-hold')}>
-                                                        <Pause className="h-4 w-4 text-yellow-600"/>
+                                            {(order.status === 'on-hold' || order.status === 'draft') && (
+                                                <Button variant="outline" size="icon" className="h-9 w-9 bg-blue-100 hover:bg-blue-200" onClick={() => handleUpdateStatus(order, 'active')}>
+                                                    <Play className="h-4 w-4 text-blue-600"/>
+                                                </Button>
+                                            )}
+
+                                            {order.status !== 'completed' && order.status !== 'cancelled' && (
+                                                <>
+                                                    <Button variant="outline" size="icon" className="h-9 w-9 bg-red-100 hover:bg-red-200" onClick={() => handleUpdateStatus(order, 'cancelled')}>
+                                                        <XCircle className="h-4 w-4 text-red-600"/>
                                                     </Button>
-                                                )}
-
-                                                {(order.status === 'on-hold' || order.status === 'draft') && (
-                                                    <Button variant="outline" size="icon" className="h-9 w-9 bg-blue-100 hover:bg-blue-200" onClick={() => handleUpdateStatus(order, 'active')}>
-                                                        <Play className="h-4 w-4 text-blue-600"/>
+                                                    <Button variant="outline" size="icon" className="h-9 w-9 bg-green-100 hover:bg-green-200" onClick={() => handleUpdateStatus(order, 'completed')}>
+                                                        <CheckCircle className="h-4 w-4 text-green-600"/>
                                                     </Button>
-                                                )}
+                                                </>
+                                            )}
 
-                                                {order.status !== 'completed' && order.status !== 'cancelled' && (
-                                                    <>
-                                                        <Button variant="outline" size="icon" className="h-9 w-9 bg-red-100 hover:bg-red-200" onClick={() => handleUpdateStatus(order, 'cancelled')}>
-                                                            <XCircle className="h-4 w-4 text-red-600"/>
-                                                        </Button>
-                                                        <Button variant="outline" size="icon" className="h-9 w-9 bg-green-100 hover:bg-green-200" onClick={() => handleUpdateStatus(order, 'completed')}>
-                                                            <CheckCircle className="h-4 w-4 text-green-600"/>
-                                                        </Button>
-                                                    </>
-                                                )}
-
-                                                <DropdownMenu>
-                                                    <DropdownMenuTrigger asChild>
-                                                    <Button variant="ghost" size="icon" className="h-9 w-9">
-                                                        <MoreHorizontal />
-                                                    </Button>
-                                                    </DropdownMenuTrigger>
-                                                    <DropdownMenuContent align="end">
-                                                        <DropdownMenuItem onClick={() => copyOrderDetails(order)}>
-                                                            <Copy className="mr-2 h-4 w-4" />
-                                                            <span>Copy Details</span>
-                                                        </DropdownMenuItem>
-                                                        
-                                                        {(order.status === 'draft' || order.status === 'cancelled' || order.status === 'on-hold') && (
-                                                            <>
-                                                                <DropdownMenuSeparator />
-                                                                <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive" onClick={() => setOrderToDelete(order)}>
-                                                                    <Trash2 className="mr-2 h-4 w-4" />
-                                                                    <span>Delete Order</span>
-                                                                </DropdownMenuItem>
-                                                            </>
-                                                        )}
-                                                    </DropdownMenuContent>
-                                                </DropdownMenu>
-                                            </>
-                                        )}
-                                    </div>
+                                            <DropdownMenu>
+                                                <DropdownMenuTrigger asChild>
+                                                <Button variant="ghost" size="icon" className="h-9 w-9">
+                                                    <MoreHorizontal />
+                                                </Button>
+                                                </DropdownMenuTrigger>
+                                                <DropdownMenuContent align="end">
+                                                    <DropdownMenuItem onClick={() => copyOrderDetails(order)}>
+                                                        <Copy className="mr-2 h-4 w-4" />
+                                                        <span>Copy Details</span>
+                                                    </DropdownMenuItem>
+                                                    
+                                                    {(order.status === 'draft' || order.status === 'cancelled' || order.status === 'on-hold') && (
+                                                        <>
+                                                            <DropdownMenuSeparator />
+                                                            <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive" onClick={() => setOrderToDelete(order)}>
+                                                                <Trash2 className="mr-2 h-4 w-4" />
+                                                                <span>Delete Order</span>
+                                                            </DropdownMenuItem>
+                                                        </>
+                                                    )}
+                                                </DropdownMenuContent>
+                                            </DropdownMenu>
+                                        </>
+                                    )}
                                 </div>
-                            </AccordionTrigger>
+                            </AccordionHeader>
                              <AccordionContent>
                                 <div className="p-4 pt-0">
                                     <Table>
@@ -315,3 +315,6 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
     </>
   );
 }
+
+
+    
