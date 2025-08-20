@@ -1,0 +1,77 @@
+
+"use client";
+
+import {
+  Warehouse,
+  ScrollText,
+  PackageCheck,
+  Snowflake,
+  Beaker,
+  Layers,
+} from "lucide-react";
+import { PageHeader } from "@/components/layout/page-header";
+import { MainLayout } from "@/components/layout/main-layout";
+import { ModuleCard } from "@/components/module-card";
+
+export default function InventoryPage() {
+  const inventorySections = [
+    {
+      title: "Raw Board Stock",
+      description: "View and manage raw board inventory.",
+      icon: Warehouse,
+      link: "#",
+      disabled: true,
+    },
+    {
+      title: "Paper Roll Stock",
+      description: "Track inventory of paper rolls.",
+      icon: ScrollText,
+      link: "#",
+      disabled: true,
+    },
+    {
+      title: "Ready Board Stock",
+      description: "Manage stock of finished boards.",
+      icon: PackageCheck,
+      link: "#",
+      disabled: true,
+    },
+    {
+      title: "AC-Room Paper Stock",
+      description: "Handle special AC-room paper inventory.",
+      icon: Snowflake,
+      link: "#",
+      disabled: true,
+    },
+    {
+      title: "Chemical Stock",
+      description: "Track chemical and resin inventory.",
+      icon: Beaker,
+      link: "#",
+      disabled: true,
+    },
+    {
+      title: "PVC Stock",
+      description: "Manage inventory of PVC materials.",
+      icon: Layers,
+      link: "#",
+      disabled: true,
+    },
+  ];
+
+  return (
+    <MainLayout>
+      <div className="flex flex-col gap-8">
+        <PageHeader
+          title="Inventory Management"
+          description="Select a category to view and manage stock."
+        />
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {inventorySections.map((module) => (
+            <ModuleCard key={module.title} {...module} />
+          ))}
+        </div>
+      </div>
+    </MainLayout>
+  );
+}

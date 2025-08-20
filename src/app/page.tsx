@@ -1,7 +1,7 @@
 
 "use client";
 
-import { Boxes, Factory, Truck, GanttChart, Receipt, Users, FileText } from "lucide-react";
+import { Boxes, Factory, Truck, GanttChartSquare, Receipt, Users, FileText } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { MainLayout } from "@/components/layout/main-layout";
 import { ModuleCard } from "@/components/module-card";
@@ -38,9 +38,9 @@ export default function ModulesPage() {
      {
       title: "Inventory",
       description: "Track stock and materials.",
-      icon: GanttChart,
-      link: "#",
-      disabled: true,
+      icon: GanttChartSquare,
+      link: "/inventory",
+      disabled: false,
     },
      {
       title: "Accounts",

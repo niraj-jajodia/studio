@@ -23,16 +23,24 @@ const productionLinks = [
   { href: "/production/report", label: "Report", icon: FileText },
 ];
 
+const inventoryLinks = [
+    { href: "/inventory", label: "Dashboard", icon: GanttChartSquare },
+];
+
+
 export function BottomNav() {
   const pathname = usePathname();
   const inOrdersModule = pathname.startsWith('/orders');
   const inProductionModule = pathname.startsWith('/production');
+  const inInventoryModule = pathname.startsWith('/inventory');
 
   let navLinks;
   if (inOrdersModule) {
     navLinks = orderLinks;
   } else if (inProductionModule) {
     navLinks = productionLinks;
+  } else if (inInventoryModule) {
+    navLinks = [...homeLinks.slice(0,1), ...inventoryLinks, homeLinks[1]];
   } else {
     navLinks = homeLinks;
   }

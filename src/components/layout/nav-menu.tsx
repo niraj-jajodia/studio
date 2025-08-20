@@ -21,16 +21,23 @@ const productionLinks = [
   { href: "/production/report", label: "Production Report" },
 ];
 
+const inventoryLinks = [
+    { href: "/inventory", label: "Inventory Dashboard" },
+];
+
 export function NavMenu() {
   const pathname = usePathname();
   const inOrdersModule = pathname.startsWith('/orders');
   const inProductionModule = pathname.startsWith('/production');
+  const inInventoryModule = pathname.startsWith('/inventory');
 
   let navLinks = mainLinks;
   if (inOrdersModule) {
     navLinks = [...mainLinks, ...orderLinks];
   } else if (inProductionModule) {
     navLinks = [...mainLinks, ...productionLinks];
+  } else if (inInventoryModule) {
+    navLinks = [...mainLinks, ...inventoryLinks];
   }
 
 
