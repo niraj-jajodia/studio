@@ -28,7 +28,7 @@ import { cn, generateWhatsAppMessage, sendWhatsAppMessage } from "@/lib/utils";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
-import type { Order, Customer, OrderStatus, ProductConfig } from "@/lib/types";
+import type { Order, Customer, OrderStatus, ProductConfig, ProductVariable, RawBoardWeightConfig, ThicknessOption } from "@/lib/types";
 import React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { OrderItemForm } from "./order-item-form";
@@ -395,7 +395,7 @@ export function OrderForm({ order }: OrderFormProps) {
             pvc: lamination.value !== 'Plain' ? getRandom(productConfig.pvcOptions).value : "No PVC",
             side1Design: lamination.value !== 'Plain' ? side1.value : "",
             side2Design: lamination.value !== 'Plain' ? side2.value : "",
-            weight: 0, // Will be calculated on save
+            weight: 0,
         };
         handleAddNewItem(item);
     }
