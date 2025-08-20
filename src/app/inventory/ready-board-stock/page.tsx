@@ -34,7 +34,7 @@ export default function ReadyBoardStockPage() {
         try {
             const [data, orders, pConfig] = await Promise.all([
                 getReadyBoardStock(),
-                getOrderByIdFirebase(),
+                getOrdersFirebase(),
                 getProductConfig()
             ]);
             setStockData(data);
@@ -80,10 +80,6 @@ export default function ReadyBoardStockPage() {
     }
 
     const handleExport = () => {
-        if (stockData.length === 0) {
-            toast({ title: "No data to export", variant: "destructive" });
-            return;
-        }
         const headers = ["Order ID", "Customer Name", "Order Item ID", "Board Type", "Thickness", "Size", "Design 1", "Design 2", "Lamination", "Finish", "PVC", "Ready Quantity"];
         const rows = stockData.map(item => [
             `"${item.orderId}"`,
