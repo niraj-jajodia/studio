@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
@@ -99,18 +100,18 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const updateUser = async (updates: Partial<UserDetails>) => {
     if (!user) throw new Error("Not authenticated");
 
-    // Update Firebase Auth profile
-    if (updates.displayName || updates.photoURL) {
-      await updateProfile(user, {
-        displayName: updates.displayName,
-        photoURL: updates.photoURL,
-      });
+    // Update Firebase Auth profile if displayName or photoURL is changing
+    const authUpdates: { displayName?: string; photoURL?: string } = {};
+    if (updates.displayName) authUpdates.displayName = updates.displayName;
+    if (updates.photoURL) authUpdates.photoURL = updates.photoURL;
+    if (Object.keys(authUpdates).length > 0) {
+      await updateProfile(user, authUpdates);
     }
 
     // Update Realtime Database
     await updateUserDetailsFirebase(user.uid, updates);
 
-    // Update local state
+    // Update local state by merging new updates
     setUserDetailsState(prev => prev ? { ...prev, ...updates } : null);
   };
 

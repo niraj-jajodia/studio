@@ -1,5 +1,6 @@
 
 
+
 "use client";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
@@ -44,15 +45,15 @@ export default function AppearancePage() {
                                     <div className="flex items-center gap-2">
                                         <div
                                             className="h-8 w-8 rounded-full"
-                                            style={{ backgroundColor: `hsl(${theme.light.primary})` }}
+                                            style={{ backgroundColor: theme.light.primary }}
                                         />
                                         <div
                                             className="h-8 w-8 rounded-full"
-                                            style={{ backgroundColor: `hsl(${theme.light.accent})` }}
+                                            style={{ backgroundColor: theme.light.accent }}
                                         />
                                         <div
                                             className="h-8 w-8 rounded-full"
-                                            style={{ backgroundColor: `hsl(${theme.light.background})`, border: '1px solid hsl(var(--border))' }}
+                                            style={{ backgroundColor: theme.light.background, border: '1px solid hsl(var(--border))' }}
                                         />
                                     </div>
                                     
@@ -69,4 +70,5 @@ export default function AppearancePage() {
         </MainLayout>
     );
 }
+
 

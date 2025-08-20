@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -8,23 +9,32 @@ import { MainLayout } from "@/components/layout/main-layout";
 import { getOrdersFirebase } from "@/data/firebase-data";
 import { Order, OrderStatus } from "@/lib/types";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { OrderFilters, FilterValues, SortOption } from "@/components/orders/order-filters";
+import { OrderFilters } from "@/components/orders/order-filters";
 import { Button } from "@/components/ui/button";
 import { Filter, Loader2 } from "lucide-react";
 import { isSameDay } from "date-fns";
+import { useAuth } from "@/context/auth-context";
+import { FilterValues, SortOption } from "@/lib/types-ui";
 
 const relevantStatuses: OrderStatus[] = ['completed', 'cancelled'];
 
 export default function PastOrdersPage() {
+    const { userDetails, updateUser } = useAuth();
     const [allOrders, setAllOrders] = React.useState<Order[]>([]);
     const [loading, setLoading] = React.useState(true);
-    const [filters, setFilters] = React.useState<FilterValues>({
+
+    const [filters, setFilters] = React.useState<FilterValues>(() => userDetails?.pastOrdersFilters || {
         status: 'all',
         customerName: '',
         date: null,
     });
-    const [sort, setSort] = React.useState<SortOption>('createdAt_desc');
+    const [sort, setSort] = React.useState<SortOption>(() => userDetails?.pastOrdersSort || 'createdAt_desc');
     const [isFilterModalOpen, setIsFilterModalOpen] = React.useState(false);
+
+    React.useEffect(() => {
+        if(userDetails?.pastOrdersFilters) setFilters(userDetails.pastOrdersFilters);
+        if(userDetails?.pastOrdersSort) setSort(userDetails.pastOrdersSort);
+    }, [userDetails]);
 
     const handleOrdersChange = React.useCallback(async () => {
         setLoading(true);
@@ -49,7 +59,8 @@ export default function PastOrdersPage() {
         filtered = filtered.filter(order => order.customerName.toLowerCase().includes(filters.customerName.toLowerCase()));
         }
         if (filters.date) {
-        filtered = filtered.filter(order => order.createdAt && isSameDay(new Date(order.createdAt), filters.date!));
+        const filterDate = new Date(filters.date);
+        filtered = filtered.filter(order => order.createdAt && isSameDay(new Date(order.createdAt), filterDate));
         }
 
         // Apply sorting
@@ -93,14 +104,22 @@ export default function PastOrdersPage() {
     }, [allOrders, filters, sort]);
 
      const handleApplyFilters = (newFilters: FilterValues, newSort: SortOption) => {
+        const serializableFilters = {
+            ...newFilters,
+            date: newFilters.date ? newFilters.date.toISOString() : null
+        };
         setFilters(newFilters);
         setSort(newSort);
+        updateUser({ pastOrdersFilters: serializableFilters, pastOrdersSort: newSort });
         setIsFilterModalOpen(false);
     };
 
     const handleResetFilters = () => {
-        setFilters({ status: 'all', customerName: '', date: null });
-        setSort('createdAt_desc');
+        const defaultFilters = { status: 'all', customerName: '', date: null };
+        const defaultSort = 'createdAt_desc';
+        setFilters(defaultFilters);
+        setSort(defaultSort);
+        updateUser({ pastOrdersFilters: defaultFilters, pastOrdersSort: defaultSort });
         setIsFilterModalOpen(false);
     };
 

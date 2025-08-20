@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -17,16 +18,7 @@ import { format } from "date-fns";
 import { OrderStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Button } from "../ui/button";
-
-export type SortOption = 
-    | 'createdAt_desc'
-    | 'createdAt_asc'
-    | 'customerName_asc'
-    | 'customerName_desc'
-    | 'status_asc'
-    | 'status_desc'
-    | 'quantity_desc'
-    | 'quantity_asc';
+import { FilterValues, SortOption } from "@/lib/types-ui";
 
 const sortOptions: { value: SortOption; label: string }[] = [
     { value: 'createdAt_desc', label: 'Newest First' },
@@ -38,12 +30,6 @@ const sortOptions: { value: SortOption; label: string }[] = [
     { value: 'quantity_desc', label: 'Quantity (High-Low)' },
     { value: 'quantity_asc', label: 'Quantity (Low-High)' },
 ];
-
-export type FilterValues = {
-  status: OrderStatus | 'all';
-  customerName: string;
-  date: Date | null;
-};
 
 interface OrderFiltersProps {
   initialFilters: FilterValues;
@@ -60,7 +46,10 @@ export function OrderFilters({ onApply, onReset, onCancel, availableStatuses, in
   const [isDatePickerOpen, setIsDatePickerOpen] = React.useState(false);
 
   React.useEffect(() => {
-    setFilters(initialFilters);
+    // When initialFilters change (e.g., from userDetails), update the local state.
+    // Also, handle the date which might be a string from JSON.
+    const date = initialFilters.date ? new Date(initialFilters.date) : null;
+    setFilters({...initialFilters, date });
     setSort(initialSort);
   }, [initialFilters, initialSort]);
 

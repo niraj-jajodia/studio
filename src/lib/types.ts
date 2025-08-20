@@ -1,6 +1,7 @@
 
 
 import type { ThemeName } from "./themes";
+import { SortOption, FilterValues } from "./types-ui";
 
 export type Customer = {
   id: string;
@@ -48,6 +49,10 @@ export interface UserDetails {
   photoURL?: string;
   theme?: ThemeName;
   role?: string;
+  activeOrdersFilters?: FilterValues;
+  activeOrdersSort?: SortOption;
+  pastOrdersFilters?: FilterValues;
+  pastOrdersSort?: SortOption;
 }
 
 export type ProductVariable = {
@@ -75,4 +80,5 @@ export type ProductConfig = {
 };
 
 export type SimpleConfigKey = keyof Omit<ProductConfig, 'boardTypes'>;
+
 
