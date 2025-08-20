@@ -2,143 +2,103 @@
 "use client";
 
 import * as React from "react";
+import { format } from "date-fns";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
+import { Calendar } from "@/components/ui/calendar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Flame, Layers, Package, PlusCircle, Trash2, Loader2 } from "lucide-react";
+import { Flame, Layers, Package, ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { getDryerPlanEntries, deleteDryerPlanEntry } from "@/data/production-plan-data";
-import { DryerPlanEntry } from "@/lib/types";
-import { useToast } from "@/hooks/use-toast";
+import { useRouter } from "next/navigation";
+
 
 const productionSections = [
   {
     title: "Dryer",
     icon: Flame,
+    link: "/production/plan/dryer"
   },
   {
     title: "Press 1",
     icon: Layers,
+    link: "#",
+    disabled: true
   },
   {
     title: "Press 2",
     icon: Layers,
+    link: "#",
+    disabled: true
   },
   {
     title: "Packing Machine",
     icon: Package,
+    link: "#",
+    disabled: true
   },
 ];
 
 
 export default function ProductionPlanPage() {
-    const { toast } = useToast();
-    const [dryerEntries, setDryerEntries] = React.useState<DryerPlanEntry[]>([]);
-    const [loading, setLoading] = React.useState(true);
+    const router = useRouter();
+    const [selectedDate, setSelectedDate] = React.useState<Date | undefined>(new Date());
+    const dateString = selectedDate ? format(selectedDate, "yyyy-MM-dd") : "";
 
-    const fetchDryerPlan = React.useCallback(async () => {
-        setLoading(true);
-        try {
-            const entries = await getDryerPlanEntries();
-            setDryerEntries(entries);
-        } catch (error) {
-            toast({ title: "Error", description: "Could not load dryer plan.", variant: "destructive" });
-        } finally {
-            setLoading(false);
-        }
-    }, [toast]);
-
-    React.useEffect(() => {
-        fetchDryerPlan();
-    }, [fetchDryerPlan]);
+    const handleDateSelect = (date: Date | undefined) => {
+        setSelectedDate(date);
+    }
     
-    const handleDeleteEntry = async (id: string) => {
-        try {
-            await deleteDryerPlanEntry(id);
-            toast({ title: "Success", description: "Plan entry deleted." });
-            fetchDryerPlan(); // Refresh the list
-        } catch (error) {
-            toast({ title: "Error", description: "Failed to delete entry.", variant: "destructive" });
-        }
-    };
-
+    const handleSectionClick = (link: string) => {
+        if (link === "#" || !selectedDate) return;
+        router.push(`${link}?date=${dateString}`);
+    }
 
   return (
     <MainLayout>
       <PageHeader
         title="Production Plan"
-        description="Plan and schedule production orders."
+        description="Select a date and a section to view or create a production plan."
       />
       <div className="grid grid-cols-1 gap-4 mt-4">
-        {productionSections.map(section => (
-            <Card key={section.title}>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">{section.title}</CardTitle>
-                    <section.icon className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                    {section.title === 'Dryer' ? (
-                         <div className="flex flex-col gap-4">
-                             <div className="flex justify-end">
-                                <Button asChild size="sm">
-                                    <Link href="/production/plan/dryer/add-design">
-                                        <PlusCircle />
-                                        <span>Add Design</span>
-                                    </Link>
-                                </Button>
-                             </div>
-                              {loading ? (
-                                  <div className="flex items-center justify-center p-8">
-                                      <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                                  </div>
-                              ) : dryerEntries.length > 0 ? (
-                                  <Table>
-                                      <TableHeader>
-                                          <TableRow>
-                                              <TableHead>Design Name</TableHead>
-                                              <TableHead className="text-right">Quantity (pcs)</TableHead>
-                                              <TableHead className="w-[50px]"></TableHead>
-                                          </TableRow>
-                                      </TableHeader>
-                                      <TableBody>
-                                          {dryerEntries.map(entry => (
-                                              <TableRow key={entry.id}>
-                                                  <TableCell className="font-medium">{entry.design}</TableCell>
-                                                  <TableCell className="text-right">{entry.quantity.toLocaleString()}</TableCell>
-                                                  <TableCell>
-                                                      <Button variant="ghost" size="icon" onClick={() => handleDeleteEntry(entry.id)}>
-                                                          <Trash2 className="h-4 w-4 text-destructive" />
-                                                      </Button>
-                                                  </TableCell>
-                                              </TableRow>
-                                          ))}
-                                      </TableBody>
-                                  </Table>
-                              ) : (
-                                 <div className="flex flex-col items-center justify-center p-4 text-center text-sm text-muted-foreground border border-dashed rounded-lg min-h-[100px]">
-                                    <p>No designs added to the dryer plan yet.</p>
-                                    <p>Click "Add Design" to get started.</p>
+        <Card>
+            <CardContent className="p-0">
+                <Calendar
+                    mode="single"
+                    selected={selectedDate}
+                    onSelect={handleDateSelect}
+                    className="w-full"
+                />
+            </CardContent>
+        </Card>
+
+        <Card>
+            <CardHeader>
+                <CardTitle>Plan for {selectedDate ? format(selectedDate, 'PPP') : '...'}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+                {productionSections.map((section) => (
+                    <button 
+                        key={section.title}
+                        onClick={() => handleSectionClick(section.link)} 
+                        disabled={section.disabled || !selectedDate}
+                        className="w-full"
+                    >
+                        <div className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-muted/50 disabled:bg-muted/50 disabled:cursor-not-allowed">
+                            <div className="flex items-center gap-4">
+                                <section.icon className="h-6 w-6 text-primary" />
+                                <div>
+                                    <p className="font-semibold">{section.title}</p>
                                 </div>
-                              )}
-                        </div>
-                    ) : (
-                        <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm mt-4 min-h-[100px]">
-                            <div className="flex flex-col items-center gap-1 text-center">
-                                <h3 className="text-lg font-bold tracking-tight">
-                                    Coming Soon
-                                </h3>
-                                <p className="text-xs text-muted-foreground">
-                                    Planning for {section.title} will be available here.
-                                </p>
                             </div>
+                            <ChevronRight className="h-5 w-5 text-muted-foreground" />
                         </div>
-                    )}
-                </CardContent>
-            </Card>
-        ))}
+                    </button>
+                ))}
+            </CardContent>
+        </Card>
       </div>
     </MainLayout>
   );
 }
+

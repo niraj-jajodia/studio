@@ -88,4 +88,5 @@ export type DryerPlanEntry = {
     design: string;
     quantity: number;
     createdAt: string;
+    date: string;
 }

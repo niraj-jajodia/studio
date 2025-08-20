@@ -20,7 +20,8 @@ import { ProductConfig } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { addDryerPlanEntry } from "@/data/production-plan-data";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { format, parseISO } from "date-fns";
 
 const dryerPlanSchema = z.object({
   design: z.string().min(1, "Design is required."),
@@ -32,6 +33,10 @@ type DryerPlanFormValues = z.infer<typeof dryerPlanSchema>;
 export default function AddDryerDesignPage() {
     const { toast } = useToast();
     const router = useRouter();
+    const searchParams = useSearchParams();
+    const dateParam = searchParams.get('date');
+    const selectedDate = dateParam ? parseISO(dateParam) : new Date();
+
     const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
     const [loadingConfig, setLoadingConfig] = React.useState(true);
     const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -60,14 +65,18 @@ export default function AddDryerDesignPage() {
     });
 
     const onSubmit = async (data: DryerPlanFormValues) => {
+        if (!dateParam) {
+             toast({ title: "Error", description: "No date selected for the plan.", variant: "destructive" });
+             return;
+        }
         setIsSubmitting(true);
         try {
-            await addDryerPlanEntry(data);
+            await addDryerPlanEntry(dateParam, data);
             toast({
                 title: "Plan Saved",
                 description: `Added ${data.quantity} pcs of ${data.design} to the dryer plan.`,
             });
-            router.push("/production/plan");
+            router.push(`/production/plan/dryer?date=${dateParam}`);
         } catch (error) {
             toast({ title: "Error", description: "Failed to save plan entry.", variant: "destructive" });
         } finally {
@@ -80,11 +89,11 @@ export default function AddDryerDesignPage() {
             <div className="flex flex-col gap-8">
                 <div className="flex items-center justify-between">
                     <PageHeader 
-                        title="Add Design to Dryer Plan"
-                        description="Select a design and quantity to add to the dryer schedule."
+                        title="Add to Dryer Plan"
+                        description={`Select a design for ${format(selectedDate, 'PPP')}`}
                     />
                     <Button asChild variant="outline">
-                        <Link href="/production/plan">
+                        <Link href={`/production/plan/dryer?date=${dateParam}`}>
                             <ArrowLeft />
                             <span>Back to Plan</span>
                         </Link>

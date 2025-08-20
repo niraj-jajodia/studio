@@ -1,0 +1,124 @@
+
+"use client";
+
+import * as React from "react";
+import { MainLayout } from "@/components/layout/main-layout";
+import { PageHeader } from "@/components/layout/page-header";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Flame, PlusCircle, Trash2, Loader2, ArrowLeft } from "lucide-react";
+import Link from "next/link";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { getDryerPlanEntries, deleteDryerPlanEntry } from "@/data/production-plan-data";
+import { DryerPlanEntry } from "@/lib/types";
+import { useToast } from "@/hooks/use-toast";
+import { useSearchParams } from "next/navigation";
+import { format, parseISO } from "date-fns";
+
+export default function DryerProductionPlanPage() {
+    const { toast } = useToast();
+    const searchParams = useSearchParams();
+    const dateParam = searchParams.get('date');
+    const selectedDate = dateParam ? parseISO(dateParam) : new Date();
+
+    const [dryerEntries, setDryerEntries] = React.useState<DryerPlanEntry[]>([]);
+    const [loading, setLoading] = React.useState(true);
+
+    const fetchDryerPlan = React.useCallback(async (date: string) => {
+        setLoading(true);
+        try {
+            const entries = await getDryerPlanEntries(date);
+            setDryerEntries(entries);
+        } catch (error) {
+            toast({ title: "Error", description: "Could not load dryer plan.", variant: "destructive" });
+        } finally {
+            setLoading(false);
+        }
+    }, [toast]);
+
+    React.useEffect(() => {
+        if (dateParam) {
+            fetchDryerPlan(dateParam);
+        }
+    }, [dateParam, fetchDryerPlan]);
+    
+    const handleDeleteEntry = async (id: string) => {
+        if (!dateParam) return;
+        try {
+            await deleteDryerPlanEntry(dateParam, id);
+            toast({ title: "Success", description: "Plan entry deleted." });
+            fetchDryerPlan(dateParam); // Refresh the list
+        } catch (error) {
+            toast({ title: "Error", description: "Failed to delete entry.", variant: "destructive" });
+        }
+    };
+
+
+  return (
+    <MainLayout>
+        <div className="flex items-center justify-between">
+            <PageHeader
+                title="Dryer Production Plan"
+                description={`Planning for ${format(selectedDate, 'PPP')}`}
+            />
+            <Button asChild variant="outline">
+                <Link href="/production/plan">
+                    <ArrowLeft />
+                    <span>Back to Plan Selection</span>
+                </Link>
+            </Button>
+        </div>
+      <div className="grid grid-cols-1 gap-4 mt-4">
+        <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <div className="space-y-1">
+                    <CardTitle className="text-sm font-medium flex items-center gap-2"><Flame className="h-4 w-4" />Dryer Schedule</CardTitle>
+                    <CardDescription>Designs planned for the dryer on this date.</CardDescription>
+                </div>
+                <Button asChild size="sm">
+                    <Link href={`/production/plan/dryer/add?date=${dateParam}`}>
+                        <PlusCircle />
+                        <span>Add Design</span>
+                    </Link>
+                </Button>
+            </CardHeader>
+            <CardContent>
+                {loading ? (
+                    <div className="flex items-center justify-center p-8">
+                        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                    </div>
+                ) : dryerEntries.length > 0 ? (
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Design Name</TableHead>
+                                <TableHead className="text-right">Quantity (pcs)</TableHead>
+                                <TableHead className="w-[50px]"></TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {dryerEntries.map(entry => (
+                                <TableRow key={entry.id}>
+                                    <TableCell className="font-medium">{entry.design}</TableCell>
+                                    <TableCell className="text-right">{entry.quantity.toLocaleString()}</TableCell>
+                                    <TableCell>
+                                        <Button variant="ghost" size="icon" onClick={() => handleDeleteEntry(entry.id)}>
+                                            <Trash2 className="h-4 w-4 text-destructive" />
+                                        </Button>
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                ) : (
+                    <div className="flex flex-col items-center justify-center p-4 text-center text-sm text-muted-foreground border border-dashed rounded-lg min-h-[100px]">
+                    <p>No designs added to the dryer plan for this date.</p>
+                    <p>Click "Add Design" to get started.</p>
+                </div>
+                )}
+            </CardContent>
+        </Card>
+      </div>
+    </MainLayout>
+  );
+}

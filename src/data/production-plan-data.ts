@@ -3,9 +3,10 @@ import { db } from "@/lib/firebase";
 import { DryerPlanEntry } from "@/lib/types";
 import { get, ref, remove, set, push } from "firebase/database";
 
-const dryerPlanRef = ref(db, 'productionPlan/dryer');
+const getDryerPlanRefForDate = (date: string) => ref(db, `productionPlan/${date}/dryer`);
 
-export async function addDryerPlanEntry(entry: Omit<DryerPlanEntry, 'id' | 'createdAt'>): Promise<DryerPlanEntry> {
+export async function addDryerPlanEntry(date: string, entry: Omit<DryerPlanEntry, 'id' | 'createdAt' | 'date'>): Promise<DryerPlanEntry> {
+    const dryerPlanRef = getDryerPlanRefForDate(date);
     const newEntryRef = push(dryerPlanRef);
     const newId = newEntryRef.key;
     if (!newId) throw new Error("Failed to generate a new plan entry ID.");
@@ -13,6 +14,7 @@ export async function addDryerPlanEntry(entry: Omit<DryerPlanEntry, 'id' | 'crea
     const newEntry: DryerPlanEntry = {
         ...entry,
         id: newId,
+        date: date,
         createdAt: new Date().toISOString(),
     };
     
@@ -20,7 +22,8 @@ export async function addDryerPlanEntry(entry: Omit<DryerPlanEntry, 'id' | 'crea
     return newEntry;
 }
 
-export async function getDryerPlanEntries(): Promise<DryerPlanEntry[]> {
+export async function getDryerPlanEntries(date: string): Promise<DryerPlanEntry[]> {
+    const dryerPlanRef = getDryerPlanRefForDate(date);
     try {
         const snapshot = await get(dryerPlanRef);
         if (snapshot.exists()) {
@@ -37,14 +40,14 @@ export async function getDryerPlanEntries(): Promise<DryerPlanEntry[]> {
     }
 }
 
-export async function deleteDryerPlanEntry(id: string): Promise<void> {
-    const entryRef = ref(db, `productionPlan/dryer/${id}`);
+export async function deleteDryerPlanEntry(date: string, entryId: string): Promise<void> {
+    const dryerPlanRef = getDryerPlanRefForDate(date);
     const snapshot = await get(dryerPlanRef);
     if(snapshot.exists()){
         const data = snapshot.val();
-        const entryKey = Object.keys(data).find(key => data[key].id === id);
+        const entryKey = Object.keys(data).find(key => data[key].id === entryId);
         if (entryKey) {
-            const entryToDeleteRef = ref(db, `productionPlan/dryer/${entryKey}`);
+            const entryToDeleteRef = ref(db, `productionPlan/${date}/dryer/${entryKey}`);
             return remove(entryToDeleteRef);
         }
     }
