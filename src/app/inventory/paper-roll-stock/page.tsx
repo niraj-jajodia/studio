@@ -239,11 +239,18 @@ export default function PaperRollStockPage() {
     return (
         <MainLayout>
             <div className="flex flex-col gap-4">
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                    <PageHeader
-                        title="Paper Roll Stock"
-                        description="Live inventory of paper rolls by design and width."
-                    />
+                <PageHeader
+                    title="Paper Roll Stock"
+                    description="Live inventory of paper rolls by design and width."
+                />
+                
+                <div className="flex items-center justify-between gap-2">
+                    <Button asChild variant="outline" className="w-fit">
+                        <Link href="/inventory">
+                            <ArrowLeft className="mr-2 h-4 w-4" />
+                            <span>Back</span>
+                        </Link>
+                    </Button>
                     <div className="flex gap-2">
                         <input
                             type="file"
@@ -266,21 +273,14 @@ export default function PaperRollStockPage() {
                         </Button>
                     </div>
                 </div>
-                 <div className="flex justify-start">
-                     <Button asChild variant="outline" className="w-fit">
-                        <Link href="/inventory">
-                            <ArrowLeft className="mr-2 h-4 w-4" />
-                            <span>Back</span>
-                        </Link>
-                    </Button>
-                </div>
+
                 <Card>
                     <CardHeader>
                         <div className="flex items-center justify-between">
                              <div>
                                 <CardTitle>Stock Levels</CardTitle>
                                 <CardDescription>
-                                    Current weights for each type of paper roll. Update via CSV import.
+                                    Current weights (kg) for each type of paper roll. Update via CSV import.
                                 </CardDescription>
                             </div>
                              <Button variant="outline" size="icon" onClick={handleToggleFilter}>
@@ -341,5 +341,3 @@ export default function PaperRollStockPage() {
         </MainLayout>
     );
 }
-
-    

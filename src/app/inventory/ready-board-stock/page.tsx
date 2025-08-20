@@ -236,11 +236,18 @@ export default function ReadyBoardStockPage() {
                 />
             )}
             <div className="flex flex-col gap-4">
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                    <PageHeader
-                        title="Ready Board Stock"
-                        description="Inventory of finished goods ready for dispatch."
-                    />
+                <PageHeader
+                    title="Ready Board Stock"
+                    description="Inventory of finished goods ready for dispatch."
+                />
+
+                <div className="flex items-center justify-between gap-2">
+                    <Button asChild variant="outline" className="w-fit">
+                        <Link href="/inventory">
+                            <ArrowLeft className="mr-2 h-4 w-4" />
+                            <span>Back</span>
+                        </Link>
+                    </Button>
                     <div className="flex gap-2">
                          <input
                             type="file"
@@ -263,14 +270,7 @@ export default function ReadyBoardStockPage() {
                         </Button>
                     </div>
                 </div>
-                <div className="flex justify-start">
-                     <Button asChild variant="outline" className="w-fit">
-                        <Link href="/inventory">
-                            <ArrowLeft className="mr-2 h-4 w-4" />
-                            <span>Back</span>
-                        </Link>
-                    </Button>
-                </div>
+
                 <Card>
                     <CardHeader>
                          <div className="flex items-center justify-between">

@@ -200,11 +200,18 @@ export default function PvcStockPage() {
     return (
         <MainLayout>
             <div className="flex flex-col gap-4">
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                    <PageHeader
-                        title="PVC Stock"
-                        description="Live inventory of PVC materials."
-                    />
+                <PageHeader
+                    title="PVC Stock"
+                    description="Live inventory of PVC materials."
+                />
+                
+                <div className="flex items-center justify-between gap-2">
+                    <Button asChild variant="outline" className="w-fit">
+                        <Link href="/inventory">
+                            <ArrowLeft className="mr-2 h-4 w-4" />
+                            <span>Back</span>
+                        </Link>
+                    </Button>
                     <div className="flex gap-2">
                         <input
                             type="file"
@@ -227,14 +234,7 @@ export default function PvcStockPage() {
                         </Button>
                     </div>
                 </div>
-                 <div className="flex justify-start">
-                     <Button asChild variant="outline" className="w-fit">
-                        <Link href="/inventory">
-                            <ArrowLeft className="mr-2 h-4 w-4" />
-                            <span>Back</span>
-                        </Link>
-                    </Button>
-                </div>
+
                 <Card>
                     <CardHeader>
                         <CardTitle>Stock Levels</CardTitle>

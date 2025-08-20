@@ -219,11 +219,18 @@ export default function AcRoomPaperStockPage() {
     return (
         <MainLayout>
             <div className="flex flex-col gap-4">
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                    <PageHeader
-                        title="AC-Room Paper Stock"
-                        description="Live inventory of special paper stock by design and size."
-                    />
+                <PageHeader
+                    title="AC-Room Paper Stock"
+                    description="Live inventory of special paper stock by design and size."
+                />
+
+                <div className="flex items-center justify-between gap-2">
+                    <Button asChild variant="outline" className="w-fit">
+                        <Link href="/inventory">
+                            <ArrowLeft className="mr-2 h-4 w-4" />
+                            <span>Back</span>
+                        </Link>
+                    </Button>
                     <div className="flex gap-2">
                          <input
                             type="file"
@@ -246,14 +253,7 @@ export default function AcRoomPaperStockPage() {
                         </Button>
                     </div>
                 </div>
-                <div className="flex justify-start">
-                     <Button asChild variant="outline" className="w-fit">
-                        <Link href="/inventory">
-                            <ArrowLeft className="mr-2 h-4 w-4" />
-                            <span>Back</span>
-                        </Link>
-                    </Button>
-                </div>
+
                 <Card>
                     <CardHeader>
                         <div className="flex items-center justify-between">

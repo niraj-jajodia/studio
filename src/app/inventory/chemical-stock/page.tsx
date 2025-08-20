@@ -186,11 +186,18 @@ export default function ChemicalStockPage() {
     return (
         <MainLayout>
             <div className="flex flex-col gap-4">
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                    <PageHeader
-                        title="Chemical Stock"
-                        description="Live inventory of chemicals and resins."
-                    />
+                <PageHeader
+                    title="Chemical Stock"
+                    description="Live inventory of chemicals and resins."
+                />
+
+                <div className="flex items-center justify-between gap-2">
+                    <Button asChild variant="outline" className="w-fit">
+                        <Link href="/inventory">
+                            <ArrowLeft className="mr-2 h-4 w-4" />
+                            <span>Back</span>
+                        </Link>
+                    </Button>
                     <div className="flex gap-2">
                         <input
                             type="file"
@@ -213,19 +220,12 @@ export default function ChemicalStockPage() {
                         </Button>
                     </div>
                 </div>
-                <div className="flex justify-start">
-                     <Button asChild variant="outline" className="w-fit">
-                        <Link href="/inventory">
-                            <ArrowLeft className="mr-2 h-4 w-4" />
-                            <span>Back</span>
-                        </Link>
-                    </Button>
-                </div>
+                
                 <Card>
                     <CardHeader>
                         <CardTitle>Stock Levels</CardTitle>
                         <CardDescription>
-                            Current quantity for each chemical. Update values below or via CSV import.
+                            Current quantity (kg) for each chemical. Update values below or via CSV import.
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
@@ -234,7 +234,7 @@ export default function ChemicalStockPage() {
                                 <TableHeader className="sticky top-0 bg-background z-10">
                                     <TableRow>
                                         <TableHead>Chemical Name</TableHead>
-                                        <TableHead className="w-1/3">Quantity</TableHead>
+                                        <TableHead className="w-1/3">Quantity (kg)</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
