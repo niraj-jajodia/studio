@@ -5,7 +5,7 @@ import * as React from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { Loader2, Save } from "lucide-react";
+import { Loader2, Save, Upload, Download } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { getProductConfig, updateProductConfig } from "@/data/firebase-data";
 import { ProductConfig, RawBoardWeightConfig } from "@/lib/types";
@@ -28,6 +28,7 @@ export default function BoardWeightPage() {
   const [weightConfig, setWeightConfig] = React.useState<RawBoardWeightConfig>({});
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
+  const importInputRef = React.useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
     const fetchConfigs = async () => {
@@ -79,9 +80,8 @@ export default function BoardWeightPage() {
     if (!productConfig) return;
     setSaving(true);
     try {
-        // Filter out undefined/null values before saving
         const cleanedConfig = Object.entries(weightConfig).reduce((acc, [key, value]) => {
-            if (value !== undefined && value !== null) {
+            if (value !== undefined && value !== null && !isNaN(value)) {
                 acc[key] = value;
             }
             return acc;
@@ -99,6 +99,79 @@ export default function BoardWeightPage() {
     }
   };
 
+  const handleExport = () => {
+    if (boardCombinations.length === 0) {
+        toast({ title: "No data to export", variant: "destructive" });
+        return;
+    }
+    const headers = ["Board Type", "Thickness (mm)", "Size (ft)", "Weight (kgs)"];
+    const rows = boardCombinations.map(combo => [
+        `"${combo.boardType}"`,
+        combo.thickness,
+        `"${combo.size}"`,
+        weightConfig[combo.key] || '0'
+    ]);
+
+    const csvContent = "data:text/csv;charset=utf-8," 
+        + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute("download", "board_weights.csv");
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+  
+  const handleImport = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        const text = e.target?.result as string;
+        try {
+            const lines = text.split('\n').filter(line => line.trim() !== '');
+            const headers = lines[0].trim().split(',').map(h => h.replace(/"/g, ''));
+
+            const expectedHeaders = ["Board Type", "Thickness (mm)", "Size (ft)", "Weight (kgs)"];
+            if (headers.length !== expectedHeaders.length || !headers.every((h, i) => h === expectedHeaders[i])) {
+                throw new Error("Invalid CSV headers. Expected: " + expectedHeaders.join(', '));
+            }
+            
+            const newWeightConfig: RawBoardWeightConfig = {};
+            const validKeys = new Set(boardCombinations.map(bc => bc.key));
+
+            for (let i = 1; i < lines.length; i++) {
+                const values = lines[i].trim().split(',');
+                const [boardType, thickness, size, weight] = values.map(v => v.replace(/"/g, ''));
+                
+                const thicknessString = String(thickness).replace('.', '_');
+                const key = `${boardType}-${thicknessString}-${size}`;
+                
+                if (!validKeys.has(key)) {
+                    throw new Error(`Invalid board combination found in CSV on row ${i + 1}: ${boardType}, ${thickness}mm, ${size}ft. Please export a fresh CSV to see the correct format.`);
+                }
+
+                newWeightConfig[key] = weight ? parseFloat(weight) : 0;
+            }
+
+            setWeightConfig(prev => ({...prev, ...newWeightConfig}));
+            toast({ title: "Import Successful", description: "Weights imported from CSV. Please review and save." });
+
+        } catch (error: any) {
+            toast({ title: "Import Failed", description: error.message, variant: "destructive" });
+        } finally {
+            if (importInputRef.current) {
+                importInputRef.current.value = "";
+            }
+        }
+    };
+    reader.readAsText(file);
+  };
+
+
   if (loading) {
     return (
       <MainLayout>
@@ -112,15 +185,32 @@ export default function BoardWeightPage() {
   return (
     <MainLayout>
       <div className="flex flex-col gap-8">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between flex-wrap gap-2">
             <PageHeader
                 title="Board Weight"
                 description="Configure the weight in KGS for each board combination."
             />
-             <Button onClick={handleSave} disabled={saving}>
-                {saving ? <Loader2 className="animate-spin" /> : <Save />}
-                <span>Save All Changes</span>
-            </Button>
+             <div className="flex gap-2">
+                <input
+                    type="file"
+                    ref={importInputRef}
+                    className="hidden"
+                    accept=".csv"
+                    onChange={handleImport}
+                />
+                <Button variant="outline" onClick={() => importInputRef.current?.click()}>
+                    <Upload />
+                    <span>Import CSV</span>
+                </Button>
+                <Button variant="outline" onClick={handleExport}>
+                    <Download />
+                    <span>Export CSV</span>
+                </Button>
+                <Button onClick={handleSave} disabled={saving}>
+                    {saving ? <Loader2 className="animate-spin" /> : <Save />}
+                    <span>Save Changes</span>
+                </Button>
+            </div>
         </div>
         
         <Card>
