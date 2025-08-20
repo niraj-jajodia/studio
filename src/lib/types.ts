@@ -21,6 +21,7 @@ export type OrderItem = {
   quantity: number;
   orderItemStatus?: string;
   weight?: number;
+  remainingqty?: number;
 };
 
 export type OrderStatus = 'active' | 'on-hold' | 'completed' | 'cancelled' | 'draft';

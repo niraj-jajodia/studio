@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -263,18 +262,24 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
-                                            {order.items.map(item => (
-                                                <TableRow key={item.id}>
-                                                    <TableCell>
-                                                        <div className="font-medium">{item.boardType} {item.thickness}mm {item.size}ft</div>
-                                                        <div className="text-muted-foreground text-xs">{item.lamination}{item.lamination !== 'Plain' ? ` - ${item.side1Design}${item.side2Design && !(item.lamination === 'BSL' && item.side1Design === item.side2Design) ? ` / ${item.side2Design}` : ''}` : ''}</div>
-                                                    </TableCell>
-                                                    <TableCell className="text-right">{item.quantity}</TableCell>
-                                                    <TableCell>
-                                                        {item.orderItemStatus && <Badge variant="secondary">{item.orderItemStatus}</Badge>}
-                                                    </TableCell>
-                                                </TableRow>
-                                            ))}
+                                            {order.items.map(item => {
+                                                const showsRemaining = item.remainingqty !== undefined && item.remainingqty < item.quantity;
+                                                return (
+                                                    <TableRow key={item.id}>
+                                                        <TableCell>
+                                                            <div className="font-medium">{item.boardType} {item.thickness}mm {item.size}ft</div>
+                                                            <div className="text-muted-foreground text-xs">{item.lamination}{item.lamination !== 'Plain' ? ` - ${item.side1Design}${item.side2Design && !(item.lamination === 'BSL' && item.side1Design === item.side2Design) ? ` / ${item.side2Design}` : ''}` : ''}</div>
+                                                        </TableCell>
+                                                        <TableCell className="text-right">
+                                                            {item.quantity}
+                                                            {showsRemaining && <span className="text-destructive text-xs"> ({item.remainingqty} rem)</span>}
+                                                        </TableCell>
+                                                        <TableCell>
+                                                            {item.orderItemStatus && <Badge variant="secondary">{item.orderItemStatus}</Badge>}
+                                                        </TableCell>
+                                                    </TableRow>
+                                                )
+                                            })}
                                         </TableBody>
                                     </Table>
                                 </div>
@@ -326,4 +331,3 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
     </>
   );
 }
-

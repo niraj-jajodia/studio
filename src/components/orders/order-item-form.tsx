@@ -43,7 +43,6 @@ type PopoverState = {
     pvc: boolean;
     side1Design: boolean;
     side2Design: boolean;
-    orderItemStatus: boolean;
 };
 
 
@@ -52,7 +51,6 @@ export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: 
     const [openPopovers, setOpenPopovers] = React.useState<PopoverState>({
         boardType: false, thickness: false, size: false, lamination: false,
         laminateFinish: false, pvc: false, side1Design: false, side2Design: false,
-        orderItemStatus: false,
     });
     
     const setPopoverOpen = (popover: keyof PopoverState, open: boolean) => {
@@ -73,12 +71,13 @@ export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: 
              side2Design: "",
              orderItemStatus: "",
              weight: 0,
+             remainingqty: 0,
         },
     });
     
     const watchedValues = form.watch();
 
-    const calculatedWeight = React.useMemo(() => {
+     const calculatedWeight = React.useMemo(() => {
         if (!productConfig) return 0;
         const { boardType, thickness, size, quantity } = watchedValues;
         const weightConfig = productConfig.rawBoardWeightConfig;
@@ -93,6 +92,7 @@ export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: 
 
         return weightPerBoard * quantity;
     }, [watchedValues, productConfig]);
+
 
     const availableThicknesses = React.useMemo(() => {
         if (!productConfig || !watchedValues.boardType) return [];
@@ -140,6 +140,7 @@ export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: 
             side2Design: "",
             orderItemStatus: "",
             weight: 0,
+            remainingqty: 0,
         });
     }
     

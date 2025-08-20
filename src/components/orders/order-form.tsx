@@ -63,6 +63,7 @@ export const orderItemSchema = z.object({
   side2Design: z.string().optional(),
   orderItemStatus: z.string().optional(),
   weight: z.number().optional(),
+  remainingqty: z.number().optional(),
 });
 
 export const orderFormSchema = z.object({
@@ -91,6 +92,7 @@ const createEmptyItem = () => ({
     side2Design: "",
     orderItemStatus: "",
     weight: 0,
+    remainingqty: 0,
 });
 
 interface OrderFormProps {
@@ -134,6 +136,7 @@ export function OrderForm({ order }: OrderFormProps) {
                 side2Design: item.side2Design || "",
                 orderItemStatus: item.orderItemStatus || "",
                 weight: item.weight || 0,
+                remainingqty: item.remainingqty ?? item.quantity,
             })) || [],
             contactNumber: order.contactNumber || "",
             totalWeight: order.totalWeight || 0,
@@ -332,13 +335,27 @@ export function OrderForm({ order }: OrderFormProps) {
   }
 
   const handleAddNewItem = (itemData: z.infer<typeof orderItemSchema>) => {
-    append({ ...itemData, id: `new-${Date.now()}` });
+    const newItem = { 
+        ...itemData, 
+        id: `new-${Date.now()}`,
+        remainingqty: itemData.quantity,
+    };
+    append(newItem);
     setShowNewItemForm(false);
   };
   
   const handleUpdateItem = (itemData: z.infer<typeof orderItemSchema>) => {
     if (editingItemIndex !== null) {
-        update(editingItemIndex, itemData);
+        // When updating, if quantity changes, we might want to reset remainingqty
+        // For now, let's assume we preserve it unless specified otherwise.
+        // A more complex logic could be: if quantity increases, increase remainingqty by the same amount.
+        const oldItem = watchedItems[editingItemIndex];
+        const quantityChanged = oldItem.quantity !== itemData.quantity;
+        const updatedItem = {
+            ...itemData,
+            remainingqty: quantityChanged ? itemData.quantity : (itemData.remainingqty ?? itemData.quantity)
+        };
+        update(editingItemIndex, updatedItem);
         setEditingItemIndex(null);
         setShowNewItemForm(false);
     }
@@ -381,24 +398,29 @@ export function OrderForm({ order }: OrderFormProps) {
         if (!thickness?.sizes || thickness.sizes.length === 0) continue;
 
         const size = getRandom(thickness.sizes);
-        if (!productConfig.laminationOptions.length || !productConfig.designOptions.length || !productConfig.finishOptions.length || !productConfig.pvcOptions.length) continue;
-
+        if (!productConfig.laminationOptions || productConfig.laminationOptions.length === 0) continue;
+        if (!productConfig.designOptions || productConfig.designOptions.length === 0) continue;
+        if (!productConfig.finishOptions || productConfig.finishOptions.length === 0) continue;
+        if (!productConfig.pvcOptions || productConfig.pvcOptions.length === 0) continue;
+        
         const lamination = getRandom(productConfig.laminationOptions);
         const side1 = getRandom(productConfig.designOptions);
         const side2 = lamination.value === 'BSL' && Math.random() > 0.5 ? side1 : getRandom(productConfig.designOptions);
+        const quantity = Math.floor(Math.random() * 41) + 10; // 10 to 50
 
         const item: z.infer<typeof orderItemSchema> = {
             id: `new-${Date.now()}-${i}`,
             boardType: boardType.value,
             thickness: thickness.value,
             size: size.value,
-            quantity: Math.floor(Math.random() * 41) + 10, // 10 to 50
+            quantity: quantity,
             lamination: lamination.value,
             laminateFinish: lamination.value !== 'Plain' ? getRandom(productConfig.finishOptions).value : "",
             pvc: lamination.value !== 'Plain' ? getRandom(productConfig.pvcOptions).value : "No PVC",
             side1Design: lamination.value !== 'Plain' ? side1.value : "",
             side2Design: lamination.value !== 'Plain' ? side2.value : "",
             weight: 0,
+            remainingqty: quantity,
         };
         handleAddNewItem(item);
     }
