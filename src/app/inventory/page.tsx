@@ -48,8 +48,8 @@ export default function InventoryPage() {
       title: "Chemical Stock",
       description: "Track chemical and resin inventory.",
       icon: Beaker,
-      link: "#",
-      disabled: true,
+      link: "/inventory/chemical-stock",
+      disabled: false,
     },
     {
       title: "PVC Stock",

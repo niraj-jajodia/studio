@@ -262,6 +262,10 @@ const createDefaultConfig = (): ProductConfig => {
         'Dispatched'
     ].map(toVariable);
 
+    const defaultChemicalNames = [
+        "MEG", "Acitic Acid", "Technical Urea", "Melamine", "Formaline", "Caustic Sode"
+    ].map(toVariable);
+
     return {
         boardTypes: defaultBoardTypes,
         laminationOptions: ["BSL", "OSL", "OSR", "Plain"].map(toVariable),
@@ -270,6 +274,7 @@ const createDefaultConfig = (): ProductConfig => {
         designOptions: defaultDesignOptions.map(toVariable),
         orderItemStatusOptions: defaultOrderItemStatusOptions,
         paperSizeOptions: paperSizes,
+        chemicalNames: defaultChemicalNames,
         rawBoardWeightConfig: {},
     };
 };
@@ -308,6 +313,12 @@ export async function getProductConfig(): Promise<ProductConfig> {
             // Add paperSizeOptions if it doesn't exist
              if (!config.paperSizeOptions) {
                 config.paperSizeOptions = createDefaultConfig().paperSizeOptions;
+                needsUpdate = true;
+            }
+
+            // Add chemicalNames if it doesn't exist
+            if (!config.chemicalNames) {
+                config.chemicalNames = createDefaultConfig().chemicalNames;
                 needsUpdate = true;
             }
 

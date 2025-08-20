@@ -1,7 +1,7 @@
 
 
 import { db } from "@/lib/firebase";
-import { AcRoomPaperStockItem, PaperRollStockItem, RawBoardStockItem, ReadyBoardStockItem } from "@/lib/types";
+import { AcRoomPaperStockItem, ChemicalStockItem, PaperRollStockItem, RawBoardStockItem, ReadyBoardStockItem } from "@/lib/types";
 import { get, ref, update, push, set } from "firebase/database";
 
 const inventoryRef = ref(db, 'inventory');
@@ -9,6 +9,7 @@ const rawBoardStockRef = ref(db, 'inventory/rawBoardStock');
 const paperRollStockRef = ref(db, 'inventory/paperRollStock');
 const readyBoardStockRef = ref(db, 'inventory/readyBoardStock');
 const acRoomPaperStockRef = ref(db, 'inventory/acRoomPaperStock');
+const chemicalStockRef = ref(db, 'inventory/chemicalStock');
 
 
 export async function getRawBoardStock(): Promise<Record<string, RawBoardStockItem>> {
@@ -102,3 +103,19 @@ export async function updateAcRoomPaperStock(updates: Record<string, Partial<AcR
     return update(acRoomPaperStockRef, updates);
 }
 
+export async function getChemicalStock(): Promise<Record<string, ChemicalStockItem>> {
+    try {
+        const snapshot = await get(chemicalStockRef);
+        if (snapshot.exists()) {
+            return snapshot.val();
+        }
+        return {};
+    } catch (error) {
+        console.error("Firebase read failed for chemical stock:", error);
+        return {};
+    }
+}
+
+export async function updateChemicalStock(updates: Record<string, Partial<ChemicalStockItem>>): Promise<void> {
+    return update(chemicalStockRef, updates);
+}

@@ -93,6 +93,17 @@ export default function ProductSettingsPage() {
                     <BoardTypeEditor config={config} onConfigChange={handleConfigChange} />
                 </AccordionContent>
             </AccordionItem>
+            <AccordionItem value="chemicalNames">
+                <AccordionTrigger>Chemical Names</AccordionTrigger>
+                <AccordionContent>
+                    <SimpleListEditor 
+                        configKey="chemicalNames"
+                        label="Chemical Names"
+                        config={config}
+                        onConfigChange={handleConfigChange}
+                    />
+                </AccordionContent>
+            </AccordionItem>
             {(Object.keys(SIMPLE_CONFIG_LABELS) as SimpleConfigKey[]).map((key) => (
                 <AccordionItem value={key} key={key}>
                     <AccordionTrigger>{SIMPLE_CONFIG_LABELS[key]}</AccordionTrigger>

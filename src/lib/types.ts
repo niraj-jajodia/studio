@@ -86,10 +86,11 @@ export type ProductConfig = {
   designOptions: ProductVariable[];
   orderItemStatusOptions: ProductVariable[];
   paperSizeOptions: ProductVariable[];
+  chemicalNames: ProductVariable[];
   rawBoardWeightConfig?: RawBoardWeightConfig;
 };
 
-export type SimpleConfigKey = keyof Omit<ProductConfig, 'boardTypes' | 'rawBoardWeightConfig' | 'paperSizeOptions'>;
+export type SimpleConfigKey = keyof Omit<ProductConfig, 'boardTypes' | 'rawBoardWeightConfig' | 'paperSizeOptions' | 'chemicalNames'>;
 
 export type DryerPlanEntry = {
     id: string;
@@ -165,5 +166,11 @@ export type AcRoomPaperStockItem = {
     key: string;
     designName: string;
     size: string;
+    quantity?: number;
+};
+
+export type ChemicalStockItem = {
+    key: string;
+    chemicalName: string;
     quantity?: number;
 };
