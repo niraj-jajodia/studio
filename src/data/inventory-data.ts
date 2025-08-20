@@ -75,3 +75,12 @@ export async function addReadyBoardStock(item: Omit<ReadyBoardStockItem, 'id' | 
     return newEntry;
 }
 
+export async function setReadyBoardStock(items: ReadyBoardStockItem[]): Promise<void> {
+    const dataToSave = items.reduce((acc, item) => {
+        acc[item.id] = item;
+        return acc;
+    }, {} as Record<string, ReadyBoardStockItem>);
+
+    return set(readyBoardStockRef, dataToSave);
+}
+

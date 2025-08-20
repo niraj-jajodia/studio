@@ -6,54 +6,193 @@ import * as React from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2, Save, Upload, Download } from "lucide-react";
 import Link from "next/link";
 import { useToast } from "@/hooks/use-toast";
-import { getReadyBoardStock } from "@/data/inventory-data";
-import { ReadyBoardStockItem, Order } from "@/lib/types";
+import { getReadyBoardStock, setReadyBoardStock } from "@/data/inventory-data";
+import { ReadyBoardStockItem, Order, ProductConfig } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { OrderDetailsModal } from "@/components/orders/order-details-modal";
-import { getOrderByIdFirebase } from "@/data/firebase-data";
-
+import { getOrderByIdFirebase, getOrdersFirebase, getProductConfig } from "@/data/firebase-data";
+import { useRouter } from "next/navigation";
+import { Input } from "@/components/ui/input";
 
 export default function ReadyBoardStockPage() {
     const { toast } = useToast();
+    const router = useRouter();
     const [stockData, setStockData] = React.useState<ReadyBoardStockItem[]>([]);
+    const [allOrders, setAllOrders] = React.useState<Order[]>([]);
+    const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
     const [loading, setLoading] = React.useState(true);
-    const [selectedOrder, setSelectedOrder] = React.useState<Order | null>(null);
+    const [saving, setSaving] = React.useState(false);
     const [isModalOpen, setIsModalOpen] = React.useState(false);
+    const [selectedOrder, setSelectedOrder] = React.useState<Order | null>(null);
+    const [filter, setFilter] = React.useState("");
+    const importInputRef = React.useRef<HTMLInputElement>(null);
 
-    const fetchStockData = React.useCallback(async () => {
+    const fetchInitialData = React.useCallback(async () => {
         setLoading(true);
         try {
-            const data = await getReadyBoardStock();
+            const [data, orders, pConfig] = await Promise.all([
+                getReadyBoardStock(),
+                getOrdersFirebase(),
+                getProductConfig()
+            ]);
             setStockData(data);
+            setAllOrders(orders);
+            setProductConfig(pConfig);
         } catch (error) {
-            toast({ title: "Error", description: "Could not load ready board stock data.", variant: "destructive" });
+            toast({ title: "Error", description: "Could not load required data.", variant: "destructive" });
         } finally {
             setLoading(false);
         }
     }, [toast]);
 
     React.useEffect(() => {
-        fetchStockData();
-    }, [fetchStockData]);
-    
+        fetchInitialData();
+    }, [fetchInitialData]);
+
     const handleOrderIdClick = async (orderId: string) => {
         try {
-           const order = await getOrderByIdFirebase(orderId);
-           if (order) {
+            const order = await getOrderByIdFirebase(orderId);
+            if (order) {
                 setSelectedOrder(order);
                 setIsModalOpen(true);
-           } else {
+            } else {
                 toast({ title: "Error", description: "Could not find the order details.", variant: "destructive" });
-           }
+            }
         } catch (error) {
             toast({ title: "Error", description: "Failed to fetch order details.", variant: "destructive" });
         }
     };
 
+    const handleSave = async () => {
+        setSaving(true);
+        try {
+            await setReadyBoardStock(stockData);
+            toast({ title: "Success", description: "Ready stock levels saved." });
+            router.push('/inventory');
+        } catch (e) {
+            console.error("Failed to save stock", e);
+            toast({ title: "Error", description: "Failed to save stock data.", variant: "destructive" });
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    const handleExport = () => {
+        if (stockData.length === 0) return;
+        const headers = ["Order ID", "Board Type", "Thickness", "Size", "Design 1", "Design 2", "Lamination", "Finish", "PVC", "Ready Quantity", "Customer Name", "Order Item ID"];
+        const rows = stockData.map(item => [
+            `"${item.orderId}"`,
+            `"${item.boardType}"`,
+            item.thickness,
+            `"${item.size}"`,
+            `"${item.side1Design || ''}"`,
+            `"${item.side2Design || ''}"`,
+            `"${item.lamination}"`,
+            `"${item.laminateFinish || ''}"`,
+            `"${item.pvc || ''}"`,
+            item.readyQuantity,
+            `"${item.customerName}"`,
+            `"${item.orderItemId}"`,
+        ]);
+        const csvContent = "data:text/csv;charset=utf-8," + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+        const encodedUri = encodeURI(csvContent);
+        const link = document.createElement("a");
+        link.setAttribute("href", encodedUri);
+        link.setAttribute("download", "ready_board_stock.csv");
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    };
+    
+    const handleImport = (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        if (!file || !productConfig || !allOrders) return;
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const text = e.target?.result as string;
+            try {
+                const lines = text.split('\n').filter(line => line.trim() !== '');
+                const headers = lines[0].trim().split(',').map(h => h.replace(/"/g, ''));
+                const expectedHeaders = ["Order ID", "Board Type", "Thickness", "Size", "Design 1", "Design 2", "Lamination", "Finish", "PVC", "Ready Quantity", "Customer Name", "Order Item ID"];
+                if (headers.length !== expectedHeaders.length || !headers.every((h, i) => h === expectedHeaders[i])) {
+                    throw new Error("Invalid CSV headers. Expected: " + expectedHeaders.join(', '));
+                }
+
+                const newStockData: ReadyBoardStockItem[] = [];
+                const orderIdSet = new Set(allOrders.map(o => o.id));
+                const allProductOptions = {
+                    boardType: new Set(productConfig.boardTypes.map(o => o.value)),
+                    thickness: new Set(productConfig.boardTypes.flatMap(bt => bt.thicknesses.map(t => t.value))),
+                    size: new Set(productConfig.boardTypes.flatMap(bt => bt.thicknesses.flatMap(t => t.sizes.map(s => s.value)))),
+                    lamination: new Set(productConfig.laminationOptions.map(o => o.value)),
+                    finish: new Set(productConfig.finishOptions.map(o => o.value)),
+                    pvc: new Set(productConfig.pvcOptions.map(o => o.value)),
+                    design: new Set(productConfig.designOptions.map(o => o.value)),
+                };
+                const uniqueKeys = new Set<string>();
+
+                for (let i = 1; i < lines.length; i++) {
+                    const values = lines[i].trim().split(',').map(v => v.replace(/"/g, '').trim());
+                    const [orderId, boardType, thickness, size, side1Design, side2Design, lamination, finish, pvc, readyQuantity, customerName, orderItemId] = values;
+
+                    if (!orderIdSet.has(orderId)) throw new Error(`Invalid Order ID on row ${i + 1}: "${orderId}". This order does not exist.`);
+                    if (!allProductOptions.boardType.has(boardType)) throw new Error(`Invalid Board Type on row ${i + 1}: "${boardType}".`);
+                    if (!allProductOptions.thickness.has(Number(thickness))) throw new Error(`Invalid Thickness on row ${i + 1}: "${thickness}".`);
+                    if (!allProductOptions.size.has(size)) throw new Error(`Invalid Size on row ${i + 1}: "${size}".`);
+                    if (!allProductOptions.lamination.has(lamination)) throw new Error(`Invalid Lamination on row ${i + 1}: "${lamination}".`);
+                    if (finish && !allProductOptions.finish.has(finish)) throw new Error(`Invalid Finish on row ${i + 1}: "${finish}".`);
+                    if (pvc && !allProductOptions.pvc.has(pvc)) throw new Error(`Invalid PVC on row ${i + 1}: "${pvc}".`);
+                    if (side1Design && !allProductOptions.design.has(side1Design)) throw new Error(`Invalid Design 1 on row ${i + 1}: "${side1Design}".`);
+                    if (side2Design && !allProductOptions.design.has(side2Design)) throw new Error(`Invalid Design 2 on row ${i + 1}: "${side2Design}".`);
+                    
+                    const uniqueKey = `${orderId}-${orderItemId}`;
+                     if (uniqueKeys.has(uniqueKey)) {
+                        throw new Error(`Duplicate entry found in CSV on row ${i + 1} for Order ID: "${orderId}" and Order Item ID: "${orderItemId}". Each combination must be unique.`);
+                    }
+                    uniqueKeys.add(uniqueKey);
+
+                    newStockData.push({
+                        id: uniqueKey,
+                        orderId,
+                        boardType,
+                        thickness: Number(thickness),
+                        size,
+                        side1Design,
+                        side2Design,
+                        lamination,
+                        laminateFinish: finish,
+                        pvc,
+                        readyQuantity: Number(readyQuantity),
+                        customerName,
+                        orderItemId,
+                        createdAt: new Date().toISOString()
+                    });
+                }
+                
+                setStockData(newStockData);
+                toast({ title: "Import Successful", description: "Ready stock data loaded from CSV. Please review and save." });
+
+            } catch (error: any) {
+                toast({ title: "Import Failed", description: error.message, variant: "destructive" });
+            } finally {
+                 if (importInputRef.current) {
+                    importInputRef.current.value = "";
+                }
+            }
+        };
+        reader.readAsText(file);
+    };
+
+    const filteredStockData = React.useMemo(() => {
+        return stockData.filter(item => 
+            item.orderId.toLowerCase().includes(filter.toLowerCase())
+        );
+    }, [stockData, filter]);
 
     if (loading) {
         return (
@@ -81,11 +220,30 @@ export default function ReadyBoardStockPage() {
                         description="Inventory of finished goods ready for dispatch."
                     />
                     <div className="flex gap-2">
+                         <input
+                            type="file"
+                            ref={importInputRef}
+                            className="hidden"
+                            accept=".csv"
+                            onChange={handleImport}
+                        />
+                        <Button variant="outline" onClick={() => importInputRef.current?.click()}>
+                            <Upload />
+                            <span>Import</span>
+                        </Button>
+                        <Button variant="outline" onClick={handleExport}>
+                            <Download />
+                            <span>Export</span>
+                        </Button>
                         <Button asChild variant="outline">
                             <Link href="/inventory">
                                 <ArrowLeft />
                                 <span>Back</span>
                             </Link>
+                        </Button>
+                         <Button onClick={handleSave} disabled={saving}>
+                            {saving ? <Loader2 className="animate-spin" /> : <Save />}
+                            <span>Save Changes</span>
                         </Button>
                     </div>
                 </div>
@@ -95,6 +253,12 @@ export default function ReadyBoardStockPage() {
                         <CardDescription>
                             Finished boards from production, linked to their original sales order.
                         </CardDescription>
+                         <Input
+                            placeholder="Filter by Order ID..."
+                            value={filter}
+                            onChange={(e) => setFilter(e.target.value)}
+                            className="mt-2"
+                        />
                     </CardHeader>
                     <CardContent>
                         <div className="max-h-[70vh] overflow-y-auto border rounded-md">
@@ -114,13 +278,13 @@ export default function ReadyBoardStockPage() {
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {stockData.length === 0 ? (
+                                    {filteredStockData.length === 0 ? (
                                         <TableRow>
                                             <TableCell colSpan={10} className="text-center text-muted-foreground py-8">
-                                                No ready boards in stock.
+                                                No ready boards in stock{filter ? ' for this filter.' : '.'}
                                             </TableCell>
                                         </TableRow>
-                                    ) : stockData.map(item => (
+                                    ) : filteredStockData.map(item => (
                                         <TableRow key={item.id}>
                                             <TableCell>
                                                 <Button variant="link" className="p-0 h-auto" onClick={() => handleOrderIdClick(item.orderId)}>
