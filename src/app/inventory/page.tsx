@@ -55,8 +55,8 @@ export default function InventoryPage() {
       title: "PVC Stock",
       description: "Manage inventory of PVC materials.",
       icon: Layers,
-      link: "#",
-      disabled: true,
+      link: "/inventory/pvc-stock",
+      disabled: false,
     },
   ];
 

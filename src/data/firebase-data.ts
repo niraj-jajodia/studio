@@ -266,6 +266,8 @@ const createDefaultConfig = (): ProductConfig => {
         "MEG", "Acitic Acid", "Technical Urea", "Melamine", "Formaline", "Caustic Sode"
     ].map(toVariable);
 
+    const defaultPvcTypeOptions = ["Plain", "ColorStar", "Eastlam"].map(toVariable);
+
     return {
         boardTypes: defaultBoardTypes,
         laminationOptions: ["BSL", "OSL", "OSR", "Plain"].map(toVariable),
@@ -275,6 +277,7 @@ const createDefaultConfig = (): ProductConfig => {
         orderItemStatusOptions: defaultOrderItemStatusOptions,
         paperSizeOptions: paperSizes,
         chemicalNames: defaultChemicalNames,
+        pvcTypeOptions: defaultPvcTypeOptions,
         rawBoardWeightConfig: {},
     };
 };
@@ -319,6 +322,11 @@ export async function getProductConfig(): Promise<ProductConfig> {
             // Add chemicalNames if it doesn't exist
             if (!config.chemicalNames) {
                 config.chemicalNames = createDefaultConfig().chemicalNames;
+                needsUpdate = true;
+            }
+            
+            if (!config.pvcTypeOptions) {
+                config.pvcTypeOptions = createDefaultConfig().pvcTypeOptions;
                 needsUpdate = true;
             }
 

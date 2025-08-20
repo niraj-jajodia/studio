@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -91,6 +92,17 @@ export default function ProductSettingsPage() {
                 <AccordionTrigger>Board Types, Thicknesses & Sizes</AccordionTrigger>
                 <AccordionContent>
                     <BoardTypeEditor config={config} onConfigChange={handleConfigChange} />
+                </AccordionContent>
+            </AccordionItem>
+            <AccordionItem value="pvcTypeOptions">
+                <AccordionTrigger>PVC Types</AccordionTrigger>
+                <AccordionContent>
+                    <SimpleListEditor 
+                        configKey="pvcTypeOptions"
+                        label="PVC Types"
+                        config={config}
+                        onConfigChange={handleConfigChange}
+                    />
                 </AccordionContent>
             </AccordionItem>
             <AccordionItem value="chemicalNames">
