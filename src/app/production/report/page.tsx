@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, Upload, FileText, Download, CheckCircle, XCircle, PowerOff } from "lucide-react";
+import { Loader2, Upload, FileText, Download, CheckCircle, XCircle, PowerOff, Flame, Layers, Package, ChevronRight } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { getProductionReports, uploadProductionReport, setProductionShutdownStatus, ReportInfo } from "@/data/production-reports-data";
 import Link from "next/link";
@@ -25,9 +25,39 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { useRouter } from "next/navigation";
+
+const productionSections = [
+  {
+    title: "Dryer",
+    icon: Flame,
+    link: "/production/plan/dryer",
+    disabled: false,
+  },
+  {
+    title: "Press 1",
+    icon: Layers,
+    link: "#",
+    disabled: true
+  },
+  {
+    title: "Press 2",
+    icon: Layers,
+    link: "#",
+    disabled: true
+  },
+  {
+    title: "Packing Machine",
+    icon: Package,
+    link: "#",
+    disabled: true
+  },
+];
+
 
 export default function ProductionReportPage() {
   const { toast } = useToast();
+  const router = useRouter();
   const [selectedDate, setSelectedDate] = React.useState<Date | undefined>(new Date());
   const [reports, setReports] = React.useState<Record<string, ReportInfo>>({});
   const [file, setFile] = React.useState<File | null>(null);
@@ -128,16 +158,21 @@ export default function ProductionReportPage() {
     }
   }
 
+  const handleSectionClick = (link: string) => {
+    if (link === "#" || !selectedDate || isShutdown) return;
+    router.push(`${link}?date=${selectedDateString}`);
+  }
+
   const datesWithReports = React.useMemo(() => {
       return Object.entries(reports)
         .filter(([, info]) => !!info.url)
-        .map(([dateStr]) => new Date(dateStr));
+        .map(([dateStr]) => new Date(new Date(dateStr).setHours(0,0,0,0)));
   }, [reports]);
 
   const datesWithShutdown = React.useMemo(() => {
       return Object.entries(reports)
         .filter(([, info]) => info.status === 'shutdown')
-        .map(([dateStr]) => new Date(dateStr));
+        .map(([dateStr]) => new Date(new Date(dateStr).setHours(0,0,0,0)));
   }, [reports]);
 
   return (
@@ -180,11 +215,38 @@ export default function ProductionReportPage() {
             />
           </CardContent>
         </Card>
+
+        <Card>
+            <CardHeader>
+                <CardTitle>Plan for {selectedDate ? format(selectedDate, 'PPP') : '...'}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+                {productionSections.map((section) => (
+                    <button 
+                        key={section.title}
+                        onClick={() => handleSectionClick(section.link)} 
+                        disabled={section.disabled || !selectedDate}
+                        className="w-full"
+                    >
+                        <div className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-muted/50 disabled:bg-muted/50 disabled:cursor-not-allowed">
+                            <div className="flex items-center gap-4">
+                                <section.icon className="h-6 w-6 text-primary" />
+                                <div>
+                                    <p className="font-semibold">{section.title}</p>
+                                </div>
+                            </div>
+                            <ChevronRight className="h-5 w-5 text-muted-foreground" />
+                        </div>
+                    </button>
+                ))}
+            </CardContent>
+        </Card>
+
         <Card>
             <CardHeader>
                 <div className="flex justify-between items-start">
                     <div>
-                        <CardTitle>Report for {selectedDate ? format(selectedDate, 'PPP') : '...'}</CardTitle>
+                        <CardTitle>Daily Report</CardTitle>
                         <CardDescription>
                             {isShutdown ? "This day was marked as a non-production day." : reportForSelectedDate ? `Report "${reportForSelectedDate.name}" is available.` : 'No report uploaded for this date.'}
                         </CardDescription>
