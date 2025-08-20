@@ -22,7 +22,7 @@ export function OrderItemCard({ item, index, onEdit, onDelete }: OrderItemCardPr
             <CardContent className="p-4 flex justify-between items-center">
                 <div className="space-y-1 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                        <p className="font-semibold">{item.quantity} pcs x {item.boardType} {item.thickness}mm {item.size}ft</p>
+                        <p className="font-semibold text-sm">{item.quantity} pcs x {item.boardType} {item.thickness}mm {item.size}ft</p>
                         {item.orderItemStatus && <Badge variant="secondary">{item.orderItemStatus}</Badge>}
                         {item.weight && item.weight > 0 && (
                              <Badge variant="outline">
