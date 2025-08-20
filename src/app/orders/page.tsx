@@ -9,8 +9,8 @@ import Link from "next/link";
 import { PlusCircle, Filter, Loader2 } from "lucide-react";
 import { OrdersList } from "@/components/orders/orders-list";
 import { MainLayout } from "@/components/layout/main-layout";
-import { getOrdersFirebase } from "@/data/firebase-data";
-import { Order, OrderStatus } from "@/lib/types";
+import { getOrdersFirebase, getRawBoardWeightConfig } from "@/data/firebase-data";
+import { Order, OrderStatus, RawBoardWeightConfig } from "@/lib/types";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { OrderFilters } from "@/components/orders/order-filters";
 import { isSameDay } from "date-fns";
@@ -23,6 +23,7 @@ export default function OrdersPage() {
     const { userDetails, updateUser } = useAuth();
     const [allOrders, setAllOrders] = React.useState<Order[]>([]);
     const [loading, setLoading] = React.useState(true);
+    const [weightConfig, setWeightConfig] = React.useState<RawBoardWeightConfig>({});
     
     const [filters, setFilters] = React.useState<FilterValues>(() => userDetails?.activeOrdersFilters || {
         status: 'all',
@@ -41,9 +42,13 @@ export default function OrdersPage() {
 
      const handleOrdersChange = React.useCallback(async () => {
         setLoading(true);
-        const freshOrders = await getOrdersFirebase();
+        const [freshOrders, fetchedWeights] = await Promise.all([
+            getOrdersFirebase(),
+            getRawBoardWeightConfig()
+        ]);
         const relevantOrders = freshOrders.filter(o => relevantStatuses.includes(o.status));
         setAllOrders(relevantOrders);
+        setWeightConfig(fetchedWeights);
         setLoading(false);
     }, []);
 
@@ -172,6 +177,7 @@ export default function OrdersPage() {
                         orders={filteredAndSortedOrders}
                         onOrdersChange={handleOrdersChange} 
                         isPastOrders={false} 
+                        weightConfig={weightConfig}
                     />
                 )}
             </div>
