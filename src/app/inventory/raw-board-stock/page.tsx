@@ -5,7 +5,7 @@ import * as React from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, Save, Upload, Download } from "lucide-react";
+import { ArrowLeft, Loader2, Save, Upload, Download, Filter } from "lucide-react";
 import Link from "next/link";
 import { useToast } from "@/hooks/use-toast";
 import { getProductConfig } from "@/data/firebase-data";
@@ -14,7 +14,7 @@ import { ProductConfig, RawBoardStockItem } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useRouter } from "next/navigation";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Input } from "@/components/ui/input";
 
 
 type DisplayStockItem = RawBoardStockItem & {
@@ -29,6 +29,7 @@ export default function RawBoardStockPage() {
     const [stockData, setStockData] = React.useState<Record<string, RawBoardStockItem>>({});
     const [loading, setLoading] = React.useState(true);
     const [saving, setSaving] = React.useState(false);
+    const [isFilterVisible, setIsFilterVisible] = React.useState(false);
     const importInputRef = React.useRef<HTMLInputElement>(null);
 
 
@@ -200,6 +201,10 @@ export default function RawBoardStockPage() {
         reader.readAsText(file);
     };
 
+    const handleToggleFilter = () => {
+        setIsFilterVisible(prev => !prev);
+    };
+
     if (loading) {
         return (
             <MainLayout>
@@ -250,75 +255,59 @@ export default function RawBoardStockPage() {
 
                 <Card>
                     <CardHeader>
-                        <CardTitle>Stock Levels</CardTitle>
-                        <CardDescription>
-                            Current quantities for each type of raw board. Update via CSV import.
-                        </CardDescription>
+                        <div className="flex items-center justify-between">
+                            <div>
+                                <CardTitle>Stock Levels</CardTitle>
+                                <CardDescription>
+                                    Current quantities for each type of raw board. Update via CSV import.
+                                </CardDescription>
+                            </div>
+                            <Button variant="outline" size="icon" onClick={handleToggleFilter}>
+                                <Filter className="h-4 w-4" />
+                                <span className="sr-only">Toggle Filter</span>
+                            </Button>
+                        </div>
                     </CardHeader>
                     <CardContent>
                         <div className="max-h-[60vh] overflow-y-auto border rounded-md">
                            <Table>
                                 <TableHeader className="sticky top-0 bg-background z-10">
                                     <TableRow>
-                                        <TableHead className="w-[25%]">Board Type</TableHead>
-                                        <TableHead className="w-[15%]">Thickness (mm)</TableHead>
-                                        <TableHead className="w-[15%]">Size (ft)</TableHead>
-                                        <TableHead className="w-[15%] text-right">Gross Qty</TableHead>
-                                        <TableHead className="w-[15%] text-right">Net Qty</TableHead>
-                                        <TableHead className="w-[15%] text-right"></TableHead>
+                                        <TableHead>Board Type</TableHead>
+                                        <TableHead>Thickness (mm)</TableHead>
+                                        <TableHead>Size (ft)</TableHead>
+                                        <TableHead>Total Procured</TableHead>
+                                        <TableHead>Total Order</TableHead>
+                                        <TableHead>Total Ready</TableHead>
+                                        <TableHead>Total B-Grade</TableHead>
+                                        <TableHead>Gross Qty</TableHead>
+                                        <TableHead>Net Qty</TableHead>
                                     </TableRow>
                                 </TableHeader>
-                           </Table>
-                           {displayData.length > 0 ? (
-                             <Accordion type="multiple" className="w-full">
-                                {displayData.map(item => (
-                                    <AccordionItem value={item.key} key={item.key}>
-                                        <AccordionTrigger className="px-2 py-0 hover:no-underline hover:bg-muted/50">
-                                            <div className="flex items-center w-full">
-                                                <div className="w-[25%] text-left font-medium">{item.boardType}</div>
-                                                <div className="w-[15%] text-left">{item.thickness}</div>
-                                                <div className="w-[15%] text-left">{item.size}</div>
-                                                <div className="w-[15%] text-right font-semibold">{item.grossQuantity}</div>
-                                                <div className="w-[15%] text-right font-semibold text-primary">{item.netQuantity}</div>
-                                                <div className="w-[15%] text-right"></div>
-                                            </div>
-                                        </AccordionTrigger>
-                                        <AccordionContent>
-                                            <div className="bg-muted/30 p-2">
-                                                 <Table>
-                                                    <TableHeader>
-                                                        <TableRow>
-                                                            <TableHead>Total Procured</TableHead>
-                                                            <TableHead>Total Order</TableHead>
-                                                            <TableHead>Total Ready</TableHead>
-                                                            <TableHead>Total B-Grade</TableHead>
-                                                        </TableRow>
-                                                    </TableHeader>
-                                                    <TableBody>
-                                                        <TableRow>
-                                                            <TableCell>{item.totalProcured || 0}</TableCell>
-                                                            <TableCell>{item.totalOrder || 0}</TableCell>
-                                                            <TableCell>{item.totalReady || 0}</TableCell>
-                                                            <TableCell>{item.totalBGrade || 0}</TableCell>
-                                                        </TableRow>
-                                                    </TableBody>
-                                                </Table>
-                                            </div>
-                                        </AccordionContent>
-                                    </AccordionItem>
-                                ))}
-                            </Accordion>
-                           ) : (
-                               <Table>
-                                 <TableBody>
-                                    <TableRow>
-                                        <TableCell colSpan={9} className="text-center text-muted-foreground h-24">
-                                            No stock data available.
-                                        </TableCell>
-                                    </TableRow>
+                                <TableBody>
+                                    {displayData.length > 0 ? (
+                                        displayData.map(item => (
+                                            <TableRow key={item.key}>
+                                                <TableCell className="font-medium">{item.boardType}</TableCell>
+                                                <TableCell>{item.thickness}</TableCell>
+                                                <TableCell>{item.size}</TableCell>
+                                                <TableCell>{item.totalProcured || 0}</TableCell>
+                                                <TableCell>{item.totalOrder || 0}</TableCell>
+                                                <TableCell>{item.totalReady || 0}</TableCell>
+                                                <TableCell>{item.totalBGrade || 0}</TableCell>
+                                                <TableCell className="font-semibold">{item.grossQuantity}</TableCell>
+                                                <TableCell className="font-semibold text-primary">{item.netQuantity}</TableCell>
+                                            </TableRow>
+                                        ))
+                                    ) : (
+                                        <TableRow>
+                                            <TableCell colSpan={9} className="text-center text-muted-foreground h-24">
+                                                No stock data available.
+                                            </TableCell>
+                                        </TableRow>
+                                    )}
                                 </TableBody>
-                               </Table>
-                           )}
+                           </Table>
                         </div>
                     </CardContent>
                 </Card>
