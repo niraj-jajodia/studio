@@ -287,47 +287,45 @@ export default function RawBoardStockPage() {
                                     <TableBody>
                                         {displayData.length > 0 ? (
                                             displayData.map(item => (
-                                                <AccordionItem value={item.key} key={item.key} asChild>
-                                                    <>
-                                                        <TableRow className="hover:bg-muted/50 text-sm">
-                                                            <TableCell className="font-medium">{item.boardType}</TableCell>
-                                                            <TableCell>{item.thickness}</TableCell>
-                                                            <TableCell>{item.size}</TableCell>
-                                                            <TableCell className="text-right font-semibold">{item.grossQuantity}</TableCell>
-                                                            <TableCell className="text-right font-semibold text-primary">{item.netQuantity}</TableCell>
-                                                            <TableCell className="text-right p-1">
-                                                                <AccordionTrigger className="p-2 hover:no-underline [&[data-state=open]>svg]:rotate-180">
-                                                                     <ChevronDown className="h-4 w-4 shrink-0 transition-transform duration-200" />
-                                                                </AccordionTrigger>
-                                                            </TableCell>
-                                                        </TableRow>
-                                                        <TableRow>
-                                                            <TableCell colSpan={6} className="p-0">
-                                                                <AccordionContent>
-                                                                    <div className="bg-muted/30 p-2">
-                                                                        <Table>
-                                                                            <TableHeader>
-                                                                                <TableRow>
-                                                                                    <TableHead>Total Procured</TableHead>
-                                                                                    <TableHead>Total Order</TableHead>
-                                                                                    <TableHead>Total Ready</TableHead>
-                                                                                    <TableHead>Total B-Grade</TableHead>
-                                                                                </TableRow>
-                                                                            </TableHeader>
-                                                                            <TableBody>
-                                                                                <TableRow>
-                                                                                    <TableCell>{item.totalProcured || 0}</TableCell>
-                                                                                    <TableCell>{item.totalOrder || 0}</TableCell>
-                                                                                    <TableCell>{item.totalReady || 0}</TableCell>
-                                                                                    <TableCell>{item.totalBGrade || 0}</TableCell>
-                                                                                </TableRow>
-                                                                            </TableBody>
-                                                                        </Table>
-                                                                    </div>
-                                                                </AccordionContent>
-                                                            </TableCell>
-                                                        </TableRow>
-                                                    </>
+                                                <AccordionItem value={item.key} key={item.key}>
+                                                    <TableRow className="hover:bg-muted/50 text-sm">
+                                                        <TableCell className="font-medium">{item.boardType}</TableCell>
+                                                        <TableCell>{item.thickness}</TableCell>
+                                                        <TableCell>{item.size}</TableCell>
+                                                        <TableCell className="text-right font-semibold">{item.grossQuantity}</TableCell>
+                                                        <TableCell className="text-right font-semibold text-primary">{item.netQuantity}</TableCell>
+                                                        <TableCell className="text-right p-1">
+                                                            <AccordionTrigger className="p-2 hover:no-underline [&[data-state=open]>svg]:rotate-180">
+                                                                    <ChevronDown className="h-4 w-4 shrink-0 transition-transform duration-200" />
+                                                            </AccordionTrigger>
+                                                        </TableCell>
+                                                    </TableRow>
+                                                    <TableRow>
+                                                        <TableCell colSpan={6} className="p-0">
+                                                            <AccordionContent>
+                                                                <div className="bg-muted/30 p-2">
+                                                                    <Table>
+                                                                        <TableHeader>
+                                                                            <TableRow>
+                                                                                <TableHead>Total Procured</TableHead>
+                                                                                <TableHead>Total Order</TableHead>
+                                                                                <TableHead>Total Ready</TableHead>
+                                                                                <TableHead>Total B-Grade</TableHead>
+                                                                            </TableRow>
+                                                                        </TableHeader>
+                                                                        <TableBody>
+                                                                            <TableRow>
+                                                                                <TableCell>{item.totalProcured || 0}</TableCell>
+                                                                                <TableCell>{item.totalOrder || 0}</TableCell>
+                                                                                <TableCell>{item.totalReady || 0}</TableCell>
+                                                                                <TableCell>{item.totalBGrade || 0}</TableCell>
+                                                                            </TableRow>
+                                                                        </TableBody>
+                                                                    </Table>
+                                                                </div>
+                                                            </AccordionContent>
+                                                        </TableCell>
+                                                    </TableRow>
                                                 </AccordionItem>
                                             ))
                                         ) : (
@@ -347,4 +345,5 @@ export default function RawBoardStockPage() {
         </MainLayout>
     );
 }
+
 
