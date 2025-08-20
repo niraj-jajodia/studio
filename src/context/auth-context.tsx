@@ -56,7 +56,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             email: firebaseUser.email!,
             displayName: firebaseUser.displayName,
             photoURL: firebaseUser.photoURL,
-            role: 'Salesperson', // Default role
+            role: 'Sales', // Default role
             theme: 'default',
         };
         await setUserDetails(firebaseUser.uid, newUserDetails);
@@ -87,7 +87,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const signup = async (email: string, password: string) => {
     const userCredential = await createUserWithEmailAndPassword(auth, email, password);
     // You might want to ask for first/last name on signup and set displayName here
-    await setUserDetails(userCredential.user.uid, { email, role: 'Salesperson', theme: 'default' });
+    await setUserDetails(userCredential.user.uid, { email, role: 'Sales', theme: 'default' });
     router.push('/');
   };
 

@@ -39,6 +39,8 @@ export type Order = {
   invoiceUrl?: string;
 };
 
+export type UserRole = 'Admin' | 'Sales' | 'Accounts' | 'Manager' | 'Employee';
+
 export interface UserDetails {
   uid: string;
   email: string;
@@ -48,7 +50,7 @@ export interface UserDetails {
   contactNumber?: string;
   photoURL?: string;
   theme?: ThemeName;
-  role?: string;
+  role?: UserRole;
   activeOrdersFilters?: FilterValues;
   activeOrdersSort?: SortOption;
   pastOrdersFilters?: FilterValues;
@@ -80,5 +82,6 @@ export type ProductConfig = {
 };
 
 export type SimpleConfigKey = keyof Omit<ProductConfig, 'boardTypes'>;
+
 
 
