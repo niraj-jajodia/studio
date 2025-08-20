@@ -47,7 +47,7 @@ function formatItems(items: OrderItem[], mark?: string) {
 
 function generateNewOrderMessage(order: Order): string {
     const summaryLines = formatItems(order.items);
-    return `
+    let message = `
 *NEW ORDER*
 
 *Date:* ${format(new Date(), 'P')}
@@ -62,8 +62,14 @@ ${order.contactNumber ? `*Contact:* ${order.contactNumber}`: ''}
 ------------------
 ${summaryLines}
 
-${order.specialNotes ? `\n*SPECIAL NOTES*\n------------------\n${order.specialNotes}` : ''}
-  `.trim();
+${order.specialNotes ? `*SPECIAL NOTES*\n------------------\n${order.specialNotes}` : ''}
+    `.trim();
+
+    if (order.totalWeight && order.totalWeight > 0) {
+        message += `\n\n*Total Weight:* ~${order.totalWeight.toFixed(2)} kgs`;
+    }
+
+    return message;
 }
 
 function generateUpdateMessage(oldOrder: Order, newOrder: Order): string {
@@ -134,6 +140,10 @@ function generateUpdateMessage(oldOrder: Order, newOrder: Order): string {
       message += `\n*SPECIAL NOTES*\n------------------\n${newOrder.specialNotes}\n`;
   }
 
+  if (newOrder.totalWeight && newOrder.totalWeight > 0) {
+    message += `\n\n*Total Weight:* ~${newOrder.totalWeight.toFixed(2)} kgs`;
+  }
+
   return message.trim();
 }
 
@@ -150,7 +160,7 @@ export function generateWhatsAppMessage(order: Order, action: "Created" | "Updat
     const title = action.toUpperCase();
     const summaryLines = formatItems(order.items);
 
-    const message = `
+    let message = `
 *${title}*
 
 *Date:* ${format(new Date(), 'P')}
@@ -167,6 +177,10 @@ ${summaryLines}
 
 ${order.specialNotes ? `\n*SPECIAL NOTES*\n------------------\n${order.specialNotes}` : ''}
     `.trim();
+    
+    if (order.totalWeight && order.totalWeight > 0) {
+        message += `\n\n*Total Weight:* ~${order.totalWeight.toFixed(2)} kgs`;
+    }
 
   return message;
 }
@@ -194,3 +208,4 @@ export async function sendWhatsAppMessage(phoneNumber: string | null, message: s
         window.open(whatsappUrl, '_blank');
     }
 }
+
