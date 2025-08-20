@@ -48,7 +48,7 @@ const AccordionTrigger = React.forwardRef<
       {...props}
     >
       {children}
-       <div className="w-[15%] flex justify-end">
+       <div className="w-[5%] flex justify-end">
           <ChevronDown className="h-4 w-4 shrink-0 transition-transform duration-200" />
        </div>
     </AccordionPrimitive.Trigger>
