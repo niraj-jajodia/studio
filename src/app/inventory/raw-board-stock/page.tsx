@@ -156,6 +156,7 @@ export default function RawBoardStockPage() {
 
                 const newStockData: Record<string, RawBoardStockItem> = {};
                 const validKeys = new Set(displayData.map(d => d.key));
+                const uniqueKeys = new Set<string>();
 
                 for (let i = 1; i < lines.length; i++) {
                     const values = lines[i].trim().split(',');
@@ -163,6 +164,11 @@ export default function RawBoardStockPage() {
                     
                     const thicknessString = String(thickness).replace(/\./g, '_');
                     const key = `${boardType}-${thicknessString}-${size}`;
+
+                    if (uniqueKeys.has(key)) {
+                        throw new Error(`Duplicate entry found in CSV on row ${i + 1} for: ${boardType}, ${thickness}, ${size}.`);
+                    }
+                    uniqueKeys.add(key);
                     
                     if (!validKeys.has(key)) {
                         throw new Error(`Invalid board combination in CSV on row ${i+1}: ${boardType}, ${thickness}, ${size}. Please export a fresh CSV for the correct format.`);
