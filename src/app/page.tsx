@@ -1,7 +1,7 @@
 
 "use client";
 
-import { Boxes, Factory, Truck, GanttChart, Receipt, Users } from "lucide-react";
+import { Boxes, Factory, Truck, GanttChart, Receipt, Users, FileText } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { MainLayout } from "@/components/layout/main-layout";
 import { ModuleCard } from "@/components/module-card";
@@ -15,6 +15,12 @@ export default function ModulesPage() {
       description: "Manage sales and customer orders.",
       icon: Boxes,
       link: "/orders/dashboard",
+    },
+    {
+      title: "Documents",
+      description: "Share catalogues and price lists.",
+      icon: FileText,
+      link: "/share",
     },
     {
       title: "Production",
@@ -69,4 +75,3 @@ export default function ModulesPage() {
     </MainLayout>
   );
 }
-

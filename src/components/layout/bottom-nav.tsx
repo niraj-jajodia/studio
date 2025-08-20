@@ -15,12 +15,11 @@ const orderLinks = [
   { href: "/orders/dashboard", label: "Dashboard", icon: PieChart },
   { href: "/orders", label: "Active", icon: ListOrdered },
   { href: "/orders/past", label: "Past", icon: History },
-  { href: "/share", label: "Share", icon: Share2 },
 ];
 
 export function BottomNav() {
   const pathname = usePathname();
-  const inOrdersModule = pathname.startsWith('/orders') || pathname === '/share';
+  const inOrdersModule = pathname.startsWith('/orders');
 
   const navLinks = inOrdersModule ? orderLinks : homeLinks;
   const gridColsClass = `grid-cols-${navLinks.length}`;

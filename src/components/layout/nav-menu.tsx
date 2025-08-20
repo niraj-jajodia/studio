@@ -13,12 +13,11 @@ const orderLinks = [
   { href: "/orders/dashboard", label: "Orders Dashboard"},
   { href: "/orders", label: "Active Orders" },
   { href: "/orders/past", label: "Past Orders" },
-  { href: "/share", label: "Share" },
 ]
 
 export function NavMenu() {
   const pathname = usePathname();
-  const inOrdersModule = pathname.startsWith('/orders') || pathname === '/share';
+  const inOrdersModule = pathname.startsWith('/orders');
 
   const navLinks = inOrdersModule ? [...mainLinks, ...orderLinks] : mainLinks;
 
