@@ -28,11 +28,11 @@ import { cn, generateWhatsAppMessage, sendWhatsAppMessage } from "@/lib/utils";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
-import type { Order, Customer, OrderStatus, RawBoardWeightConfig, OrderItem, ProductConfig } from "@/lib/types";
+import type { Order, Customer, OrderStatus, ProductConfig } from "@/lib/types";
 import React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { OrderItemForm } from "./order-item-form";
-import { addOrderFirebase, updateOrderFirebase, getCustomersFirebase, addCustomerFirebase, updateCustomerFirebase, getProductConfig, getRawBoardWeightConfig } from "@/data/firebase-data";
+import { addOrderFirebase, updateOrderFirebase, getCustomersFirebase, addCustomerFirebase, updateCustomerFirebase, getProductConfig } from "@/data/firebase-data";
 import { OrderItemCard } from "./order-item-card";
 import { Checkbox } from "../ui/checkbox";
 import { Label } from "../ui/label";
@@ -48,7 +48,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
-import { Badge } from "../ui/badge";
 
 export const orderItemSchema = z.object({
   id: z.string().optional(),
@@ -62,7 +61,6 @@ export const orderItemSchema = z.object({
   side1Design: z.string().optional(),
   side2Design: z.string().optional(),
   orderItemStatus: z.string().optional(),
-  weight: z.number().optional(),
 });
 
 export const orderFormSchema = z.object({
@@ -72,7 +70,6 @@ export const orderFormSchema = z.object({
     specialNotes: z.string().optional(),
     items: z.array(orderItemSchema).min(1, 'Order must have at least one item.'),
     customerId: z.string().optional(),
-    totalWeight: z.number().optional(),
 });
 
 
@@ -132,17 +129,14 @@ export function OrderForm({ order }: OrderFormProps) {
                 side1Design: item.side1Design || "",
                 side2Design: item.side2Design || "",
                 orderItemStatus: item.orderItemStatus || "",
-                weight: item.weight || 0,
             })) || [],
             contactNumber: order.contactNumber || "",
-            totalWeight: order.totalWeight || 0,
         } : {
         customerName: "",
         contactNumber: "",
         specialNotes: "",
         expectedDispatchDate: undefined,
         items: [],
-        totalWeight: 0,
         },
     });
 
@@ -151,10 +145,6 @@ export function OrderForm({ order }: OrderFormProps) {
     
     const watchedItems = watch('items');
     
-    const totalOrderWeight = React.useMemo(() => {
-        return watchedItems.reduce((sum, item) => sum + (item.weight || 0), 0);
-    }, [watchedItems]);
-
     useBeforeUnload(isDirty);
 
     const handleCancel = () => {
@@ -253,19 +243,15 @@ export function OrderForm({ order }: OrderFormProps) {
             customerId = newCustomer.id;
         }
 
-        const itemsWithWeight = data.items.map((item, index) => ({
+        const itemsWithId = data.items.map((item, index) => ({
             ...item,
             id: item.id && !item.id.startsWith('new-') ? item.id : `item-${Date.now()}-${index}`,
-            weight: item.weight || 0,
         }));
-
-        const totalOrderWeight = itemsWithWeight.reduce((sum, item) => sum + (item.weight || 0), 0);
         
         const orderData = { 
             ...data,
             customerId,
-            items: itemsWithWeight,
-            totalWeight: totalOrderWeight
+            items: itemsWithId,
         };
 
         if (isEditMode && order) {
@@ -552,14 +538,6 @@ export function OrderForm({ order }: OrderFormProps) {
                       </FormItem>
                       )}
                   />
-                  <div className="flex items-center space-x-2 pt-5">
-                     <Label className="text-xs">Total Weight:</Label>
-                     {totalOrderWeight && totalOrderWeight > 0 ? (
-                        <Badge variant="secondary">~ {totalOrderWeight.toFixed(2)} kgs</Badge>
-                     ) : (
-                        <Badge variant="outline">N/A</Badge>
-                     )}
-                  </div>
                 </div>
             </CardContent>
           </Card>

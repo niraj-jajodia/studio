@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Loader2, Save } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { getProductConfig, updateRawBoardWeightConfig } from "@/data/firebase-data";
+import { getProductConfig, updateProductConfig } from "@/data/firebase-data";
 import { ProductConfig, RawBoardWeightConfig } from "@/lib/types";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -76,6 +76,7 @@ export default function BoardWeightPage() {
   }
 
   const handleSave = async () => {
+    if (!productConfig) return;
     setSaving(true);
     try {
         // Filter out undefined/null values before saving
@@ -85,8 +86,10 @@ export default function BoardWeightPage() {
             }
             return acc;
         }, {} as RawBoardWeightConfig);
+        
+        const updatedConfig = { ...productConfig, rawBoardWeightConfig: cleanedConfig };
 
-        await updateRawBoardWeightConfig(cleanedConfig);
+        await updateProductConfig(updatedConfig);
         toast({ title: "Success", description: "Board weights saved successfully." });
         router.push('/settings');
     } catch (error) {

@@ -20,7 +20,6 @@ export type OrderItem = {
   pvc?: string;
   quantity: number;
   orderItemStatus?: string;
-  weight?: number;
 };
 
 export type OrderStatus = 'active' | 'on-hold' | 'completed' | 'cancelled' | 'draft';
@@ -38,7 +37,6 @@ export type Order = {
   updatedAt: Date;
   loadingSlipUrl?: string;
   invoiceUrl?: string;
-  totalWeight?: number;
 };
 
 export type UserRole = 'Admin' | 'Sales' | 'Accounts' | 'Manager' | 'Employee';

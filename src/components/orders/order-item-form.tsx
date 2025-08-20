@@ -25,8 +25,7 @@ import { Check, ChevronsUpDown, Loader2 } from "lucide-react";
 import { orderItemSchema } from "./order-form";
 import { cn } from "@/lib/utils";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '../ui/card';
-import { ProductConfig, ThicknessOption, ProductVariable, OrderItem } from '@/lib/types';
-import { getProductConfig } from '@/data/firebase-data';
+import { ProductConfig, ThicknessOption, ProductVariable } from '@/lib/types';
 
 interface OrderItemFormProps {
     onSave: (data: z.infer<typeof orderItemSchema>) => void;
@@ -73,7 +72,6 @@ export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: 
              side1Design: "",
              side2Design: "",
              orderItemStatus: "",
-             weight: 0,
         },
     });
     
@@ -108,21 +106,8 @@ export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: 
         return productConfig.finishOptions;
     }, [productConfig, watchedValues.lamination]);
 
-    const calculateItemWeight = (item: Partial<OrderItem>): number => {
-        const { boardType, thickness, size, quantity } = item;
-        const weightConfig = productConfig?.rawBoardWeightConfig;
-
-        if (!boardType || !thickness || !size || !quantity || !weightConfig || Object.keys(weightConfig).length === 0) {
-            return 0;
-        }
-        const weightKey = `${boardType}-${String(thickness).replace('.', '_')}-${size}`;
-        const perItemWeight = weightConfig[weightKey];
-        return perItemWeight ? perItemWeight * quantity : 0;
-    };
-
     const handleSave = form.handleSubmit((data) => {
-        const weight = calculateItemWeight(data);
-        onSave({ ...data, weight });
+        onSave(data);
     });
 
     const handleClear = () => {

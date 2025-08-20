@@ -178,7 +178,6 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
                                         </div>
                                         <span className="text-[10px] text-muted-foreground">
                                             {order.createdAt ? format(new Date(order.createdAt), "P, p") : 'Date not set'} • {totalQuantity} pcs
-                                            {order.totalWeight && order.totalWeight > 0 && ` • ~${order.totalWeight.toFixed(2)} kgs`}
                                         </span>
                                     </div>
                                 </AccordionTrigger>

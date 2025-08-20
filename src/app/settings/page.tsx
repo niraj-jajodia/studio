@@ -94,7 +94,7 @@ export default function SettingsPage() {
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
-                         <Link href="/settings/raw-board-weight" className="block">
+                         <Link href="/settings/board-weight" className="block">
                              <div className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-muted/50 h-full">
                                 <div className="flex items-center gap-4">
                                     <Weight className="h-6 w-6 text-primary" />
