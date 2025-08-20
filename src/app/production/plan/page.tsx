@@ -35,8 +35,8 @@ const productionSections = [
   {
     title: "Press 1",
     icon: Layers,
-    link: "#",
-    disabled: true
+    link: "/production/plan/press-1",
+    disabled: false,
   },
   {
     title: "Press 2",
