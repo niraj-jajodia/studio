@@ -65,7 +65,7 @@ export default async function DashboardPage() {
           />
           <StatCard
             title="Total Active Quantity"
-            value={stats.activeQuantity.toLocaleString()}
+            value={`${stats.activeQuantity.toLocaleString()} pcs`}
             icon={AreaChart}
             link="/breakdown/active-orders"
           />
