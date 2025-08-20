@@ -70,7 +70,8 @@ export default function AcRoomPaperStockPage() {
                 ...combo,
                 quantity: data.quantity || 0,
             };
-        }).filter(item => designFilter ? item.designName.toLowerCase().includes(designFilter.toLowerCase()) : true);
+        }).filter(item => item.quantity && item.quantity > 0)
+          .filter(item => designFilter ? item.designName.toLowerCase().includes(designFilter.toLowerCase()) : true);
 
     }, [productConfig, stockData, designFilter]);
     
@@ -109,12 +110,14 @@ export default function AcRoomPaperStockPage() {
 
         const rows = allCombinations.map(item => {
             const currentData = stockData[item.key] || {};
-            return [
-                `"${item.designName}"`,
-                item.size,
-                currentData.quantity || 0,
-            ]
-        });
+            return {
+                designName: `"${item.designName}"`,
+                size: item.size,
+                quantity: currentData.quantity || 0,
+            }
+        }).filter(item => item.quantity > 0)
+          .map(item => [item.designName, item.size, item.quantity]);
+
 
         const csvContent = "data:text/csv;charset=utf-8," + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
         const encodedUri = encodeURI(csvContent);
@@ -193,14 +196,6 @@ export default function AcRoomPaperStockPage() {
         reader.readAsText(file);
     };
 
-    const handleQuantityChange = (key: string, value: string) => {
-        const quantity = value === '' ? undefined : Number(value);
-        setStockData(prev => ({
-            ...prev,
-            [key]: { ...prev[key], quantity: quantity }
-        }));
-    };
-
     if (loading) {
         return (
             <MainLayout>
@@ -251,7 +246,7 @@ export default function AcRoomPaperStockPage() {
                     <CardHeader>
                         <CardTitle>Stock Levels</CardTitle>
                         <CardDescription>
-                            Current quantity for each type of AC-room paper.
+                            Current quantity for each type of AC-room paper. Update via CSV import.
                         </CardDescription>
                          <Input
                             placeholder="Filter by Design Name..."
@@ -275,14 +270,7 @@ export default function AcRoomPaperStockPage() {
                                         <TableRow key={item.key}>
                                             <TableCell className="font-medium">{item.designName}</TableCell>
                                             <TableCell>{item.size}</TableCell>
-                                            <TableCell>
-                                                <Input
-                                                    type="number"
-                                                    placeholder="0"
-                                                    value={stockData[item.key]?.quantity ?? ''}
-                                                    onChange={(e) => handleQuantityChange(item.key, e.target.value)}
-                                                />
-                                            </TableCell>
+                                            <TableCell>{item.quantity?.toLocaleString() || 0}</TableCell>
                                         </TableRow>
                                     ))}
                                      {displayData.length === 0 && (
