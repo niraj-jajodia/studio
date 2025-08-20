@@ -32,6 +32,9 @@ import { CompleteOrderModal } from "./complete-order-modal";
 import { OrderDetailsModal } from "./order-details-modal";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "../ui/accordion";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
+
 
 interface OrdersListProps {
   orders: Order[];
@@ -153,93 +156,124 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
 
   return (
     <>
-      <div className="space-y-4">
+      <Accordion type="multiple" className="space-y-4">
         {orders.length === 0 ? (
             <div className="text-center text-muted-foreground pt-8">No orders match your criteria.</div>
         ) : (
             orders.map((order) => {
                 const totalQuantity = order.items.reduce((sum, item) => sum + item.quantity, 0);
                 return (
-                    <Card key={order.id}>
-                        <CardContent className="p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                            <div className="flex-1">
-                                <div className="flex items-center gap-2">
-                                    <p className="font-semibold text-primary text-sm">{order.customerName}</p>
-                                    <Badge variant="outline" className={cn("capitalize text-xs px-1.5 py-0", statusColors[order.status])}>
-                                        {order.status.replace('-', ' ')}
-                                    </Badge>
-                                </div>
-                                <span className="text-[10px] text-muted-foreground">
-                                    {order.createdAt ? format(new Date(order.createdAt), "P, p") : 'Date not set'} • {totalQuantity} pcs
-                                </span>
-                            </div>
-                            <div className="flex items-center gap-2 flex-wrap">
-                                <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => setOrderToView(order)}>
-                                    <Eye className="h-4 w-4"/>
-                                </Button>
-                                {!isPastOrders && (
-                                    <>
-                                        <Button asChild variant="outline" size="icon" className="h-9 w-9">
-                                            <Link href={`/orders/${order.id}/edit`}>
-                                            <Pencil className="h-4 w-4"/>
-                                            </Link>
+                    <AccordionItem value={order.id} key={order.id} className="border-b-0">
+                         <Card>
+                            <AccordionTrigger className="p-4 hover:no-underline [&[data-state=open]>svg]:-rotate-180">
+                                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 w-full">
+                                    <div className="flex-1 text-left">
+                                        <div className="flex items-center gap-2">
+                                            <p className="font-semibold text-primary text-sm">{order.customerName}</p>
+                                            <Badge variant="outline" className={cn("capitalize text-xs px-1.5 py-0", statusColors[order.status])}>
+                                                {order.status.replace('-', ' ')}
+                                            </Badge>
+                                        </div>
+                                        <span className="text-[10px] text-muted-foreground">
+                                            {order.createdAt ? format(new Date(order.createdAt), "P, p") : 'Date not set'} • {totalQuantity} pcs
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center gap-2 flex-wrap" onClick={(e) => e.stopPropagation()}>
+                                        <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => setOrderToView(order)}>
+                                            <Eye className="h-4 w-4"/>
                                         </Button>
-
-                                        {order.status === 'active' && (
-                                            <Button variant="outline" size="icon" className="h-9 w-9 bg-yellow-100 hover:bg-yellow-200" onClick={() => handleUpdateStatus(order, 'on-hold')}>
-                                                <Pause className="h-4 w-4 text-yellow-600"/>
-                                            </Button>
-                                        )}
-
-                                        {(order.status === 'on-hold' || order.status === 'draft') && (
-                                            <Button variant="outline" size="icon" className="h-9 w-9 bg-blue-100 hover:bg-blue-200" onClick={() => handleUpdateStatus(order, 'active')}>
-                                                <Play className="h-4 w-4 text-blue-600"/>
-                                            </Button>
-                                        )}
-
-                                        {order.status !== 'completed' && order.status !== 'cancelled' && (
+                                        {!isPastOrders && (
                                             <>
-                                                <Button variant="outline" size="icon" className="h-9 w-9 bg-red-100 hover:bg-red-200" onClick={() => handleUpdateStatus(order, 'cancelled')}>
-                                                    <XCircle className="h-4 w-4 text-red-600"/>
+                                                <Button asChild variant="outline" size="icon" className="h-9 w-9">
+                                                    <Link href={`/orders/${order.id}/edit`}>
+                                                    <Pencil className="h-4 w-4"/>
+                                                    </Link>
                                                 </Button>
-                                                <Button variant="outline" size="icon" className="h-9 w-9 bg-green-100 hover:bg-green-200" onClick={() => handleUpdateStatus(order, 'completed')}>
-                                                    <CheckCircle className="h-4 w-4 text-green-600"/>
-                                                </Button>
-                                            </>
-                                        )}
 
-                                        <DropdownMenu>
-                                            <DropdownMenuTrigger asChild>
-                                            <Button variant="ghost" size="icon" className="h-9 w-9">
-                                                <MoreHorizontal />
-                                            </Button>
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent align="end">
-                                                <DropdownMenuItem onClick={() => copyOrderDetails(order)}>
-                                                    <Copy className="mr-2 h-4 w-4" />
-                                                    <span>Copy Details</span>
-                                                </DropdownMenuItem>
-                                                
-                                                {(order.status === 'draft' || order.status === 'cancelled' || order.status === 'on-hold') && (
+                                                {order.status === 'active' && (
+                                                    <Button variant="outline" size="icon" className="h-9 w-9 bg-yellow-100 hover:bg-yellow-200" onClick={() => handleUpdateStatus(order, 'on-hold')}>
+                                                        <Pause className="h-4 w-4 text-yellow-600"/>
+                                                    </Button>
+                                                )}
+
+                                                {(order.status === 'on-hold' || order.status === 'draft') && (
+                                                    <Button variant="outline" size="icon" className="h-9 w-9 bg-blue-100 hover:bg-blue-200" onClick={() => handleUpdateStatus(order, 'active')}>
+                                                        <Play className="h-4 w-4 text-blue-600"/>
+                                                    </Button>
+                                                )}
+
+                                                {order.status !== 'completed' && order.status !== 'cancelled' && (
                                                     <>
-                                                        <DropdownMenuSeparator />
-                                                        <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive" onClick={() => setOrderToDelete(order)}>
-                                                            <Trash2 className="mr-2 h-4 w-4" />
-                                                            <span>Delete Order</span>
-                                                        </DropdownMenuItem>
+                                                        <Button variant="outline" size="icon" className="h-9 w-9 bg-red-100 hover:bg-red-200" onClick={() => handleUpdateStatus(order, 'cancelled')}>
+                                                            <XCircle className="h-4 w-4 text-red-600"/>
+                                                        </Button>
+                                                        <Button variant="outline" size="icon" className="h-9 w-9 bg-green-100 hover:bg-green-200" onClick={() => handleUpdateStatus(order, 'completed')}>
+                                                            <CheckCircle className="h-4 w-4 text-green-600"/>
+                                                        </Button>
                                                     </>
                                                 )}
-                                            </DropdownMenuContent>
-                                        </DropdownMenu>
-                                    </>
-                                )}
-                            </div>
-                        </CardContent>
-                    </Card>
+
+                                                <DropdownMenu>
+                                                    <DropdownMenuTrigger asChild>
+                                                    <Button variant="ghost" size="icon" className="h-9 w-9">
+                                                        <MoreHorizontal />
+                                                    </Button>
+                                                    </DropdownMenuTrigger>
+                                                    <DropdownMenuContent align="end">
+                                                        <DropdownMenuItem onClick={() => copyOrderDetails(order)}>
+                                                            <Copy className="mr-2 h-4 w-4" />
+                                                            <span>Copy Details</span>
+                                                        </DropdownMenuItem>
+                                                        
+                                                        {(order.status === 'draft' || order.status === 'cancelled' || order.status === 'on-hold') && (
+                                                            <>
+                                                                <DropdownMenuSeparator />
+                                                                <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive" onClick={() => setOrderToDelete(order)}>
+                                                                    <Trash2 className="mr-2 h-4 w-4" />
+                                                                    <span>Delete Order</span>
+                                                                </DropdownMenuItem>
+                                                            </>
+                                                        )}
+                                                    </DropdownMenuContent>
+                                                </DropdownMenu>
+                                            </>
+                                        )}
+                                    </div>
+                                </div>
+                            </AccordionTrigger>
+                             <AccordionContent>
+                                <div className="p-4 pt-0">
+                                    <Table>
+                                        <TableHeader>
+                                            <TableRow>
+                                                <TableHead>Item Details</TableHead>
+                                                <TableHead className="text-right">Qty</TableHead>
+                                                <TableHead>Status</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {order.items.map(item => (
+                                                <TableRow key={item.id}>
+                                                    <TableCell>
+                                                        <div className="font-medium">{item.boardType} {item.thickness}mm {item.size}ft</div>
+                                                        <div className="text-muted-foreground text-xs">{item.lamination}{item.lamination !== 'Plain' ? ` - ${item.side1Design}${item.side2Design && !(item.lamination === 'BSL' && item.side1Design === item.side2Design) ? ` / ${item.side2Design}` : ''}` : ''}</div>
+                                                    </TableCell>
+                                                    <TableCell className="text-right">{item.quantity}</TableCell>
+                                                    <TableCell>
+                                                        {item.orderItemStatus && <Badge variant="secondary">{item.orderItemStatus}</Badge>}
+                                                    </TableCell>
+                                                </TableRow>
+                                            ))}
+                                        </TableBody>
+                                    </Table>
+                                </div>
+                            </AccordionContent>
+                        </Card>
+                    </AccordionItem>
                 );
             })
         )}
-      </div>
+      </Accordion>
 
       <AlertDialog open={!!orderToDelete} onOpenChange={(open) => !open && setOrderToDelete(null)}>
         <AlertDialogContent>
