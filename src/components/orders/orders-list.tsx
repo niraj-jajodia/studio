@@ -12,7 +12,7 @@ import {
   DropdownMenuSeparator,
 } from "../ui/dropdown-menu";
 import { Button } from "../ui/button";
-import { MoreHorizontal, Play, Pause, XCircle, Eye, Trash2, Pencil, CheckCircle, Copy, Loader2 } from "lucide-react";
+import { MoreHorizontal, Play, Pause, XCircle, Eye, Trash2, Pencil, CheckCircle, Copy, Loader2, Filter } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import {
   AlertDialog,
@@ -24,6 +24,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { deleteOrderFirebase, getOrdersFirebase, updateOrderFirebase, uploadOrderFile } from "@/data/firebase-data";
 import { Card, CardContent } from "../ui/card";
 import { generateWhatsAppMessage, sendWhatsAppMessage } from "@/lib/utils";
@@ -32,7 +39,6 @@ import { CompleteOrderModal } from "./complete-order-modal";
 import { OrderDetailsModal } from "./order-details-modal";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { usePathname } from "next/navigation";
 import { OrderFilters, FilterValues, SortOption } from "./order-filters";
 
 interface OrdersListProps {
@@ -61,6 +67,7 @@ export function OrdersList({ availableStatuses }: OrdersListProps) {
     date: null,
   });
   const [sort, setSort] = React.useState<SortOption>('createdAt_desc');
+  const [isFilterModalOpen, setIsFilterModalOpen] = React.useState(false);
 
 
   const handleOrdersChange = React.useCallback(async () => {
@@ -227,6 +234,19 @@ export function OrdersList({ availableStatuses }: OrdersListProps) {
     });
   }
 
+  const handleApplyFilters = (newFilters: FilterValues, newSort: SortOption) => {
+    setFilters(newFilters);
+    setSort(newSort);
+    setIsFilterModalOpen(false);
+  };
+
+  const handleResetFilters = () => {
+    setFilters({ status: 'all', customerName: '', date: null });
+    setSort('createdAt_desc');
+    setIsFilterModalOpen(false);
+  };
+
+
   const isPastOrders = availableStatuses.includes('completed');
 
 
@@ -241,11 +261,29 @@ export function OrdersList({ availableStatuses }: OrdersListProps) {
   return (
     <>
       <div className="space-y-4">
-            <OrderFilters 
-              onFilterChange={setFilters}
-              onSortChange={setSort}
-              availableStatuses={availableStatuses}
-            />
+        <div className="flex justify-end">
+            <Dialog open={isFilterModalOpen} onOpenChange={setIsFilterModalOpen}>
+                <DialogTrigger asChild>
+                    <Button variant="outline">
+                        <Filter className="mr-2 h-4 w-4"/>
+                        Filter / Sort
+                    </Button>
+                </DialogTrigger>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Filter & Sort Orders</DialogTitle>
+                    </DialogHeader>
+                    <OrderFilters 
+                        availableStatuses={availableStatuses}
+                        initialFilters={filters}
+                        initialSort={sort}
+                        onApply={handleApplyFilters}
+                        onReset={handleResetFilters}
+                        onCancel={() => setIsFilterModalOpen(false)}
+                    />
+                </DialogContent>
+            </Dialog>
+        </div>
 
             {filteredAndSortedOrders.length === 0 ? (
                 <div className="text-center text-muted-foreground pt-8">No orders match your criteria.</div>
@@ -374,5 +412,3 @@ export function OrdersList({ availableStatuses }: OrdersListProps) {
     </>
   );
 }
-
-    
