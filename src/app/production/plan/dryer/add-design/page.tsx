@@ -151,7 +151,7 @@ export default function AddDryerDesignPage() {
                                                 <FormItem>
                                                     <FormLabel>Planned Quantity (pcs)</FormLabel>
                                                     <FormControl>
-                                                        <Input type="number" placeholder="Enter quantity" {...field} />
+                                                        <Input type="number" placeholder="Enter quantity" {...field} value={field.value ?? ""} />
                                                     </FormControl>
                                                     <FormMessage />
                                                 </FormItem>
