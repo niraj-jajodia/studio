@@ -13,7 +13,6 @@ import { getRawBoardStock, updateRawBoardStock } from "@/data/inventory-data";
 import { ProductConfig, RawBoardStockItem } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Input } from "@/components/ui/input";
 import { useRouter } from "next/navigation";
 
 
@@ -90,19 +89,6 @@ export default function RawBoardStockPage() {
         });
 
     }, [productConfig, stockData]);
-
-    const handleStockChange = (key: string, field: keyof Omit<RawBoardStockItem, 'key'|'boardType'|'thickness'|'size'>, value: string) => {
-        const numValue = value === '' ? 0 : Number(value);
-        if (isNaN(numValue)) return;
-    
-        setStockData(prev => ({
-            ...prev,
-            [key]: {
-                ...prev[key],
-                [field]: numValue
-            }
-        }));
-    };
     
     const handleSave = async () => {
         setSaving(true);
@@ -258,7 +244,7 @@ export default function RawBoardStockPage() {
                     <CardHeader>
                         <CardTitle>Stock Levels</CardTitle>
                         <CardDescription>
-                            Current quantities for each type of raw board.
+                            Current quantities for each type of raw board. Update via CSV import.
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
@@ -283,18 +269,10 @@ export default function RawBoardStockPage() {
                                             <TableCell className="font-medium">{item.boardType}</TableCell>
                                             <TableCell>{item.thickness}mm</TableCell>
                                             <TableCell>{item.size}ft</TableCell>
-                                            <TableCell>
-                                                <Input type="number" value={item.totalProcured || ''} className="w-24" onChange={(e) => handleStockChange(item.key, 'totalProcured', e.target.value)} />
-                                            </TableCell>
-                                            <TableCell>
-                                                <Input type="number" value={item.totalOrder || ''} className="w-24" onChange={(e) => handleStockChange(item.key, 'totalOrder', e.target.value)} />
-                                            </TableCell>
-                                            <TableCell>
-                                                <Input type="number" value={item.totalReady || ''} className="w-24" onChange={(e) => handleStockChange(item.key, 'totalReady', e.target.value)} />
-                                            </TableCell>
-                                            <TableCell>
-                                                <Input type="number" value={item.totalBGrade || ''} className="w-24" onChange={(e) => handleStockChange(item.key, 'totalBGrade', e.target.value)} />
-                                            </TableCell>
+                                            <TableCell>{item.totalProcured || 0}</TableCell>
+                                            <TableCell>{item.totalOrder || 0}</TableCell>
+                                            <TableCell>{item.totalReady || 0}</TableCell>
+                                            <TableCell>{item.totalBGrade || 0}</TableCell>
                                             <TableCell className="font-semibold">{item.grossQuantity}</TableCell>
                                             <TableCell className="font-semibold text-primary">{item.netQuantity}</TableCell>
                                         </TableRow>
@@ -308,3 +286,4 @@ export default function RawBoardStockPage() {
         </MainLayout>
     );
 }
+
