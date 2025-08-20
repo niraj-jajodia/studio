@@ -31,7 +31,7 @@ export default function ProductionPlanPage() {
         title="Production Plan"
         description="Plan and schedule production orders."
       />
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+      <div className="grid grid-cols-1 gap-4 mt-4">
         {productionSections.map(section => (
             <Card key={section.title}>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
