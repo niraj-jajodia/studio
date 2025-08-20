@@ -25,7 +25,7 @@ import { Check, ChevronsUpDown, Loader2 } from "lucide-react";
 import { orderItemSchema } from "./order-form";
 import { cn } from "@/lib/utils";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '../ui/card';
-import { ProductConfig, ThicknessOption, ProductVariable, RawBoardWeightConfig } from '@/lib/types';
+import { ProductConfig, ThicknessOption, ProductVariable } from '@/lib/types';
 import { getProductConfig } from '@/data/firebase-data';
 
 interface OrderItemFormProps {

@@ -133,14 +133,17 @@ export function OrderForm({ order }: OrderFormProps) {
                 side1Design: item.side1Design || "",
                 side2Design: item.side2Design || "",
                 orderItemStatus: item.orderItemStatus || "",
+                weight: item.weight || 0,
             })) || [],
             contactNumber: order.contactNumber || "",
+            totalWeight: order.totalWeight || 0,
         } : {
         customerName: "",
         contactNumber: "",
         specialNotes: "",
         expectedDispatchDate: undefined,
         items: [],
+        totalWeight: 0,
         },
     });
 
@@ -148,38 +151,10 @@ export function OrderForm({ order }: OrderFormProps) {
     const { showDialog, UnsavedChangesConfirmationDialog } = useUnsavedChanges(isDirty);
     
     const watchedItems = watch('items');
-    const totalOrderWeight = watch('totalWeight');
     
-    React.useEffect(() => {
-        let totalWeight = 0;
-        const newItems = watchedItems.map(item => {
-            const { boardType, thickness, size, quantity } = item;
-            let itemWeight = 0;
-            if (boardType && thickness && size && quantity > 0 && Object.keys(weightConfig).length > 0) {
-                const weightKey = `${boardType}-${String(thickness).replace('.', '_')}-${size}`;
-                const perItemWeight = weightConfig[weightKey];
-                if (perItemWeight) {
-                    itemWeight = perItemWeight * quantity;
-                }
-            }
-            totalWeight += itemWeight;
-            // Only update if the weight is different to avoid infinite loops
-            if (item.weight !== itemWeight) {
-                return { ...item, weight: itemWeight };
-            }
-            return item;
-        });
-
-        // Check if any item's weight actually changed
-        if (JSON.stringify(newItems) !== JSON.stringify(watchedItems)) {
-            form.setValue('items', newItems, { shouldDirty: true });
-        }
-        
-        // Update total weight if it's different
-        if (form.getValues('totalWeight') !== totalWeight) {
-            form.setValue('totalWeight', totalWeight, { shouldDirty: true });
-        }
-    }, [watchedItems, weightConfig, form]);
+    const totalOrderWeight = React.useMemo(() => {
+        return watchedItems.reduce((sum, item) => sum + (item.weight || 0), 0);
+    }, [watchedItems]);
 
 
     useBeforeUnload(isDirty);
@@ -359,15 +334,27 @@ export function OrderForm({ order }: OrderFormProps) {
         await proceedWithSubmit(data, status);
     }
   }
+
+  const calculateItemWeight = (item: OrderItem): number => {
+    const { boardType, thickness, size, quantity } = item;
+    if (!boardType || !thickness || !size || !quantity || Object.keys(weightConfig).length === 0) {
+        return 0;
+    }
+    const weightKey = `${boardType}-${String(thickness).replace('.', '_')}-${size}`;
+    const perItemWeight = weightConfig[weightKey];
+    return perItemWeight ? perItemWeight * quantity : 0;
+  };
   
   const handleAddNewItem = (itemData: z.infer<typeof orderItemSchema>) => {
-    append({ ...itemData, id: `new-${Date.now()}` });
+    const weight = calculateItemWeight(itemData);
+    append({ ...itemData, id: `new-${Date.now()}`, weight });
     setShowNewItemForm(false);
   };
   
   const handleUpdateItem = (itemData: z.infer<typeof orderItemSchema>) => {
     if (editingItemIndex !== null) {
-        update(editingItemIndex, itemData);
+        const weight = calculateItemWeight(itemData);
+        update(editingItemIndex, {...itemData, weight });
         setEditingItemIndex(null);
     }
   };
@@ -421,7 +408,7 @@ export function OrderForm({ order }: OrderFormProps) {
             side1Design: lamination.value !== 'Plain' ? side1.value : "",
             side2Design: lamination.value !== 'Plain' ? side2.value : "",
         };
-        append(item);
+        handleAddNewItem(item);
     }
     
     setShowNewItemForm(false);
