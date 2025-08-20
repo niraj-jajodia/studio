@@ -6,15 +6,24 @@ import { format, isAfter, startOfTomorrow } from "date-fns";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Calendar } from "@/components/ui/calendar";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Flame, Layers, Package, ChevronRight, PowerOff } from "lucide-react";
-import Link from "next/link";
+import { Flame, Layers, Package, ChevronRight, PowerOff, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { getProductionReports, ReportInfo } from "@/data/production-reports-data";
+import { getProductionReports, ReportInfo, setProductionShutdownStatus } from "@/data/production-reports-data";
 import { useToast } from "@/hooks/use-toast";
 import { Attachments } from "@/components/production/attachments";
-
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 
 const productionSections = [
   {
@@ -50,6 +59,9 @@ export default function ProductionPlanPage() {
     const [selectedDate, setSelectedDate] = React.useState<Date | undefined>(new Date());
     const [reports, setReports] = React.useState<Record<string, ReportInfo>>({});
     const [loadingReports, setLoadingReports] = React.useState(true);
+    const [isShutdownModalOpen, setIsShutdownModalOpen] = React.useState(false);
+    const [shutdownReason, setShutdownReason] = React.useState("");
+    const [loading, setLoading] = React.useState(false);
 
     const dateString = selectedDate ? format(selectedDate, "yyyy-MM-dd") : "";
     const reportForSelectedDate = reports[dateString];
@@ -87,77 +99,161 @@ export default function ProductionPlanPage() {
             .map(([dateStr]) => new Date(new Date(dateStr).setHours(0,0,0,0)));
     }, [reports]);
 
+    const handleShutdownToggle = async (checked: boolean) => {
+        if (!selectedDate) return;
+
+        if (checked) {
+            // Open modal to get reason
+            setShutdownReason("");
+            setIsShutdownModalOpen(true);
+        } else {
+            // Un-checking shutdown
+            setLoading(true);
+            try {
+                await setProductionShutdownStatus(selectedDate, false);
+                toast({
+                title: "Production status updated",
+                description: "Date marked as active.",
+                });
+                fetchReports();
+            } catch (error: any) {
+                toast({ title: "Update Failed", description: error.message, variant: "destructive" });
+            } finally {
+                setLoading(false);
+            }
+        }
+    };
+
+    const handleConfirmShutdown = async () => {
+        if (!selectedDate) return;
+        setLoading(true);
+        setIsShutdownModalOpen(false);
+        try {
+            await setProductionShutdownStatus(selectedDate, true, shutdownReason);
+            toast({
+                title: `Production status updated`,
+                description: `Date marked as shut down.`,
+            });
+            fetchReports();
+        } catch (error: any) {
+            toast({ title: "Update Failed", description: error.message, variant: "destructive"});
+        } finally {
+            setLoading(false);
+        }
+    }
+
+
     return (
         <MainLayout>
-        <PageHeader
-            title="Production Plan"
-            description="Select a date and a section to view or create a production plan."
-        />
-        <div className="grid grid-cols-1 gap-4 mt-4">
-            <Card>
-                <CardContent className="p-0">
-                    <Calendar
-                        mode="single"
-                        selected={selectedDate}
-                        onSelect={handleDateSelect}
-                        className="w-full"
-                        disabled={(date) => isAfter(date, startOfTomorrow()) || loadingReports}
-                        loading={loadingReports}
-                        modifiers={{ hasShutdown: datesWithShutdown }}
-                        modifiersClassNames={{ hasShutdown: 'has-shutdown' }}
-                    />
-                </CardContent>
-            </Card>
+             <Dialog open={isShutdownModalOpen} onOpenChange={setIsShutdownModalOpen}>
+                <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Reason for Shutdown</DialogTitle>
+                    <DialogDescription>
+                    Please provide a reason why production is shut down for {selectedDate ? format(selectedDate, 'PPP') : ''}.
+                    </DialogDescription>
+                </DialogHeader>
+                <Textarea 
+                    placeholder="e.g. Machine maintenance, holiday, etc."
+                    value={shutdownReason}
+                    onChange={(e) => setShutdownReason(e.target.value)}
+                />
+                <DialogFooter>
+                    <Button variant="outline" onClick={() => setIsShutdownModalOpen(false)}>Cancel</Button>
+                    <Button onClick={handleConfirmShutdown}>Save Reason</Button>
+                </DialogFooter>
+                </DialogContent>
+            </Dialog>
 
-            {isShutdown && (
-                 <Card>
+            <PageHeader
+                title="Production Plan"
+                description="Select a date and a section to view or create a production plan."
+            />
+            <div className="grid grid-cols-1 gap-4 mt-4">
+                <Card>
+                    <CardContent className="p-0">
+                        <Calendar
+                            mode="single"
+                            selected={selectedDate}
+                            onSelect={handleDateSelect}
+                            className="w-full"
+                            disabled={(date) => isAfter(date, startOfTomorrow()) || loadingReports || loading}
+                            loading={loadingReports}
+                            modifiers={{ hasShutdown: datesWithShutdown }}
+                            modifiersClassNames={{ hasShutdown: 'has-shutdown' }}
+                        />
+                    </CardContent>
+                </Card>
+
+                <Card>
                     <CardHeader>
-                        <CardTitle>Production Shut Down on {selectedDate ? format(selectedDate, 'PPP') : '...'}</CardTitle>
+                        <div className="flex justify-between items-start">
+                            <div>
+                                <CardTitle>Production Status</CardTitle>
+                                <CardDescription>
+                                    {selectedDate ? format(selectedDate, 'PPP') : '...'}
+                                </CardDescription>
+                            </div>
+                            <div className="flex items-center space-x-2">
+                                <Label htmlFor="shutdown-switch" className="text-sm font-medium text-destructive">
+                                    Shut Down
+                                </Label>
+                                <Switch
+                                    id="shutdown-switch"
+                                    checked={isShutdown}
+                                    onCheckedChange={handleShutdownToggle}
+                                    disabled={!selectedDate || loading || (reportForSelectedDate?.url && !isShutdown) as boolean}
+                                />
+                            </div>
+                        </div>
                     </CardHeader>
+                    {isShutdown && (
                     <CardContent>
-                        <div className="flex flex-col items-center justify-center text-center gap-4 p-4 rounded-lg bg-muted/50 border border-dashed">
+                        <div className="flex flex-col items-center justify-center text-center gap-4 p-8 rounded-lg bg-muted/50 border border-dashed">
                             <PowerOff className="h-10 w-10 text-destructive" />
-                            <h3 className="font-bold">This day is marked as a non-production day.</h3>
+                            <h3 className="font-bold">Production was Shut Down</h3>
                             {reportForSelectedDate?.shutdownReason && (
                                 <p className="text-sm text-muted-foreground">Reason: <span className="font-medium text-foreground">{reportForSelectedDate.shutdownReason}</span></p>
                             )}
-                            <p className="text-sm text-muted-foreground">You can manage shutdown status from the Production Report screen.</p>
+                            <p className="text-sm text-muted-foreground">Toggle the switch above to change this status.</p>
                         </div>
                     </CardContent>
+                    )}
                 </Card>
-            )}
 
-            {!isShutdown && (
-                <>
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Plan for {selectedDate ? format(selectedDate, 'PPP') : '...'}</CardTitle>
-                        </CardHeader>
-                        <CardContent className="space-y-2">
-                            {productionSections.map((section) => (
-                                <button 
-                                    key={section.title}
-                                    onClick={() => handleSectionClick(section.link)} 
-                                    disabled={section.disabled || !selectedDate}
-                                    className="w-full"
-                                >
-                                    <div className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-muted/50 disabled:bg-muted/50 disabled:cursor-not-allowed">
-                                        <div className="flex items-center gap-4">
-                                            <section.icon className="h-6 w-6 text-primary" />
-                                            <div>
-                                                <p className="font-semibold">{section.title}</p>
+                {!isShutdown && (
+                    <>
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>Plan for {selectedDate ? format(selectedDate, 'PPP') : '...'}</CardTitle>
+                            </CardHeader>
+                            <CardContent className="space-y-2">
+                                {productionSections.map((section) => (
+                                    <button 
+                                        key={section.title}
+                                        onClick={() => handleSectionClick(section.link)} 
+                                        disabled={section.disabled || !selectedDate}
+                                        className="w-full"
+                                    >
+                                        <div className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-muted/50 disabled:bg-muted/50 disabled:cursor-not-allowed">
+                                            <div className="flex items-center gap-4">
+                                                <section.icon className="h-6 w-6 text-primary" />
+                                                <div>
+                                                    <p className="font-semibold">{section.title}</p>
+                                                </div>
                                             </div>
+                                            <ChevronRight className="h-5 w-5 text-muted-foreground" />
                                         </div>
-                                        <ChevronRight className="h-5 w-5 text-muted-foreground" />
-                                    </div>
-                                </button>
-                            ))}
-                        </CardContent>
-                    </Card>
-                    {selectedDate && <Attachments selectedDate={selectedDate} />}
-                </>
-            )}
-        </div>
+                                    </button>
+                                ))}
+                            </CardContent>
+                        </Card>
+                        {selectedDate && <Attachments selectedDate={selectedDate} />}
+                    </>
+                )}
+            </div>
         </MainLayout>
     );
 }
+
+    
