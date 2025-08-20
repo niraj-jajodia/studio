@@ -8,7 +8,7 @@ import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, Table
 import { startOfMonth, endOfMonth, isWithinInterval, format, getMonth, getYear, setMonth, setYear } from "date-fns";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { ArrowLeft, ChevronDown } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -154,30 +154,29 @@ export default function CompletedMonthBreakdownPage() {
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead>Board Type</TableHead>
-                                    <TableHead>Thickness (mm)</TableHead>
-                                    <TableHead>Size (ft)</TableHead>
+                                    <TableHead className="w-1/3">Board Type</TableHead>
+                                    <TableHead className="w-1/3">Thickness (mm)</TableHead>
+                                    <TableHead className="w-1/3">Size (ft)</TableHead>
                                     <TableHead className="text-right">Total Quantity (pcs)</TableHead>
                                 </TableRow>
                             </TableHeader>
                         </Table>
                          {Object.keys(groupedData).length > 0 ? (
-                            <Accordion type="multiple" defaultValue={Object.keys(groupedData)}>
+                            <Accordion type="multiple" defaultValue={Object.keys(groupedData)} className="w-full">
                                 {Object.entries(groupedData).map(([boardType, { subtotal, rows }]) => (
-                                    <AccordionItem value={boardType} key={boardType} className="border-b">
-                                        <AccordionTrigger className="flex w-full items-center justify-between p-2 font-bold hover:bg-muted/50 hover:no-underline">
+                                    <AccordionItem value={boardType} key={boardType}>
+                                        <AccordionTrigger className="flex w-full items-center justify-between p-2 font-bold hover:bg-muted/50 hover:no-underline text-xs">
                                             <div className="flex-1 text-left">{boardType}</div>
-                                            <div className="w-1/4 text-right pr-12">{subtotal.toLocaleString()}</div>
-                                            <ChevronDown className="h-4 w-4 shrink-0 transition-transform duration-200" />
+                                            <div className="w-1/4 text-right pr-12 font-bold">{subtotal.toLocaleString()}</div>
                                         </AccordionTrigger>
                                         <AccordionContent>
                                             <Table className="bg-muted/20">
                                                 <TableBody>
                                                     {rows.map(row => (
                                                         <TableRow key={`${row.boardType}-${row.thickness}-${row.size}`}>
-                                                            <TableCell className="w-1/4">{/* Empty cell for alignment */}</TableCell>
-                                                            <TableCell className="w-1/4">{row.thickness}</TableCell>
-                                                            <TableCell className="w-1/4">{row.size}</TableCell>
+                                                            <TableCell className="w-1/3">{/* Empty cell for alignment */}</TableCell>
+                                                            <TableCell className="w-1/3">{row.thickness}</TableCell>
+                                                            <TableCell className="w-1/3">{row.size}</TableCell>
                                                             <TableCell className="w-1/4 text-right font-medium">{row.quantity.toLocaleString()}</TableCell>
                                                         </TableRow>
                                                     ))}
@@ -200,7 +199,7 @@ export default function CompletedMonthBreakdownPage() {
                          {grandTotal > 0 && (
                             <Table>
                                 <TableFooter>
-                                    <TableRow className="bg-primary/10 text-primary hover:bg-primary/20 font-bold">
+                                    <TableRow className="bg-primary/10 text-primary hover:bg-primary/20 text-xs font-bold">
                                         <TableCell colSpan={3} className="text-right">Grand Total</TableCell>
                                         <TableCell className="text-right">{grandTotal.toLocaleString()}</TableCell>
                                     </TableRow>
