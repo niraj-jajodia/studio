@@ -151,11 +151,9 @@ export function OrderForm({ order }: OrderFormProps) {
     const watchedItems = watch('items');
     const totalWeight = React.useMemo(() => {
         return watchedItems.reduce((sum, item) => {
-            const weightKey = `${item.boardType}-${String(item.thickness).replace('.', '_')}-${item.size}`;
-            const itemWeight = weightConfig[weightKey] || 0;
-            return sum + (itemWeight * item.quantity);
+            return sum + (item.weight || 0);
         }, 0);
-    }, [watchedItems, weightConfig]);
+    }, [watchedItems]);
 
 
     useBeforeUnload(isDirty);
@@ -258,7 +256,7 @@ export function OrderForm({ order }: OrderFormProps) {
 
         const itemsWithWeight = data.items.map((item, index) => {
             const weightKey = `${item.boardType}-${String(item.thickness).replace('.', '_')}-${item.size}`;
-            const itemWeight = (weightConfig[weightKey] || 0) * item.quantity;
+            const itemWeight = (weightConfig[weightKey] || 0) * (item.quantity || 0);
             return {
                 ...item,
                 id: item.id && !item.id.startsWith('new-') ? item.id : `item-${Date.now()}-${index}`,
@@ -517,12 +515,7 @@ export function OrderForm({ order }: OrderFormProps) {
                       name="expectedDispatchDate"
                       render={({ field }) => (
                       <FormItem className="flex flex-col">
-                            <div className="flex items-center justify-between">
-                                <FormLabel className="text-xs">Expected Dispatch Date</FormLabel>
-                                 {totalWeight > 0 && (
-                                    <Badge variant="secondary">~{totalWeight.toFixed(2)} kgs</Badge>
-                                )}
-                            </div>
+                            <FormLabel className="text-xs">Expected Dispatch Date</FormLabel>
                           <Popover open={isDatePickerOpen} onOpenChange={setIsDatePickerOpen}>
                           <PopoverTrigger asChild>
                               <FormControl>
@@ -559,7 +552,15 @@ export function OrderForm({ order }: OrderFormProps) {
                       </FormItem>
                       )}
                   />
-                  </div>
+                  <FormItem>
+                    <FormLabel className="text-xs">Total Calculated Weight (Kgs)</FormLabel>
+                    <Input 
+                        type="text" 
+                        value={totalWeight > 0 ? `~ ${totalWeight.toFixed(2)} kgs` : 'N/A'} 
+                        disabled 
+                    />
+                  </FormItem>
+                </div>
             </CardContent>
           </Card>
           
