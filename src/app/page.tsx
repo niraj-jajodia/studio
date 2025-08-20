@@ -26,8 +26,7 @@ export default function ModulesPage() {
       title: "Production",
       description: "Oversee the production schedule.",
       icon: Factory,
-      link: "#",
-      disabled: true,
+      link: "/production/dashboard",
     },
      {
       title: "Dispatch",

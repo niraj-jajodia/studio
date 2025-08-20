@@ -15,11 +15,24 @@ const orderLinks = [
   { href: "/orders/past", label: "Past Orders" },
 ]
 
+const productionLinks = [
+  { href: "/production/dashboard", label: "Production Dashboard"},
+  { href: "/production/plan", label: "Production Plan" },
+  { href: "/production/report", label: "Production Report" },
+];
+
 export function NavMenu() {
   const pathname = usePathname();
   const inOrdersModule = pathname.startsWith('/orders');
+  const inProductionModule = pathname.startsWith('/production');
 
-  const navLinks = inOrdersModule ? [...mainLinks, ...orderLinks] : mainLinks;
+  let navLinks = mainLinks;
+  if (inOrdersModule) {
+    navLinks = [...mainLinks, ...orderLinks];
+  } else if (inProductionModule) {
+    navLinks = [...mainLinks, ...productionLinks];
+  }
+
 
   return (
     <nav className="hidden items-center space-x-4 md:flex md:px-6">

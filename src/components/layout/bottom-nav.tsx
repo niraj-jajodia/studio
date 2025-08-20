@@ -3,11 +3,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, ListOrdered, History, Share2, LayoutGrid, Settings, PieChart } from "lucide-react";
+import { Home, ListOrdered, History, Settings, PieChart, Factory, FileText, GanttChartSquare } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const homeLinks = [
-  { href: "/", label: "Home", icon: LayoutGrid },
+  { href: "/", label: "Home", icon: Home },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -17,11 +17,26 @@ const orderLinks = [
   { href: "/orders/past", label: "Past", icon: History },
 ];
 
+const productionLinks = [
+  { href: "/production/dashboard", label: "Dashboard", icon: Factory },
+  { href: "/production/plan", label: "Plan", icon: GanttChartSquare },
+  { href: "/production/report", label: "Report", icon: FileText },
+];
+
 export function BottomNav() {
   const pathname = usePathname();
   const inOrdersModule = pathname.startsWith('/orders');
+  const inProductionModule = pathname.startsWith('/production');
 
-  const navLinks = inOrdersModule ? orderLinks : homeLinks;
+  let navLinks;
+  if (inOrdersModule) {
+    navLinks = orderLinks;
+  } else if (inProductionModule) {
+    navLinks = productionLinks;
+  } else {
+    navLinks = homeLinks;
+  }
+
   const gridColsClass = `grid-cols-${navLinks.length}`;
 
 
