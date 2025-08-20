@@ -28,7 +28,7 @@ import { cn, generateWhatsAppMessage, sendWhatsAppMessage } from "@/lib/utils";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
-import type { Order, Customer, OrderStatus, ProductConfig } from "@/lib/types";
+import type { Order, Customer, OrderStatus, ProductConfig, RawBoardStockItem } from "@/lib/types";
 import React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { OrderItemForm } from "./order-item-form";
@@ -49,7 +49,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
-import { updateRawBoardStockItem } from "@/data/inventory-data";
+import { getRawBoardStock, updateRawBoardStockItem } from "@/data/inventory-data";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
+
 
 export const orderItemSchema = z.object({
   id: z.string().optional(),
@@ -108,6 +110,14 @@ const stickerOptions = [
 
 type StickerType = typeof stickerOptions[number]['id'];
 
+type FailingItemInfo = {
+    boardType: string;
+    thickness: number;
+    size: string;
+    orderQuantity: number;
+    netQuantity: number;
+}
+
 export function OrderForm({ order }: OrderFormProps) {
     const { toast } = useToast();
     const router = useRouter();
@@ -120,6 +130,8 @@ export function OrderForm({ order }: OrderFormProps) {
     const [formDataToSubmit, setFormDataToSubmit] = React.useState<OrderFormValues | null>(null);
     const [statusToSubmit, setStatusToSubmit] = React.useState<OrderStatus>('active');
     const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
+    const [isStockAlertOpen, setIsStockAlertOpen] = React.useState(false);
+    const [failingItems, setFailingItems] = React.useState<FailingItemInfo[]>([]);
 
 
     const isEditMode = !!order;
@@ -240,7 +252,7 @@ export function OrderForm({ order }: OrderFormProps) {
     }
   }, [fields.length, isEditMode]);
 
-  const proceedWithSubmit = async (data: OrderFormValues, status: OrderStatus) => {
+  const proceedWithSubmit = async (data: OrderFormValues, status: OrderStatus, itemsToPutOnHold: string[] = []) => {
     try {
         let customerId = data.customerId;
         const existingCustomer = customers.find(c => c.name.toLowerCase() === data.customerName.toLowerCase());
@@ -258,10 +270,14 @@ export function OrderForm({ order }: OrderFormProps) {
             customerId = newCustomer.id;
         }
 
-        const itemsWithId = data.items.map((item, index) => ({
-            ...item,
-            id: item.id && !item.id.startsWith('new-') ? item.id : `item-${Date.now()}-${index}`,
-        }));
+        const itemsWithId = data.items.map((item, index) => {
+             const itemId = item.id && !item.id.startsWith('new-') ? item.id : `item-${Date.now()}-${index}`;
+             return {
+                ...item,
+                id: itemId,
+                orderItemStatus: itemsToPutOnHold.includes(itemId) ? "On Hold" : item.orderItemStatus,
+            }
+        });
         
         const finalTotalWeight = itemsWithId.reduce((acc, item) => acc + (item.weight || 0), 0);
         
@@ -302,8 +318,9 @@ export function OrderForm({ order }: OrderFormProps) {
             } as Omit<Order, 'id'>;
             const newOrder = await addOrderFirebase(newOrderData);
 
-            // Update raw board stock for new items
+            // Update raw board stock for new items that are not on hold
             for (const item of newOrder.items) {
+                 if (itemsToPutOnHold.includes(item.id)) continue;
                  const thicknessString = String(item.thickness).replace(/\./g, '_');
                  const key = `${item.boardType}-${thicknessString}-${item.size}`;
                  try {
@@ -348,10 +365,44 @@ export function OrderForm({ order }: OrderFormProps) {
   };
 
   const onSubmit = (status: OrderStatus) => async (data: OrderFormValues) => {
+    // Stock validation
+    const rawBoardStock = await getRawBoardStock();
+    const itemsFailingStockCheck: FailingItemInfo[] = [];
+    
+    for (const item of data.items) {
+        const thicknessString = String(item.thickness).replace(/\./g, '_');
+        const key = `${item.boardType}-${thicknessString}-${item.size}`;
+        const stockItem = rawBoardStock[key];
+
+        const totalProcured = stockItem?.totalProcured || 0;
+        const totalOrder = stockItem?.totalOrder || 0;
+        const totalReady = stockItem?.totalReady || 0;
+        const totalBGrade = stockItem?.totalBGrade || 0;
+        const netQuantity = totalProcured - totalOrder - totalReady - totalBGrade;
+        
+        if (item.quantity > netQuantity) {
+            itemsFailingStockCheck.push({
+                boardType: item.boardType,
+                thickness: item.thickness,
+                size: item.size,
+                orderQuantity: item.quantity,
+                netQuantity: netQuantity,
+            });
+        }
+    }
+
+    setFailingItems(itemsFailingStockCheck);
+    setFormDataToSubmit(data);
+    setStatusToSubmit(status);
+
+    if (itemsFailingStockCheck.length > 0) {
+        setIsStockAlertOpen(true);
+        return;
+    }
+    
+    // Customer contact update confirmation
     const existingCustomer = customers.find(c => c.id === data.customerId);
     if (existingCustomer && data.contactNumber !== existingCustomer.contactNumber) {
-        setFormDataToSubmit(data);
-        setStatusToSubmit(status);
         setIsConfirmingUpdate(true);
     } else {
         await proceedWithSubmit(data, status);
@@ -370,9 +421,6 @@ export function OrderForm({ order }: OrderFormProps) {
   
   const handleUpdateItem = (itemData: z.infer<typeof orderItemSchema>) => {
     if (editingItemIndex !== null) {
-        // When updating, if quantity changes, we might want to reset remainingqty
-        // For now, let's assume we preserve it unless specified otherwise.
-        // A more complex logic could be: if quantity increases, increase remainingqty by the same amount.
         const oldItem = watchedItems[editingItemIndex];
         const quantityChanged = oldItem.quantity !== itemData.quantity;
         const updatedItem = {
@@ -452,6 +500,22 @@ export function OrderForm({ order }: OrderFormProps) {
     setShowNewItemForm(false);
   };
 
+  const handleProceedWithStockWarning = () => {
+    if (formDataToSubmit) {
+        const itemsToHold = formDataToSubmit.items.filter(item => 
+            failingItems.some(f => 
+                f.boardType === item.boardType &&
+                f.thickness === item.thickness &&
+                f.size === item.size &&
+                f.orderQuantity === item.quantity
+            )
+        ).map(item => item.id!);
+        
+        proceedWithSubmit(formDataToSubmit, statusToSubmit, itemsToHold);
+    }
+    setIsStockAlertOpen(false);
+  };
+
   const ActivateButton = () => (
     <Button type="button" onClick={form.handleSubmit(onSubmit('active'))}>
       <Play />
@@ -467,7 +531,7 @@ export function OrderForm({ order }: OrderFormProps) {
   return (
     <>
       {UnsavedChangesConfirmationDialog}
-      <AlertDialog open={isConfirmingUpdate} onOpenChange={setIsConfirmingUpdate}>
+       <AlertDialog open={isConfirmingUpdate} onOpenChange={setIsConfirmingUpdate}>
         <AlertDialogContent>
             <AlertDialogHeader>
                 <AlertDialogTitle>Customer details changed</AlertDialogTitle>
@@ -483,6 +547,49 @@ export function OrderForm({ order }: OrderFormProps) {
                     }
                 }}>
                     Proceed & Update
+                </AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={isStockAlertOpen} onOpenChange={setIsStockAlertOpen}>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle>Insufficient Stock</AlertDialogTitle>
+                <AlertDialogDescription>
+                    The order quantity for the following item(s) is more than the available raw board stock.
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+             <div className="max-h-60 overflow-y-auto border rounded-md">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>Board</TableHead>
+                            <TableHead className="text-right">Order Qty</TableHead>
+                            <TableHead className="text-right">Net Qty</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {failingItems.map((item, index) => (
+                            <TableRow key={index}>
+                                <TableCell>
+                                    <div className="font-medium">{item.boardType}</div>
+                                    <div className="text-muted-foreground text-xs">{item.thickness}mm, {item.size}ft</div>
+                                </TableCell>
+                                <TableCell className="text-right font-semibold text-destructive">{item.orderQuantity}</TableCell>
+                                <TableCell className="text-right font-semibold text-green-600">{item.netQuantity}</TableCell>
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+            </div>
+            <p className="text-sm text-muted-foreground">
+                If you proceed, the order will be created, but the item(s) listed above will be marked with an <Badge variant="outline" className="text-yellow-500 border-yellow-500">On Hold</Badge> status and will not be added to the production queue.
+            </p>
+            <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={handleProceedWithStockWarning}>
+                    Ignore and Proceed
                 </AlertDialogAction>
             </AlertDialogFooter>
         </AlertDialogContent>
