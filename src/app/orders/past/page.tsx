@@ -6,6 +6,9 @@ import { PageHeader } from "@/components/layout/page-header";
 import { OrdersList } from "@/components/orders/orders-list";
 import { MainLayout } from "@/components/layout/main-layout";
 import { getOrdersFirebase } from "@/data/firebase-data";
+import { OrderStatus } from "@/lib/types";
+
+const relevantStatuses: OrderStatus[] = ['completed', 'cancelled'];
 
 export default function PastOrdersPage() {
     const [pastOrderCount, setPastOrderCount] = React.useState(0);
@@ -15,7 +18,7 @@ export default function PastOrdersPage() {
         const fetchCount = async () => {
             setLoading(true);
             const orders = await getOrdersFirebase();
-            const pastOrders = orders.filter(o => ['completed', 'cancelled'].includes(o.status));
+            const pastOrders = orders.filter(o => relevantStatuses.includes(o.status));
             setPastOrderCount(pastOrders.length);
             setLoading(false);
         };
@@ -31,7 +34,7 @@ export default function PastOrdersPage() {
                 <div className="flex items-center justify-between">
                     <PageHeader title="Past Orders" description={description} />
                 </div>
-                <OrdersList />
+                <OrdersList availableStatuses={relevantStatuses} />
             </div>
         </MainLayout>
     );

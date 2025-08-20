@@ -3,7 +3,7 @@
 
 import * as React from "react";
 import type { Order, OrderStatus } from "@/lib/types";
-import { format } from "date-fns";
+import { format, isSameDay } from "date-fns";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -33,9 +33,10 @@ import { OrderDetailsModal } from "./order-details-modal";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { usePathname } from "next/navigation";
+import { OrderFilters, FilterValues, SortOption } from "./order-filters";
 
 interface OrdersListProps {
-  // initialOrders is no longer needed
+  availableStatuses: OrderStatus[];
 }
 
 const statusColors: Record<OrderStatus, string> = {
@@ -47,31 +48,86 @@ const statusColors: Record<OrderStatus, string> = {
 };
 
 
-export function OrdersList({}: OrdersListProps) {
-  const [orders, setOrders] = React.useState<Order[]>([]);
+export function OrdersList({ availableStatuses }: OrdersListProps) {
+  const [allOrders, setAllOrders] = React.useState<Order[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [orderToDelete, setOrderToDelete] = React.useState<Order | null>(null);
   const [orderToComplete, setOrderToComplete] = React.useState<Order | null>(null);
   const [orderToView, setOrderToView] = React.useState<Order | null>(null);
   const { toast } = useToast();
-  const pathname = usePathname();
+  const [filters, setFilters] = React.useState<FilterValues>({
+    status: 'all',
+    customerName: '',
+    date: null,
+  });
+  const [sort, setSort] = React.useState<SortOption>('createdAt_desc');
 
-  const isPastOrders = pathname === '/orders/past';
 
   const handleOrdersChange = React.useCallback(async () => {
     setLoading(true);
     const freshOrders = await getOrdersFirebase();
-    const relevantOrders = isPastOrders
-        ? freshOrders.filter(o => ['completed', 'cancelled'].includes(o.status))
-        : freshOrders.filter(o => ['active', 'on-hold', 'draft'].includes(o.status));
-    setOrders(relevantOrders);
+    const relevantOrders = freshOrders.filter(o => availableStatuses.includes(o.status));
+    setAllOrders(relevantOrders);
     setLoading(false);
-  }, [isPastOrders]);
+  }, [availableStatuses]);
 
   React.useEffect(() => {
     handleOrdersChange();
   }, [handleOrdersChange]);
 
+  const filteredAndSortedOrders = React.useMemo(() => {
+    let filtered = [...allOrders];
+
+    // Apply filters
+    if (filters.status !== 'all') {
+      filtered = filtered.filter(order => order.status === filters.status);
+    }
+    if (filters.customerName) {
+      filtered = filtered.filter(order => order.customerName.toLowerCase().includes(filters.customerName.toLowerCase()));
+    }
+    if (filters.date) {
+      filtered = filtered.filter(order => isSameDay(order.createdAt, filters.date!));
+    }
+
+    // Apply sorting
+    const [sortBy, sortDir] = sort.split('_');
+    
+    filtered.sort((a, b) => {
+      let valA: any, valB: any;
+
+      switch(sortBy) {
+        case 'createdAt':
+          valA = a.createdAt.getTime();
+          valB = b.createdAt.getTime();
+          break;
+        case 'customerName':
+          valA = a.customerName.toLowerCase();
+          valB = b.customerName.toLowerCase();
+          break;
+        case 'status':
+          valA = a.status;
+          valB = b.status;
+          break;
+        case 'quantity':
+          valA = a.items.reduce((sum, item) => sum + item.quantity, 0);
+          valB = b.items.reduce((sum, item) => sum + item.quantity, 0);
+          break;
+        default:
+          return 0;
+      }
+
+      if (valA < valB) {
+        return sortDir === 'asc' ? -1 : 1;
+      }
+      if (valA > valB) {
+        return sortDir === 'asc' ? 1 : -1;
+      }
+      return 0;
+    });
+
+    return filtered;
+
+  }, [allOrders, filters, sort]);
 
   const handleUpdateStatus = async (order: Order, status: OrderStatus) => {
     try {
@@ -141,7 +197,7 @@ export function OrdersList({}: OrdersListProps) {
       await handleOrdersChange();
       setOrderToComplete(null);
       
-      const updatedOrder = orders.find(o => o.id === orderId);
+      const updatedOrder = allOrders.find(o => o.id === orderId);
       if(updatedOrder) {
         const message = generateWhatsAppMessage({ ...updatedOrder, ...updates }, "Completed");
         sendWhatsAppMessage(null, message);
@@ -171,6 +227,9 @@ export function OrdersList({}: OrdersListProps) {
     });
   }
 
+  const isPastOrders = availableStatuses.includes('completed');
+
+
   if (loading) {
     return (
       <div className="flex items-center justify-center p-8">
@@ -179,94 +238,100 @@ export function OrdersList({}: OrdersListProps) {
     );
   }
 
-  if (orders.length === 0) {
-    return <div className="text-center text-muted-foreground pt-8">No orders found.</div>
-  }
-
   return (
     <>
       <div className="space-y-4">
-            {orders.map((order) => {
-                const totalQuantity = order.items.reduce((sum, item) => sum + item.quantity, 0);
-                return (
-                    <Card key={order.id}>
-                        <CardContent className="p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                            <div className="flex-1">
-                                <div className="flex items-center gap-2">
-                                     <p className="font-semibold text-primary text-sm">{order.customerName}</p>
-                                     <Badge variant="outline" className={cn("capitalize text-xs px-1.5 py-0", statusColors[order.status])}>
-                                        {order.status.replace('-', ' ')}
-                                     </Badge>
+            <OrderFilters 
+              onFilterChange={setFilters}
+              onSortChange={setSort}
+              availableStatuses={availableStatuses}
+            />
+
+            {filteredAndSortedOrders.length === 0 ? (
+                <div className="text-center text-muted-foreground pt-8">No orders match your criteria.</div>
+            ) : (
+                filteredAndSortedOrders.map((order) => {
+                    const totalQuantity = order.items.reduce((sum, item) => sum + item.quantity, 0);
+                    return (
+                        <Card key={order.id}>
+                            <CardContent className="p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                                <div className="flex-1">
+                                    <div className="flex items-center gap-2">
+                                        <p className="font-semibold text-primary text-sm">{order.customerName}</p>
+                                        <Badge variant="outline" className={cn("capitalize text-xs px-1.5 py-0", statusColors[order.status])}>
+                                            {order.status.replace('-', ' ')}
+                                        </Badge>
+                                    </div>
+                                    <span className="text-[10px] text-muted-foreground">
+                                        {format(new Date(order.createdAt), "P, p")} • {totalQuantity} pcs
+                                    </span>
                                 </div>
-                                <span className="text-[10px] text-muted-foreground">
-                                    {format(new Date(order.createdAt), "P, p")} • {totalQuantity} pcs
-                                </span>
-                            </div>
-                            <div className="flex items-center gap-2 flex-wrap">
-                                 <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => setOrderToView(order)}>
-                                      <Eye className="h-4 w-4"/>
-                                 </Button>
-                                 {!isPastOrders && (
-                                    <>
-                                        <Button asChild variant="outline" size="icon" className="h-9 w-9">
-                                            <Link href={`/orders/${order.id}/edit`}>
-                                            <Pencil className="h-4 w-4"/>
-                                            </Link>
-                                        </Button>
-
-                                        {order.status === 'active' && (
-                                            <Button variant="outline" size="icon" className="h-9 w-9 bg-yellow-100 hover:bg-yellow-200" onClick={() => handleUpdateStatus(order, 'on-hold')}>
-                                                <Pause className="h-4 w-4 text-yellow-600"/>
+                                <div className="flex items-center gap-2 flex-wrap">
+                                    <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => setOrderToView(order)}>
+                                        <Eye className="h-4 w-4"/>
+                                    </Button>
+                                    {!isPastOrders && (
+                                        <>
+                                            <Button asChild variant="outline" size="icon" className="h-9 w-9">
+                                                <Link href={`/orders/${order.id}/edit`}>
+                                                <Pencil className="h-4 w-4"/>
+                                                </Link>
                                             </Button>
-                                        )}
 
-                                        {order.status === 'on-hold' && (
-                                            <Button variant="outline" size="icon" className="h-9 w-9 bg-blue-100 hover:bg-blue-200" onClick={() => handleUpdateStatus(order, 'active')}>
-                                                <Play className="h-4 w-4 text-blue-600"/>
-                                            </Button>
-                                        )}
-
-                                        {order.status !== 'completed' && order.status !== 'cancelled' && order.status !== 'draft' && (
-                                            <>
-                                                <Button variant="outline" size="icon" className="h-9 w-9 bg-red-100 hover:bg-red-200" onClick={() => handleUpdateStatus(order, 'cancelled')}>
-                                                    <XCircle className="h-4 w-4 text-red-600"/>
+                                            {order.status === 'active' && (
+                                                <Button variant="outline" size="icon" className="h-9 w-9 bg-yellow-100 hover:bg-yellow-200" onClick={() => handleUpdateStatus(order, 'on-hold')}>
+                                                    <Pause className="h-4 w-4 text-yellow-600"/>
                                                 </Button>
-                                                <Button variant="outline" size="icon" className="h-9 w-9 bg-green-100 hover:bg-green-200" onClick={() => handleUpdateStatus(order, 'completed')}>
-                                                    <CheckCircle className="h-4 w-4 text-green-600"/>
-                                                </Button>
-                                            </>
-                                        )}
+                                            )}
 
-                                        <DropdownMenu>
-                                            <DropdownMenuTrigger asChild>
-                                            <Button variant="ghost" size="icon" className="h-9 w-9">
-                                                <MoreHorizontal />
-                                            </Button>
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent align="end">
-                                                <DropdownMenuItem onClick={() => copyOrderDetails(order)}>
-                                                    <Copy className="mr-2 h-4 w-4" />
-                                                    <span>Copy Details</span>
-                                                </DropdownMenuItem>
-                                                
-                                                {order.status !== 'active' && (
-                                                    <>
-                                                        <DropdownMenuSeparator />
-                                                        <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive" onClick={() => setOrderToDelete(order)}>
-                                                            <Trash2 className="mr-2 h-4 w-4" />
-                                                            <span>Delete Order</span>
-                                                        </DropdownMenuItem>
-                                                    </>
-                                                )}
-                                            </DropdownMenuContent>
-                                        </DropdownMenu>
-                                    </>
-                                 )}
-                            </div>
-                        </CardContent>
-                    </Card>
-                );
-            })}
+                                            {order.status === 'on-hold' && (
+                                                <Button variant="outline" size="icon" className="h-9 w-9 bg-blue-100 hover:bg-blue-200" onClick={() => handleUpdateStatus(order, 'active')}>
+                                                    <Play className="h-4 w-4 text-blue-600"/>
+                                                </Button>
+                                            )}
+
+                                            {order.status !== 'completed' && order.status !== 'cancelled' && order.status !== 'draft' && (
+                                                <>
+                                                    <Button variant="outline" size="icon" className="h-9 w-9 bg-red-100 hover:bg-red-200" onClick={() => handleUpdateStatus(order, 'cancelled')}>
+                                                        <XCircle className="h-4 w-4 text-red-600"/>
+                                                    </Button>
+                                                    <Button variant="outline" size="icon" className="h-9 w-9 bg-green-100 hover:bg-green-200" onClick={() => handleUpdateStatus(order, 'completed')}>
+                                                        <CheckCircle className="h-4 w-4 text-green-600"/>
+                                                    </Button>
+                                                </>
+                                            )}
+
+                                            <DropdownMenu>
+                                                <DropdownMenuTrigger asChild>
+                                                <Button variant="ghost" size="icon" className="h-9 w-9">
+                                                    <MoreHorizontal />
+                                                </Button>
+                                                </DropdownMenuTrigger>
+                                                <DropdownMenuContent align="end">
+                                                    <DropdownMenuItem onClick={() => copyOrderDetails(order)}>
+                                                        <Copy className="mr-2 h-4 w-4" />
+                                                        <span>Copy Details</span>
+                                                    </DropdownMenuItem>
+                                                    
+                                                    {order.status !== 'active' && (
+                                                        <>
+                                                            <DropdownMenuSeparator />
+                                                            <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive" onClick={() => setOrderToDelete(order)}>
+                                                                <Trash2 className="mr-2 h-4 w-4" />
+                                                                <span>Delete Order</span>
+                                                            </DropdownMenuItem>
+                                                        </>
+                                                    )}
+                                                </DropdownMenuContent>
+                                            </DropdownMenu>
+                                        </>
+                                    )}
+                                </div>
+                            </CardContent>
+                        </Card>
+                    );
+                })
+            )}
       </div>
 
       <AlertDialog open={!!orderToDelete} onOpenChange={(open) => !open && setOrderToDelete(null)}>

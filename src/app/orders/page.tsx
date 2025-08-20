@@ -9,6 +9,9 @@ import { PlusCircle } from "lucide-react";
 import { OrdersList } from "@/components/orders/orders-list";
 import { MainLayout } from "@/components/layout/main-layout";
 import { getOrdersFirebase } from "@/data/firebase-data";
+import { OrderStatus } from "@/lib/types";
+
+const relevantStatuses: OrderStatus[] = ['active', 'on-hold', 'draft'];
 
 export default function OrdersPage() {
     const [activeOrderCount, setActiveOrderCount] = React.useState(0);
@@ -18,7 +21,7 @@ export default function OrdersPage() {
         const fetchCount = async () => {
             setLoading(true);
             const orders = await getOrdersFirebase();
-            const activeOrders = orders.filter(o => ['active', 'on-hold', 'draft'].includes(o.status));
+            const activeOrders = orders.filter(o => relevantStatuses.includes(o.status));
             setActiveOrderCount(activeOrders.length);
             setLoading(false);
         };
@@ -39,7 +42,7 @@ export default function OrdersPage() {
                         </Link>
                     </Button>
                 </div>
-                <OrdersList />
+                <OrdersList availableStatuses={relevantStatuses} />
             </div>
         </MainLayout>
     );
