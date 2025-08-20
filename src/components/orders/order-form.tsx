@@ -583,9 +583,9 @@ export function OrderForm({ order }: OrderFormProps) {
                     </TableBody>
                 </Table>
             </div>
-            <p className="text-sm text-muted-foreground">
+            <div className="text-sm text-muted-foreground">
                 If you proceed, the order will be created, but the item(s) listed above will be marked with an <Badge variant="outline" className="text-yellow-500 border-yellow-500">On Hold</Badge> status and will not be added to the production queue.
-            </p>
+            </div>
             <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
                 <AlertDialogAction onClick={handleProceedWithStockWarning}>
