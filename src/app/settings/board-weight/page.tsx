@@ -53,7 +53,7 @@ export default function BoardWeightPage() {
             bt.thicknesses.forEach(t => {
                 if (t.sizes) {
                     t.sizes.forEach(s => {
-                        const thicknessString = String(t.value).replace('.', '_');
+                        const thicknessString = String(t.value).replace(/\./g, '_');
                         combinations.push({
                             key: `${bt.value}-${thicknessString}-${s.value}`,
                             boardType: bt.value,
@@ -147,7 +147,7 @@ export default function BoardWeightPage() {
                 const values = lines[i].trim().split(',');
                 const [boardType, thickness, size, weight] = values.map(v => v.replace(/"/g, ''));
                 
-                const thicknessString = String(thickness).replace('.', '_');
+                const thicknessString = String(thickness).replace(/\./g, '_');
                 const key = `${boardType}-${thicknessString}-${size}`;
                 
                 if (!validKeys.has(key)) {

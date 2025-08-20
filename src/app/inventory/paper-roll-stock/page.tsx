@@ -60,7 +60,8 @@ export default function PaperRollStockPage() {
 
         productConfig.designOptions.forEach(design => {
             standardWidths.forEach(width => {
-                const key = `${design.value}-${width}`;
+                const safeDesignValue = design.value.replace(/\./g, '_');
+                const key = `${safeDesignValue}-${width}`;
                 allCombinations.push({
                     key,
                     designName: design.value,
@@ -121,7 +122,7 @@ export default function PaperRollStockPage() {
         
         const allCombinations = productConfig.designOptions.flatMap(design => 
             standardWidths.map(width => ({
-                key: `${design.value}-${width}`,
+                key: `${design.value.replace(/\./g, '_')}-${width}`,
                 designName: design.value,
                 width: width
             }))
@@ -180,8 +181,9 @@ export default function PaperRollStockPage() {
                     if (![4, 3].includes(numericWidth)) {
                          throw new Error(`Invalid Width in CSV on row ${i+1}: "${width}". It must be either 4 or 3.`);
                     }
-
-                    const key = `${designName}-${width}`;
+                    
+                    const safeDesignValue = designName.replace(/\./g, '_');
+                    const key = `${safeDesignValue}-${width}`;
                      if (uniqueKeys.has(key)) {
                         throw new Error(`Duplicate entry found in CSV on row ${i + 1} for Design: "${designName}" and Width: "${width}". Each combination must be unique.`);
                     }

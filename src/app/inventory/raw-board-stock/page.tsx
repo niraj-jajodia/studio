@@ -58,7 +58,7 @@ export default function RawBoardStockPage() {
         productConfig.boardTypes.forEach(bt => {
             bt.thicknesses?.forEach(t => {
                 t.sizes?.forEach(s => {
-                    const thicknessString = String(t.value).replace('.', '_');
+                    const thicknessString = String(t.value).replace(/\./g, '_');
                     const key = `${bt.value}-${thicknessString}-${s.value}`;
                     allCombinations.push({
                         key,
@@ -161,7 +161,7 @@ export default function RawBoardStockPage() {
                     const values = lines[i].trim().split(',');
                     const [boardType, thickness, size, totalProcured, totalOrder, totalReady, totalBGrade] = values.map(v => v.replace(/"/g, ''));
                     
-                    const thicknessString = String(thickness).replace('.', '_');
+                    const thicknessString = String(thickness).replace(/\./g, '_');
                     const key = `${boardType}-${thicknessString}-${size}`;
                     
                     if (!validKeys.has(key)) {
@@ -286,4 +286,3 @@ export default function RawBoardStockPage() {
         </MainLayout>
     );
 }
-
