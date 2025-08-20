@@ -109,7 +109,7 @@ export default function ProductionPlanPage() {
                 </CardContent>
             </Card>
 
-            {isShutdown ? (
+            {isShutdown && (
                  <Card>
                     <CardHeader>
                         <CardTitle>Production Shut Down on {selectedDate ? format(selectedDate, 'PPP') : '...'}</CardTitle>
@@ -125,7 +125,9 @@ export default function ProductionPlanPage() {
                         </div>
                     </CardContent>
                 </Card>
-            ) : (
+            )}
+
+            {!isShutdown && (
                 <>
                     <Card>
                         <CardHeader>

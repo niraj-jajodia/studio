@@ -218,37 +218,11 @@ export default function ProductionReportPage() {
 
         <Card>
             <CardHeader>
-                <CardTitle>Report for {selectedDate ? format(selectedDate, 'PPP') : '...'}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
-                {productionSections.map((section) => (
-                    <button 
-                        key={section.title}
-                        onClick={() => handleSectionClick(section.link)} 
-                        disabled={section.disabled || !selectedDate}
-                        className="w-full"
-                    >
-                        <div className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-muted/50 disabled:bg-muted/50 disabled:cursor-not-allowed">
-                            <div className="flex items-center gap-4">
-                                <section.icon className="h-6 w-6 text-primary" />
-                                <div>
-                                    <p className="font-semibold">{section.title}</p>
-                                </div>
-                            </div>
-                            <ChevronRight className="h-5 w-5 text-muted-foreground" />
-                        </div>
-                    </button>
-                ))}
-            </CardContent>
-        </Card>
-
-        <Card>
-            <CardHeader>
                 <div className="flex justify-between items-start">
                     <div>
-                        <CardTitle>Daily Report</CardTitle>
+                        <CardTitle>Daily Status</CardTitle>
                         <CardDescription>
-                            {isShutdown ? "This day was marked as a non-production day." : reportForSelectedDate ? `Report "${reportForSelectedDate.name}" is available.` : 'No report uploaded for this date.'}
+                            {selectedDate ? format(selectedDate, 'PPP') : '...'}
                         </CardDescription>
                     </div>
                     <div className="flex items-center space-x-2">
@@ -264,56 +238,98 @@ export default function ProductionReportPage() {
                     </div>
                 </div>
             </CardHeader>
-            <CardContent>
-                {isShutdown ? (
-                    <div className="flex flex-col items-center justify-center text-center gap-4 p-8 rounded-lg bg-muted/50 border border-dashed">
-                        <PowerOff className="h-10 w-10 text-destructive" />
-                        <h3 className="font-bold">Production was Shut Down</h3>
-                        {reportForSelectedDate?.shutdownReason && (
-                             <p className="text-sm text-muted-foreground">Reason: <span className="font-medium text-foreground">{reportForSelectedDate.shutdownReason}</span></p>
-                        )}
-                        <p className="text-sm text-muted-foreground">Toggle the switch above to change this status.</p>
-                    </div>
-                ) : reportForSelectedDate ? (
-                     <div className="flex flex-col gap-4">
-                        <div className="flex items-center gap-3 rounded-lg border p-3 bg-muted/30">
-                           <CheckCircle className="h-5 w-5 text-green-500" />
-                           <p className="text-sm font-medium">Report available</p>
-                        </div>
-                        <div className="flex gap-2">
-                           <Button asChild className="flex-1">
-                               <Link href={reportForSelectedDate.url!} target="_blank" rel="noopener noreferrer">
-                                   <FileText />
-                                   <span>View Report</span>
-                               </Link>
-                           </Button>
-                           <Button asChild variant="outline" className="flex-1">
-                               <Link href={reportForSelectedDate.url!} download={reportForSelectedDate.name}>
-                                   <Download />
-                                   <span>Download</span>
-                               </Link>
-                           </Button>
-                        </div>
-                    </div>
-                ) : (
-                    <div className="flex flex-col gap-4">
-                         <div className="flex items-center gap-3 rounded-lg border p-3 bg-muted/30">
-                           <XCircle className="h-5 w-5 text-red-500" />
-                           <p className="text-sm font-medium">No report for this date</p>
-                        </div>
-                        <div className="grid w-full max-w-sm items-center gap-1.5">
-                            <Label htmlFor="report-upload">Upload PDF Report</Label>
-                            <Input id="report-upload" type="file" accept=".pdf" onChange={handleFileChange} disabled={loading} />
-                        </div>
-                        {file && <Badge variant="secondary" className="w-fit">{file.name}</Badge>}
-                        <Button onClick={handleUpload} disabled={loading || !file}>
-                            {loading ? <Loader2 className="animate-spin" /> : <Upload />}
-                            <span>Upload Report</span>
-                        </Button>
-                    </div>
-                )}
-            </CardContent>
+            {isShutdown && (
+              <CardContent>
+                <div className="flex flex-col items-center justify-center text-center gap-4 p-8 rounded-lg bg-muted/50 border border-dashed">
+                    <PowerOff className="h-10 w-10 text-destructive" />
+                    <h3 className="font-bold">Production was Shut Down</h3>
+                    {reportForSelectedDate?.shutdownReason && (
+                          <p className="text-sm text-muted-foreground">Reason: <span className="font-medium text-foreground">{reportForSelectedDate.shutdownReason}</span></p>
+                    )}
+                    <p className="text-sm text-muted-foreground">Toggle the switch above to change this status.</p>
+                </div>
+              </CardContent>
+            )}
         </Card>
+
+        {!isShutdown &&
+          <>
+            <Card>
+                <CardHeader>
+                    <CardTitle>Plan for {selectedDate ? format(selectedDate, 'PPP') : '...'}</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                    {productionSections.map((section) => (
+                        <button 
+                            key={section.title}
+                            onClick={() => handleSectionClick(section.link)} 
+                            disabled={section.disabled || !selectedDate}
+                            className="w-full"
+                        >
+                            <div className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-muted/50 disabled:bg-muted/50 disabled:cursor-not-allowed">
+                                <div className="flex items-center gap-4">
+                                    <section.icon className="h-6 w-6 text-primary" />
+                                    <div>
+                                        <p className="font-semibold">{section.title}</p>
+                                    </div>
+                                </div>
+                                <ChevronRight className="h-5 w-5 text-muted-foreground" />
+                            </div>
+                        </button>
+                    ))}
+                </CardContent>
+            </Card>
+
+            <Card>
+                <CardHeader>
+                  <CardTitle>Daily Report</CardTitle>
+                  <CardDescription>
+                      {reportForSelectedDate ? `Report "${reportForSelectedDate.name}" is available.` : 'No report uploaded for this date.'}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    {reportForSelectedDate ? (
+                        <div className="flex flex-col gap-4">
+                            <div className="flex items-center gap-3 rounded-lg border p-3 bg-muted/30">
+                              <CheckCircle className="h-5 w-5 text-green-500" />
+                              <p className="text-sm font-medium">Report available</p>
+                            </div>
+                            <div className="flex gap-2">
+                              <Button asChild className="flex-1">
+                                  <Link href={reportForSelectedDate.url!} target="_blank" rel="noopener noreferrer">
+                                      <FileText />
+                                      <span>View Report</span>
+                                  </Link>
+                              </Button>
+                              <Button asChild variant="outline" className="flex-1">
+                                  <Link href={reportForSelectedDate.url!} download={reportForSelectedDate.name}>
+                                      <Download />
+                                      <span>Download</span>
+                                  </Link>
+                              </Button>
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="flex flex-col gap-4">
+                            <div className="flex items-center gap-3 rounded-lg border p-3 bg-muted/30">
+                              <XCircle className="h-5 w-5 text-red-500" />
+                              <p className="text-sm font-medium">No report for this date</p>
+                            </div>
+                            <div className="grid w-full max-w-sm items-center gap-1.5">
+                                <Label htmlFor="report-upload">Upload PDF Report</Label>
+                                <Input id="report-upload" type="file" accept=".pdf" onChange={handleFileChange} disabled={loading} />
+                            </div>
+                            {file && <Badge variant="secondary" className="w-fit">{file.name}</Badge>}
+                            <Button onClick={handleUpload} disabled={loading || !file}>
+                                {loading ? <Loader2 className="animate-spin" /> : <Upload />}
+                                <span>Upload Report</span>
+                            </Button>
+                        </div>
+                    )}
+                </CardContent>
+            </Card>
+          </>
+        }
       </div>
     </MainLayout>
   );
