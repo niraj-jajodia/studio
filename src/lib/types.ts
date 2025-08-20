@@ -90,3 +90,11 @@ export type DryerPlanEntry = {
     createdAt: string;
     date: string;
 }
+
+export type PlanAttachment = {
+  id: string;
+  name: string;
+  url: string;
+  type: string;
+  uploadedAt: string;
+};

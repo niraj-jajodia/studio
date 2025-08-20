@@ -13,6 +13,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getProductionReports, ReportInfo } from "@/data/production-reports-data";
 import { useToast } from "@/hooks/use-toast";
+import { Attachments } from "@/components/production/attachments";
 
 
 const productionSections = [
@@ -125,31 +126,34 @@ export default function ProductionPlanPage() {
                     </CardContent>
                 </Card>
             ) : (
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Plan for {selectedDate ? format(selectedDate, 'PPP') : '...'}</CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-2">
-                        {productionSections.map((section) => (
-                            <button 
-                                key={section.title}
-                                onClick={() => handleSectionClick(section.link)} 
-                                disabled={section.disabled || !selectedDate}
-                                className="w-full"
-                            >
-                                <div className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-muted/50 disabled:bg-muted/50 disabled:cursor-not-allowed">
-                                    <div className="flex items-center gap-4">
-                                        <section.icon className="h-6 w-6 text-primary" />
-                                        <div>
-                                            <p className="font-semibold">{section.title}</p>
+                <>
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Plan for {selectedDate ? format(selectedDate, 'PPP') : '...'}</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-2">
+                            {productionSections.map((section) => (
+                                <button 
+                                    key={section.title}
+                                    onClick={() => handleSectionClick(section.link)} 
+                                    disabled={section.disabled || !selectedDate}
+                                    className="w-full"
+                                >
+                                    <div className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-muted/50 disabled:bg-muted/50 disabled:cursor-not-allowed">
+                                        <div className="flex items-center gap-4">
+                                            <section.icon className="h-6 w-6 text-primary" />
+                                            <div>
+                                                <p className="font-semibold">{section.title}</p>
+                                            </div>
                                         </div>
+                                        <ChevronRight className="h-5 w-5 text-muted-foreground" />
                                     </div>
-                                    <ChevronRight className="h-5 w-5 text-muted-foreground" />
-                                </div>
-                            </button>
-                        ))}
-                    </CardContent>
-                </Card>
+                                </button>
+                            ))}
+                        </CardContent>
+                    </Card>
+                    {selectedDate && <Attachments selectedDate={selectedDate} />}
+                </>
             )}
         </div>
         </MainLayout>
