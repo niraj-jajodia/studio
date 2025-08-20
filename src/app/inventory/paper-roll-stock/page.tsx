@@ -14,6 +14,7 @@ import { ProductConfig, PaperRollStockItem } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useRouter } from "next/navigation";
+import { Input } from "@/components/ui/input";
 
 
 type DisplayStockItem = PaperRollStockItem & {
@@ -31,6 +32,7 @@ export default function PaperRollStockPage() {
     const [stockData, setStockData] = React.useState<Record<string, PaperRollStockItem>>({});
     const [loading, setLoading] = React.useState(true);
     const [saving, setSaving] = React.useState(false);
+    const [designFilter, setDesignFilter] = React.useState("");
     const importInputRef = React.useRef<HTMLInputElement>(null);
 
 
@@ -86,9 +88,10 @@ export default function PaperRollStockPage() {
                 grossWeight,
                 netWeight
             };
-        }).filter(item => item.totalProcured && item.totalProcured > 0);
+        }).filter(item => item.totalProcured && item.totalProcured > 0)
+          .filter(item => designFilter ? item.designName.toLowerCase().includes(designFilter.toLowerCase()) : true);
 
-    }, [productConfig, stockData]);
+    }, [productConfig, stockData, designFilter]);
     
     const handleSave = async () => {
         setSaving(true);
@@ -266,6 +269,12 @@ export default function PaperRollStockPage() {
                         <CardDescription>
                             Current weights for each type of paper roll. Update via CSV import.
                         </CardDescription>
+                         <Input
+                            placeholder="Filter by Design Name..."
+                            value={designFilter}
+                            onChange={(e) => setDesignFilter(e.target.value)}
+                            className="mt-2"
+                        />
                     </CardHeader>
                     <CardContent>
                         <div className="max-h-[70vh] overflow-y-auto border rounded-md">
@@ -295,6 +304,13 @@ export default function PaperRollStockPage() {
                                             <TableCell className="font-semibold text-primary">{item.netWeight}</TableCell>
                                         </TableRow>
                                     ))}
+                                     {displayData.length === 0 && (
+                                        <TableRow>
+                                            <TableCell colSpan={8} className="text-center text-muted-foreground">
+                                                No stock found for this filter.
+                                            </TableCell>
+                                        </TableRow>
+                                    )}
                                 </TableBody>
                             </Table>
                         </div>
@@ -304,3 +320,5 @@ export default function PaperRollStockPage() {
         </MainLayout>
     );
 }
+
+    
