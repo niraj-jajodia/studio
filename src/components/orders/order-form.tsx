@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { PlusCircle, ChevronsUpDown, Check, Play, Weight } from "lucide-react";
+import { PlusCircle, ChevronsUpDown, Check, Play, Weight, Share2 } from "lucide-react";
 import { Textarea } from "../ui/textarea";
 import {
   Popover,
@@ -279,14 +279,18 @@ export function OrderForm({ order }: OrderFormProps) {
             };
             await updateOrderFirebase(order.id, updatedData);
             
-            if (status !== 'draft') {
-                const message = generateWhatsAppMessage({ ...order, ...updatedData } as Order, "Updated", order);
-                sendWhatsAppMessage(null, message);
-            }
+            const finalOrder = { ...order, ...updatedData } as Order;
+            const message = generateWhatsAppMessage(finalOrder, "Updated", order);
 
             toast({
                 title: "Order Updated!",
                 description: `Order ${order.id.substring(0,6)}... has been successfully updated.`,
+                action: status !== 'draft' ? (
+                    <Button variant="outline" size="sm" onClick={() => sendWhatsAppMessage(null, message)}>
+                        <Share2 className="mr-2 h-4 w-4" />
+                        Share via WhatsApp
+                    </Button>
+                ) : undefined,
             });
         } else {
             const newOrderData = {
@@ -314,14 +318,17 @@ export function OrderForm({ order }: OrderFormProps) {
                  }
             }
 
-            if (status !== 'draft') {
-                const message = generateWhatsAppMessage(newOrder, "Created");
-                sendWhatsAppMessage(null, message);
-            }
+            const message = generateWhatsAppMessage(newOrder, "Created");
             
             toast({
                 title: status === 'draft' ? "Draft Saved!" : "Order Created!",
                 description: `Order for ${orderData.customerName} has been successfully ${status === 'draft' ? 'saved as a draft' : 'created'}.`,
+                action: status !== 'draft' ? (
+                    <Button variant="outline" size="sm" onClick={() => sendWhatsAppMessage(null, message)}>
+                        <Share2 className="mr-2 h-4 w-4" />
+                        Share via WhatsApp
+                    </Button>
+                ) : undefined,
             });
         }
         form.reset(); // To reset isDirty state
