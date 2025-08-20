@@ -122,15 +122,17 @@ export default function ReadyBoardStockPage() {
 
                 const newStockData: ReadyBoardStockItem[] = [];
                 const orderIdSet = new Set(allOrders.map(o => o.id));
+
                 const allProductOptions = {
-                    boardType: new Set(productConfig.boardTypes.map(o => o.value)),
-                    thickness: new Set(productConfig.boardTypes.flatMap(bt => bt.thicknesses.map(t => t.value))),
-                    size: new Set(productConfig.boardTypes.flatMap(bt => bt.thicknesses.flatMap(t => t.sizes.map(s => s.value)))),
-                    lamination: new Set(productConfig.laminationOptions.map(o => o.value)),
-                    finish: new Set(productConfig.finishOptions.map(o => o.value)),
-                    pvc: new Set(productConfig.pvcOptions.map(o => o.value)),
-                    design: new Set(productConfig.designOptions.map(o => o.value)),
+                    boardType: new Set((productConfig.boardTypes || []).map(o => o.value)),
+                    thickness: new Set((productConfig.boardTypes || []).flatMap(bt => (bt.thicknesses || []).map(t => t.value))),
+                    size: new Set((productConfig.boardTypes || []).flatMap(bt => (bt.thicknesses || []).flatMap(t => (t.sizes || []).map(s => s.value)))),
+                    lamination: new Set((productConfig.laminationOptions || []).map(o => o.value)),
+                    finish: new Set((productConfig.finishOptions || []).map(o => o.value)),
+                    pvc: new Set((productConfig.pvcOptions || []).map(o => o.value)),
+                    design: new Set((productConfig.designOptions || []).map(o => o.value)),
                 };
+                
                 const uniqueKeys = new Set<string>();
 
                 for (let i = 1; i < lines.length; i++) {
