@@ -5,7 +5,7 @@ import * as React from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, Save, Upload, Download } from "lucide-react";
+import { ArrowLeft, Loader2, Save, Upload, Download, Filter } from "lucide-react";
 import Link from "next/link";
 import { useToast } from "@/hooks/use-toast";
 import { getProductConfig } from "@/data/firebase-data";
@@ -22,7 +22,6 @@ type DisplayStockItem = PaperRollStockItem & {
     netWeight: number;
 };
 
-// Standard paper widths in ft
 const standardWidths = [4, 3];
 
 export default function PaperRollStockPage() {
@@ -33,6 +32,7 @@ export default function PaperRollStockPage() {
     const [loading, setLoading] = React.useState(true);
     const [saving, setSaving] = React.useState(false);
     const [designFilter, setDesignFilter] = React.useState("");
+    const [isFilterVisible, setIsFilterVisible] = React.useState(false);
     const importInputRef = React.useRef<HTMLInputElement>(null);
 
 
@@ -121,7 +121,7 @@ export default function PaperRollStockPage() {
     
     const handleExport = () => {
         if (!productConfig) return;
-        const headers = ["Design Name", "Width (ft)", "Total Procured", "Used Weight", "Damaged Weight", "Blocked Weight"];
+        const headers = ["Design Name", "Width (ft)", "Total Procured (kg)", "Used Weight (kg)", "Damaged Weight (kg)", "Blocked Weight (kg)"];
         
         const allCombinations = productConfig.designOptions.flatMap(design => 
             standardWidths.map(width => ({
@@ -163,7 +163,7 @@ export default function PaperRollStockPage() {
             try {
                 const lines = text.split('\n').filter(line => line.trim() !== '');
                 const headers = lines[0].trim().split(',').map(h => h.replace(/"/g, ''));
-                const expectedHeaders = ["Design Name", "Width (ft)", "Total Procured", "Used Weight", "Damaged Weight", "Blocked Weight"];
+                const expectedHeaders = ["Design Name", "Width (ft)", "Total Procured (kg)", "Used Weight (kg)", "Damaged Weight (kg)", "Blocked Weight (kg)"];
                 if (headers.length !== expectedHeaders.length || !headers.every((h, i) => h === expectedHeaders[i])) {
                      throw new Error("Invalid CSV headers. Expected: " + expectedHeaders.join(', '));
                 }
@@ -217,6 +217,15 @@ export default function PaperRollStockPage() {
         reader.readAsText(file);
     };
 
+    const handleToggleFilter = () => {
+        const newVisibility = !isFilterVisible;
+        if (!newVisibility) {
+            setDesignFilter("");
+        }
+        setIsFilterVisible(newVisibility);
+    };
+
+
     if (loading) {
         return (
             <MainLayout>
@@ -229,7 +238,7 @@ export default function PaperRollStockPage() {
     
     return (
         <MainLayout>
-            <div className="flex flex-col gap-8">
+            <div className="flex flex-col gap-4">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                     <PageHeader
                         title="Paper Roll Stock"
@@ -243,41 +252,53 @@ export default function PaperRollStockPage() {
                             accept=".csv"
                             onChange={handleImport}
                         />
-                        <Button variant="outline" onClick={() => importInputRef.current?.click()}>
-                            <Upload />
-                            <span>Import</span>
+                        <Button variant="outline" size="icon" onClick={() => importInputRef.current?.click()}>
+                            <Upload className="h-4 w-4" />
+                            <span className="sr-only">Import</span>
                         </Button>
-                        <Button variant="outline" onClick={handleExport}>
-                            <Download />
-                            <span>Export</span>
-                        </Button>
-                        <Button asChild variant="outline">
-                            <Link href="/inventory">
-                                <ArrowLeft />
-                                <span>Back</span>
-                            </Link>
+                        <Button variant="outline" size="icon" onClick={handleExport}>
+                            <Download className="h-4 w-4" />
+                            <span className="sr-only">Export</span>
                         </Button>
                          <Button onClick={handleSave} disabled={saving}>
-                            {saving ? <Loader2 className="animate-spin" /> : <Save />}
+                            {saving ? <Loader2 className="animate-spin h-4 w-4" /> : <Save className="h-4 w-4" />}
                             <span>Save Changes</span>
                         </Button>
                     </div>
                 </div>
+                 <div className="flex justify-start">
+                     <Button asChild variant="outline" className="w-fit">
+                        <Link href="/inventory">
+                            <ArrowLeft className="mr-2 h-4 w-4" />
+                            <span>Back</span>
+                        </Link>
+                    </Button>
+                </div>
                 <Card>
                     <CardHeader>
-                        <CardTitle>Stock Levels</CardTitle>
-                        <CardDescription>
-                            Current weights for each type of paper roll. Update via CSV import.
-                        </CardDescription>
-                         <Input
-                            placeholder="Filter by Design Name..."
-                            value={designFilter}
-                            onChange={(e) => setDesignFilter(e.target.value)}
-                            className="mt-2"
-                        />
+                        <div className="flex items-center justify-between">
+                             <div>
+                                <CardTitle>Stock Levels</CardTitle>
+                                <CardDescription>
+                                    Current weights for each type of paper roll. Update via CSV import.
+                                </CardDescription>
+                            </div>
+                             <Button variant="outline" size="icon" onClick={handleToggleFilter}>
+                                <Filter className="h-4 w-4" />
+                                <span className="sr-only">Toggle Filter</span>
+                            </Button>
+                        </div>
+                        {isFilterVisible && (
+                             <Input
+                                placeholder="Filter by Design Name..."
+                                value={designFilter}
+                                onChange={(e) => setDesignFilter(e.target.value)}
+                                className="mt-2"
+                            />
+                        )}
                     </CardHeader>
                     <CardContent>
-                        <div className="max-h-[70vh] overflow-y-auto border rounded-md">
+                        <div className="max-h-[60vh] overflow-y-auto border rounded-md">
                             <Table>
                                 <TableHeader className="sticky top-0 bg-background z-10">
                                     <TableRow>
@@ -306,8 +327,8 @@ export default function PaperRollStockPage() {
                                     ))}
                                      {displayData.length === 0 && (
                                         <TableRow>
-                                            <TableCell colSpan={8} className="text-center text-muted-foreground">
-                                                No stock found for this filter.
+                                            <TableCell colSpan={8} className="text-center text-muted-foreground h-24">
+                                                 {designFilter ? 'No stock found for this filter.' : 'No stock data available.'}
                                             </TableCell>
                                         </TableRow>
                                     )}

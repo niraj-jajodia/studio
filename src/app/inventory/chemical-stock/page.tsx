@@ -34,7 +34,6 @@ export default function ChemicalStockPage() {
             ]);
             setProductConfig(pConfig);
 
-            // Initialize stock data for all configured chemicals
             const initialStock: Record<string, ChemicalStockItem> = {};
             if (pConfig?.chemicalNames) {
                 pConfig.chemicalNames.forEach(chemical => {
@@ -186,7 +185,7 @@ export default function ChemicalStockPage() {
     
     return (
         <MainLayout>
-            <div className="flex flex-col gap-8">
+            <div className="flex flex-col gap-4">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                     <PageHeader
                         title="Chemical Stock"
@@ -200,25 +199,27 @@ export default function ChemicalStockPage() {
                             accept=".csv"
                             onChange={handleImport}
                         />
-                        <Button variant="outline" onClick={() => importInputRef.current?.click()}>
-                            <Upload />
-                            <span>Import</span>
+                        <Button variant="outline" size="icon" onClick={() => importInputRef.current?.click()}>
+                            <Upload className="h-4 w-4" />
+                            <span className="sr-only">Import</span>
                         </Button>
-                        <Button variant="outline" onClick={handleExport}>
-                            <Download />
-                            <span>Export</span>
-                        </Button>
-                        <Button asChild variant="outline">
-                            <Link href="/inventory">
-                                <ArrowLeft />
-                                <span>Back</span>
-                            </Link>
+                        <Button variant="outline" size="icon" onClick={handleExport}>
+                            <Download className="h-4 w-4" />
+                            <span className="sr-only">Export</span>
                         </Button>
                          <Button onClick={handleSave} disabled={saving}>
-                            {saving ? <Loader2 className="animate-spin" /> : <Save />}
+                            {saving ? <Loader2 className="animate-spin h-4 w-4" /> : <Save className="h-4 w-4" />}
                             <span>Save Changes</span>
                         </Button>
                     </div>
+                </div>
+                <div className="flex justify-start">
+                     <Button asChild variant="outline" className="w-fit">
+                        <Link href="/inventory">
+                            <ArrowLeft className="mr-2 h-4 w-4" />
+                            <span>Back</span>
+                        </Link>
+                    </Button>
                 </div>
                 <Card>
                     <CardHeader>
@@ -228,7 +229,7 @@ export default function ChemicalStockPage() {
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <div className="max-h-[70vh] overflow-y-auto border rounded-md">
+                        <div className="max-h-[60vh] overflow-y-auto border rounded-md">
                             <Table>
                                 <TableHeader className="sticky top-0 bg-background z-10">
                                     <TableRow>

@@ -1,10 +1,11 @@
+
 "use client";
 
 import * as React from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, Save, Upload, Download } from "lucide-react";
+import { ArrowLeft, Loader2, Save, Upload, Download, Filter } from "lucide-react";
 import Link from "next/link";
 import { useToast } from "@/hooks/use-toast";
 import { getReadyBoardStock, setReadyBoardStock } from "@/data/inventory-data";
@@ -27,6 +28,7 @@ export default function ReadyBoardStockPage() {
     const [isModalOpen, setIsModalOpen] = React.useState(false);
     const [selectedOrder, setSelectedOrder] = React.useState<Order | null>(null);
     const [filter, setFilter] = React.useState("");
+    const [isFilterVisible, setIsFilterVisible] = React.useState(false);
     const importInputRef = React.useRef<HTMLInputElement>(null);
 
     const fetchInitialData = React.useCallback(async () => {
@@ -90,7 +92,7 @@ export default function ReadyBoardStockPage() {
     }
 
     const handleExport = () => {
-        const headers = ["Order ID", "Customer Name", "Order Item ID", "Board Type", "Thickness", "Size", "Design 1", "Design 2", "Lamination", "Finish", "PVC", "Order Quantity", "Ready Quantity"];
+        const headers = ["Order ID", "Customer Name", "Order Item ID", "Board Type", "Thickness (mm)", "Size (ft)", "Design 1", "Design 2", "Lamination", "Finish", "PVC", "Order Quantity", "Ready Quantity"];
         const rows = stockData.map(item => [
             `"${item.orderId}"`,
             `"${item.customerName}"`,
@@ -126,7 +128,7 @@ export default function ReadyBoardStockPage() {
             try {
                 const lines = text.split('\n').filter(line => line.trim() !== '');
                 const headers = lines[0].trim().split(',').map(h => h.replace(/"/g, ''));
-                const expectedHeaders = ["Order ID", "Customer Name", "Order Item ID", "Board Type", "Thickness", "Size", "Design 1", "Design 2", "Lamination", "Finish", "PVC", "Order Quantity", "Ready Quantity"];
+                const expectedHeaders = ["Order ID", "Customer Name", "Order Item ID", "Board Type", "Thickness (mm)", "Size (ft)", "Design 1", "Design 2", "Lamination", "Finish", "PVC", "Order Quantity", "Ready Quantity"];
                 if (headers.length !== expectedHeaders.length || !headers.every((h, i) => h === expectedHeaders[i])) {
                     throw new Error("Invalid CSV headers. Expected: " + expectedHeaders.join(', '));
                 }
@@ -204,6 +206,15 @@ export default function ReadyBoardStockPage() {
             item.orderId.toLowerCase().includes(filter.toLowerCase())
         );
     }, [stockData, filter]);
+    
+     const handleToggleFilter = () => {
+        const newVisibility = !isFilterVisible;
+        if (!newVisibility) {
+            setFilter("");
+        }
+        setIsFilterVisible(newVisibility);
+    };
+
 
     if (loading) {
         return (
@@ -224,7 +235,7 @@ export default function ReadyBoardStockPage() {
                     onClose={() => setIsModalOpen(false)}
                 />
             )}
-            <div className="flex flex-col gap-8">
+            <div className="flex flex-col gap-4">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                     <PageHeader
                         title="Ready Board Stock"
@@ -238,41 +249,53 @@ export default function ReadyBoardStockPage() {
                             accept=".csv"
                             onChange={handleImport}
                         />
-                        <Button variant="outline" onClick={() => importInputRef.current?.click()}>
-                            <Upload />
-                            <span>Import</span>
+                        <Button variant="outline" size="icon" onClick={() => importInputRef.current?.click()}>
+                            <Upload className="h-4 w-4" />
+                             <span className="sr-only">Import</span>
                         </Button>
-                        <Button variant="outline" onClick={handleExport}>
-                            <Download />
-                            <span>Export</span>
-                        </Button>
-                        <Button asChild variant="outline">
-                            <Link href="/inventory">
-                                <ArrowLeft />
-                                <span>Back</span>
-                            </Link>
+                        <Button variant="outline" size="icon" onClick={handleExport}>
+                            <Download className="h-4 w-4" />
+                             <span className="sr-only">Export</span>
                         </Button>
                          <Button onClick={handleSave} disabled={saving}>
-                            {saving ? <Loader2 className="animate-spin" /> : <Save />}
+                            {saving ? <Loader2 className="animate-spin h-4 w-4" /> : <Save className="h-4 w-4" />}
                             <span>Save Changes</span>
                         </Button>
                     </div>
                 </div>
+                <div className="flex justify-start">
+                     <Button asChild variant="outline" className="w-fit">
+                        <Link href="/inventory">
+                            <ArrowLeft className="mr-2 h-4 w-4" />
+                            <span>Back</span>
+                        </Link>
+                    </Button>
+                </div>
                 <Card>
                     <CardHeader>
-                        <CardTitle>Stock Levels</CardTitle>
-                        <CardDescription>
-                            Finished boards from production, linked to their original sales order.
-                        </CardDescription>
-                         <Input
-                            placeholder="Filter by Order ID..."
-                            value={filter}
-                            onChange={(e) => setFilter(e.target.value)}
-                            className="mt-2"
-                        />
+                         <div className="flex items-center justify-between">
+                            <div>
+                                <CardTitle>Stock Levels</CardTitle>
+                                <CardDescription>
+                                    Finished boards from production, linked to their original sales order.
+                                </CardDescription>
+                            </div>
+                            <Button variant="outline" size="icon" onClick={handleToggleFilter}>
+                                <Filter className="h-4 w-4" />
+                                <span className="sr-only">Toggle Filter</span>
+                            </Button>
+                        </div>
+                         {isFilterVisible && (
+                            <Input
+                                placeholder="Filter by Order ID..."
+                                value={filter}
+                                onChange={(e) => setFilter(e.target.value)}
+                                className="mt-2"
+                            />
+                         )}
                     </CardHeader>
                     <CardContent>
-                        <div className="max-h-[70vh] overflow-y-auto border rounded-md">
+                        <div className="max-h-[60vh] overflow-y-auto border rounded-md">
                             <Table>
                                 <TableHeader className="sticky top-0 bg-background z-10">
                                     <TableRow>
@@ -280,8 +303,8 @@ export default function ReadyBoardStockPage() {
                                         <TableHead>Customer Name</TableHead>
                                         <TableHead>Order Item ID</TableHead>
                                         <TableHead>Board Type</TableHead>
-                                        <TableHead>Thickness</TableHead>
-                                        <TableHead>Size</TableHead>
+                                        <TableHead>Thickness (mm)</TableHead>
+                                        <TableHead>Size (ft)</TableHead>
                                         <TableHead>Design 1</TableHead>
                                         <TableHead>Design 2</TableHead>
                                         <TableHead>Lamination</TableHead>
@@ -294,22 +317,22 @@ export default function ReadyBoardStockPage() {
                                 <TableBody>
                                     {filteredStockData.length === 0 ? (
                                         <TableRow>
-                                            <TableCell colSpan={13} className="text-center text-muted-foreground py-8">
+                                            <TableCell colSpan={13} className="text-center text-muted-foreground h-24">
                                                 No ready boards in stock{filter ? ' for this filter.' : '.'}
                                             </TableCell>
                                         </TableRow>
                                     ) : filteredStockData.map(item => (
                                         <TableRow key={item.id}>
                                             <TableCell>
-                                                <Button variant="link" className="p-0 h-auto" onClick={() => handleOrderIdClick(item.orderId)}>
+                                                <Button variant="link" className="p-0 h-auto text-xs" onClick={() => handleOrderIdClick(item.orderId)}>
                                                     #{item.orderId.substring(0, 6)}...
                                                 </Button>
                                             </TableCell>
                                             <TableCell>{item.customerName}</TableCell>
                                             <TableCell>#{item.orderItemId.substring(0, 6)}...</TableCell>
                                             <TableCell>{item.boardType}</TableCell>
-                                            <TableCell>{item.thickness}mm</TableCell>
-                                            <TableCell>{item.size}ft</TableCell>
+                                            <TableCell>{item.thickness}</TableCell>
+                                            <TableCell>{item.size}</TableCell>
                                             <TableCell>{item.side1Design || 'N/A'}</TableCell>
                                             <TableCell>{item.side2Design || 'N/A'}</TableCell>
                                             <TableCell>{item.lamination}</TableCell>

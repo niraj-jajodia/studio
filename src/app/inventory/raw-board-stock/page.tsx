@@ -93,7 +93,6 @@ export default function RawBoardStockPage() {
     const handleSave = async () => {
         setSaving(true);
         try {
-            // Filter out entries that don't have any data to avoid empty records in DB
             const updatesToSave = Object.entries(stockData).reduce((acc, [key, data]) => {
                 if (data.totalProcured || data.totalOrder || data.totalReady || data.totalBGrade) {
                     acc[key] = {
@@ -119,7 +118,7 @@ export default function RawBoardStockPage() {
     
     const handleExport = () => {
         if (displayData.length === 0) return;
-        const headers = ["Board Type", "Thickness", "Size", "Total Procured", "Total Order", "Total Ready", "Total B-Grade"];
+        const headers = ["Board Type", "Thickness (mm)", "Size (ft)", "Total Procured", "Total Order", "Total Ready", "Total B-Grade"];
         const rows = displayData.map(item => [
             `"${item.boardType}"`,
             item.thickness,
@@ -149,7 +148,7 @@ export default function RawBoardStockPage() {
             try {
                 const lines = text.split('\n').filter(line => line.trim() !== '');
                 const headers = lines[0].trim().split(',').map(h => h.replace(/"/g, ''));
-                const expectedHeaders = ["Board Type", "Thickness", "Size", "Total Procured", "Total Order", "Total Ready", "Total B-Grade"];
+                const expectedHeaders = ["Board Type", "Thickness (mm)", "Size (ft)", "Total Procured", "Total Order", "Total Ready", "Total B-Grade"];
                 if (headers.length !== expectedHeaders.length || !headers.every((h, i) => h === expectedHeaders[i])) {
                      throw new Error("Invalid CSV headers. Expected: " + expectedHeaders.join(', '));
                 }
@@ -159,8 +158,8 @@ export default function RawBoardStockPage() {
                 const uniqueKeys = new Set<string>();
 
                 for (let i = 1; i < lines.length; i++) {
-                    const values = lines[i].trim().split(',');
-                    const [boardType, thickness, size, totalProcured, totalOrder, totalReady, totalBGrade] = values.map(v => v.replace(/"/g, ''));
+                    const values = lines[i].trim().split(',').map(v => v.replace(/"/g, ''));
+                    const [boardType, thickness, size, totalProcured, totalOrder, totalReady, totalBGrade] = values.map(v => v.trim());
                     
                     const thicknessString = String(thickness).replace(/\./g, '_');
                     const key = `${boardType}-${thicknessString}-${size}`;
@@ -212,7 +211,7 @@ export default function RawBoardStockPage() {
     
     return (
         <MainLayout>
-            <div className="flex flex-col gap-8">
+            <div className="flex flex-col gap-4">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                     <PageHeader
                         title="Raw Board Stock"
@@ -226,25 +225,27 @@ export default function RawBoardStockPage() {
                             accept=".csv"
                             onChange={handleImport}
                         />
-                        <Button variant="outline" onClick={() => importInputRef.current?.click()}>
-                            <Upload />
-                            <span>Import</span>
+                        <Button variant="outline" size="icon" onClick={() => importInputRef.current?.click()}>
+                            <Upload className="h-4 w-4" />
+                            <span className="sr-only">Import</span>
                         </Button>
-                        <Button variant="outline" onClick={handleExport}>
-                            <Download />
-                            <span>Export</span>
-                        </Button>
-                        <Button asChild variant="outline">
-                            <Link href="/inventory">
-                                <ArrowLeft />
-                                <span>Back</span>
-                            </Link>
+                        <Button variant="outline" size="icon" onClick={handleExport}>
+                            <Download className="h-4 w-4" />
+                            <span className="sr-only">Export</span>
                         </Button>
                          <Button onClick={handleSave} disabled={saving}>
-                            {saving ? <Loader2 className="animate-spin" /> : <Save />}
+                            {saving ? <Loader2 className="animate-spin h-4 w-4" /> : <Save className="h-4 w-4" />}
                             <span>Save Changes</span>
                         </Button>
                     </div>
+                </div>
+                <div className="flex justify-start">
+                     <Button asChild variant="outline" className="w-fit">
+                        <Link href="/inventory">
+                            <ArrowLeft className="mr-2 h-4 w-4" />
+                            <span>Back</span>
+                        </Link>
+                    </Button>
                 </div>
                 <Card>
                     <CardHeader>
@@ -254,13 +255,13 @@ export default function RawBoardStockPage() {
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <div className="max-h-[70vh] overflow-y-auto border rounded-md">
+                        <div className="max-h-[60vh] overflow-y-auto border rounded-md">
                             <Table>
                                 <TableHeader className="sticky top-0 bg-background z-10">
                                     <TableRow>
                                         <TableHead>Board Type</TableHead>
-                                        <TableHead>Thickness</TableHead>
-                                        <TableHead>Size</TableHead>
+                                        <TableHead>Thickness (mm)</TableHead>
+                                        <TableHead>Size (ft)</TableHead>
                                         <TableHead>Total Procured</TableHead>
                                         <TableHead>Total Order</TableHead>
                                         <TableHead>Total Ready</TableHead>
@@ -273,8 +274,8 @@ export default function RawBoardStockPage() {
                                     {displayData.map(item => (
                                         <TableRow key={item.key}>
                                             <TableCell className="font-medium">{item.boardType}</TableCell>
-                                            <TableCell>{item.thickness}mm</TableCell>
-                                            <TableCell>{item.size}ft</TableCell>
+                                            <TableCell>{item.thickness}</TableCell>
+                                            <TableCell>{item.size}</TableCell>
                                             <TableCell>{item.totalProcured || 0}</TableCell>
                                             <TableCell>{item.totalOrder || 0}</TableCell>
                                             <TableCell>{item.totalReady || 0}</TableCell>
@@ -283,6 +284,13 @@ export default function RawBoardStockPage() {
                                             <TableCell className="font-semibold text-primary">{item.netQuantity}</TableCell>
                                         </TableRow>
                                     ))}
+                                    {displayData.length === 0 && (
+                                         <TableRow>
+                                            <TableCell colSpan={9} className="text-center text-muted-foreground h-24">
+                                                No stock data available.
+                                            </TableCell>
+                                        </TableRow>
+                                    )}
                                 </TableBody>
                             </Table>
                         </div>
