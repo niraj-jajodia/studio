@@ -43,11 +43,13 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-40 w-full border-b bg-header-background text-primary-foreground">
-      <div className="container flex h-20 items-center">
-        <Logo />
-        <NavMenu />
+      <div className="container flex h-20 items-center justify-between">
+        <div className="flex items-center space-x-2 md:space-x-6">
+          <Logo />
+          <NavMenu />
+        </div>
         
-        <div className="flex flex-1 items-center justify-end space-x-2 md:flex-none">
+        <div className="flex items-center space-x-2">
             {user && (
                  <DropdownMenu>
                     <DropdownMenuTrigger asChild>
