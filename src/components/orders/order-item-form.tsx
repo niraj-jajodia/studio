@@ -25,13 +25,14 @@ import { Check, ChevronsUpDown, Loader2 } from "lucide-react";
 import { orderItemSchema } from "./order-form";
 import { cn } from "@/lib/utils";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '../ui/card';
-import { ProductConfig, ThicknessOption, ProductVariable } from '@/lib/types';
-import { getProductConfig } from '@/data/firebase-data';
+import { ProductConfig, ThicknessOption, ProductVariable, RawBoardWeightConfig } from '@/lib/types';
+import { getProductConfig, getRawBoardWeightConfig } from '@/data/firebase-data';
 
 interface OrderItemFormProps {
     onSave: (data: z.infer<typeof orderItemSchema>) => void;
     onCancel: () => void;
     initialData?: z.infer<typeof orderItemSchema>;
+    weightConfig: RawBoardWeightConfig;
 }
 
 type PopoverState = {
@@ -47,9 +48,11 @@ type PopoverState = {
 };
 
 
-export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormProps) {
+export function OrderItemForm({ onSave, onCancel, initialData, weightConfig }: OrderItemFormProps) {
     const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
     const [loadingConfig, setLoadingConfig] = React.useState(true);
+    const [calculatedWeight, setCalculatedWeight] = React.useState<number | null>(null);
+
 
     const [openPopovers, setOpenPopovers] = React.useState<PopoverState>({
         boardType: false, thickness: false, size: false, lamination: false,
@@ -87,6 +90,21 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
     });
     
     const watchedValues = form.watch();
+
+    React.useEffect(() => {
+        const { boardType, thickness, size, quantity } = watchedValues;
+        if (boardType && thickness && size && quantity > 0) {
+            const weightKey = `${boardType}-${String(thickness).replace('.', '_')}-${size}`;
+            const perItemWeight = weightConfig[weightKey];
+            if (perItemWeight) {
+                setCalculatedWeight(perItemWeight * quantity);
+            } else {
+                setCalculatedWeight(null);
+            }
+        } else {
+            setCalculatedWeight(null);
+        }
+    }, [watchedValues, weightConfig]);
 
     const availableThicknesses = React.useMemo(() => {
         if (!productConfig || !watchedValues.boardType) return [];
@@ -596,6 +614,14 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
                                     </FormItem>
                                 )}
                             />
+                             <FormItem>
+                                <FormLabel className="text-xs">Calculated Weight (Kgs)</FormLabel>
+                                <Input 
+                                    type="text" 
+                                    value={calculatedWeight !== null ? `~ ${calculatedWeight.toFixed(2)} kgs` : 'N/A'} 
+                                    disabled 
+                                />
+                            </FormItem>
                         </div>
                     </CardContent>
                     <CardFooter className="flex justify-end gap-2">

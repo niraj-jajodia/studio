@@ -28,11 +28,11 @@ import { cn, generateWhatsAppMessage, sendWhatsAppMessage } from "@/lib/utils";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
-import type { Order, Customer, OrderStatus } from "@/lib/types";
+import type { Order, Customer, OrderStatus, RawBoardWeightConfig } from "@/lib/types";
 import React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { OrderItemForm } from "./order-item-form";
-import { addOrderFirebase, updateOrderFirebase, getCustomersFirebase, addCustomerFirebase, updateCustomerFirebase } from "@/data/firebase-data";
+import { addOrderFirebase, updateOrderFirebase, getCustomersFirebase, addCustomerFirebase, updateCustomerFirebase, getRawBoardWeightConfig } from "@/data/firebase-data";
 import { OrderItemCard } from "./order-item-card";
 import { Checkbox } from "../ui/checkbox";
 import { Label } from "../ui/label";
@@ -63,20 +63,6 @@ export const orderItemSchema = z.object({
   side1Design: z.string().optional(),
   side2Design: z.string().optional(),
   orderItemStatus: z.string().optional(),
-});
-
-export const orderFormSchema = z.object({
-  customerName: z.string().min(2, "Name is too short"),
-  customerId: z.string().optional(),
-  contactNumber: z.string().optional().or(z.literal("")).refine(
-    (val) => val === "" || val === undefined || /^(?:\d{10}|\d{12})$/.test(val), {
-    message: "Invalid phone number. Use 10 digits or 12 (with country code).",
-  }),
-  expectedDispatchDate: z.date({
-      required_error: "A dispatch date is required.",
-  }),
-  specialNotes: z.string().optional(),
-  items: z.array(orderItemSchema).min(1, "At least one item is required"),
 });
 
 export type OrderFormValues = z.infer<typeof orderFormSchema>;
@@ -118,6 +104,8 @@ export function OrderForm({ order }: OrderFormProps) {
     const [isConfirmingUpdate, setIsConfirmingUpdate] = React.useState(false);
     const [formDataToSubmit, setFormDataToSubmit] = React.useState<OrderFormValues | null>(null);
     const [statusToSubmit, setStatusToSubmit] = React.useState<OrderStatus>('active');
+    const [weightConfig, setWeightConfig] = React.useState<RawBoardWeightConfig>({});
+
 
     const isEditMode = !!order;
 
@@ -159,11 +147,15 @@ export function OrderForm({ order }: OrderFormProps) {
 
 
     React.useEffect(() => {
-        const fetchCustomers = async () => {
-            const fetchedCustomers = await getCustomersFirebase();
+        const fetchInitialData = async () => {
+            const [fetchedCustomers, fetchedWeights] = await Promise.all([
+                getCustomersFirebase(),
+                getRawBoardWeightConfig(),
+            ]);
             setCustomers(fetchedCustomers);
+            setWeightConfig(fetchedWeights);
         };
-        fetchCustomers();
+        fetchInitialData();
     }, []);
 
     const { fields, append, remove, update } = useFieldArray({
@@ -544,6 +536,7 @@ export function OrderForm({ order }: OrderFormProps) {
                           index={index}
                           onEdit={handleEditItem}
                           onDelete={handleDeleteItem}
+                          weightConfig={weightConfig}
                       />
                    ))}
                 </CardContent>
@@ -559,6 +552,7 @@ export function OrderForm({ order }: OrderFormProps) {
                       setEditingItemIndex(null);
                   }}
                   initialData={editingItemIndex !== null ? fields[editingItemIndex] : undefined}
+                  weightConfig={weightConfig}
               />
           )}
           
