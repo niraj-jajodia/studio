@@ -25,7 +25,9 @@ import { Check, ChevronsUpDown, Loader2 } from "lucide-react";
 import { orderItemSchema } from "./order-form";
 import { cn } from "@/lib/utils";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '../ui/card';
-import { ProductConfig, ThicknessOption, ProductVariable } from '@/lib/types';
+import { ProductConfig, ThicknessOption, ProductVariable, RawBoardStockItem } from '@/lib/types';
+import { useToast } from '@/hooks/use-toast';
+import { getRawBoardStock } from '@/data/inventory-data';
 
 interface OrderItemFormProps {
     onSave: (data: z.infer<typeof orderItemSchema>) => void;
@@ -47,12 +49,22 @@ type PopoverState = {
 
 
 export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: OrderItemFormProps) {
+    const { toast } = useToast();
+    const [rawBoardStock, setRawBoardStock] = React.useState<Record<string, RawBoardStockItem>>({});
     
     const [openPopovers, setOpenPopovers] = React.useState<PopoverState>({
         boardType: false, thickness: false, size: false, lamination: false,
         laminateFinish: false, pvc: false, side1Design: false, side2Design: false,
     });
     
+    React.useEffect(() => {
+        const fetchStock = async () => {
+            const stock = await getRawBoardStock();
+            setRawBoardStock(stock);
+        };
+        fetchStock();
+    }, []);
+
     const setPopoverOpen = (popover: keyof PopoverState, open: boolean) => {
         setOpenPopovers((prev) => ({ ...prev, [popover]: open }));
     };
@@ -124,6 +136,29 @@ export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: 
     }, [productConfig, watchedValues.lamination]);
 
     const handleSave = form.handleSubmit((data) => {
+        const { boardType, thickness, size, quantity } = data;
+        
+        if (!initialData) { // Only validate for new items
+            const thicknessString = String(thickness).replace(/\./g, '_');
+            const key = `${boardType}-${thicknessString}-${size}`;
+            const stockItem = rawBoardStock[key];
+            
+            const totalProcured = stockItem?.totalProcured || 0;
+            const totalOrder = stockItem?.totalOrder || 0;
+            const totalReady = stockItem?.totalReady || 0;
+            const totalBGrade = stockItem?.totalBGrade || 0;
+            const netQuantity = totalProcured - totalOrder - totalReady - totalBGrade;
+
+            if (quantity > netQuantity) {
+                toast({
+                    title: "Insufficient Stock",
+                    description: `Cannot add ${quantity} pcs. Only ${netQuantity} pcs available in raw board stock for this combination.`,
+                    variant: "destructive"
+                });
+                return; // Stop the save process
+            }
+        }
+
         onSave({ ...data, weight: calculatedWeight });
     });
 
