@@ -65,6 +65,16 @@ export const orderItemSchema = z.object({
   orderItemStatus: z.string().optional(),
 });
 
+const orderFormSchema = z.object({
+    customerName: z.string().min(1, 'Customer name is required.'),
+    contactNumber: z.string().optional(),
+    expectedDispatchDate: z.date(),
+    specialNotes: z.string().optional(),
+    items: z.array(orderItemSchema).min(1, 'Order must have at least one item.'),
+    customerId: z.string().optional(),
+});
+
+
 export type OrderFormValues = z.infer<typeof orderFormSchema>;
 
 const createEmptyItem = () => ({
