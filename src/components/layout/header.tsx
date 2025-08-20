@@ -5,7 +5,7 @@
 import { Logo } from "@/components/logo";
 import { NavMenu } from "./nav-menu";
 import { Button } from "../ui/button";
-import { LogOut, Settings, Sun, Moon, Laptop, Bell } from "lucide-react";
+import { LogOut, Settings, Sun, Moon, Laptop, Bell, Trash2 } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,14 +18,29 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuPortal
 } from "@/components/ui/dropdown-menu";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useTheme } from "next-themes";
+import * as React from "react";
+import { useToast } from "@/hooks/use-toast";
+import { resetAllData } from "@/data/firebase-data";
 
 export function Header() {
   const { user, userDetails, logout } = useAuth();
   const { setTheme } = useTheme();
+  const { toast } = useToast();
+  const [isResetAlertOpen, setIsResetAlertOpen] = React.useState(false);
 
   const getDisplayName = () => {
     if (userDetails?.firstName && userDetails?.lastName) {
@@ -41,70 +56,115 @@ export function Header() {
     return user?.displayName?.charAt(0).toUpperCase() || 'U';
   }
 
+  const handleResetData = async () => {
+    try {
+        await resetAllData();
+        toast({
+            title: "Data Reset Successful",
+            description: "All application data has been cleared.",
+        });
+        // Reload the page to reflect the cleared state
+        window.location.reload();
+    } catch (error) {
+        console.error("Failed to reset data", error);
+        toast({
+            title: "Error",
+            description: "Failed to reset application data.",
+            variant: "destructive",
+        });
+    } finally {
+        setIsResetAlertOpen(false);
+    }
+  };
+
+
   return (
-    <header className="sticky top-0 z-40 w-full border-b bg-header-background text-primary-foreground">
-      <div className="container flex h-20 items-center justify-between">
-        <div className="flex items-center space-x-2 md:space-x-6">
-          <Logo />
-          <NavMenu />
-        </div>
-        
-        <div className="flex items-center space-x-2">
-            {user && (
-                 <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                         <Button variant="ghost" className="relative h-8 w-8 rounded-full">
-                             <Avatar className="h-8 w-8">
-                                <AvatarImage src={userDetails?.photoURL || user?.photoURL || ''} alt={getDisplayName() || 'User'} />
-                                <AvatarFallback>{getFallback()}</AvatarFallback>
-                            </Avatar>
-                         </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="text-foreground">
-                        <DropdownMenuLabel>
-                            <p className="font-medium">{getDisplayName()}</p>
-                            <p className="text-xs text-muted-foreground font-normal">{user.email}</p>
-                        </DropdownMenuLabel>
-                        <DropdownMenuSeparator />
-                         <Link href="/settings">
-                            <DropdownMenuItem>
-                                <Settings className="mr-2"/>
-                                <span>Settings</span>
+    <>
+      <AlertDialog open={isResetAlertOpen} onOpenChange={setIsResetAlertOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action is irreversible. All orders, customers, production plans, and documents will be permanently deleted.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleResetData} className="bg-destructive hover:bg-destructive/90">
+              Yes, delete all data
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <header className="sticky top-0 z-40 w-full border-b bg-header-background text-primary-foreground">
+        <div className="container flex h-20 items-center justify-between">
+          <div className="flex items-center space-x-2 md:space-x-6">
+            <Logo />
+            <NavMenu />
+          </div>
+          
+          <div className="flex items-center space-x-2">
+              {user && (
+                  <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" className="relative h-8 w-8 rounded-full">
+                              <Avatar className="h-8 w-8">
+                                  <AvatarImage src={userDetails?.photoURL || user?.photoURL || ''} alt={getDisplayName() || 'User'} />
+                                  <AvatarFallback>{getFallback()}</AvatarFallback>
+                              </Avatar>
+                          </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="text-foreground">
+                          <DropdownMenuLabel>
+                              <p className="font-medium">{getDisplayName()}</p>
+                              <p className="text-xs text-muted-foreground font-normal">{user.email}</p>
+                          </DropdownMenuLabel>
+                          <DropdownMenuSeparator />
+                          <Link href="/settings">
+                              <DropdownMenuItem>
+                                  <Settings className="mr-2"/>
+                                  <span>Settings</span>
+                              </DropdownMenuItem>
+                          </Link>
+                          <DropdownMenuSub>
+                              <DropdownMenuSubTrigger>
+                                  <Sun className="mr-2 h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
+                                  <Moon className="absolute mr-2 h-4 w-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+                                  <span>Theme</span>
+                              </DropdownMenuSubTrigger>
+                              <DropdownMenuPortal>
+                                  <DropdownMenuSubContent>
+                                      <DropdownMenuItem onClick={() => setTheme("light")}>
+                                          <Sun className="mr-2 h-4 w-4" />
+                                          <span>Light</span>
+                                      </DropdownMenuItem>
+                                      <DropdownMenuItem onClick={() => setTheme("dark")}>
+                                          <Moon className="mr-2 h-4 w-4" />
+                                          <span>Dark</span>
+                                      </DropdownMenuItem>
+                                      <DropdownMenuItem onClick={() => setTheme("system")}>
+                                          <Laptop className="mr-2 h-4 w-4" />
+                                          <span>System</span>
+                                      </DropdownMenuItem>
+                                  </DropdownMenuSubContent>
+                              </DropdownMenuPortal>
+                          </DropdownMenuSub>
+                          <DropdownMenuSeparator />
+                           <DropdownMenuItem onClick={() => setIsResetAlertOpen(true)} className="text-destructive focus:bg-destructive/10 focus:text-destructive">
+                                <Trash2 className="mr-2"/>
+                                <span>Reset Data</span>
                             </DropdownMenuItem>
-                        </Link>
-                         <DropdownMenuSub>
-                            <DropdownMenuSubTrigger>
-                                <Sun className="mr-2 h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
-                                <Moon className="absolute mr-2 h-4 w-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
-                                <span>Theme</span>
-                            </DropdownMenuSubTrigger>
-                            <DropdownMenuPortal>
-                                <DropdownMenuSubContent>
-                                    <DropdownMenuItem onClick={() => setTheme("light")}>
-                                        <Sun className="mr-2 h-4 w-4" />
-                                        <span>Light</span>
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem onClick={() => setTheme("dark")}>
-                                        <Moon className="mr-2 h-4 w-4" />
-                                        <span>Dark</span>
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem onClick={() => setTheme("system")}>
-                                        <Laptop className="mr-2 h-4 w-4" />
-                                        <span>System</span>
-                                    </DropdownMenuItem>
-                                </DropdownMenuSubContent>
-                            </DropdownMenuPortal>
-                        </DropdownMenuSub>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={logout}>
-                            <LogOut className="mr-2"/>
-                            <span>Logout</span>
-                        </DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
-            )}
+                          <DropdownMenuItem onClick={logout}>
+                              <LogOut className="mr-2"/>
+                              <span>Logout</span>
+                          </DropdownMenuItem>
+                      </DropdownMenuContent>
+                  </DropdownMenu>
+              )}
+          </div>
         </div>
-      </div>
-    </header>
+      </header>
+    </>
   );
 }

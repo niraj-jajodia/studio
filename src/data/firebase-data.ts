@@ -9,6 +9,9 @@ import { designOptions as defaultDesignOptions } from "./design-options";
 const ordersRef = ref(db, 'orders');
 const customersRef = ref(db, 'customers');
 const configRef = ref(db, 'productConfiguration');
+const productionReportsRef = ref(db, 'production-reports');
+const productionPlanRef = ref(db, 'productionPlan');
+const sharedDocumentsRef = ref(db, 'sharedDocuments');
 
 
 export type SharedDocument = 'productCatalogue' | 'priceList' | 'bankDetails';
@@ -353,6 +356,26 @@ export async function updateProductConfig(config: ProductConfig): Promise<void> 
         return await set(configRef, config);
     } catch (error) {
         console.error("Firebase product config update failed:", error);
+        throw error;
+    }
+}
+
+// --- Data Reset ---
+export async function resetAllData(): Promise<void> {
+    const updates: Record<string, null> = {
+        '/orders': null,
+        '/customers': null,
+        '/production-reports': null,
+        '/productionPlan': null,
+        '/sharedDocuments': null,
+        '/inventory': null,
+    };
+
+    try {
+        // This performs a multi-path update, setting all specified paths to null (deleting them)
+        await update(ref(db), updates);
+    } catch (error) {
+        console.error("Firebase data reset failed:", error);
         throw error;
     }
 }
