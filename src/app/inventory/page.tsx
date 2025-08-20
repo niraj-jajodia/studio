@@ -41,8 +41,8 @@ export default function InventoryPage() {
       title: "AC-Room Paper Stock",
       description: "Handle special AC-room paper inventory.",
       icon: Snowflake,
-      link: "#",
-      disabled: true,
+      link: "/inventory/ac-room-paper-stock",
+      disabled: false,
     },
     {
       title: "Chemical Stock",

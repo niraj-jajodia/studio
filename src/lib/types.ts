@@ -85,10 +85,11 @@ export type ProductConfig = {
   pvcOptions: ProductVariable[];
   designOptions: ProductVariable[];
   orderItemStatusOptions: ProductVariable[];
+  paperSizeOptions: ProductVariable[];
   rawBoardWeightConfig?: RawBoardWeightConfig;
 };
 
-export type SimpleConfigKey = keyof Omit<ProductConfig, 'boardTypes' | 'rawBoardWeightConfig'>;
+export type SimpleConfigKey = keyof Omit<ProductConfig, 'boardTypes' | 'rawBoardWeightConfig' | 'paperSizeOptions'>;
 
 export type DryerPlanEntry = {
     id: string;
@@ -158,4 +159,11 @@ export type ReadyBoardStockItem = {
     readyQuantity: number;
     orderQuantity?: number;
     createdAt: string;
+};
+
+export type AcRoomPaperStockItem = {
+    key: string;
+    designName: string;
+    size: string;
+    quantity?: number;
 };

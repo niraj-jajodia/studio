@@ -1,0 +1,303 @@
+
+"use client";
+
+import * as React from "react";
+import { MainLayout } from "@/components/layout/main-layout";
+import { PageHeader } from "@/components/layout/page-header";
+import { Button } from "@/components/ui/button";
+import { ArrowLeft, Loader2, Save, Upload, Download } from "lucide-react";
+import Link from "next/link";
+import { useToast } from "@/hooks/use-toast";
+import { getProductConfig } from "@/data/firebase-data";
+import { getAcRoomPaperStock, updateAcRoomPaperStock } from "@/data/inventory-data";
+import { ProductConfig, AcRoomPaperStockItem } from "@/lib/types";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useRouter } from "next/navigation";
+import { Input } from "@/components/ui/input";
+
+export default function AcRoomPaperStockPage() {
+    const { toast } = useToast();
+    const router = useRouter();
+    const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
+    const [stockData, setStockData] = React.useState<Record<string, AcRoomPaperStockItem>>({});
+    const [loading, setLoading] = React.useState(true);
+    const [saving, setSaving] = React.useState(false);
+    const [designFilter, setDesignFilter] = React.useState("");
+    const importInputRef = React.useRef<HTMLInputElement>(null);
+
+    const fetchInitialData = React.useCallback(async () => {
+        setLoading(true);
+        try {
+            const [pConfig, sData] = await Promise.all([
+                getProductConfig(),
+                getAcRoomPaperStock()
+            ]);
+            setProductConfig(pConfig);
+            setStockData(sData);
+        } catch (error) {
+            toast({ title: "Error", description: "Could not load required data.", variant: "destructive" });
+        } finally {
+            setLoading(false);
+        }
+    }, [toast]);
+
+    React.useEffect(() => {
+        fetchInitialData();
+    }, [fetchInitialData]);
+
+    const displayData = React.useMemo(() => {
+        if (!productConfig) return [];
+        const allCombinations: AcRoomPaperStockItem[] = [];
+
+        productConfig.designOptions.forEach(design => {
+            productConfig.paperSizeOptions.forEach(size => {
+                const safeDesignValue = design.value.replace(/\./g, '_');
+                const safeSizeValue = size.value.replace(/\*/g, 'x');
+                const key = `${safeDesignValue}-${safeSizeValue}`;
+                allCombinations.push({
+                    key,
+                    designName: design.value,
+                    size: size.value,
+                    quantity: 0
+                });
+            });
+        });
+        
+        return allCombinations.map(combo => {
+            const data = stockData[combo.key] || {};
+            return {
+                ...combo,
+                quantity: data.quantity || 0,
+            };
+        }).filter(item => designFilter ? item.designName.toLowerCase().includes(designFilter.toLowerCase()) : true);
+
+    }, [productConfig, stockData, designFilter]);
+    
+    const handleSave = async () => {
+        setSaving(true);
+        try {
+            const updatesToSave = Object.entries(stockData).reduce((acc, [key, data]) => {
+                if (data.quantity) {
+                    acc[key] = { quantity: data.quantity };
+                }
+                return acc;
+            }, {} as Record<string, Partial<AcRoomPaperStockItem>>);
+
+            await updateAcRoomPaperStock(updatesToSave);
+            toast({ title: "Success", description: "Stock levels saved." });
+            router.push('/inventory');
+        } catch(e) {
+            console.error("Failed to save stock", e);
+            toast({ title: "Error", description: "Failed to save stock data.", variant: "destructive" });
+        } finally {
+            setSaving(false);
+        }
+    }
+    
+    const handleExport = () => {
+        if (!productConfig) return;
+        const headers = ["Design Name", "Size (ft)", "Quantity"];
+        
+        const allCombinations = productConfig.designOptions.flatMap(design => 
+            productConfig.paperSizeOptions.map(size => ({
+                key: `${design.value.replace(/\./g, '_')}-${size.value.replace(/\*/g, 'x')}`,
+                designName: design.value,
+                size: size.value
+            }))
+        ) || [];
+
+        const rows = allCombinations.map(item => {
+            const currentData = stockData[item.key] || {};
+            return [
+                `"${item.designName}"`,
+                item.size,
+                currentData.quantity || 0,
+            ]
+        });
+
+        const csvContent = "data:text/csv;charset=utf-8," + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+        const encodedUri = encodeURI(csvContent);
+        const link = document.createElement("a");
+        link.setAttribute("href", encodedUri);
+        link.setAttribute("download", "ac_room_paper_stock.csv");
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    };
+
+    const handleImport = (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        if (!file || !productConfig) return;
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const text = e.target?.result as string;
+            try {
+                const lines = text.split('\n').filter(line => line.trim() !== '');
+                const headers = lines[0].trim().split(',').map(h => h.replace(/"/g, ''));
+                const expectedHeaders = ["Design Name", "Size (ft)", "Quantity"];
+                if (headers.length !== expectedHeaders.length || !headers.every((h, i) => h === expectedHeaders[i])) {
+                     throw new Error("Invalid CSV headers. Expected: " + expectedHeaders.join(', '));
+                }
+
+                const newStockData: Record<string, AcRoomPaperStockItem> = {};
+                const validDesignNames = new Set(productConfig.designOptions.map(d => d.value));
+                const validSizes = new Set(productConfig.paperSizeOptions.map(s => s.value));
+                const uniqueKeys = new Set<string>();
+
+                for (let i = 1; i < lines.length; i++) {
+                    const values = lines[i].trim().split(',');
+                    const [designName, size, quantity] = values.map(v => v.replace(/"/g, '').trim());
+                    
+                    if (!validDesignNames.has(designName)) {
+                         throw new Error(`Invalid Design Name in CSV on row ${i+1}: "${designName}". Please ensure it exists in the product configuration.`);
+                    }
+
+                    if (!validSizes.has(size)) {
+                         throw new Error(`Invalid Size in CSV on row ${i+1}: "${size}". It must be one of the configured paper sizes.`);
+                    }
+                    
+                    const safeDesignValue = designName.replace(/\./g, '_');
+                    const safeSizeValue = size.replace(/\*/g, 'x');
+                    const key = `${safeDesignValue}-${safeSizeValue}`;
+                     if (uniqueKeys.has(key)) {
+                        throw new Error(`Duplicate entry found in CSV on row ${i + 1} for Design: "${designName}" and Size: "${size}". Each combination must be unique.`);
+                    }
+                    uniqueKeys.add(key);
+                    
+                    const numericQuantity = Number(quantity);
+                    if (isNaN(numericQuantity)) {
+                        throw new Error(`Invalid Quantity in CSV on row ${i+1}: "${quantity}". It must be a number.`)
+                    }
+
+                    newStockData[key] = {
+                        key,
+                        designName,
+                        size: size,
+                        quantity: numericQuantity,
+                    };
+                }
+                
+                setStockData(newStockData);
+                toast({ title: "Import Successful", description: "Stock levels loaded from CSV. Please review and save." });
+
+            } catch (error: any) {
+                toast({ title: "Import Failed", description: error.message, variant: "destructive" });
+            } finally {
+                 if (importInputRef.current) {
+                    importInputRef.current.value = "";
+                }
+            }
+        }
+        reader.readAsText(file);
+    };
+
+    const handleQuantityChange = (key: string, value: string) => {
+        const quantity = value === '' ? undefined : Number(value);
+        setStockData(prev => ({
+            ...prev,
+            [key]: { ...prev[key], quantity: quantity }
+        }));
+    };
+
+    if (loading) {
+        return (
+            <MainLayout>
+                <div className="flex justify-center items-center h-full">
+                    <Loader2 className="h-8 w-8 animate-spin" />
+                </div>
+            </MainLayout>
+        );
+    }
+    
+    return (
+        <MainLayout>
+            <div className="flex flex-col gap-8">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                    <PageHeader
+                        title="AC-Room Paper Stock"
+                        description="Live inventory of special paper stock by design and size."
+                    />
+                    <div className="flex gap-2">
+                        <input
+                            type="file"
+                            ref={importInputRef}
+                            className="hidden"
+                            accept=".csv"
+                            onChange={handleImport}
+                        />
+                        <Button variant="outline" onClick={() => importInputRef.current?.click()}>
+                            <Upload />
+                            <span>Import</span>
+                        </Button>
+                        <Button variant="outline" onClick={handleExport}>
+                            <Download />
+                            <span>Export</span>
+                        </Button>
+                        <Button asChild variant="outline">
+                            <Link href="/inventory">
+                                <ArrowLeft />
+                                <span>Back</span>
+                            </Link>
+                        </Button>
+                         <Button onClick={handleSave} disabled={saving}>
+                            {saving ? <Loader2 className="animate-spin" /> : <Save />}
+                            <span>Save Changes</span>
+                        </Button>
+                    </div>
+                </div>
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Stock Levels</CardTitle>
+                        <CardDescription>
+                            Current quantity for each type of AC-room paper.
+                        </CardDescription>
+                         <Input
+                            placeholder="Filter by Design Name..."
+                            value={designFilter}
+                            onChange={(e) => setDesignFilter(e.target.value)}
+                            className="mt-2"
+                        />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="max-h-[70vh] overflow-y-auto border rounded-md">
+                            <Table>
+                                <TableHeader className="sticky top-0 bg-background z-10">
+                                    <TableRow>
+                                        <TableHead>Design Name</TableHead>
+                                        <TableHead>Size (ft)</TableHead>
+                                        <TableHead>Quantity</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {displayData.map(item => (
+                                        <TableRow key={item.key}>
+                                            <TableCell className="font-medium">{item.designName}</TableCell>
+                                            <TableCell>{item.size}</TableCell>
+                                            <TableCell>
+                                                <Input
+                                                    type="number"
+                                                    placeholder="0"
+                                                    value={stockData[item.key]?.quantity ?? ''}
+                                                    onChange={(e) => handleQuantityChange(item.key, e.target.value)}
+                                                />
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                     {displayData.length === 0 && (
+                                        <TableRow>
+                                            <TableCell colSpan={3} className="text-center text-muted-foreground">
+                                                No stock found for this filter.
+                                            </TableCell>
+                                        </TableRow>
+                                    )}
+                                </TableBody>
+                            </Table>
+                        </div>
+                    </CardContent>
+                </Card>
+            </div>
+        </MainLayout>
+    );
+}
