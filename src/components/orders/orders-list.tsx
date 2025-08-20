@@ -258,24 +258,31 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
                                             <TableRow>
                                                 <TableHead>Item Details</TableHead>
                                                 <TableHead className="text-right">Qty</TableHead>
-                                                <TableHead>Status</TableHead>
+                                                <TableHead className="text-right">Remaining</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
                                             {order.items.map(item => {
-                                                const showsRemaining = item.remainingqty !== undefined && item.remainingqty < item.quantity;
                                                 return (
                                                     <TableRow key={item.id}>
                                                         <TableCell>
-                                                            <div className="font-medium">{item.boardType} {item.thickness}mm {item.size}ft</div>
+                                                            <div className="font-medium flex items-center gap-2 flex-wrap">
+                                                                <span>{item.boardType} {item.thickness}mm {item.size}ft</span>
+                                                                {item.weight && item.weight > 0 && (
+                                                                    <Badge variant="outline">
+                                                                        <Weight className="mr-1 h-3 w-3" />
+                                                                        ~{item.weight.toFixed(2)} kgs
+                                                                    </Badge>
+                                                                )}
+                                                                {item.orderItemStatus && <Badge variant="secondary">{item.orderItemStatus}</Badge>}
+                                                            </div>
                                                             <div className="text-muted-foreground text-xs">{item.lamination}{item.lamination !== 'Plain' ? ` - ${item.side1Design}${item.side2Design && !(item.lamination === 'BSL' && item.side1Design === item.side2Design) ? ` / ${item.side2Design}` : ''}` : ''}</div>
                                                         </TableCell>
                                                         <TableCell className="text-right">
                                                             {item.quantity}
-                                                            {showsRemaining && <span className="text-destructive text-xs"> ({item.remainingqty} rem)</span>}
                                                         </TableCell>
-                                                        <TableCell>
-                                                            {item.orderItemStatus && <Badge variant="secondary">{item.orderItemStatus}</Badge>}
+                                                        <TableCell className="text-right">
+                                                           {item.remainingqty ?? item.quantity}
                                                         </TableCell>
                                                     </TableRow>
                                                 )
@@ -331,3 +338,4 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
     </>
   );
 }
+
