@@ -2,7 +2,7 @@
 
 import { db } from "@/lib/firebase";
 import { AcRoomPaperStockItem, ChemicalStockItem, PaperRollStockItem, PvcStockItem, RawBoardStockItem, ReadyBoardStockItem } from "@/lib/types";
-import { get, ref, update, push, set } from "firebase/database";
+import { get, ref, update, push, set, increment } from "firebase/database";
 
 const inventoryRef = ref(db, 'inventory');
 const rawBoardStockRef = ref(db, 'inventory/rawBoardStock');
@@ -29,6 +29,14 @@ export async function getRawBoardStock(): Promise<Record<string, RawBoardStockIt
 export async function updateRawBoardStock(updates: Record<string, Partial<RawBoardStockItem>>): Promise<void> {
     return update(rawBoardStockRef, updates);
 }
+
+export async function updateRawBoardStockItem(key: string, updates: { totalOrder: number }): Promise<void> {
+    const itemRef = ref(db, `inventory/rawBoardStock/${key}`);
+    return update(itemRef, {
+        totalOrder: increment(updates.totalOrder),
+    });
+}
+
 
 export async function getPaperRollStock(): Promise<Record<string, PaperRollStockItem>> {
     try {

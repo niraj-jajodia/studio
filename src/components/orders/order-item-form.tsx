@@ -27,7 +27,17 @@ import { cn } from "@/lib/utils";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '../ui/card';
 import { ProductConfig, ThicknessOption, ProductVariable, RawBoardStockItem } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
-import { getRawBoardStock } from '@/data/inventory-data';
+import { getRawBoardStock, updateRawBoardStockItem } from '@/data/inventory-data';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 interface OrderItemFormProps {
     onSave: (data: z.infer<typeof orderItemSchema>) => void;
@@ -47,10 +57,11 @@ type PopoverState = {
     side2Design: boolean;
 };
 
-
 export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: OrderItemFormProps) {
     const { toast } = useToast();
     const [rawBoardStock, setRawBoardStock] = React.useState<Record<string, RawBoardStockItem>>({});
+    const [isStockAlertOpen, setIsStockAlertOpen] = React.useState(false);
+    const [itemDataForAlert, setItemDataForAlert] = React.useState<z.infer<typeof orderItemSchema> | null>(null);
     
     const [openPopovers, setOpenPopovers] = React.useState<PopoverState>({
         boardType: false, thickness: false, size: false, lamination: false,
@@ -135,10 +146,33 @@ export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: 
         return productConfig.finishOptions;
     }, [productConfig, watchedValues.lamination]);
 
-    const handleSave = form.handleSubmit((data) => {
-        const { boardType, thickness, size, quantity } = data;
-        
+    const proceedWithSave = async (data: z.infer<typeof orderItemSchema>) => {
+        const itemWithWeight = { ...data, weight: calculatedWeight };
+        onSave(itemWithWeight);
+
+        // Update raw board stock
+        if (!initialData) { // Only update stock for new items
+            const { boardType, thickness, size, quantity } = data;
+            const thicknessString = String(thickness).replace(/\./g, '_');
+            const key = `${boardType}-${thicknessString}-${size}`;
+            
+            try {
+                await updateRawBoardStockItem(key, { totalOrder: quantity });
+            } catch (error) {
+                console.error("Failed to update raw board stock", error);
+                toast({
+                    title: "Stock Update Failed",
+                    description: "The order item was added, but updating the raw board stock failed.",
+                    variant: "destructive"
+                });
+            }
+        }
+    };
+
+
+    const handleSave = form.handleSubmit(async (data) => {
         if (!initialData) { // Only validate for new items
+            const { boardType, thickness, size, quantity } = data;
             const thicknessString = String(thickness).replace(/\./g, '_');
             const key = `${boardType}-${thicknessString}-${size}`;
             const stockItem = rawBoardStock[key];
@@ -150,16 +184,13 @@ export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: 
             const netQuantity = totalProcured - totalOrder - totalReady - totalBGrade;
 
             if (quantity > netQuantity) {
-                toast({
-                    title: "Insufficient Stock",
-                    description: `Cannot add ${quantity} pcs. Only ${netQuantity} pcs available in raw board stock for this combination.`,
-                    variant: "destructive"
-                });
-                return; // Stop the save process
+                setItemDataForAlert(data);
+                setIsStockAlertOpen(true);
+                return;
             }
         }
 
-        onSave({ ...data, weight: calculatedWeight });
+        await proceedWithSave(data);
     });
 
     const handleClear = () => {
@@ -194,6 +225,28 @@ export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: 
     }
 
     return (
+        <>
+        <AlertDialog open={isStockAlertOpen} onOpenChange={setIsStockAlertOpen}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>Insufficient Stock</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        Order quantity is more than the available stock of raw board.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel onClick={() => setItemDataForAlert(null)}>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={() => {
+                        if (itemDataForAlert) {
+                            proceedWithSave(itemDataForAlert);
+                        }
+                    }}>
+                        Ignore and Proceed
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+
         <Card>
             <CardHeader>
                  <CardTitle>{initialData ? 'Edit Board Item' : 'Add Board Item'}</CardTitle>
@@ -392,7 +445,7 @@ export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: 
                                                         <CommandList>
                                                             <CommandEmpty>No finish found.</CommandEmpty>
                                                             <CommandGroup>
-                                                                {availableFinishes.map(finish => (
+                                                                {availableFinishes.map((finish) => (
                                                                     <CommandItem value={finish.value} key={finish.id} onSelect={() => {
                                                                         form.setValue('laminateFinish', finish.value);
                                                                         setPopoverOpen('laminateFinish', false);
@@ -610,5 +663,6 @@ export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: 
                 </div>
             </Form>
         </Card>
+        </>
     )
 }
