@@ -445,13 +445,13 @@ export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: 
                                         render={({ field }) => (
                                             <FormItem className="flex flex-col">
                                                 <FormLabel className="text-xs">Design 2</FormLabel>
-                                                <Popover open={openPopovers.side2Design} onOpenChange={(open) => setPopoverOpen('side2Design', false)}>
+                                                <Popover open={openPopovers.side2Design} onOpenChange={(open) => setPopoverOpen('side2Design', open)}>
                                                     <PopoverTrigger asChild>
                                                         <FormControl>
                                                             <Button
                                                                 variant="outline"
                                                                 role="combobox"
-                                                                disabled={!watchedValues.lamination}
+                                                                disabled={!watchedValues.lamination || watchedValues.lamination === 'OSR'}
                                                                 className={cn(
                                                                     "w-full justify-between",
                                                                     !field.value && "text-muted-foreground"
