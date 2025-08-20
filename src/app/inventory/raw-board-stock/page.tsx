@@ -5,7 +5,7 @@ import * as React from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, Save, Upload, Download, Filter, ChevronDown } from "lucide-react";
+import { ArrowLeft, Loader2, Save, Upload, Download, Filter } from "lucide-react";
 import Link from "next/link";
 import { useToast } from "@/hooks/use-toast";
 import { getProductConfig } from "@/data/firebase-data";
@@ -15,8 +15,6 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { cn } from "@/lib/utils";
 
 
 type DisplayStockItem = RawBoardStockItem & {
@@ -31,6 +29,7 @@ export default function RawBoardStockPage() {
     const [stockData, setStockData] = React.useState<Record<string, RawBoardStockItem>>({});
     const [loading, setLoading] = React.useState(true);
     const [saving, setSaving] = React.useState(false);
+    const [boardTypeFilter, setBoardTypeFilter] = React.useState("");
     const [isFilterVisible, setIsFilterVisible] = React.useState(false);
     const importInputRef = React.useRef<HTMLInputElement>(null);
 
@@ -90,9 +89,17 @@ export default function RawBoardStockPage() {
                 grossQuantity,
                 netQuantity
             };
+        }).filter(item => {
+            const hasStockValue = item.totalProcured || item.totalOrder || item.totalReady || item.totalBGrade;
+            if (!hasStockValue) return false;
+            
+            if (boardTypeFilter) {
+                return item.boardType.toLowerCase().includes(boardTypeFilter.toLowerCase());
+            }
+            return true;
         });
 
-    }, [productConfig, stockData]);
+    }, [productConfig, stockData, boardTypeFilter]);
     
     const handleSave = async () => {
         setSaving(true);
@@ -121,17 +128,33 @@ export default function RawBoardStockPage() {
     }
     
     const handleExport = () => {
-        if (displayData.length === 0) return;
+        if (!productConfig) return;
+
+        const allCombinations: RawBoardStockItem[] = [];
+        productConfig.boardTypes.forEach(bt => {
+            bt.thicknesses?.forEach(t => {
+                t.sizes?.forEach(s => {
+                    const thicknessString = String(t.value).replace(/\./g, '_');
+                    const key = `${bt.value}-${thicknessString}-${s.value}`;
+                    allCombinations.push({ key, boardType: bt.value, thickness: t.value, size: s.value });
+                });
+            });
+        });
+        
         const headers = ["Board Type", "Thickness (mm)", "Size (ft)", "Total Procured", "Total Order", "Total Ready", "Total B-Grade"];
-        const rows = displayData.map(item => [
-            `"${item.boardType}"`,
-            item.thickness,
-            `"${item.size}"`,
-            item.totalProcured || 0,
-            item.totalOrder || 0,
-            item.totalReady || 0,
-            item.totalBGrade || 0,
-        ]);
+        const rows = allCombinations.map(item => {
+            const currentData = stockData[item.key] || {};
+             return [
+                `"${item.boardType}"`,
+                item.thickness,
+                `"${item.size}"`,
+                currentData.totalProcured || 0,
+                currentData.totalOrder || 0,
+                currentData.totalReady || 0,
+                currentData.totalBGrade || 0,
+            ];
+        });
+
         const csvContent = "data:text/csv;charset=utf-8," + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
         const encodedUri = encodeURI(csvContent);
         const link = document.createElement("a");
@@ -158,7 +181,7 @@ export default function RawBoardStockPage() {
                 }
 
                 const newStockData: Record<string, RawBoardStockItem> = {};
-                const validKeys = new Set(displayData.map(d => d.key));
+                 const validKeys = new Set(displayData.map(d => d.key));
                 const uniqueKeys = new Set<string>();
 
                 for (let i = 1; i < lines.length; i++) {
@@ -204,8 +227,13 @@ export default function RawBoardStockPage() {
     };
 
     const handleToggleFilter = () => {
-        setIsFilterVisible(prev => !prev);
+        const newVisibility = !isFilterVisible;
+        if (!newVisibility) {
+            setBoardTypeFilter("");
+        }
+        setIsFilterVisible(newVisibility);
     };
+
 
     if (loading) {
         return (
@@ -222,7 +250,7 @@ export default function RawBoardStockPage() {
             <div className="flex flex-col gap-4">
                 <PageHeader
                     title="Raw Board Stock"
-                    description="Live inventory of raw materials."
+                    description="Live inventory of raw materials. Update values via CSV import."
                 />
 
                 <div className="flex items-center justify-between gap-2">
@@ -269,75 +297,54 @@ export default function RawBoardStockPage() {
                                 <span className="sr-only">Toggle Filter</span>
                             </Button>
                         </div>
+                         {isFilterVisible && (
+                            <Input
+                                placeholder="Filter by Board Type..."
+                                value={boardTypeFilter}
+                                onChange={(e) => setBoardTypeFilter(e.target.value)}
+                                className="mt-2"
+                            />
+                        )}
                     </CardHeader>
                     <CardContent>
                         <div className="max-h-[60vh] overflow-y-auto border rounded-md">
-                           <Accordion type="multiple" className="w-full">
-                                <Table>
-                                    <TableHeader className="sticky top-0 bg-background z-10">
-                                        <TableRow>
-                                            <TableHead className="w-[25%]">Board Type</TableHead>
-                                            <TableHead className="w-[15%]">Thickness (mm)</TableHead>
-                                            <TableHead className="w-[15%]">Size (ft)</TableHead>
-                                            <TableHead className="w-[20%] text-right">Gross Qty</TableHead>
-                                            <TableHead className="w-[20%] text-right">Net Qty</TableHead>
-                                            <TableHead className="w-[5%] text-right"></TableHead>
+                            <Table>
+                                <TableHeader className="sticky top-0 bg-background z-10">
+                                    <TableRow>
+                                        <TableHead>Board Type</TableHead>
+                                        <TableHead>Thickness (mm)</TableHead>
+                                        <TableHead>Size (ft)</TableHead>
+                                        <TableHead>Total Procured</TableHead>
+                                        <TableHead>Total Order</TableHead>
+                                        <TableHead>Total Ready</TableHead>
+                                        <TableHead>Total B-Grade</TableHead>
+                                        <TableHead>Gross Qty</TableHead>
+                                        <TableHead>Net Qty</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {displayData.map(item => (
+                                        <TableRow key={item.key}>
+                                            <TableCell className="font-medium">{item.boardType}</TableCell>
+                                            <TableCell>{item.thickness}</TableCell>
+                                            <TableCell>{item.size}</TableCell>
+                                            <TableCell>{item.totalProcured || 0}</TableCell>
+                                            <TableCell>{item.totalOrder || 0}</TableCell>
+                                            <TableCell>{item.totalReady || 0}</TableCell>
+                                            <TableCell>{item.totalBGrade || 0}</TableCell>
+                                            <TableCell className="font-semibold">{item.grossQuantity}</TableCell>
+                                            <TableCell className="font-semibold text-primary">{item.netQuantity}</TableCell>
                                         </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {displayData.length > 0 ? (
-                                            displayData.map(item => (
-                                                <AccordionItem value={item.key} key={item.key}>
-                                                    <TableRow className="hover:bg-muted/50 text-sm">
-                                                        <TableCell className="font-medium">{item.boardType}</TableCell>
-                                                        <TableCell>{item.thickness}</TableCell>
-                                                        <TableCell>{item.size}</TableCell>
-                                                        <TableCell className="text-right font-semibold">{item.grossQuantity}</TableCell>
-                                                        <TableCell className="text-right font-semibold text-primary">{item.netQuantity}</TableCell>
-                                                        <TableCell className="text-right p-1">
-                                                            <AccordionTrigger className="p-2 hover:no-underline [&[data-state=open]>svg]:rotate-180">
-                                                                    <ChevronDown className="h-4 w-4 shrink-0 transition-transform duration-200" />
-                                                            </AccordionTrigger>
-                                                        </TableCell>
-                                                    </TableRow>
-                                                    <TableRow>
-                                                        <TableCell colSpan={6} className="p-0">
-                                                            <AccordionContent>
-                                                                <div className="bg-muted/30 p-2">
-                                                                    <Table>
-                                                                        <TableHeader>
-                                                                            <TableRow>
-                                                                                <TableHead>Total Procured</TableHead>
-                                                                                <TableHead>Total Order</TableHead>
-                                                                                <TableHead>Total Ready</TableHead>
-                                                                                <TableHead>Total B-Grade</TableHead>
-                                                                            </TableRow>
-                                                                        </TableHeader>
-                                                                        <TableBody>
-                                                                            <TableRow>
-                                                                                <TableCell>{item.totalProcured || 0}</TableCell>
-                                                                                <TableCell>{item.totalOrder || 0}</TableCell>
-                                                                                <TableCell>{item.totalReady || 0}</TableCell>
-                                                                                <TableCell>{item.totalBGrade || 0}</TableCell>
-                                                                            </TableRow>
-                                                                        </TableBody>
-                                                                    </Table>
-                                                                </div>
-                                                            </AccordionContent>
-                                                        </TableCell>
-                                                    </TableRow>
-                                                </AccordionItem>
-                                            ))
-                                        ) : (
-                                            <TableRow>
-                                                <TableCell colSpan={6} className="text-center text-muted-foreground h-24">
-                                                    No stock data available.
-                                                </TableCell>
-                                            </TableRow>
-                                        )}
-                                    </TableBody>
-                                </Table>
-                           </Accordion>
+                                    ))}
+                                    {displayData.length === 0 && (
+                                        <TableRow>
+                                            <TableCell colSpan={9} className="text-center text-muted-foreground h-24">
+                                                {boardTypeFilter ? 'No stock found for this filter.' : 'No stock data available.'}
+                                            </TableCell>
+                                        </TableRow>
+                                    )}
+                                </TableBody>
+                            </Table>
                         </div>
                     </CardContent>
                 </Card>
@@ -345,5 +352,3 @@ export default function RawBoardStockPage() {
         </MainLayout>
     );
 }
-
-
