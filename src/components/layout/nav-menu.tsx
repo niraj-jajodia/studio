@@ -5,16 +5,22 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
-const navLinks = [
+const mainLinks = [
   { href: "/", label: "Home" },
+];
+
+const orderLinks = [
   { href: "/orders/dashboard", label: "Orders Dashboard"},
   { href: "/orders", label: "Active Orders" },
   { href: "/orders/past", label: "Past Orders" },
   { href: "/share", label: "Share" },
-];
+]
 
 export function NavMenu() {
   const pathname = usePathname();
+  const inOrdersModule = pathname.startsWith('/orders') || pathname === '/share';
+
+  const navLinks = inOrdersModule ? [...mainLinks, ...orderLinks] : mainLinks;
 
   return (
     <nav className="hidden items-center space-x-4 md:flex md:px-6">
