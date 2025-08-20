@@ -2,12 +2,14 @@
 "use client";
 
 import { Boxes, Factory, Truck, GanttChartSquare, Receipt, Users, FileText } from "lucide-react";
-import { PageHeader } from "@/components/layout/page-header";
 import { MainLayout } from "@/components/layout/main-layout";
 import { ModuleCard } from "@/components/module-card";
+import { useAuth } from "@/context/auth-context";
+import { PageHeader } from "@/components/layout/page-header";
 
 
 export default function ModulesPage() {
+  const { userDetails } = useAuth();
 
   const modules = [
     {
@@ -61,8 +63,11 @@ export default function ModulesPage() {
   return (
     <MainLayout>
       <div className="flex flex-col gap-8">
-          <PageHeader title="Welcome to JU Polymers" description="Select a module to get started." />
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <PageHeader 
+            title={`Welcome, ${userDetails?.firstName || 'User'}!`} 
+            description="Select a module to get started." 
+          />
+        <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-y-8 gap-x-4">
           {modules.map((module) => (
             <ModuleCard 
               key={module.title}
