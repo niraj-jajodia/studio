@@ -171,32 +171,26 @@ ${order.specialNotes ? `\n*SPECIAL NOTES*\n------------------\n${order.specialNo
   return message;
 }
 
-export function sendWhatsAppMessage(phoneNumber: string | null, message: string) {
-    let whatsappUrl: string;
-
-    // The user wants to choose the recipient, so we always use the URL without a phone number.
-    whatsappUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
-
-    // The logic below is kept in case the requirement changes back.
-    // if (phoneNumber) {
-    //     // Remove any non-digit characters and ensure it's a valid length.
-    //     let cleanedNumber = phoneNumber.replace(/\D/g, '');
-
-    //     // Basic validation for Indian numbers (with or without country code)
-    //     if (cleanedNumber.length === 10) {
-    //         cleanedNumber = `91${cleanedNumber}`;
-    //     }
-        
-    //     if (cleanedNumber.length !== 12) {
-    //         console.error(`WhatsApp Error: Invalid phone number format: ${phoneNumber}`);
-    //         // Fallback to sending without a number
-    //         whatsappUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
-    //     } else {
-    //          whatsappUrl = `https://wa.me/${cleanedNumber}?text=${encodeURIComponent(message)}`;
-    //     }
-    // } else {
-    //     whatsappUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
-    // }
-
-  window.open(whatsappUrl, '_blank');
+export async function sendWhatsAppMessage(phoneNumber: string | null, message: string) {
+    // Use the Web Share API if available (better for mobile)
+    if (navigator.share) {
+        try {
+            await navigator.share({
+                title: 'Order Details',
+                text: message,
+            });
+        } catch (error) {
+            // Don't log an error if the user cancels the share dialog
+            if ((error as DOMException).name !== 'AbortError') {
+                 console.error('Error sharing:', error);
+                 // Fallback to old method if navigator.share fails for some reason
+                 const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
+                 window.open(whatsappUrl, '_blank');
+            }
+        }
+    } else {
+        // Fallback for desktop browsers or browsers that don't support Web Share API
+        const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
+        window.open(whatsappUrl, '_blank');
+    }
 }
