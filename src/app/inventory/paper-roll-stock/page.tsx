@@ -116,10 +116,10 @@ export default function PaperRollStockPage() {
     }
     
     const handleExport = () => {
-        if (displayData.length === 0) return;
+        if (!productConfig) return;
         const headers = ["Design Name", "Width (ft)", "Total Procured", "Used Weight", "Damaged Weight", "Blocked Weight"];
         
-        const allCombinations = productConfig?.designOptions.flatMap(design => 
+        const allCombinations = productConfig.designOptions.flatMap(design => 
             standardWidths.map(width => ({
                 key: `${design.value}-${width}`,
                 designName: design.value,
@@ -165,22 +165,27 @@ export default function PaperRollStockPage() {
                 }
 
                 const newStockData: Record<string, PaperRollStockItem> = {};
-                const validKeys = new Set(productConfig.designOptions.flatMap(d => standardWidths.map(w => `${d.value}-${w}`)));
+                const validDesignNames = new Set(productConfig.designOptions.map(d => d.value));
 
                 for (let i = 1; i < lines.length; i++) {
                     const values = lines[i].trim().split(',');
-                    const [designName, width, totalProcured, usedWeight, damagedWeight, blockedWeight] = values.map(v => v.replace(/"/g, ''));
+                    const [designName, width, totalProcured, usedWeight, damagedWeight, blockedWeight] = values.map(v => v.replace(/"/g, '').trim());
                     
-                    const key = `${designName}-${width}`;
-                    
-                    if (!validKeys.has(key)) {
-                        throw new Error(`Invalid paper combination in CSV on row ${i+1}: ${designName}, ${width}ft. Please export a fresh CSV for the correct format.`);
+                    if (!validDesignNames.has(designName)) {
+                         throw new Error(`Invalid Design Name in CSV on row ${i+1}: "${designName}". Please ensure it exists in the product configuration.`);
                     }
+
+                    const numericWidth = Number(width);
+                    if (![4, 3].includes(numericWidth)) {
+                         throw new Error(`Invalid Width in CSV on row ${i+1}: "${width}". It must be either 4 or 3.`);
+                    }
+
+                    const key = `${designName}-${width}`;
                     
                     newStockData[key] = {
                         key,
                         designName,
-                        width: Number(width),
+                        width: numericWidth,
                         totalProcured: Number(totalProcured),
                         usedWeight: Number(usedWeight),
                         damagedWeight: Number(damagedWeight),
