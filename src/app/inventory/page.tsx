@@ -10,7 +10,6 @@ import {
   Beaker,
   Layers,
 } from "lucide-react";
-import { PageHeader } from "@/components/layout/page-header";
 import { MainLayout } from "@/components/layout/main-layout";
 import { ModuleCard } from "@/components/module-card";
 
@@ -63,11 +62,8 @@ export default function InventoryPage() {
   return (
     <MainLayout>
       <div className="flex flex-col gap-8">
-        <PageHeader
-          title="Inventory Management"
-          description="Select a category to view and manage stock."
-        />
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <h2 className="text-xl font-bold tracking-tight">Inventory Dashboard</h2>
+        <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-y-8 gap-x-4">
           {inventorySections.map((module) => (
             <ModuleCard key={module.title} {...module} />
           ))}

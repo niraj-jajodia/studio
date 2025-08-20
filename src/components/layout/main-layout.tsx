@@ -8,6 +8,7 @@ import { Loader2 } from 'lucide-react';
 import { BottomNav } from "./bottom-nav";
 import { Footer } from "./footer";
 import { Header } from "./header";
+import { usePathname } from 'next/navigation';
 
 
 type Props = {
@@ -17,6 +18,7 @@ type Props = {
 export function MainLayout({ children }: Props) {
   const { user, loading } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
     if (!loading && !user) {
@@ -32,12 +34,16 @@ export function MainLayout({ children }: Props) {
     );
   }
 
+  const isDashboard = pathname === '/' || pathname.endsWith('/dashboard');
+  const mainPadding = isDashboard ? "py-2" : "py-8";
 
   return (
-      <div className="relative flex min-h-screen w-full flex-col">
+      <div className="relative flex min-h-screen w-full flex-col bg-header-background">
         <Header />
-        <main className="container flex-1 py-2">{children}</main>
-        <Footer />
+        <main className={`container flex-1 ${mainPadding} bg-background rounded-t-3xl`}>{children}</main>
+        <div className="bg-background">
+            <Footer />
+        </div>
         <BottomNav />
       </div>
   );

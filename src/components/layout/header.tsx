@@ -5,7 +5,7 @@
 import { Logo } from "@/components/logo";
 import { NavMenu } from "./nav-menu";
 import { Button } from "../ui/button";
-import { LogOut, Settings, Sun, Moon, Laptop } from "lucide-react";
+import { LogOut, Settings, Sun, Moon, Laptop, Bell } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,10 +22,12 @@ import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useTheme } from "next-themes";
+import { usePathname } from "next/navigation";
 
 export function Header() {
   const { user, userDetails, logout } = useAuth();
   const { setTheme } = useTheme();
+  const pathname = usePathname();
 
   const getDisplayName = () => {
     if (userDetails?.firstName && userDetails?.lastName) {
@@ -41,27 +43,38 @@ export function Header() {
     return user?.displayName?.charAt(0).toUpperCase() || 'U';
   }
 
+  const isDashboard = pathname === '/' || pathname.endsWith('/dashboard');
+
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b bg-header-background">
+    <header className="sticky top-0 z-40 w-full border-b bg-header-background text-primary-foreground">
       <div className="container flex h-20 items-center">
-        <Logo />
-        <div className="hidden md:block flex-1">
-          <NavMenu />
+        <div className="flex-1">
+          {isDashboard ? (
+            <div className="flex items-center gap-4">
+                <Avatar className="h-12 w-12 border-2 border-primary-foreground/50">
+                    <AvatarImage src={userDetails?.photoURL || user?.photoURL || ''} alt={getDisplayName() || 'User'} />
+                    <AvatarFallback>{getFallback()}</AvatarFallback>
+                </Avatar>
+                <div>
+                    <p className="text-sm font-medium">Welcome!</p>
+                    <p className="font-bold text-lg">{userDetails?.firstName || 'User'}</p>
+                </div>
+            </div>
+          ) : (
+             <Logo />
+          )}
         </div>
-        <div className="flex flex-1 items-center justify-end space-x-4 md:flex-none">
+        
+        <div className="flex flex-1 items-center justify-end space-x-2 md:flex-none">
             {user && (
                  <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                         <div className="flex flex-col items-center gap-0 cursor-pointer">
-                            <Avatar className="h-10 w-10">
-                                <AvatarImage src={userDetails?.photoURL || user.photoURL || ''} alt={getDisplayName() || 'User'} />
-                                <AvatarFallback>{getFallback()}</AvatarFallback>
-                            </Avatar>
-                            <p className="text-[10px] font-semibold hidden sm:block">{getDisplayName()}</p>
-                        </div>
+                         <Button variant="ghost" size="icon" className="text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground">
+                            <Settings />
+                         </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
+                    <DropdownMenuContent align="end" className="text-foreground">
                         <DropdownMenuLabel>
                             <p className="font-medium">{getDisplayName()}</p>
                             <p className="text-xs text-muted-foreground font-normal">{user.email}</p>

@@ -11,6 +11,7 @@ import { Order } from "@/lib/types";
 import { MainLayout } from "@/components/layout/main-layout";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
+import { Card } from "@/components/ui/card";
 
 async function getStats() {
   const orders = await getOrdersFirebase();
@@ -47,9 +48,9 @@ export default async function DashboardPage() {
 
   return (
     <MainLayout>
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between">
-          <PageHeader title="Orders Dashboard" />
+           <h2 className="text-xl font-bold tracking-tight">Orders Dashboard</h2>
            <Button asChild>
               <Link href="/orders/new">
                   <PlusCircle />
@@ -84,10 +85,11 @@ export default async function DashboardPage() {
           />
         </div>
         <div className="grid grid-cols-1 gap-2">
+          <Card>
             <BreakdownChart orders={orders} />
+          </Card>
         </div>
       </div>
     </MainLayout>
   );
 }
-

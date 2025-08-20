@@ -161,7 +161,7 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
   };
 
   return (
-    <Card className="flex flex-col">
+    <>
        <CardHeader className="items-start pb-0">
           <div className="w-full flex flex-col sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-baseline gap-2">
@@ -237,8 +237,6 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
             ))}
          </div>
       )}
-    </Card>
+    </>
   );
 }
-
-    
