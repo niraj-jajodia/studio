@@ -16,6 +16,15 @@ import { getProductionReports, uploadProductionReport, setProductionShutdownStat
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 
 export default function ProductionReportPage() {
   const { toast } = useToast();
@@ -24,6 +33,8 @@ export default function ProductionReportPage() {
   const [file, setFile] = React.useState<File | null>(null);
   const [loading, setLoading] = React.useState(false);
   const [loadingReports, setLoadingReports] = React.useState(true);
+  const [isShutdownModalOpen, setIsShutdownModalOpen] = React.useState(false);
+  const [shutdownReason, setShutdownReason] = React.useState("");
 
   const selectedDateString = selectedDate ? format(selectedDate, "yyyy-MM-dd") : "";
   const reportForSelectedDate = reports[selectedDateString];
@@ -76,14 +87,40 @@ export default function ProductionReportPage() {
 
   const handleShutdownToggle = async (checked: boolean) => {
     if (!selectedDate) return;
+
+    if (checked) {
+      // Open modal to get reason
+      setShutdownReason("");
+      setIsShutdownModalOpen(true);
+    } else {
+      // Un-checking shutdown
+      setLoading(true);
+      try {
+        await setProductionShutdownStatus(selectedDate, false);
+        toast({
+          title: "Production status updated",
+          description: "Date marked as active.",
+        });
+        fetchReports();
+      } catch (error: any) {
+        toast({ title: "Update Failed", description: error.message, variant: "destructive" });
+      } finally {
+        setLoading(false);
+      }
+    }
+  };
+
+  const handleConfirmShutdown = async () => {
+    if (!selectedDate) return;
     setLoading(true);
+    setIsShutdownModalOpen(false);
     try {
-        await setProductionShutdownStatus(selectedDate, checked);
+        await setProductionShutdownStatus(selectedDate, true, shutdownReason);
         toast({
             title: `Production status updated`,
-            description: `Date marked as ${checked ? 'shut down' : 'active'}.`,
+            description: `Date marked as shut down.`,
         });
-        fetchReports(); // Refresh data
+        fetchReports();
     } catch (error: any) {
         toast({ title: "Update Failed", description: error.message, variant: "destructive"});
     } finally {
@@ -105,6 +142,25 @@ export default function ProductionReportPage() {
 
   return (
     <MainLayout>
+       <Dialog open={isShutdownModalOpen} onOpenChange={setIsShutdownModalOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reason for Shutdown</DialogTitle>
+            <DialogDescription>
+              Please provide a reason why production is shut down for {selectedDate ? format(selectedDate, 'PPP') : ''}.
+            </DialogDescription>
+          </DialogHeader>
+          <Textarea 
+            placeholder="e.g. Machine maintenance, holiday, etc."
+            value={shutdownReason}
+            onChange={(e) => setShutdownReason(e.target.value)}
+          />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsShutdownModalOpen(false)}>Cancel</Button>
+            <Button onClick={handleConfirmShutdown}>Save Reason</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <PageHeader
         title="Production Reports"
         description="Upload and view daily production reports."
@@ -117,7 +173,7 @@ export default function ProductionReportPage() {
                 selected={selectedDate}
                 onSelect={setSelectedDate}
                 className="w-full"
-                disabled={loadingReports || loading}
+                disabled={(date) => date > new Date() || loadingReports || loading}
                 loading={loadingReports}
                 modifiers={{ hasReport: datesWithReports, hasShutdown: datesWithShutdown }}
                 modifiersClassNames={{ hasReport: 'has-report', hasShutdown: 'has-shutdown' }}
@@ -130,7 +186,7 @@ export default function ProductionReportPage() {
                     <div>
                         <CardTitle>Report for {selectedDate ? format(selectedDate, 'PPP') : '...'}</CardTitle>
                         <CardDescription>
-                            {reportForSelectedDate ? `Report "${reportForSelectedDate.name}" is available.` : 'No report uploaded for this date.'}
+                            {isShutdown ? "This day was marked as a non-production day." : reportForSelectedDate ? `Report "${reportForSelectedDate.name}" is available.` : 'No report uploaded for this date.'}
                         </CardDescription>
                     </div>
                     <div className="flex items-center space-x-2">
@@ -141,7 +197,7 @@ export default function ProductionReportPage() {
                             id="shutdown-switch"
                             checked={isShutdown}
                             onCheckedChange={handleShutdownToggle}
-                            disabled={!selectedDate || loading}
+                            disabled={!selectedDate || loading || (reportForSelectedDate?.url && !isShutdown) as boolean}
                         />
                     </div>
                 </div>
@@ -151,7 +207,10 @@ export default function ProductionReportPage() {
                     <div className="flex flex-col items-center justify-center text-center gap-4 p-8 rounded-lg bg-muted/50 border border-dashed">
                         <PowerOff className="h-10 w-10 text-destructive" />
                         <h3 className="font-bold">Production was Shut Down</h3>
-                        <p className="text-sm text-muted-foreground">This day has been marked as a non-production day. Toggle the switch above to change this status.</p>
+                        {reportForSelectedDate?.shutdownReason && (
+                             <p className="text-sm text-muted-foreground">Reason: <span className="font-medium text-foreground">{reportForSelectedDate.shutdownReason}</span></p>
+                        )}
+                        <p className="text-sm text-muted-foreground">Toggle the switch above to change this status.</p>
                     </div>
                 ) : reportForSelectedDate ? (
                      <div className="flex flex-col gap-4">

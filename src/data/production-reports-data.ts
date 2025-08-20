@@ -12,6 +12,7 @@ export type ReportInfo = {
   url?: string;
   name?: string;
   status?: 'shutdown';
+  shutdownReason?: string;
 };
 
 /**
@@ -63,8 +64,9 @@ export async function getProductionReports(): Promise<Record<string, ReportInfo>
  * Sets the production status for a given day (e.g., shutdown).
  * @param date The date to update.
  * @param isShutdown True to mark as shutdown, false to mark as active (removes the record if no report).
+ * @param reason Optional reason for the shutdown.
  */
-export async function setProductionShutdownStatus(date: Date, isShutdown: boolean): Promise<void> {
+export async function setProductionShutdownStatus(date: Date, isShutdown: boolean, reason?: string): Promise<void> {
     const dateString = format(date, "yyyy-MM-dd");
     const reportDbRef = ref(db, `production-reports/${dateString}`);
 
@@ -79,6 +81,7 @@ export async function setProductionShutdownStatus(date: Date, isShutdown: boolea
             status: 'shutdown',
             date: dateString,
             uploadedAt: new Date().toISOString(),
+            shutdownReason: reason || '',
         };
         await set(reportDbRef, shutdownInfo);
     } else {
@@ -86,9 +89,9 @@ export async function setProductionShutdownStatus(date: Date, isShutdown: boolea
         if (existingData && !existingData.url) {
             await remove(reportDbRef);
         } else if (existingData?.status === 'shutdown') {
-            // This case should ideally not happen if the UI prevents uploading on shutdown days,
-            // but as a fallback, we remove the status.
-            await set(reportDbRef, { ...existingData, status: undefined });
+            // If we are un-marking shutdown, but there is a report, just remove the status field.
+            const { status, shutdownReason, ...rest } = existingData;
+            await set(reportDbRef, rest);
         }
     }
 }
