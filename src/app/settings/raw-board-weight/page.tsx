@@ -12,6 +12,7 @@ import { ProductConfig, RawBoardWeightConfig } from "@/lib/types";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
+import { useRouter } from "next/navigation";
 
 type BoardCombination = {
     key: string;
@@ -22,6 +23,7 @@ type BoardCombination = {
 
 export default function RawBoardWeightPage() {
   const { toast } = useToast();
+  const router = useRouter();
   const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
   const [weightConfig, setWeightConfig] = React.useState<RawBoardWeightConfig>({});
   const [loading, setLoading] = React.useState(true);
@@ -89,6 +91,7 @@ export default function RawBoardWeightPage() {
 
         await updateRawBoardWeightConfig(cleanedConfig);
         toast({ title: "Success", description: "Raw board weights saved successfully." });
+        router.push('/settings');
     } catch (error) {
         toast({ title: "Error", description: "Failed to save weights.", variant: "destructive" });
     } finally {
