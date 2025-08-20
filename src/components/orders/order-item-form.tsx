@@ -62,6 +62,7 @@ export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: 
     const [rawBoardStock, setRawBoardStock] = React.useState<Record<string, RawBoardStockItem>>({});
     const [isStockAlertOpen, setIsStockAlertOpen] = React.useState(false);
     const [itemDataForAlert, setItemDataForAlert] = React.useState<z.infer<typeof orderItemSchema> | null>(null);
+    const [stockInfoForAlert, setStockInfoForAlert] = React.useState<{ netQuantity: number } | null>(null);
     
     const [openPopovers, setOpenPopovers] = React.useState<PopoverState>({
         boardType: false, thickness: false, size: false, lamination: false,
@@ -185,6 +186,7 @@ export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: 
 
             if (quantity > netQuantity) {
                 setItemDataForAlert(data);
+                setStockInfoForAlert({ netQuantity });
                 setIsStockAlertOpen(true);
                 return;
             }
@@ -232,10 +234,14 @@ export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: 
                     <AlertDialogTitle>Insufficient Stock</AlertDialogTitle>
                     <AlertDialogDescription>
                         Order quantity is more than the available stock of raw board.
+                        {stockInfoForAlert && <p className="mt-2">Net Quantity Available: <span className="font-bold">{stockInfoForAlert.netQuantity}</span> pcs</p>}
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                    <AlertDialogCancel onClick={() => setItemDataForAlert(null)}>Cancel</AlertDialogCancel>
+                    <AlertDialogCancel onClick={() => {
+                        setItemDataForAlert(null);
+                        setStockInfoForAlert(null);
+                    }}>Cancel</AlertDialogCancel>
                     <AlertDialogAction onClick={() => {
                         if (itemDataForAlert) {
                             proceedWithSave(itemDataForAlert);
