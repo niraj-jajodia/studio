@@ -28,7 +28,7 @@ import { cn, generateWhatsAppMessage, sendWhatsAppMessage } from "@/lib/utils";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
-import type { Order, Customer, OrderStatus, RawBoardWeightConfig, OrderItem } from "@/lib/types";
+import type { Order, Customer, OrderStatus, RawBoardWeightConfig, OrderItem, ProductConfig } from "@/lib/types";
 import React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { OrderItemForm } from "./order-item-form";
@@ -36,7 +36,6 @@ import { addOrderFirebase, updateOrderFirebase, getCustomersFirebase, addCustome
 import { OrderItemCard } from "./order-item-card";
 import { Checkbox } from "../ui/checkbox";
 import { Label } from "../ui/label";
-import { designOptions } from "@/data/design-options";
 import useBeforeUnload from "@/hooks/use-before-unloaded";
 import {
   AlertDialog,
@@ -50,7 +49,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
-
 
 export const orderItemSchema = z.object({
   id: z.string().optional(),
@@ -150,11 +148,38 @@ export function OrderForm({ order }: OrderFormProps) {
     const { showDialog, UnsavedChangesConfirmationDialog } = useUnsavedChanges(isDirty);
     
     const watchedItems = watch('items');
+    const totalOrderWeight = watch('totalWeight');
     
     React.useEffect(() => {
-        const totalOrderWeight = watchedItems.reduce((sum, item) => sum + (item.weight || 0), 0);
-        form.setValue('totalWeight', totalOrderWeight, { shouldDirty: false });
-    }, [watchedItems, form]);
+        let totalWeight = 0;
+        const newItems = watchedItems.map(item => {
+            const { boardType, thickness, size, quantity } = item;
+            let itemWeight = 0;
+            if (boardType && thickness && size && quantity > 0) {
+                const weightKey = `${boardType}-${String(thickness).replace('.', '_')}-${size}`;
+                const perItemWeight = weightConfig[weightKey];
+                if (perItemWeight) {
+                    itemWeight = perItemWeight * quantity;
+                }
+            }
+            totalWeight += itemWeight;
+            // Only update if the weight is different to avoid infinite loops
+            if (item.weight !== itemWeight) {
+                return { ...item, weight: itemWeight };
+            }
+            return item;
+        });
+
+        // Check if any item's weight actually changed
+        if (JSON.stringify(newItems) !== JSON.stringify(watchedItems)) {
+            form.setValue('items', newItems, { shouldDirty: true });
+        }
+        
+        // Update total weight if it's different
+        if (form.getValues('totalWeight') !== totalWeight) {
+            form.setValue('totalWeight', totalWeight, { shouldDirty: true });
+        }
+    }, [watchedItems, weightConfig, form]);
 
 
     useBeforeUnload(isDirty);
@@ -414,8 +439,6 @@ export function OrderForm({ order }: OrderFormProps) {
     return <Button type="button" onClick={form.handleSubmit(onSubmit(isEditMode ? order.status : 'active'))}>{text}</Button>
   }
 
-  const totalOrderWeight = form.watch('totalWeight');
-
   return (
     <>
       {UnsavedChangesConfirmationDialog}
@@ -594,7 +617,6 @@ export function OrderForm({ order }: OrderFormProps) {
                       setEditingItemIndex(null);
                   }}
                   initialData={editingItemIndex !== null ? watchedItems[editingItemIndex] : undefined}
-                  weightConfig={weightConfig}
               />
           )}
           

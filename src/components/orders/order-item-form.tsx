@@ -1,3 +1,4 @@
+
 "use client";
 
 import React from 'react';
@@ -31,7 +32,6 @@ interface OrderItemFormProps {
     onSave: (data: z.infer<typeof orderItemSchema>) => void;
     onCancel: () => void;
     initialData?: z.infer<typeof orderItemSchema>;
-    weightConfig: RawBoardWeightConfig;
 }
 
 type PopoverState = {
@@ -47,7 +47,7 @@ type PopoverState = {
 };
 
 
-export function OrderItemForm({ onSave, onCancel, initialData, weightConfig }: OrderItemFormProps) {
+export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormProps) {
     const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
     const [loadingConfig, setLoadingConfig] = React.useState(true);
 
@@ -83,25 +83,11 @@ export function OrderItemForm({ onSave, onCancel, initialData, weightConfig }: O
              side1Design: "",
              side2Design: "",
              orderItemStatus: "",
+             weight: 0,
         },
     });
     
     const watchedValues = form.watch();
-
-    React.useEffect(() => {
-        const { boardType, thickness, size, quantity } = watchedValues;
-        if (boardType && thickness && size && quantity > 0) {
-            const weightKey = `${boardType}-${String(thickness).replace('.', '_')}-${size}`;
-            const perItemWeight = weightConfig[weightKey];
-            if (perItemWeight) {
-                form.setValue('weight', perItemWeight * quantity);
-            } else {
-                 form.setValue('weight', 0);
-            }
-        } else {
-            form.setValue('weight', 0);
-        }
-    }, [watchedValues.boardType, watchedValues.thickness, watchedValues.size, watchedValues.quantity, weightConfig, form]);
 
     const availableThicknesses = React.useMemo(() => {
         if (!productConfig || !watchedValues.boardType) return [];
@@ -110,7 +96,7 @@ export function OrderItemForm({ onSave, onCancel, initialData, weightConfig }: O
     }, [productConfig, watchedValues.boardType]);
 
     const availableSizes = React.useMemo(() => {
-        if (!watchedValues.boardType || !watchedValues.thickness) return [];
+        if (!productConfig || !watchedValues.boardType || !watchedValues.thickness) return [];
         const selectedBoardType = productConfig?.boardTypes.find(bt => bt.value === watchedValues.boardType);
         const selectedThickness = selectedBoardType?.thicknesses.find(t => t.value === watchedValues.thickness);
         return selectedThickness?.sizes || [];
