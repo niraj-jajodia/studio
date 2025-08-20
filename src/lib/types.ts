@@ -10,7 +10,7 @@ export type Customer = {
 };
 
 export type OrderItem = {
-  id: string;
+  id:string;
   boardType: string;
   thickness: number;
   size: string;
@@ -97,6 +97,7 @@ export type Press1PlanEntry = {
     customerName: string;
     item: OrderItem;
     plannedQuantity: number;
+    plannedLamination: string;
     createdAt: string;
     date: string;
 }

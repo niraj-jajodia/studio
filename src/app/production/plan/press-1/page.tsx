@@ -12,14 +12,19 @@ import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Order, Press1PlanEntry } from "@/lib/types";
-import { getOrdersFirebase } from "@/data/firebase-data";
+import { Order, Press1PlanEntry, ProductConfig } from "@/lib/types";
+import { getOrdersFirebase, getProductConfig } from "@/data/firebase-data";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { ItemSelectionCard } from "@/components/production/press1/item-selection-card";
 import { addPress1PlanEntry, getPress1PlanEntries, deletePress1PlanEntry } from "@/data/production-plan-data";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
+
+type SelectedItemValue = {
+    quantity?: number;
+    lamination?: string;
+};
 
 export default function Press1PlanPage() {
     const router = useRouter();
@@ -34,8 +39,9 @@ export default function Press1PlanPage() {
     const [orders, setOrders] = React.useState<Order[]>([]);
     const [selectedOrder, setSelectedOrder] = React.useState<Order | null>(null);
     const [isOrderPopoverOpen, setOrderPopoverOpen] = React.useState(false);
-    const [selectedItems, setSelectedItems] = React.useState<Record<string, number | undefined>>({});
+    const [selectedItems, setSelectedItems] = React.useState<Record<string, SelectedItemValue>>({});
     const [plannedItems, setPlannedItems] = React.useState<Press1PlanEntry[]>([]);
+    const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
 
 
     const fetchPlannedItems = React.useCallback(async () => {
@@ -49,26 +55,30 @@ export default function Press1PlanPage() {
     }, [dateParam, toast]);
     
     React.useEffect(() => {
-        const fetchOrders = async () => {
+        const fetchInitialData = async () => {
             setLoading(true);
             try {
-                const allOrders = await getOrdersFirebase();
+                const [allOrders, config] = await Promise.all([
+                    getOrdersFirebase(),
+                    getProductConfig()
+                ]);
                 const activeOrders = allOrders.filter(o => o.status === 'active');
                 setOrders(activeOrders);
+                setProductConfig(config);
                 await fetchPlannedItems();
             } catch (error) {
-                toast({ title: "Error", description: "Could not load active orders.", variant: "destructive" });
+                toast({ title: "Error", description: "Could not load initial data.", variant: "destructive" });
             } finally {
                 setLoading(false);
             }
         };
-        fetchOrders();
+        fetchInitialData();
     }, [toast, fetchPlannedItems]);
     
-    const handleItemQuantityChange = (itemId: string, quantity: number | undefined) => {
+    const handleItemValueChange = (itemId: string, values: SelectedItemValue) => {
         setSelectedItems(prev => ({
             ...prev,
-            [itemId]: quantity
+            [itemId]: { ...prev[itemId], ...values }
         }));
     }
 
@@ -76,20 +86,21 @@ export default function Press1PlanPage() {
         if (!dateParam || !selectedOrder) return;
         
         const itemsToSave = Object.entries(selectedItems)
-            .filter(([, quantity]) => quantity !== undefined && quantity > 0)
-            .map(([itemId, quantity]) => {
+            .filter(([, value]) => value.quantity !== undefined && value.quantity > 0 && value.lamination)
+            .map(([itemId, value]) => {
                 const originalItem = selectedOrder.items.find(i => i.id === itemId);
                 if (!originalItem) return null;
                 return {
                     orderId: selectedOrder.id,
                     customerName: selectedOrder.customerName,
                     item: originalItem,
-                    plannedQuantity: quantity!
+                    plannedQuantity: value.quantity!,
+                    plannedLamination: value.lamination!,
                 }
             }).filter(Boolean);
 
         if (itemsToSave.length === 0) {
-            toast({ title: "No Items to Save", description: "Please select items and enter a quantity.", variant: "destructive" });
+            toast({ title: "No Items to Save", description: "Please select items and enter a quantity and lamination.", variant: "destructive" });
             return;
         }
         
@@ -195,7 +206,8 @@ export default function Press1PlanPage() {
                                 <ItemSelectionCard 
                                     key={item.id}
                                     item={item}
-                                    onQuantityChange={handleItemQuantityChange}
+                                    onValueChange={handleItemValueChange}
+                                    laminationOptions={productConfig?.laminationOptions || []}
                                 />
                             ))}
                         </CardContent>
@@ -222,6 +234,7 @@ export default function Press1PlanPage() {
                                     <TableRow>
                                         <TableHead>Customer</TableHead>
                                         <TableHead>Item Details</TableHead>
+                                        <TableHead>Lamination</TableHead>
                                         <TableHead className="text-right">Planned Qty</TableHead>
                                         <TableHead className="w-[50px]"></TableHead>
                                     </TableRow>
@@ -234,6 +247,7 @@ export default function Press1PlanPage() {
                                                 <div className="font-medium">{entry.item.boardType} {entry.item.thickness}mm {entry.item.size}ft</div>
                                                 <div className="text-muted-foreground text-xs">{entry.item.lamination} - {entry.item.side1Design} {entry.item.side2Design && `/ ${entry.item.side2Design}`}</div>
                                             </TableCell>
+                                            <TableCell className="font-medium">{entry.plannedLamination}</TableCell>
                                             <TableCell className="text-right font-bold">{entry.plannedQuantity.toLocaleString()}</TableCell>
                                             <TableCell>
                                                  <Button variant="ghost" size="icon" onClick={() => handleDeleteEntry(entry.id)}>
