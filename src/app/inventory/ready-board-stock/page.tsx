@@ -80,6 +80,10 @@ export default function ReadyBoardStockPage() {
     }
 
     const handleExport = () => {
+        if (stockData.length === 0) {
+            toast({ title: "No data to export", variant: "destructive" });
+            return;
+        }
         const headers = ["Order ID", "Customer Name", "Order Item ID", "Board Type", "Thickness", "Size", "Design 1", "Design 2", "Lamination", "Finish", "PVC", "Ready Quantity"];
         const rows = stockData.map(item => [
             `"${item.orderId}"`,
@@ -264,6 +268,7 @@ export default function ReadyBoardStockPage() {
                                     <TableRow>
                                         <TableHead>Order ID</TableHead>
                                         <TableHead>Customer Name</TableHead>
+                                        <TableHead>Order Item ID</TableHead>
                                         <TableHead>Board Type</TableHead>
                                         <TableHead>Thickness</TableHead>
                                         <TableHead>Size</TableHead>
@@ -278,7 +283,7 @@ export default function ReadyBoardStockPage() {
                                 <TableBody>
                                     {filteredStockData.length === 0 ? (
                                         <TableRow>
-                                            <TableCell colSpan={11} className="text-center text-muted-foreground py-8">
+                                            <TableCell colSpan={12} className="text-center text-muted-foreground py-8">
                                                 No ready boards in stock{filter ? ' for this filter.' : '.'}
                                             </TableCell>
                                         </TableRow>
@@ -290,6 +295,7 @@ export default function ReadyBoardStockPage() {
                                                 </Button>
                                             </TableCell>
                                             <TableCell>{item.customerName}</TableCell>
+                                            <TableCell>#{item.orderItemId.substring(0, 6)}...</TableCell>
                                             <TableCell>{item.boardType}</TableCell>
                                             <TableCell>{item.thickness}mm</TableCell>
                                             <TableCell>{item.size}ft</TableCell>
