@@ -6,6 +6,7 @@
 @layer base {
   :root, [data-theme="default"] {
     --background: 212 82% 96%;
+    --header-background: 212 82% 92%;
     --foreground: 220 10% 25%;
     --card: 0 0% 100%;
     --card-foreground: 220 10% 25%;
@@ -34,6 +35,7 @@
 
   .dark, [data-theme="default"].dark {
     --background: 212 82% 6%;
+    --header-background: 212 82% 2%;
     --foreground: 220 10% 85%;
     --card: 212 82% 12%;
     --card-foreground: 212 82% 95%;
@@ -61,6 +63,7 @@
   
   [data-theme="ocean"] {
     --background: 198 81% 96%;
+    --header-background: 198 81% 92%;
     --foreground: 220 10% 25%;
     --card: 0 0% 100%;
     --card-foreground: 220 10% 25%;
@@ -88,6 +91,7 @@
 
   [data-theme="ocean"].dark {
     --background: 198 81% 6%;
+    --header-background: 198 81% 2%;
     --foreground: 220 10% 85%;
     --card: 198 81% 12%;
     --card-foreground: 198 81% 95%;
@@ -115,6 +119,7 @@
 
   [data-theme="forest"] {
     --background: 135 63% 96%;
+    --header-background: 135 63% 92%;
     --foreground: 220 10% 25%;
     --card: 0 0% 100%;
     --card-foreground: 220 10% 25%;
@@ -142,6 +147,7 @@
 
   [data-theme="forest"].dark {
     --background: 135 63% 6%;
+    --header-background: 135 63% 2%;
     --foreground: 220 10% 85%;
     --card: 135 63% 12%;
     --card-foreground: 135 63% 95%;
@@ -169,6 +175,7 @@
 
   [data-theme="sunset"] {
     --background: 23 90% 96%;
+    --header-background: 23 90% 92%;
     --foreground: 220 10% 25%;
     --card: 0 0% 100%;
     --card-foreground: 220 10% 25%;
@@ -196,6 +203,7 @@
 
   [data-theme="sunset"].dark {
     --background: 23 90% 6%;
+    --header-background: 23 90% 2%;
     --foreground: 220 10% 85%;
     --card: 23 90% 12%;
     --card-foreground: 23 90% 95%;
@@ -223,6 +231,7 @@
   
   [data-theme="amethyst"] {
     --background: 265 67% 96%;
+    --header-background: 265 67% 92%;
     --foreground: 220 10% 25%;
     --card: 0 0% 100%;
     --card-foreground: 220 10% 25%;
@@ -250,6 +259,7 @@
 
   [data-theme="amethyst"].dark {
     --background: 265 67% 6%;
+    --header-background: 265 67% 2%;
     --foreground: 220 10% 85%;
     --card: 265 67% 12%;
     --card-foreground: 265 67% 95%;
@@ -277,6 +287,7 @@
   
   [data-theme="sandstone"] {
     --background: 33 41% 96%;
+    --header-background: 33 41% 92%;
     --foreground: 220 10% 25%;
     --card: 0 0% 100%;
     --card-foreground: 220 10% 25%;
@@ -304,6 +315,7 @@
 
   [data-theme="sandstone"].dark {
     --background: 33 41% 6%;
+    --header-background: 33 41% 2%;
     --foreground: 220 10% 85%;
     --card: 33 41% 12%;
     --card-foreground: 33 41% 95%;
@@ -331,6 +343,7 @@
 
   [data-theme="rose"] {
     --background: 340 82% 96%;
+    --header-background: 340 82% 92%;
     --foreground: 220 10% 25%;
     --card: 0 0% 100%;
     --card-foreground: 220 10% 25%;
@@ -358,6 +371,7 @@
   
   [data-theme="rose"].dark {
     --background: 340 82% 6%;
+    --header-background: 340 82% 2%;
     --foreground: 220 10% 85%;
     --card: 340 82% 12%;
     --card-foreground: 340 82% 95%;
@@ -385,6 +399,7 @@
 
   [data-theme="slate"] {
     --background: 215 30% 96%;
+    --header-background: 215 30% 92%;
     --foreground: 220 10% 25%;
     --card: 0 0% 100%;
     --card-foreground: 220 10% 25%;
@@ -412,6 +427,7 @@
 
   [data-theme="slate"].dark {
     --background: 215 30% 6%;
+    --header-background: 215 30% 2%;
     --foreground: 220 10% 85%;
     --card: 215 30% 12%;
     --card-foreground: 215 30% 95%;
@@ -439,6 +455,7 @@
 
   [data-theme="cyber"] {
     --background: 250 100% 96%;
+    --header-background: 250 100% 92%;
     --foreground: 220 10% 25%;
     --card: 0 0% 100%;
     --card-foreground: 220 10% 25%;
@@ -466,6 +483,7 @@
 
   [data-theme="cyber"].dark {
     --background: 250 100% 6%;
+    --header-background: 250 100% 2%;
     --foreground: 220 10% 85%;
     --card: 250 100% 12%;
     --card-foreground: 250 100% 95%;
@@ -493,6 +511,7 @@
   
   [data-theme="coffee"] {
     --background: 28 56% 96%;
+    --header-background: 28 56% 92%;
     --foreground: 220 10% 25%;
     --card: 0 0% 100%;
     --card-foreground: 220 10% 25%;
@@ -520,6 +539,7 @@
   
   [data-theme="coffee"].dark {
     --background: 28 56% 6%;
+    --header-background: 28 56% 2%;
     --foreground: 220 10% 85%;
     --card: 28 56% 12%;
     --card-foreground: 28 56% 95%;
