@@ -90,7 +90,7 @@ export default function RawBoardWeightPage() {
         }, {} as RawBoardWeightConfig);
 
         await updateRawBoardWeightConfig(cleanedConfig);
-        toast({ title: "Success", description: "Raw board weights saved successfully." });
+        toast({ title: "Success", description: "Board weights saved successfully." });
         router.push('/settings');
     } catch (error) {
         toast({ title: "Error", description: "Failed to save weights.", variant: "destructive" });
@@ -114,7 +114,7 @@ export default function RawBoardWeightPage() {
       <div className="flex flex-col gap-8">
         <div className="flex items-center justify-between">
             <PageHeader
-                title="Raw Board Weight"
+                title="Board Weight"
                 description="Configure the weight in KGS for each board combination."
             />
              <Button onClick={handleSave} disabled={saving}>

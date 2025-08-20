@@ -88,7 +88,7 @@ export default function SettingsPage() {
                 </Card>
                  <Card>
                     <CardHeader>
-                        <CardTitle>Raw Board Weight</CardTitle>
+                        <CardTitle>Board Weight</CardTitle>
                          <CardDescription>
                             Configure the weight for each board combination.
                         </CardDescription>
