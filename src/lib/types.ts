@@ -1,5 +1,4 @@
 
-
 import type { ThemeName } from "./themes";
 import { SortOption, FilterValues } from "./types-ui";
 
@@ -20,6 +19,7 @@ export type OrderItem = {
   laminateFinish?: string;
   pvc?: string;
   quantity: number;
+  orderItemStatus?: string;
 };
 
 export type OrderStatus = 'active' | 'on-hold' | 'completed' | 'cancelled' | 'draft';
@@ -79,6 +79,7 @@ export type ProductConfig = {
   finishOptions: ProductVariable[];
   pvcOptions: ProductVariable[];
   designOptions: ProductVariable[];
+  orderItemStatusOptions: ProductVariable[];
 };
 
 export type SimpleConfigKey = keyof Omit<ProductConfig, 'boardTypes'>;

@@ -18,6 +18,7 @@ const SIMPLE_CONFIG_LABELS: Record<SimpleConfigKey, string> = {
   finishOptions: "Finish Options",
   pvcOptions: "PVC Options",
   designOptions: "Design Options",
+  orderItemStatusOptions: "Order Item Status Options",
 };
 
 export default function ProductSettingsPage() {
@@ -110,4 +111,3 @@ export default function ProductSettingsPage() {
     </MainLayout>
   );
 }
-

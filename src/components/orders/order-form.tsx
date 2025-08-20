@@ -21,7 +21,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "../ui/command";
 import { CalendarIcon } from "lucide-react";
 import { Calendar } from "@/components/ui/calendar";
 import { cn, generateWhatsAppMessage, sendWhatsAppMessage } from "@/lib/utils";
@@ -62,6 +62,7 @@ export const orderItemSchema = z.object({
   pvc: z.string().optional(),
   side1Design: z.string().optional(),
   side2Design: z.string().optional(),
+  orderItemStatus: z.string().optional(),
 });
 
 export const orderFormSchema = z.object({
@@ -91,6 +92,7 @@ const createEmptyItem = () => ({
     pvc: "",
     side1Design: "",
     side2Design: "",
+    orderItemStatus: "",
 });
 
 interface OrderFormProps {
@@ -130,6 +132,7 @@ export function OrderForm({ order }: OrderFormProps) {
                 pvc: item.pvc || "",
                 side1Design: item.side1Design || "",
                 side2Design: item.side2Design || "",
+                orderItemStatus: item.orderItemStatus || "",
             })) || [],
             contactNumber: order.contactNumber || "",
         } : {

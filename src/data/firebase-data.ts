@@ -1,5 +1,4 @@
 
-
 import { db, storage } from "@/lib/firebase";
 import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption } from "@/lib/types";
 import { get, ref, remove, set, update, push } from "firebase/database";
@@ -251,12 +250,22 @@ const createDefaultConfig = (): ProductConfig => {
         { id: 'hdmr', value: 'HDMR', thicknesses: [1.9, 3, 4, 5.5, 7, 7.5, 8, 11, 16, 17, 18, 25].map(toThickness) }
     ];
 
+    const defaultOrderItemStatusOptions = [
+        'Paper Ready (Pending Press)',
+        'OSR (Pending BSL)',
+        'OSL (Pending Packing)',
+        'BSL (Pending Packing)',
+        'Completed',
+        'Dispatched'
+    ].map(toVariable);
+
     return {
         boardTypes: defaultBoardTypes,
         laminationOptions: ["BSL", "OSL", "OSR", "Plain"].map(toVariable),
         finishOptions: ['Matte', 'Glossy', 'Matt-Glossy', '3D', 'Textured - Naagin', 'Textured - Bricks'].map(toVariable),
         pvcOptions: ['Both Side PVC', 'One Side PVC', 'No PVC'].map(toVariable),
-        designOptions: defaultDesignOptions.map(toVariable)
+        designOptions: defaultDesignOptions.map(toVariable),
+        orderItemStatusOptions: defaultOrderItemStatusOptions,
     };
 };
 
@@ -283,6 +292,12 @@ export async function getProductConfig(): Promise<ProductConfig> {
                  delete newConfig.sizeOptions;
                  await set(configRef, newConfig);
                  return newConfig;
+            }
+            // Add orderItemStatusOptions if it doesn't exist
+            if (!config.orderItemStatusOptions) {
+                const defaultConfig = createDefaultConfig();
+                config.orderItemStatusOptions = defaultConfig.orderItemStatusOptions;
+                await set(configRef, config);
             }
             return config;
         } else {
