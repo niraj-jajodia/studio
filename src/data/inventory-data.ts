@@ -1,10 +1,13 @@
 
-import { db } from "@/lib/firebase";
-import { PaperRollStockItem, RawBoardStockItem } from "@/lib/types";
-import { get, ref, update } from "firebase/database";
 
+import { db } from "@/lib/firebase";
+import { PaperRollStockItem, RawBoardStockItem, ReadyBoardStockItem } from "@/lib/types";
+import { get, ref, update, push, set } from "firebase/database";
+
+const inventoryRef = ref(db, 'inventory');
 const rawBoardStockRef = ref(db, 'inventory/rawBoardStock');
 const paperRollStockRef = ref(db, 'inventory/paperRollStock');
+const readyBoardStockRef = ref(db, 'inventory/readyBoardStock');
 
 
 export async function getRawBoardStock(): Promise<Record<string, RawBoardStockItem>> {
@@ -40,3 +43,35 @@ export async function getPaperRollStock(): Promise<Record<string, PaperRollStock
 export async function updatePaperRollStock(updates: Record<string, Partial<PaperRollStockItem>>): Promise<void> {
     return update(paperRollStockRef, updates);
 }
+
+
+export async function getReadyBoardStock(): Promise<ReadyBoardStockItem[]> {
+    try {
+        const snapshot = await get(readyBoardStockRef);
+        if (snapshot.exists()) {
+            const data = snapshot.val();
+            const items = Object.values(data) as ReadyBoardStockItem[];
+            return items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        }
+        return [];
+    } catch (error) {
+        console.error("Firebase read failed for ready board stock:", error);
+        return [];
+    }
+}
+
+export async function addReadyBoardStock(item: Omit<ReadyBoardStockItem, 'id' | 'createdAt'>): Promise<ReadyBoardStockItem> {
+    const newEntryRef = push(readyBoardStockRef);
+    const newId = newEntryRef.key;
+    if (!newId) throw new Error("Failed to generate new ready board stock ID.");
+
+    const newEntry: ReadyBoardStockItem = {
+        ...item,
+        id: newId,
+        createdAt: new Date().toISOString(),
+    };
+
+    await set(newEntryRef, newEntry);
+    return newEntry;
+}
+

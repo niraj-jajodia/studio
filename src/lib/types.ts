@@ -1,4 +1,5 @@
 
+
 import type { ThemeName } from "./themes";
 import { SortOption, FilterValues } from "./types-ui";
 
@@ -139,4 +140,21 @@ export type PaperRollStockItem = {
     usedWeight?: number;
     damagedWeight?: number;
     blockedWeight?: number;
+};
+
+export type ReadyBoardStockItem = {
+    id: string; // Unique ID for this entry
+    orderId: string;
+    orderItemId: string;
+    customerName: string;
+    boardType: string;
+    thickness: number;
+    size: string;
+    lamination: string;
+    side1Design?: string;
+    side2Design?: string;
+    laminateFinish?: string;
+    pvc?: string;
+    readyQuantity: number;
+    createdAt: string;
 };

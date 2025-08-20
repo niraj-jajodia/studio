@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import {
@@ -33,8 +34,8 @@ export default function InventoryPage() {
       title: "Ready Board Stock",
       description: "Manage stock of finished boards.",
       icon: PackageCheck,
-      link: "#",
-      disabled: true,
+      link: "/inventory/ready-board-stock",
+      disabled: false,
     },
     {
       title: "AC-Room Paper Stock",
