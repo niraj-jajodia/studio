@@ -130,3 +130,13 @@ export type RawBoardStockItem = {
     totalReady?: number;
     totalBGrade?: number;
 };
+
+export type PaperRollStockItem = {
+    key: string;
+    designName: string;
+    width: number;
+    totalProcured?: number;
+    usedWeight?: number;
+    damagedWeight?: number;
+    blockedWeight?: number;
+};

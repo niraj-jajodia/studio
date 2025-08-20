@@ -1,0 +1,281 @@
+
+"use client";
+
+import * as React from "react";
+import { MainLayout } from "@/components/layout/main-layout";
+import { PageHeader } from "@/components/layout/page-header";
+import { Button } from "@/components/ui/button";
+import { ArrowLeft, Loader2, Save, Upload, Download } from "lucide-react";
+import Link from "next/link";
+import { useToast } from "@/hooks/use-toast";
+import { getProductConfig } from "@/data/firebase-data";
+import { getPaperRollStock, updatePaperRollStock } from "@/data/inventory-data";
+import { ProductConfig, PaperRollStockItem } from "@/lib/types";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useRouter } from "next/navigation";
+
+
+type DisplayStockItem = PaperRollStockItem & {
+    grossWeight: number;
+    netWeight: number;
+};
+
+// Standard paper widths in mm
+const standardWidths = [1830, 1220, 915];
+
+export default function PaperRollStockPage() {
+    const { toast } = useToast();
+    const router = useRouter();
+    const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
+    const [stockData, setStockData] = React.useState<Record<string, PaperRollStockItem>>({});
+    const [loading, setLoading] = React.useState(true);
+    const [saving, setSaving] = React.useState(false);
+    const importInputRef = React.useRef<HTMLInputElement>(null);
+
+
+    const fetchInitialData = React.useCallback(async () => {
+        setLoading(true);
+        try {
+            const [pConfig, sData] = await Promise.all([
+                getProductConfig(),
+                getPaperRollStock()
+            ]);
+            setProductConfig(pConfig);
+            setStockData(sData);
+        } catch (error) {
+            toast({ title: "Error", description: "Could not load required data.", variant: "destructive" });
+        } finally {
+            setLoading(false);
+        }
+    }, [toast]);
+
+    React.useEffect(() => {
+        fetchInitialData();
+    }, [fetchInitialData]);
+
+    const displayData = React.useMemo((): DisplayStockItem[] => {
+        if (!productConfig) return [];
+        const allCombinations: PaperRollStockItem[] = [];
+
+        productConfig.designOptions.forEach(design => {
+            standardWidths.forEach(width => {
+                const key = `${design.value}-${width}`;
+                allCombinations.push({
+                    key,
+                    designName: design.value,
+                    width: width,
+                });
+            });
+        });
+
+        return allCombinations.map(combo => {
+            const data = stockData[combo.key] || {};
+            const totalProcured = data.totalProcured || 0;
+            const usedWeight = data.usedWeight || 0;
+            const damagedWeight = data.damagedWeight || 0;
+            const blockedWeight = data.blockedWeight || 0;
+
+            const grossWeight = totalProcured - usedWeight - damagedWeight;
+            const netWeight = totalProcured - usedWeight - damagedWeight - blockedWeight;
+
+            return {
+                ...combo,
+                ...data,
+                grossWeight,
+                netWeight
+            };
+        });
+
+    }, [productConfig, stockData]);
+    
+    const handleSave = async () => {
+        setSaving(true);
+        try {
+            const updatesToSave = Object.entries(stockData).reduce((acc, [key, data]) => {
+                if (data.totalProcured || data.usedWeight || data.damagedWeight || data.blockedWeight) {
+                    acc[key] = {
+                        totalProcured: data.totalProcured || 0,
+                        usedWeight: data.usedWeight || 0,
+                        damagedWeight: data.damagedWeight || 0,
+                        blockedWeight: data.blockedWeight || 0
+                    };
+                }
+                return acc;
+            }, {} as Record<string, Partial<PaperRollStockItem>>);
+
+            await updatePaperRollStock(updatesToSave);
+            toast({ title: "Success", description: "Stock levels saved." });
+            router.push('/inventory');
+        } catch(e) {
+            console.error("Failed to save stock", e);
+            toast({ title: "Error", description: "Failed to save stock data.", variant: "destructive" });
+        } finally {
+            setSaving(false);
+        }
+    }
+    
+    const handleExport = () => {
+        if (displayData.length === 0) return;
+        const headers = ["Design Name", "Width", "Total Procured", "Used Weight", "Damaged Weight", "Blocked Weight"];
+        const rows = displayData.map(item => [
+            `"${item.designName}"`,
+            item.width,
+            item.totalProcured || 0,
+            item.usedWeight || 0,
+            item.damagedWeight || 0,
+            item.blockedWeight || 0,
+        ]);
+        const csvContent = "data:text/csv;charset=utf-8," + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+        const encodedUri = encodeURI(csvContent);
+        const link = document.createElement("a");
+        link.setAttribute("href", encodedUri);
+        link.setAttribute("download", "paper_roll_stock.csv");
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    };
+
+    const handleImport = (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        if (!file || !productConfig) return;
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const text = e.target?.result as string;
+            try {
+                const lines = text.split('\n').filter(line => line.trim() !== '');
+                const headers = lines[0].trim().split(',').map(h => h.replace(/"/g, ''));
+                const expectedHeaders = ["Design Name", "Width", "Total Procured", "Used Weight", "Damaged Weight", "Blocked Weight"];
+                if (headers.length !== expectedHeaders.length || !headers.every((h, i) => h === expectedHeaders[i])) {
+                     throw new Error("Invalid CSV headers. Expected: " + expectedHeaders.join(', '));
+                }
+
+                const newStockData: Record<string, PaperRollStockItem> = {};
+                const validKeys = new Set(displayData.map(d => d.key));
+
+                for (let i = 1; i < lines.length; i++) {
+                    const values = lines[i].trim().split(',');
+                    const [designName, width, totalProcured, usedWeight, damagedWeight, blockedWeight] = values.map(v => v.replace(/"/g, ''));
+                    
+                    const key = `${designName}-${width}`;
+                    
+                    if (!validKeys.has(key)) {
+                        throw new Error(`Invalid paper combination in CSV on row ${i+1}: ${designName}, ${width}mm. Please export a fresh CSV for the correct format.`);
+                    }
+                    
+                    newStockData[key] = {
+                        key,
+                        designName,
+                        width: Number(width),
+                        totalProcured: Number(totalProcured),
+                        usedWeight: Number(usedWeight),
+                        damagedWeight: Number(damagedWeight),
+                        blockedWeight: Number(blockedWeight)
+                    };
+                }
+                
+                setStockData(newStockData);
+                toast({ title: "Import Successful", description: "Stock levels loaded from CSV. Please review and save." });
+
+            } catch (error: any) {
+                toast({ title: "Import Failed", description: error.message, variant: "destructive" });
+            } finally {
+                 if (importInputRef.current) {
+                    importInputRef.current.value = "";
+                }
+            }
+        }
+        reader.readAsText(file);
+    };
+
+    if (loading) {
+        return (
+            <MainLayout>
+                <div className="flex justify-center items-center h-full">
+                    <Loader2 className="h-8 w-8 animate-spin" />
+                </div>
+            </MainLayout>
+        );
+    }
+    
+    return (
+        <MainLayout>
+            <div className="flex flex-col gap-8">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                    <PageHeader
+                        title="Paper Roll Stock"
+                        description="Live inventory of paper rolls by design and width."
+                    />
+                    <div className="flex gap-2">
+                        <input
+                            type="file"
+                            ref={importInputRef}
+                            className="hidden"
+                            accept=".csv"
+                            onChange={handleImport}
+                        />
+                        <Button variant="outline" onClick={() => importInputRef.current?.click()}>
+                            <Upload />
+                            <span>Import</span>
+                        </Button>
+                        <Button variant="outline" onClick={handleExport}>
+                            <Download />
+                            <span>Export</span>
+                        </Button>
+                        <Button asChild variant="outline">
+                            <Link href="/inventory">
+                                <ArrowLeft />
+                                <span>Back</span>
+                            </Link>
+                        </Button>
+                         <Button onClick={handleSave} disabled={saving}>
+                            {saving ? <Loader2 className="animate-spin" /> : <Save />}
+                            <span>Save Changes</span>
+                        </Button>
+                    </div>
+                </div>
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Stock Levels</CardTitle>
+                        <CardDescription>
+                            Current weights for each type of paper roll. Update via CSV import.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="max-h-[70vh] overflow-y-auto border rounded-md">
+                            <Table>
+                                <TableHeader className="sticky top-0 bg-background z-10">
+                                    <TableRow>
+                                        <TableHead>Design Name</TableHead>
+                                        <TableHead>Width (mm)</TableHead>
+                                        <TableHead>Total Procured (kg)</TableHead>
+                                        <TableHead>Used (kg)</TableHead>
+                                        <TableHead>Damaged (kg)</TableHead>
+                                        <TableHead>Blocked (kg)</TableHead>
+                                        <TableHead>Gross Wt (kg)</TableHead>
+                                        <TableHead>Net Wt (kg)</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {displayData.map(item => (
+                                        <TableRow key={item.key}>
+                                            <TableCell className="font-medium">{item.designName}</TableCell>
+                                            <TableCell>{item.width}</TableCell>
+                                            <TableCell>{item.totalProcured || 0}</TableCell>
+                                            <TableCell>{item.usedWeight || 0}</TableCell>
+                                            <TableCell>{item.damagedWeight || 0}</TableCell>
+                                            <TableCell>{item.blockedWeight || 0}</TableCell>
+                                            <TableCell className="font-semibold">{item.grossWeight}</TableCell>
+                                            <TableCell className="font-semibold text-primary">{item.netWeight}</TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </div>
+                    </CardContent>
+                </Card>
+            </div>
+        </MainLayout>
+    );
+}

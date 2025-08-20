@@ -26,8 +26,8 @@ export default function InventoryPage() {
       title: "Paper Roll Stock",
       description: "Track inventory of paper rolls.",
       icon: ScrollText,
-      link: "#",
-      disabled: true,
+      link: "/inventory/paper-roll-stock",
+      disabled: false,
     },
     {
       title: "Ready Board Stock",
