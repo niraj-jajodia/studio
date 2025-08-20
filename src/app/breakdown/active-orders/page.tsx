@@ -3,9 +3,10 @@ import * as React from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ChevronDown } from "lucide-react";
 import { getOrdersFirebase } from "@/data/firebase-data";
 import { MainLayout } from "@/components/layout/main-layout";
 
@@ -43,10 +44,16 @@ export default async function ActiveOrdersBreakdownPage() {
         return a.size.localeCompare(b.size);
     });
 
-    const grandTotal = breakdownData.reduce((sum, row) => sum + row.quantity, 0);
+    const groupedData = breakdownData.reduce<Record<string, { subtotal: number, rows: BreakdownRow[] }>>((acc, row) => {
+        if (!acc[row.boardType]) {
+            acc[row.boardType] = { subtotal: 0, rows: [] };
+        }
+        acc[row.boardType].rows.push(row);
+        acc[row.boardType].subtotal += row.quantity;
+        return acc;
+    }, {});
 
-    let lastBoardType: string | null = null;
-    let subtotal = 0;
+    const grandTotal = breakdownData.reduce((sum, row) => sum + row.quantity, 0);
 
     return (
         <MainLayout>
@@ -77,62 +84,53 @@ export default async function ActiveOrdersBreakdownPage() {
                                     <TableHead className="text-right">Total Quantity (pcs)</TableHead>
                                 </TableRow>
                             </TableHeader>
-                            <TableBody>
-                                 {breakdownData.length > 0 ? (
-                                    breakdownData.flatMap((row, index) => {
-                                        const rows = [];
-                                        // Check if board type has changed
-                                        if (lastBoardType && row.boardType !== lastBoardType) {
-                                            rows.push(
-                                                <TableRow key={`subtotal-${lastBoardType}`} className="bg-muted/50 font-bold">
-                                                    <TableCell colSpan={3} className="text-right">Subtotal for {lastBoardType}</TableCell>
-                                                    <TableCell className="text-right">{subtotal.toLocaleString()}</TableCell>
-                                                </TableRow>
-                                            );
-                                            subtotal = 0; // Reset subtotal for new board type
-                                        }
-
-                                        if (row.boardType !== lastBoardType) {
-                                            lastBoardType = row.boardType;
-                                        }
-                                        subtotal += row.quantity;
-                                        
-                                        rows.push(
-                                            <TableRow key={`${row.boardType}-${row.thickness}-${row.size}`}>
-                                                <TableCell>{row.boardType}</TableCell>
-                                                <TableCell>{row.thickness}</TableCell>
-                                                <TableCell>{row.size}</TableCell>
-                                                <TableCell className="text-right font-medium">{row.quantity.toLocaleString()}</TableCell>
-                                            </TableRow>
-                                        );
-                                        
-                                        // After the last row, add the final subtotal
-                                        if (index === breakdownData.length - 1) {
-                                            rows.push(
-                                                <TableRow key={`subtotal-${lastBoardType}`} className="bg-muted/50 font-bold">
-                                                    <TableCell colSpan={3} className="text-right">Subtotal for {lastBoardType}</TableCell>
-                                                    <TableCell className="text-right">{subtotal.toLocaleString()}</TableCell>
-                                                </TableRow>
-                                            );
-                                        }
-
-                                        return rows;
-                                    })
-                                 ) : (
+                        </Table>
+                         {Object.keys(groupedData).length > 0 ? (
+                            <Accordion type="multiple" defaultValue={Object.keys(groupedData)}>
+                                {Object.entries(groupedData).map(([boardType, { subtotal, rows }]) => (
+                                    <AccordionItem value={boardType} key={boardType} className="border-b">
+                                        <AccordionTrigger className="flex w-full items-center justify-between p-2 font-bold hover:bg-muted/50 hover:no-underline">
+                                            <div className="flex-1 text-left">{boardType}</div>
+                                            <div className="w-1/4 text-right pr-12">{subtotal.toLocaleString()}</div>
+                                            <ChevronDown className="h-4 w-4 shrink-0 transition-transform duration-200" />
+                                        </AccordionTrigger>
+                                        <AccordionContent>
+                                            <Table className="bg-muted/20">
+                                                <TableBody>
+                                                    {rows.map(row => (
+                                                        <TableRow key={`${row.boardType}-${row.thickness}-${row.size}`}>
+                                                            <TableCell className="w-1/4">{/* Empty cell for alignment */}</TableCell>
+                                                            <TableCell className="w-1/4">{row.thickness}</TableCell>
+                                                            <TableCell className="w-1/4">{row.size}</TableCell>
+                                                            <TableCell className="w-1/4 text-right font-medium">{row.quantity.toLocaleString()}</TableCell>
+                                                        </TableRow>
+                                                    ))}
+                                                </TableBody>
+                                            </Table>
+                                        </AccordionContent>
+                                    </AccordionItem>
+                                ))}
+                            </Accordion>
+                         ) : (
+                             <Table>
+                                 <TableBody>
                                     <TableRow>
                                         <TableCell colSpan={4} className="text-center">No active orders found.</TableCell>
                                     </TableRow>
-                                 )}
-                            </TableBody>
-                             {grandTotal > 0 && (
+                                 </TableBody>
+                            </Table>
+                         )}
+
+                         {grandTotal > 0 && (
+                            <Table>
                                 <TableFooter>
-                                    <TableRow className="bg-primary/10 text-primary hover:bg-primary/20">
-                                        <TableCell colSpan={3} className="text-right font-bold">Grand Total</TableCell>
-                                        <TableCell className="text-right font-bold">{grandTotal.toLocaleString()}</TableCell>
+                                    <TableRow className="bg-primary/10 text-primary hover:bg-primary/20 font-bold">
+                                        <TableCell colSpan={3} className="text-right">Grand Total</TableCell>
+                                        <TableCell className="text-right">{grandTotal.toLocaleString()}</TableCell>
                                     </TableRow>
                                 </TableFooter>
-                            )}
-                        </Table>
+                            </Table>
+                        )}
                     </CardContent>
                 </Card>
             </div>
