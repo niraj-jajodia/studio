@@ -91,6 +91,16 @@ export type DryerPlanEntry = {
     date: string;
 }
 
+export type Press1PlanEntry = {
+    id: string;
+    orderId: string;
+    customerName: string;
+    item: OrderItem;
+    plannedQuantity: number;
+    createdAt: string;
+    date: string;
+}
+
 export type PlanAttachment = {
   id: string;
   name: string;
