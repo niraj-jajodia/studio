@@ -161,7 +161,7 @@ export default function CompletedYearBreakdownPage() {
                                                 <TableBody>
                                                     {rows.map(row => (
                                                         <TableRow key={`${row.boardType}-${row.thickness}-${row.size}`}>
-                                                            <TableCell className="w-1/3">{/* Empty cell for alignment */}</TableCell>
+                                                            <TableCell className="w-1/3">{row.boardType}</TableCell>
                                                             <TableCell className="w-1/3">{row.thickness}</TableCell>
                                                             <TableCell className="w-1/3">{row.size}</TableCell>
                                                             <TableCell className="w-1/4 text-right font-medium">{row.quantity.toLocaleString()}</TableCell>
