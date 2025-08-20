@@ -78,9 +78,10 @@ export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: 
     
     const watchedValues = form.watch();
 
-    const calculateItemWeight = React.useCallback(() => {
+    const calculatedWeight = React.useMemo(() => {
+        if (!productConfig) return 0;
         const { boardType, thickness, size, quantity } = watchedValues;
-        const weightConfig = productConfig?.rawBoardWeightConfig;
+        const weightConfig = productConfig.rawBoardWeightConfig;
 
         if (!weightConfig || !boardType || !thickness || !size || !quantity) {
             return 0;
@@ -92,11 +93,6 @@ export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: 
 
         return weightPerBoard * quantity;
     }, [watchedValues, productConfig]);
-
-    React.useEffect(() => {
-        const newWeight = calculateItemWeight();
-        form.setValue('weight', newWeight, { shouldValidate: false, shouldDirty: true });
-    }, [watchedValues.boardType, watchedValues.thickness, watchedValues.size, watchedValues.quantity, form, calculateItemWeight]);
 
     const availableThicknesses = React.useMemo(() => {
         if (!productConfig || !watchedValues.boardType) return [];
@@ -128,7 +124,7 @@ export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: 
     }, [productConfig, watchedValues.lamination]);
 
     const handleSave = form.handleSubmit((data) => {
-        onSave(data);
+        onSave({ ...data, weight: calculatedWeight });
     });
 
     const handleClear = () => {
@@ -448,7 +444,7 @@ export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: 
                                         render={({ field }) => (
                                             <FormItem className="flex flex-col">
                                                 <FormLabel className="text-xs">Design 2</FormLabel>
-                                                <Popover open={openPopovers.side2Design} onOpenChange={(open) => setPopoverOpen('side2Design', open)}>
+                                                <Popover open={openPopovers.side2Design} onOpenChange={(open) => setPopoverOpen('side2Design', false)}>
                                                     <PopoverTrigger asChild>
                                                         <FormControl>
                                                             <Button
