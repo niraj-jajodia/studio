@@ -83,5 +83,9 @@ export type ProductConfig = {
 
 export type SimpleConfigKey = keyof Omit<ProductConfig, 'boardTypes'>;
 
-
-
+export type DryerPlanEntry = {
+    id: string;
+    design: string;
+    quantity: number;
+    createdAt: string;
+}

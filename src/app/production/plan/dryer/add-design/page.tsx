@@ -19,6 +19,8 @@ import { getProductConfig } from "@/data/firebase-data";
 import { ProductConfig } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import { addDryerPlanEntry } from "@/data/production-plan-data";
+import { useRouter } from "next/navigation";
 
 const dryerPlanSchema = z.object({
   design: z.string().min(1, "Design is required."),
@@ -29,8 +31,10 @@ type DryerPlanFormValues = z.infer<typeof dryerPlanSchema>;
 
 export default function AddDryerDesignPage() {
     const { toast } = useToast();
+    const router = useRouter();
     const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
     const [loadingConfig, setLoadingConfig] = React.useState(true);
+    const [isSubmitting, setIsSubmitting] = React.useState(false);
     const [isPopoverOpen, setIsPopoverOpen] = React.useState(false);
     
     React.useEffect(() => {
@@ -55,13 +59,20 @@ export default function AddDryerDesignPage() {
         },
     });
 
-    const onSubmit = (data: DryerPlanFormValues) => {
-        console.log("Dryer Plan Data:", data);
-        toast({
-            title: "Plan Saved (Simulated)",
-            description: `Design: ${data.design}, Quantity: ${data.quantity}`,
-        });
-        form.reset();
+    const onSubmit = async (data: DryerPlanFormValues) => {
+        setIsSubmitting(true);
+        try {
+            await addDryerPlanEntry(data);
+            toast({
+                title: "Plan Saved",
+                description: `Added ${data.quantity} pcs of ${data.design} to the dryer plan.`,
+            });
+            router.push("/production/plan");
+        } catch (error) {
+            toast({ title: "Error", description: "Failed to save plan entry.", variant: "destructive" });
+        } finally {
+            setIsSubmitting(false);
+        }
     };
 
     return (
@@ -150,7 +161,10 @@ export default function AddDryerDesignPage() {
                                 )}
                             </CardContent>
                             <CardFooter className="flex justify-end">
-                                <Button type="submit" disabled={loadingConfig}>Save Plan</Button>
+                                <Button type="submit" disabled={loadingConfig || isSubmitting}>
+                                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                    Save Plan
+                                </Button>
                             </CardFooter>
                         </form>
                     </Form>
