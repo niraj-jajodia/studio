@@ -1,3 +1,4 @@
+
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -31,7 +32,7 @@ import type { Order, Customer, OrderStatus, RawBoardWeightConfig, OrderItem } fr
 import React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { OrderItemForm } from "./order-item-form";
-import { addOrderFirebase, updateOrderFirebase, getCustomersFirebase, addCustomerFirebase, updateCustomerFirebase, getRawBoardWeightConfig } from "@/data/firebase-data";
+import { addOrderFirebase, updateOrderFirebase, getCustomersFirebase, addCustomerFirebase, updateCustomerFirebase, getProductConfig, getRawBoardWeightConfig } from "@/data/firebase-data";
 import { OrderItemCard } from "./order-item-card";
 import { Checkbox } from "../ui/checkbox";
 import { Label } from "../ui/label";
@@ -66,7 +67,7 @@ export const orderItemSchema = z.object({
   weight: z.number().optional(),
 });
 
-const orderFormSchema = z.object({
+export const orderFormSchema = z.object({
     customerName: z.string().min(1, 'Customer name is required.'),
     contactNumber: z.string().optional(),
     expectedDispatchDate: z.date(),
@@ -116,6 +117,7 @@ export function OrderForm({ order }: OrderFormProps) {
     const [isConfirmingUpdate, setIsConfirmingUpdate] = React.useState(false);
     const [formDataToSubmit, setFormDataToSubmit] = React.useState<OrderFormValues | null>(null);
     const [statusToSubmit, setStatusToSubmit] = React.useState<OrderStatus>('active');
+    const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
     const [weightConfig, setWeightConfig] = React.useState<RawBoardWeightConfig>({});
 
 
@@ -148,11 +150,11 @@ export function OrderForm({ order }: OrderFormProps) {
     const { showDialog, UnsavedChangesConfirmationDialog } = useUnsavedChanges(isDirty);
     
     const watchedItems = watch('items');
-    const totalWeight = React.useMemo(() => {
-        return watchedItems.reduce((sum, item) => {
-            return sum + (item.weight || 0);
-        }, 0);
-    }, [watchedItems]);
+    
+    React.useEffect(() => {
+        const totalOrderWeight = watchedItems.reduce((sum, item) => sum + (item.weight || 0), 0);
+        form.setValue('totalWeight', totalOrderWeight, { shouldDirty: false });
+    }, [watchedItems, form]);
 
 
     useBeforeUnload(isDirty);
@@ -168,12 +170,14 @@ export function OrderForm({ order }: OrderFormProps) {
 
     React.useEffect(() => {
         const fetchInitialData = async () => {
-            const [fetchedCustomers, fetchedWeights] = await Promise.all([
+            const [fetchedCustomers, fetchedWeights, pConfig] = await Promise.all([
                 getCustomersFirebase(),
                 getRawBoardWeightConfig(),
+                getProductConfig(),
             ]);
             setCustomers(fetchedCustomers);
             setWeightConfig(fetchedWeights);
+            setProductConfig(pConfig);
         };
         fetchInitialData();
     }, []);
@@ -253,18 +257,14 @@ export function OrderForm({ order }: OrderFormProps) {
             customerId = newCustomer.id;
         }
 
-        const itemsWithWeight = data.items.map((item, index) => {
-            const weightKey = `${item.boardType}-${String(item.thickness).replace('.', '_')}-${item.size}`;
-            const itemWeight = (weightConfig[weightKey] || 0) * (item.quantity || 0);
-            return {
-                ...item,
-                id: item.id && !item.id.startsWith('new-') ? item.id : `item-${Date.now()}-${index}`,
-                weight: itemWeight,
-            };
-        });
+        const itemsWithWeight = data.items.map((item, index) => ({
+            ...item,
+            id: item.id && !item.id.startsWith('new-') ? item.id : `item-${Date.now()}-${index}`,
+            weight: item.weight || 0,
+        }));
 
         const totalOrderWeight = itemsWithWeight.reduce((sum, item) => sum + (item.weight || 0), 0);
-
+        
         const orderData = { 
             ...data,
             customerId,
@@ -357,15 +357,14 @@ export function OrderForm({ order }: OrderFormProps) {
   }
   
   const addDummyItems = () => {
-    const randomCustomerNames = ["ABC Plywood", "Krishna Decor", "Shri Balaji Traders", "Veneer World", "Laminate Palace"];
-    const boardTypes = ["PB", "MDF", "Bagasse"];
-    const thicknesses = [8, 11, 17, 18, 25];
-    const sizes = ["8x4", "6x4", "8x3", "7x4"];
-    const laminations = ["BSL", "OSL", "OSR", "Plain"];
-    const finishes = ["Glossy", "Matte", "Textured - Naagin"];
-    const pvcOptions = ["One Side PVC", "Both Side PVC", "No PVC"];
+    if (!productConfig) {
+        toast({ title: "Please wait", description: "Product options are still loading."});
+        return;
+    }
 
-    const getRandom = <T>(arr: T[]) => arr[Math.floor(Math.random() * arr.length)];
+    const randomCustomerNames = ["ABC Plywood", "Krishna Decor", "Shri Balaji Traders", "Veneer World", "Laminate Palace"];
+    
+    const getRandom = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
     
     remove();
 
@@ -378,21 +377,24 @@ export function OrderForm({ order }: OrderFormProps) {
 
     const itemCount = Math.floor(Math.random() * 3) + 2; // 2 to 4 items
     for (let i = 0; i < itemCount; i++) {
-        const lamination = getRandom(laminations);
-        const side1 = getRandom(designOptions);
-        const side2 = lamination === 'BSL' && Math.random() > 0.5 ? side1 : getRandom(designOptions);
+        const boardType = getRandom(productConfig.boardTypes);
+        const thickness = getRandom(boardType.thicknesses);
+        const size = getRandom(thickness.sizes);
+        const lamination = getRandom(productConfig.laminationOptions);
+        const side1 = getRandom(productConfig.designOptions);
+        const side2 = lamination.value === 'BSL' && Math.random() > 0.5 ? side1 : getRandom(productConfig.designOptions);
 
         const item: z.infer<typeof orderItemSchema> = {
             id: `new-${Date.now()}-${i}`,
-            boardType: getRandom(boardTypes),
-            thickness: getRandom(thicknesses),
-            size: getRandom(sizes),
+            boardType: boardType.value,
+            thickness: thickness.value,
+            size: size.value,
             quantity: Math.floor(Math.random() * 41) + 10, // 10 to 50
-            lamination,
-            laminateFinish: lamination !== 'Plain' ? getRandom(finishes) : "",
-            pvc: lamination !== 'Plain' ? getRandom(pvcOptions) : "No PVC",
-            side1Design: lamination !== 'Plain' ? side1 : "",
-            side2Design: lamination !== 'Plain' ? side2 : "",
+            lamination: lamination.value,
+            laminateFinish: lamination.value !== 'Plain' ? getRandom(productConfig.finishOptions).value : "",
+            pvc: lamination.value !== 'Plain' ? getRandom(productConfig.pvcOptions).value : "No PVC",
+            side1Design: lamination.value !== 'Plain' ? side1.value : "",
+            side2Design: lamination.value !== 'Plain' ? side2.value : "",
         };
         append(item);
     }
@@ -412,6 +414,7 @@ export function OrderForm({ order }: OrderFormProps) {
     return <Button type="button" onClick={form.handleSubmit(onSubmit(isEditMode ? order.status : 'active'))}>{text}</Button>
   }
 
+  const totalOrderWeight = form.watch('totalWeight');
 
   return (
     <>
@@ -553,8 +556,8 @@ export function OrderForm({ order }: OrderFormProps) {
                   />
                   <div className="flex items-center space-x-2 pt-5">
                      <Label className="text-xs">Total Weight:</Label>
-                     {totalWeight > 0 ? (
-                        <Badge variant="secondary">~ {totalWeight.toFixed(2)} kgs</Badge>
+                     {totalOrderWeight && totalOrderWeight > 0 ? (
+                        <Badge variant="secondary">~ {totalOrderWeight.toFixed(2)} kgs</Badge>
                      ) : (
                         <Badge variant="outline">N/A</Badge>
                      )}
@@ -569,9 +572,9 @@ export function OrderForm({ order }: OrderFormProps) {
                   <CardTitle>Order Items</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2">
-                   {fields.map((item, index) => (
+                   {watchedItems.map((item, index) => (
                       <OrderItemCard 
-                          key={item.id}
+                          key={fields[index].id}
                           item={item}
                           index={index}
                           onEdit={handleEditItem}
@@ -590,7 +593,7 @@ export function OrderForm({ order }: OrderFormProps) {
                       setShowNewItemForm(false);
                       setEditingItemIndex(null);
                   }}
-                  initialData={editingItemIndex !== null ? fields[editingItemIndex] : undefined}
+                  initialData={editingItemIndex !== null ? watchedItems[editingItemIndex] : undefined}
                   weightConfig={weightConfig}
               />
           )}
