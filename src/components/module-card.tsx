@@ -32,7 +32,7 @@ export function ModuleCard({ title, description, icon: Icon, link, disabled = fa
             </div>
         </CardHeader>
       <CardContent className="flex flex-col gap-1 flex-grow">
-        <CardTitle className={cn("text-base", disabled && "text-muted-foreground")}>{title}</CardTitle>
+        <CardTitle className={cn("text-sm font-semibold", disabled && "text-muted-foreground")}>{title}</CardTitle>
         <CardDescription className="text-xs">{description}</CardDescription>
       </CardContent>
     </Card>
