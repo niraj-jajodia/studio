@@ -49,16 +49,20 @@ export default function RawBoardWeightPage() {
     if (!productConfig) return [];
     const combinations: BoardCombination[] = [];
     productConfig.boardTypes.forEach(bt => {
-        bt.thicknesses.forEach(t => {
-            t.sizes.forEach(s => {
-                combinations.push({
-                    key: `${bt.value}-${t.value}-${s.value}`,
-                    boardType: bt.value,
-                    thickness: t.value,
-                    size: s.value
-                });
+        if (bt.thicknesses) {
+            bt.thicknesses.forEach(t => {
+                if (t.sizes) {
+                    t.sizes.forEach(s => {
+                        combinations.push({
+                            key: `${bt.value}-${t.value}-${s.value}`,
+                            boardType: bt.value,
+                            thickness: t.value,
+                            size: s.value
+                        });
+                    });
+                }
             });
-        });
+        }
     });
     return combinations;
   }, [productConfig]);
@@ -158,3 +162,4 @@ export default function RawBoardWeightPage() {
     </MainLayout>
   );
 }
+
