@@ -21,8 +21,8 @@ type DisplayStockItem = PaperRollStockItem & {
     netWeight: number;
 };
 
-// Standard paper widths in mm
-const standardWidths = [1830, 1220, 915];
+// Standard paper widths in ft
+const standardWidths = [4, 3];
 
 export default function PaperRollStockPage() {
     const { toast } = useToast();
@@ -85,7 +85,7 @@ export default function PaperRollStockPage() {
                 grossWeight,
                 netWeight
             };
-        });
+        }).filter(item => item.totalProcured && item.totalProcured > 0);
 
     }, [productConfig, stockData]);
     
@@ -117,15 +117,28 @@ export default function PaperRollStockPage() {
     
     const handleExport = () => {
         if (displayData.length === 0) return;
-        const headers = ["Design Name", "Width", "Total Procured", "Used Weight", "Damaged Weight", "Blocked Weight"];
-        const rows = displayData.map(item => [
-            `"${item.designName}"`,
-            item.width,
-            item.totalProcured || 0,
-            item.usedWeight || 0,
-            item.damagedWeight || 0,
-            item.blockedWeight || 0,
-        ]);
+        const headers = ["Design Name", "Width (ft)", "Total Procured", "Used Weight", "Damaged Weight", "Blocked Weight"];
+        
+        const allCombinations = productConfig?.designOptions.flatMap(design => 
+            standardWidths.map(width => ({
+                key: `${design.value}-${width}`,
+                designName: design.value,
+                width: width
+            }))
+        ) || [];
+
+        const rows = allCombinations.map(item => {
+            const currentData = stockData[item.key] || {};
+            return [
+                `"${item.designName}"`,
+                item.width,
+                currentData.totalProcured || 0,
+                currentData.usedWeight || 0,
+                currentData.damagedWeight || 0,
+                currentData.blockedWeight || 0,
+            ]
+        });
+
         const csvContent = "data:text/csv;charset=utf-8," + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
         const encodedUri = encodeURI(csvContent);
         const link = document.createElement("a");
@@ -146,13 +159,13 @@ export default function PaperRollStockPage() {
             try {
                 const lines = text.split('\n').filter(line => line.trim() !== '');
                 const headers = lines[0].trim().split(',').map(h => h.replace(/"/g, ''));
-                const expectedHeaders = ["Design Name", "Width", "Total Procured", "Used Weight", "Damaged Weight", "Blocked Weight"];
+                const expectedHeaders = ["Design Name", "Width (ft)", "Total Procured", "Used Weight", "Damaged Weight", "Blocked Weight"];
                 if (headers.length !== expectedHeaders.length || !headers.every((h, i) => h === expectedHeaders[i])) {
                      throw new Error("Invalid CSV headers. Expected: " + expectedHeaders.join(', '));
                 }
 
                 const newStockData: Record<string, PaperRollStockItem> = {};
-                const validKeys = new Set(displayData.map(d => d.key));
+                const validKeys = new Set(productConfig.designOptions.flatMap(d => standardWidths.map(w => `${d.value}-${w}`)));
 
                 for (let i = 1; i < lines.length; i++) {
                     const values = lines[i].trim().split(',');
@@ -161,7 +174,7 @@ export default function PaperRollStockPage() {
                     const key = `${designName}-${width}`;
                     
                     if (!validKeys.has(key)) {
-                        throw new Error(`Invalid paper combination in CSV on row ${i+1}: ${designName}, ${width}mm. Please export a fresh CSV for the correct format.`);
+                        throw new Error(`Invalid paper combination in CSV on row ${i+1}: ${designName}, ${width}ft. Please export a fresh CSV for the correct format.`);
                     }
                     
                     newStockData[key] = {
@@ -248,7 +261,7 @@ export default function PaperRollStockPage() {
                                 <TableHeader className="sticky top-0 bg-background z-10">
                                     <TableRow>
                                         <TableHead>Design Name</TableHead>
-                                        <TableHead>Width (mm)</TableHead>
+                                        <TableHead>Width (ft)</TableHead>
                                         <TableHead>Total Procured (kg)</TableHead>
                                         <TableHead>Used (kg)</TableHead>
                                         <TableHead>Damaged (kg)</TableHead>
