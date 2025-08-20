@@ -234,8 +234,8 @@ export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: 
                     <AlertDialogTitle>Insufficient Stock</AlertDialogTitle>
                     <AlertDialogDescription>
                         Order quantity is more than the available stock of raw board.
-                        {stockInfoForAlert && <div className="mt-2">Net Quantity Available: <span className="font-bold">{stockInfoForAlert.netQuantity}</span> pcs</div>}
                     </AlertDialogDescription>
+                    {stockInfoForAlert && <div className="text-sm text-muted-foreground mt-2">Net Quantity Available: <span className="font-bold text-foreground">{stockInfoForAlert.netQuantity}</span> pcs</div>}
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                     <AlertDialogCancel onClick={() => {
