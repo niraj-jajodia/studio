@@ -272,10 +272,11 @@ export function OrderForm({ order }: OrderFormProps) {
 
         const itemsWithId = data.items.map((item, index) => {
              const itemId = item.id && !item.id.startsWith('new-') ? item.id : `item-${Date.now()}-${index}`;
+             const isOnHold = itemsToPutOnHold.includes(itemId);
              return {
                 ...item,
                 id: itemId,
-                orderItemStatus: itemsToPutOnHold.includes(itemId) ? "On Hold" : item.orderItemStatus,
+                orderItemStatus: isOnHold ? "On Hold" : (item.orderItemStatus || ""),
             }
         });
         
@@ -334,14 +335,15 @@ export function OrderForm({ order }: OrderFormProps) {
                      })
                  }
             }
-
-            const message = generateWhatsAppMessage(newOrder, "Created");
             
             toast({
                 title: status === 'draft' ? "Draft Saved!" : "Order Created!",
                 description: `Order for ${orderData.customerName} has been successfully ${status === 'draft' ? 'saved as a draft' : 'created'}.`,
                 action: status !== 'draft' ? (
-                    <Button variant="outline" size="sm" onClick={() => sendWhatsAppMessage(null, message)}>
+                    <Button variant="outline" size="sm" onClick={() => {
+                        const message = generateWhatsAppMessage(newOrder, "Created");
+                        sendWhatsAppMessage(null, message);
+                    }}>
                         <Share2 className="mr-2 h-4 w-4" />
                         Share via WhatsApp
                     </Button>
