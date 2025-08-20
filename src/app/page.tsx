@@ -1,5 +1,5 @@
 
-import { AreaChart, CalendarCheck2, Boxes, TrendingUp } from "lucide-react";
+import { AreaChart, CalendarCheck2, Boxes, TrendingUp, PlusCircle } from "lucide-react";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { BreakdownChart } from "@/components/dashboard/breakdown-chart";
 import { PageHeader } from "@/components/layout/page-header";
@@ -8,6 +8,8 @@ import { isWithinInterval, startOfMonth, endOfMonth, startOfYear, endOfYear } fr
 import * as React from "react";
 import { Order } from "@/lib/types";
 import { MainLayout } from "@/components/layout/main-layout";
+import { Button } from "@/components/ui/button";
+import Link from "next/link";
 
 async function getStats() {
   const orders = await getOrdersFirebase();
@@ -45,7 +47,15 @@ export default async function DashboardPage() {
   return (
     <MainLayout>
       <div className="flex flex-col gap-2">
-        <PageHeader title="Dashboard" />
+        <div className="flex items-center justify-between">
+          <PageHeader title="Dashboard" />
+           <Button asChild>
+              <Link href="/orders/new">
+                  <PlusCircle />
+                  <span>New Order</span>
+              </Link>
+          </Button>
+        </div>
         <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-4">
           <StatCard 
             title="Total Active Orders" 
