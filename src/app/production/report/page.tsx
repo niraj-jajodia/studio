@@ -94,17 +94,26 @@ export default function ProductionReportPage() {
         title="Production Reports"
         description="Upload and view daily production reports."
       />
-      <div className="grid md:grid-cols-2 gap-4 mt-4">
+      <div className="grid grid-cols-1 gap-4 mt-4">
         <Card>
-          <CardContent className="p-0">
+          <CardContent className="p-0 flex justify-center">
              <Calendar
                 mode="single"
                 selected={selectedDate}
                 onSelect={setSelectedDate}
-                className="w-full"
+                className="w-full max-w-sm"
                 disabled={loadingReports}
                 components={{
-                    Day: ({ date }) => <DayWithDot date={date}><div className="day-content">{date.getDate()}</div></DayWithDot>
+                    Day: ({ date, ...props }) => {
+                       const dateString = format(date, "yyyy-MM-dd");
+                       const hasReport = !!reports[dateString];
+                       return (
+                           <div className="relative">
+                               {props.children}
+                               {hasReport && <div className="absolute bottom-1.5 left-1/2 transform -translate-x-1/2 w-1.5 h-1.5 bg-primary rounded-full" />}
+                           </div>
+                       )
+                   }
                 }}
             />
           </CardContent>
