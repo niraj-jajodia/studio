@@ -25,13 +25,14 @@ import { Check, ChevronsUpDown, Loader2 } from "lucide-react";
 import { orderItemSchema } from "./order-form";
 import { cn } from "@/lib/utils";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '../ui/card';
-import { ProductConfig, ThicknessOption, ProductVariable } from '@/lib/types';
+import { ProductConfig, ThicknessOption, ProductVariable, OrderItem } from '@/lib/types';
 import { getProductConfig } from '@/data/firebase-data';
 
 interface OrderItemFormProps {
     onSave: (data: z.infer<typeof orderItemSchema>) => void;
     onCancel: () => void;
     initialData?: z.infer<typeof orderItemSchema>;
+    productConfig: ProductConfig | null;
 }
 
 type PopoverState = {
@@ -47,25 +48,14 @@ type PopoverState = {
 };
 
 
-export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormProps) {
-    const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
-    const [loadingConfig, setLoadingConfig] = React.useState(true);
-
+export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: OrderItemFormProps) {
+    
     const [openPopovers, setOpenPopovers] = React.useState<PopoverState>({
         boardType: false, thickness: false, size: false, lamination: false,
         laminateFinish: false, pvc: false, side1Design: false, side2Design: false,
         orderItemStatus: false,
     });
     
-    React.useEffect(() => {
-      const fetchConfig = async () => {
-        const config = await getProductConfig();
-        setProductConfig(config);
-        setLoadingConfig(false);
-      }
-      fetchConfig();
-    }, []);
-
     const setPopoverOpen = (popover: keyof PopoverState, open: boolean) => {
         setOpenPopovers((prev) => ({ ...prev, [popover]: open }));
     };
@@ -118,8 +108,21 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
         return productConfig.finishOptions;
     }, [productConfig, watchedValues.lamination]);
 
+    const calculateItemWeight = (item: Partial<OrderItem>): number => {
+        const { boardType, thickness, size, quantity } = item;
+        const weightConfig = productConfig?.rawBoardWeightConfig;
+
+        if (!boardType || !thickness || !size || !quantity || !weightConfig || Object.keys(weightConfig).length === 0) {
+            return 0;
+        }
+        const weightKey = `${boardType}-${String(thickness).replace('.', '_')}-${size}`;
+        const perItemWeight = weightConfig[weightKey];
+        return perItemWeight ? perItemWeight * quantity : 0;
+    };
+
     const handleSave = form.handleSubmit((data) => {
-        onSave(data);
+        const weight = calculateItemWeight(data);
+        onSave({ ...data, weight });
     });
 
     const handleClear = () => {
@@ -137,7 +140,7 @@ export function OrderItemForm({ onSave, onCancel, initialData }: OrderItemFormPr
         });
     }
     
-    if (loadingConfig || !productConfig) {
+    if (!productConfig) {
         return (
             <Card>
                 <CardHeader>

@@ -116,7 +116,6 @@ export function OrderForm({ order }: OrderFormProps) {
     const [formDataToSubmit, setFormDataToSubmit] = React.useState<OrderFormValues | null>(null);
     const [statusToSubmit, setStatusToSubmit] = React.useState<OrderStatus>('active');
     const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
-    const [weightConfig, setWeightConfig] = React.useState<RawBoardWeightConfig>({});
 
 
     const isEditMode = !!order;
@@ -152,10 +151,9 @@ export function OrderForm({ order }: OrderFormProps) {
     
     const watchedItems = watch('items');
     
-    const totalOrderWeight = React.useMemo(() => {
+     const totalOrderWeight = React.useMemo(() => {
         return watchedItems.reduce((sum, item) => sum + (item.weight || 0), 0);
     }, [watchedItems]);
-
 
     useBeforeUnload(isDirty);
 
@@ -170,13 +168,11 @@ export function OrderForm({ order }: OrderFormProps) {
 
     React.useEffect(() => {
         const fetchInitialData = async () => {
-            const [fetchedCustomers, fetchedWeights, pConfig] = await Promise.all([
+            const [fetchedCustomers, pConfig] = await Promise.all([
                 getCustomersFirebase(),
-                getRawBoardWeightConfig(),
                 getProductConfig(),
             ]);
             setCustomers(fetchedCustomers);
-            setWeightConfig(fetchedWeights);
             setProductConfig(pConfig);
         };
         fetchInitialData();
@@ -335,26 +331,14 @@ export function OrderForm({ order }: OrderFormProps) {
     }
   }
 
-  const calculateItemWeight = (item: OrderItem): number => {
-    const { boardType, thickness, size, quantity } = item;
-    if (!boardType || !thickness || !size || !quantity || Object.keys(weightConfig).length === 0) {
-        return 0;
-    }
-    const weightKey = `${boardType}-${String(thickness).replace('.', '_')}-${size}`;
-    const perItemWeight = weightConfig[weightKey];
-    return perItemWeight ? perItemWeight * quantity : 0;
-  };
-  
   const handleAddNewItem = (itemData: z.infer<typeof orderItemSchema>) => {
-    const weight = calculateItemWeight(itemData);
-    append({ ...itemData, id: `new-${Date.now()}`, weight });
+    append({ ...itemData, id: `new-${Date.now()}` });
     setShowNewItemForm(false);
   };
   
   const handleUpdateItem = (itemData: z.infer<typeof orderItemSchema>) => {
     if (editingItemIndex !== null) {
-        const weight = calculateItemWeight(itemData);
-        update(editingItemIndex, {...itemData, weight });
+        update(editingItemIndex, itemData);
         setEditingItemIndex(null);
     }
   };
@@ -595,7 +579,7 @@ export function OrderForm({ order }: OrderFormProps) {
              </Card>
           )}
 
-          {(showNewItemForm || editingItemIndex !== null) && (
+          {(showNewItemForm || editingItemIndex !== null) && productConfig && (
               <OrderItemForm 
                   key={editingItemIndex ?? 'new'}
                   onSave={editingItemIndex !== null ? handleUpdateItem : handleAddNewItem}
@@ -604,6 +588,7 @@ export function OrderForm({ order }: OrderFormProps) {
                       setEditingItemIndex(null);
                   }}
                   initialData={editingItemIndex !== null ? watchedItems[editingItemIndex] : undefined}
+                  productConfig={productConfig}
               />
           )}
           
