@@ -44,23 +44,7 @@ const CustomThemeProvider = ({ children }: { children: React.ReactNode }) => {
 
 
     React.useEffect(() => {
-        const theme = themes.find(t => t.name === currentThemeName);
-        if (!theme || typeof window === "undefined") return;
-
-        const root = window.document.documentElement;
-        
-        Object.entries(theme.light).forEach(([key, value]) => {
-            root.style.setProperty(`--light-${key}`, value);
-        });
-        Object.entries(theme.dark).forEach(([key, value]) => {
-            root.style.setProperty(`--dark-${key}`, value);
-        });
-
-        // Apply light theme vars to :root
-        Object.entries(theme.light).forEach(([key, value]) => {
-            root.style.setProperty(`--${key}`, value);
-        });
-
+      document.documentElement.setAttribute('data-theme', currentThemeName);
     }, [currentThemeName]);
 
     const setTheme = (name: ThemeName) => {
@@ -84,4 +68,3 @@ export const useTheme = (): CustomThemeContextType => {
     }
     return context;
 };
-
