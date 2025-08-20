@@ -159,7 +159,7 @@ export default function CompletedMonthBreakdownPage() {
                                         const rows = [];
                                         if (lastBoardType && row.boardType !== lastBoardType) {
                                             rows.push(
-                                                <TableRow key={`subtotal-${lastBoardType}`} className="bg-muted/50 font-semibold">
+                                                <TableRow key={`subtotal-${lastBoardType}`} className="bg-muted/50 font-bold">
                                                     <TableCell colSpan={3} className="text-right">Subtotal for {lastBoardType}</TableCell>
                                                     <TableCell className="text-right">{subtotal.toLocaleString()}</TableCell>
                                                 </TableRow>
@@ -180,7 +180,7 @@ export default function CompletedMonthBreakdownPage() {
                                         );
                                         if (index === breakdownData.length - 1) {
                                             rows.push(
-                                                <TableRow key={`subtotal-final-${lastBoardType}`} className="bg-muted/50 font-semibold">
+                                                <TableRow key={`subtotal-final-${lastBoardType}`} className="bg-muted/50 font-bold">
                                                     <TableCell colSpan={3} className="text-right">Subtotal for {lastBoardType}</TableCell>
                                                     <TableCell className="text-right">{subtotal.toLocaleString()}</TableCell>
                                                 </TableRow>
@@ -197,8 +197,8 @@ export default function CompletedMonthBreakdownPage() {
                              {grandTotal > 0 && (
                                 <TableFooter>
                                     <TableRow className="bg-primary/10 text-primary hover:bg-primary/20">
-                                        <TableCell colSpan={3} className="text-right font-bold text-lg">Grand Total</TableCell>
-                                        <TableCell className="text-right font-bold text-lg">{grandTotal.toLocaleString()}</TableCell>
+                                        <TableCell colSpan={3} className="text-right font-bold">Grand Total</TableCell>
+                                        <TableCell className="text-right font-bold">{grandTotal.toLocaleString()}</TableCell>
                                     </TableRow>
                                 </TableFooter>
                             )}
