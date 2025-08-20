@@ -323,29 +323,3 @@ export async function updateProductConfig(config: ProductConfig): Promise<void> 
         throw error;
     }
 }
-
-// --- Board Weight Configuration ---
-
-export async function getRawBoardWeightConfig(): Promise<RawBoardWeightConfig> {
-    try {
-        const productConfig = await getProductConfig();
-        return productConfig.rawBoardWeightConfig || {};
-    } catch (error) {
-        console.error("Firebase raw board weight config read failed:", error);
-        return {};
-    }
-}
-
-export async function updateRawBoardWeightConfig(weightConfig: RawBoardWeightConfig): Promise<void> {
-    try {
-        const productConfig = await getProductConfig();
-        const updatedConfig: ProductConfig = {
-            ...productConfig,
-            rawBoardWeightConfig: weightConfig
-        };
-        return await set(configRef, updatedConfig);
-    } catch (error) {
-        console.error("Firebase raw board weight config update failed:", error);
-        throw error;
-    }
-}
