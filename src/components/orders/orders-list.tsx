@@ -96,7 +96,7 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
         onOrdersChange();
         toast({
           title: "Order Deleted",
-          description: `Order ${orderToDelete.id.substring(0,6)}... has been deleted.`,
+          description: `Order ${orderToDelete?.id.substring(0,6)}... has been deleted.`,
           variant: "destructive",
         });
     } catch (error) {
@@ -188,52 +188,55 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
                                     </div>
                                 </AccordionTrigger>
                                 <div className="flex items-center gap-2 flex-wrap">
-                                    <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => setOrderToView(order)}>
-                                        <Eye className="h-4 w-4"/>
-                                    </Button>
-                                    {!isPastOrders && (
-                                        <>
-                                            <Button asChild variant="outline" size="icon" className="h-9 w-9">
-                                                <Link href={`/orders/${order.id}/edit`}>
-                                                <Pencil className="h-4 w-4"/>
-                                                </Link>
-                                            </Button>
-
-                                            {order.status === 'active' && (
-                                                <Button variant="outline" size="icon" className="h-9 w-9 bg-yellow-100 hover:bg-yellow-200" onClick={() => handleUpdateStatus(order, 'on-hold')}>
-                                                    <Pause className="h-4 w-4 text-yellow-600"/>
-                                                </Button>
-                                            )}
-
-                                            {(order.status === 'on-hold' || order.status === 'draft') && (
-                                                <Button variant="outline" size="icon" className="h-9 w-9 bg-blue-100 hover:bg-blue-200" onClick={() => handleUpdateStatus(order, 'active')}>
-                                                    <Play className="h-4 w-4 text-blue-600"/>
-                                                </Button>
-                                            )}
-
-                                            {order.status !== 'completed' && order.status !== 'cancelled' && (
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                        <Button variant="ghost" size="icon" className="h-9 w-9">
+                                            <MoreHorizontal />
+                                        </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end">
+                                            <DropdownMenuItem onClick={() => setOrderToView(order)}>
+                                                <Eye className="mr-2 h-4 w-4" />
+                                                <span>View Details</span>
+                                            </DropdownMenuItem>
+                                             <DropdownMenuItem onClick={() => copyOrderDetails(order)}>
+                                                <Copy className="mr-2 h-4 w-4" />
+                                                <span>Copy Details</span>
+                                            </DropdownMenuItem>
+                                            {!isPastOrders && (
                                                 <>
-                                                    <Button variant="outline" size="icon" className="h-9 w-9 bg-red-100 hover:bg-red-200" onClick={() => handleUpdateStatus(order, 'cancelled')}>
-                                                        <XCircle className="h-4 w-4 text-red-600"/>
-                                                    </Button>
-                                                    <Button variant="outline" size="icon" className="h-9 w-9 bg-green-100 hover:bg-green-200" onClick={() => handleUpdateStatus(order, 'completed')}>
-                                                        <CheckCircle className="h-4 w-4 text-green-600"/>
-                                                    </Button>
-                                                </>
-                                            )}
-
-                                            <DropdownMenu>
-                                                <DropdownMenuTrigger asChild>
-                                                <Button variant="ghost" size="icon" className="h-9 w-9">
-                                                    <MoreHorizontal />
-                                                </Button>
-                                                </DropdownMenuTrigger>
-                                                <DropdownMenuContent align="end">
-                                                    <DropdownMenuItem onClick={() => copyOrderDetails(order)}>
-                                                        <Copy className="mr-2 h-4 w-4" />
-                                                        <span>Copy Details</span>
+                                                    <DropdownMenuSeparator />
+                                                    <DropdownMenuItem asChild>
+                                                        <Link href={`/orders/${order.id}/edit`}>
+                                                            <Pencil className="mr-2 h-4 w-4"/>
+                                                            <span>Edit</span>
+                                                        </Link>
                                                     </DropdownMenuItem>
-                                                    
+                                                    {order.status === 'active' && (
+                                                        <DropdownMenuItem onClick={() => handleUpdateStatus(order, 'on-hold')}>
+                                                            <Pause className="mr-2 h-4 w-4"/>
+                                                            <span>Hold</span>
+                                                        </DropdownMenuItem>
+                                                    )}
+                                                    {(order.status === 'on-hold' || order.status === 'draft') && (
+                                                         <DropdownMenuItem onClick={() => handleUpdateStatus(order, 'active')}>
+                                                            <Play className="mr-2 h-4 w-4"/>
+                                                            <span>Resume / Activate</span>
+                                                        </DropdownMenuItem>
+                                                    )}
+                                                     {order.status !== 'completed' && order.status !== 'cancelled' && (
+                                                        <>
+                                                            <DropdownMenuSeparator />
+                                                            <DropdownMenuItem onClick={() => handleUpdateStatus(order, 'completed')} className="text-green-600 focus:text-green-700">
+                                                                <CheckCircle className="mr-2 h-4 w-4"/>
+                                                                <span>Complete</span>
+                                                            </DropdownMenuItem>
+                                                            <DropdownMenuItem onClick={() => handleUpdateStatus(order, 'cancelled')} className="text-destructive focus:text-destructive">
+                                                                <XCircle className="mr-2 h-4 w-4"/>
+                                                                <span>Cancel</span>
+                                                            </DropdownMenuItem>
+                                                        </>
+                                                     )}
                                                     {(order.status === 'draft' || order.status === 'cancelled' || order.status === 'on-hold') && (
                                                         <>
                                                             <DropdownMenuSeparator />
@@ -243,10 +246,10 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
                                                             </DropdownMenuItem>
                                                         </>
                                                     )}
-                                                </DropdownMenuContent>
-                                            </DropdownMenu>
-                                        </>
-                                    )}
+                                                </>
+                                            )}
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
                                 </div>
                             </AccordionHeader>
                              <AccordionContent>
@@ -323,3 +326,4 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
     </>
   );
 }
+
