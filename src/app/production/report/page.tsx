@@ -96,12 +96,12 @@ export default function ProductionReportPage() {
       />
       <div className="grid grid-cols-1 gap-4 mt-4">
         <Card>
-          <CardContent className="p-0 flex justify-center">
+          <CardContent className="flex justify-center">
              <Calendar
                 mode="single"
                 selected={selectedDate}
                 onSelect={setSelectedDate}
-                className="w-full max-w-sm"
+                className="w-full"
                 disabled={loadingReports}
                 components={{
                     Day: ({ date, ...props }) => {
