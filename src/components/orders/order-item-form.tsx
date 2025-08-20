@@ -84,6 +84,7 @@ export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: 
     const form = useForm<z.infer<typeof orderItemSchema>>({
         resolver: zodResolver(orderItemSchema),
         defaultValues: initialData || {
+             id: `new-${Date.now()}`,
              boardType: "",
              thickness: undefined as any,
              size: "",
@@ -154,7 +155,8 @@ export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: 
 
 
     const handleSave = form.handleSubmit(async (data) => {
-        if (!initialData) { // Only validate for new items
+        // Validation for stock only applies to items that are not already part of an existing order
+        if (!initialData?.id || initialData.id.startsWith('new-')) {
             const { boardType, thickness, size, quantity } = data;
             const thicknessString = String(thickness).replace(/\./g, '_');
             const key = `${boardType}-${thicknessString}-${size}`;
@@ -217,7 +219,9 @@ export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: 
                     <AlertDialogDescription>
                         Order quantity is more than the available stock of raw board.
                     </AlertDialogDescription>
-                    {stockInfoForAlert && <div className="text-sm text-muted-foreground mt-2">Net Quantity Available: <span className="font-bold text-foreground">{stockInfoForAlert.netQuantity}</span> pcs</div>}
+                     {stockInfoForAlert && (
+                        <div className="text-sm text-muted-foreground mt-2">Net Quantity Available: <span className="font-bold text-foreground">{stockInfoForAlert.netQuantity}</span> pcs</div>
+                    )}
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                     <AlertDialogCancel onClick={() => {

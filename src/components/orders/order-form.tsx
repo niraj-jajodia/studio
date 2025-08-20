@@ -111,6 +111,7 @@ const stickerOptions = [
 type StickerType = typeof stickerOptions[number]['id'];
 
 type FailingItemInfo = {
+    itemId: string;
     boardType: string;
     thickness: number;
     size: string;
@@ -272,7 +273,7 @@ export function OrderForm({ order }: OrderFormProps) {
 
         const itemsWithId = data.items.map((item, index) => {
              const itemId = item.id && !item.id.startsWith('new-') ? item.id : `item-${Date.now()}-${index}`;
-             const isOnHold = itemsToPutOnHold.includes(itemId);
+             const isOnHold = itemsToPutOnHold.includes(item.id!);
              return {
                 ...item,
                 id: itemId,
@@ -289,26 +290,30 @@ export function OrderForm({ order }: OrderFormProps) {
             totalWeight: finalTotalWeight,
         };
 
+        let savedOrder: Order;
+
         if (isEditMode && order) {
             const updatedData: Partial<Order> = {
                 ...orderData,
                 status,
             };
             await updateOrderFirebase(order.id, updatedData);
-            
-            const finalOrder = { ...order, ...updatedData } as Order;
-            const message = generateWhatsAppMessage(finalOrder, "Updated", order);
+            savedOrder = { ...order, ...updatedData } as Order;
 
             toast({
                 title: "Order Updated!",
                 description: `Order ${order.id.substring(0,6)}... has been successfully updated.`,
                 action: status !== 'draft' ? (
-                    <Button variant="outline" size="sm" onClick={() => sendWhatsAppMessage(null, message)}>
+                    <Button variant="outline" size="sm" onClick={() => {
+                       const message = generateWhatsAppMessage(savedOrder, "Updated", order);
+                       sendWhatsAppMessage(null, message)
+                    }}>
                         <Share2 className="mr-2 h-4 w-4" />
                         Share via WhatsApp
                     </Button>
                 ) : undefined,
             });
+
         } else {
             const newOrderData = {
                 ...orderData,
@@ -317,10 +322,10 @@ export function OrderForm({ order }: OrderFormProps) {
                 updatedAt: new Date(),
                 contactNumber: orderData.contactNumber || '',
             } as Omit<Order, 'id'>;
-            const newOrder = await addOrderFirebase(newOrderData);
+            savedOrder = await addOrderFirebase(newOrderData);
 
             // Update raw board stock for new items that are not on hold
-            for (const item of newOrder.items) {
+            for (const item of savedOrder.items) {
                  if (itemsToPutOnHold.includes(item.id)) continue;
                  const thicknessString = String(item.thickness).replace(/\./g, '_');
                  const key = `${item.boardType}-${thicknessString}-${item.size}`;
@@ -341,7 +346,7 @@ export function OrderForm({ order }: OrderFormProps) {
                 description: `Order for ${orderData.customerName} has been successfully ${status === 'draft' ? 'saved as a draft' : 'created'}.`,
                 action: status !== 'draft' ? (
                     <Button variant="outline" size="sm" onClick={() => {
-                        const message = generateWhatsAppMessage(newOrder, "Created");
+                        const message = generateWhatsAppMessage(savedOrder, "Created");
                         sendWhatsAppMessage(null, message);
                     }}>
                         <Share2 className="mr-2 h-4 w-4" />
@@ -384,6 +389,7 @@ export function OrderForm({ order }: OrderFormProps) {
         
         if (item.quantity > netQuantity) {
             itemsFailingStockCheck.push({
+                itemId: item.id!,
                 boardType: item.boardType,
                 thickness: item.thickness,
                 size: item.size,
@@ -504,15 +510,7 @@ export function OrderForm({ order }: OrderFormProps) {
 
   const handleProceedWithStockWarning = () => {
     if (formDataToSubmit) {
-        const itemsToHold = formDataToSubmit.items.filter(item => 
-            failingItems.some(f => 
-                f.boardType === item.boardType &&
-                f.thickness === item.thickness &&
-                f.size === item.size &&
-                f.orderQuantity === item.quantity
-            )
-        ).map(item => item.id!);
-        
+        const itemsToHold = failingItems.map(f => f.itemId);
         proceedWithSubmit(formDataToSubmit, statusToSubmit, itemsToHold);
     }
     setIsStockAlertOpen(false);
@@ -750,7 +748,7 @@ export function OrderForm({ order }: OrderFormProps) {
                       setShowNewItemForm(false);
                       setEditingItemIndex(null);
                   }}
-                  initialData={editingItemIndex !== null ? watchedItems[editingItemIndex] : undefined}
+                  initialData={editingItemIndex !== null ? watchedItems[editingItemIndex] : createEmptyItem()}
                   productConfig={productConfig}
               />
           )}
