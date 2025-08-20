@@ -77,16 +77,9 @@ export default function ProductionReportPage() {
     }
   };
 
-  const DayWithDot = ({ date, children }: { date: Date, children: React.ReactNode }) => {
-    const dateString = format(date, "yyyy-MM-dd");
-    const hasReport = !!reports[dateString];
-    return (
-      <div className="relative">
-        {children}
-        {hasReport && <div className="absolute bottom-1 left-1/2 transform -translate-x-1/2 w-1.5 h-1.5 bg-primary rounded-full" />}
-      </div>
-    );
-  };
+  const datesWithReports = React.useMemo(() => {
+      return Object.keys(reports).map(dateStr => new Date(dateStr));
+  }, [reports]);
 
   return (
     <MainLayout>
@@ -96,25 +89,16 @@ export default function ProductionReportPage() {
       />
       <div className="grid grid-cols-1 gap-4 mt-4">
         <Card>
-          <CardContent className="flex justify-center">
+          <CardContent className="flex justify-center p-0">
              <Calendar
                 mode="single"
                 selected={selectedDate}
                 onSelect={setSelectedDate}
                 className="w-full"
                 disabled={loadingReports}
-                components={{
-                    Day: ({ date, ...props }) => {
-                       const dateString = format(date, "yyyy-MM-dd");
-                       const hasReport = !!reports[dateString];
-                       return (
-                           <div className="relative">
-                               {props.children}
-                               {hasReport && <div className="absolute bottom-1.5 left-1/2 transform -translate-x-1/2 w-1.5 h-1.5 bg-primary rounded-full" />}
-                           </div>
-                       )
-                   }
-                }}
+                loading={loadingReports}
+                modifiers={{ hasReport: datesWithReports }}
+                modifiersClassNames={{ hasReport: 'has-report' }}
             />
           </CardContent>
         </Card>
