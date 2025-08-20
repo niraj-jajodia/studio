@@ -35,10 +35,9 @@ export function ItemSelectionCard({ item, onValueChange, laminationOptions }: It
 
         if (nextSelectedState) {
             // If selecting, set defaults
-            const defaultLamination = availableLaminations[0]?.value;
             setQuantity(item.quantity)
-            setLamination(defaultLamination);
-            onValueChange(item.id, { quantity: item.quantity, lamination: defaultLamination });
+            setLamination(item.lamination);
+            onValueChange(item.id, { quantity: item.quantity, lamination: item.lamination });
         } else {
              // If deselecting, clear values
             setQuantity(undefined);
@@ -50,12 +49,12 @@ export function ItemSelectionCard({ item, onValueChange, laminationOptions }: It
     const handleQuantityChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const value = e.target.value === '' ? undefined : Number(e.target.value);
         setQuantity(value);
-        onValueChange(item.id, { quantity: value });
+        onValueChange(item.id, { quantity: value, lamination });
     }
     
     const handleLaminationChange = (value: string) => {
         setLamination(value);
-        onValueChange(item.id, { lamination: value });
+        onValueChange(item.id, { lamination: value, quantity });
     }
 
     return (
@@ -118,3 +117,5 @@ export function ItemSelectionCard({ item, onValueChange, laminationOptions }: It
         </Card>
     );
 }
+
+    
