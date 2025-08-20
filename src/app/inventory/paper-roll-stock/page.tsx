@@ -166,6 +166,7 @@ export default function PaperRollStockPage() {
 
                 const newStockData: Record<string, PaperRollStockItem> = {};
                 const validDesignNames = new Set(productConfig.designOptions.map(d => d.value));
+                const uniqueKeys = new Set<string>();
 
                 for (let i = 1; i < lines.length; i++) {
                     const values = lines[i].trim().split(',');
@@ -181,7 +182,11 @@ export default function PaperRollStockPage() {
                     }
 
                     const key = `${designName}-${width}`;
-                    
+                     if (uniqueKeys.has(key)) {
+                        throw new Error(`Duplicate entry found in CSV on row ${i + 1} for Design: "${designName}" and Width: "${width}". Each combination must be unique.`);
+                    }
+                    uniqueKeys.add(key);
+
                     newStockData[key] = {
                         key,
                         designName,
