@@ -82,6 +82,8 @@ export type ProductConfig = {
   orderItemStatusOptions: ProductVariable[];
 };
 
+export type RawBoardWeightConfig = Record<string, number | undefined>;
+
 export type SimpleConfigKey = keyof Omit<ProductConfig, 'boardTypes'>;
 
 export type DryerPlanEntry = {

@@ -1,6 +1,6 @@
 
 import { db, storage } from "@/lib/firebase";
-import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption } from "@/lib/types";
+import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, RawBoardWeightConfig } from "@/lib/types";
 import { get, ref, remove, set, update, push } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL } from "firebase/storage";
 import { designOptions as defaultDesignOptions } from "./design-options";
@@ -8,6 +8,7 @@ import { designOptions as defaultDesignOptions } from "./design-options";
 const ordersRef = ref(db, 'orders');
 const customersRef = ref(db, 'customers');
 const configRef = ref(db, 'productConfiguration');
+const rawBoardWeightConfigRef = ref(db, 'rawBoardWeightConfig');
 
 
 export type SharedDocument = 'productCatalogue' | 'priceList' | 'bankDetails';
@@ -318,6 +319,30 @@ export async function updateProductConfig(config: ProductConfig): Promise<void> 
         return await set(configRef, config);
     } catch (error) {
         console.error("Firebase product config update failed:", error);
+        throw error;
+    }
+}
+
+// --- Raw Board Weight Configuration ---
+
+export async function getRawBoardWeightConfig(): Promise<RawBoardWeightConfig> {
+    try {
+        const snapshot = await get(rawBoardWeightConfigRef);
+        if (snapshot.exists()) {
+            return snapshot.val();
+        }
+        return {};
+    } catch (error) {
+        console.error("Firebase raw board weight config read failed:", error);
+        return {};
+    }
+}
+
+export async function updateRawBoardWeightConfig(config: RawBoardWeightConfig): Promise<void> {
+    try {
+        return await set(rawBoardWeightConfigRef, config);
+    } catch (error) {
+        console.error("Firebase raw board weight config update failed:", error);
         throw error;
     }
 }
