@@ -37,7 +37,17 @@ export default function ReadyBoardStockPage() {
                 getOrdersFirebase(),
                 getProductConfig()
             ]);
-            setStockData(data);
+            const ordersMap = new Map(orders.map(o => [o.id, o]));
+            const dataWithOrderQty = data.map(item => {
+                const order = ordersMap.get(item.orderId);
+                const orderItem = order?.items.find(oi => oi.id === item.orderItemId);
+                return {
+                    ...item,
+                    orderQuantity: orderItem?.quantity
+                };
+            });
+
+            setStockData(dataWithOrderQty);
             setAllOrders(orders);
             setProductConfig(pConfig);
         } catch (error) {
@@ -80,7 +90,7 @@ export default function ReadyBoardStockPage() {
     }
 
     const handleExport = () => {
-        const headers = ["Order ID", "Customer Name", "Order Item ID", "Board Type", "Thickness", "Size", "Design 1", "Design 2", "Lamination", "Finish", "PVC", "Ready Quantity"];
+        const headers = ["Order ID", "Customer Name", "Order Item ID", "Board Type", "Thickness", "Size", "Design 1", "Design 2", "Lamination", "Finish", "PVC", "Order Quantity", "Ready Quantity"];
         const rows = stockData.map(item => [
             `"${item.orderId}"`,
             `"${item.customerName}"`,
@@ -93,6 +103,7 @@ export default function ReadyBoardStockPage() {
             `"${item.lamination}"`,
             `"${item.laminateFinish || ''}"`,
             `"${item.pvc || ''}"`,
+            item.orderQuantity || 0,
             item.readyQuantity,
         ]);
         const csvContent = "data:text/csv;charset=utf-8," + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
@@ -115,7 +126,7 @@ export default function ReadyBoardStockPage() {
             try {
                 const lines = text.split('\n').filter(line => line.trim() !== '');
                 const headers = lines[0].trim().split(',').map(h => h.replace(/"/g, ''));
-                const expectedHeaders = ["Order ID", "Customer Name", "Order Item ID", "Board Type", "Thickness", "Size", "Design 1", "Design 2", "Lamination", "Finish", "PVC", "Ready Quantity"];
+                const expectedHeaders = ["Order ID", "Customer Name", "Order Item ID", "Board Type", "Thickness", "Size", "Design 1", "Design 2", "Lamination", "Finish", "PVC", "Order Quantity", "Ready Quantity"];
                 if (headers.length !== expectedHeaders.length || !headers.every((h, i) => h === expectedHeaders[i])) {
                     throw new Error("Invalid CSV headers. Expected: " + expectedHeaders.join(', '));
                 }
@@ -137,7 +148,7 @@ export default function ReadyBoardStockPage() {
 
                 for (let i = 1; i < lines.length; i++) {
                     const values = lines[i].trim().split(',').map(v => v.replace(/"/g, '').trim());
-                    const [orderId, customerName, orderItemId, boardType, thickness, size, side1Design, side2Design, lamination, finish, pvc, readyQuantity] = values;
+                    const [orderId, customerName, orderItemId, boardType, thickness, size, side1Design, side2Design, lamination, finish, pvc, orderQuantity, readyQuantity] = values;
 
                     if (!orderIdSet.has(orderId)) throw new Error(`Invalid Order ID on row ${i + 1}: "${orderId}". This order does not exist.`);
                     if (!allProductOptions.boardType.has(boardType)) throw new Error(`Invalid Board Type on row ${i + 1}: "${boardType}".`);
@@ -166,6 +177,7 @@ export default function ReadyBoardStockPage() {
                         lamination,
                         laminateFinish: finish,
                         pvc,
+                        orderQuantity: Number(orderQuantity),
                         readyQuantity: Number(readyQuantity),
                         customerName,
                         orderItemId,
@@ -275,13 +287,14 @@ export default function ReadyBoardStockPage() {
                                         <TableHead>Lamination</TableHead>
                                         <TableHead>Finish</TableHead>
                                         <TableHead>PVC</TableHead>
+                                        <TableHead>Order Qty</TableHead>
                                         <TableHead>Ready Qty</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {filteredStockData.length === 0 ? (
                                         <TableRow>
-                                            <TableCell colSpan={12} className="text-center text-muted-foreground py-8">
+                                            <TableCell colSpan={13} className="text-center text-muted-foreground py-8">
                                                 No ready boards in stock{filter ? ' for this filter.' : '.'}
                                             </TableCell>
                                         </TableRow>
@@ -302,6 +315,7 @@ export default function ReadyBoardStockPage() {
                                             <TableCell>{item.lamination}</TableCell>
                                             <TableCell>{item.laminateFinish || 'N/A'}</TableCell>
                                             <TableCell>{item.pvc || 'N/A'}</TableCell>
+                                            <TableCell>{item.orderQuantity}</TableCell>
                                             <TableCell className="font-semibold">{item.readyQuantity}</TableCell>
                                         </TableRow>
                                     ))}

@@ -156,5 +156,6 @@ export type ReadyBoardStockItem = {
     laminateFinish?: string;
     pvc?: string;
     readyQuantity: number;
+    orderQuantity?: number;
     createdAt: string;
 };
