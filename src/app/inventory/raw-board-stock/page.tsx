@@ -14,6 +14,7 @@ import { ProductConfig, RawBoardStockItem } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useRouter } from "next/navigation";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 
 
 type DisplayStockItem = RawBoardStockItem & {
@@ -259,40 +260,60 @@ export default function RawBoardStockPage() {
                             <Table>
                                 <TableHeader className="sticky top-0 bg-background z-10">
                                     <TableRow>
-                                        <TableHead>Board Type</TableHead>
-                                        <TableHead>Thickness (mm)</TableHead>
-                                        <TableHead>Size (ft)</TableHead>
-                                        <TableHead>Total Procured</TableHead>
-                                        <TableHead>Total Order</TableHead>
-                                        <TableHead>Total Ready</TableHead>
-                                        <TableHead>Total B-Grade</TableHead>
-                                        <TableHead>Gross Qty</TableHead>
-                                        <TableHead>Net Qty</TableHead>
+                                        <TableHead>Board Details</TableHead>
+                                        <TableHead className="text-right">Gross Qty</TableHead>
+                                        <TableHead className="text-right">Net Qty</TableHead>
+                                        <TableHead className="w-[50px]"></TableHead>
                                     </TableRow>
                                 </TableHeader>
-                                <TableBody>
+                            </Table>
+                            {displayData.length > 0 ? (
+                                <Accordion type="multiple" className="w-full">
                                     {displayData.map(item => (
-                                        <TableRow key={item.key}>
-                                            <TableCell className="font-medium">{item.boardType}</TableCell>
-                                            <TableCell>{item.thickness}</TableCell>
-                                            <TableCell>{item.size}</TableCell>
-                                            <TableCell>{item.totalProcured || 0}</TableCell>
-                                            <TableCell>{item.totalOrder || 0}</TableCell>
-                                            <TableCell>{item.totalReady || 0}</TableCell>
-                                            <TableCell>{item.totalBGrade || 0}</TableCell>
-                                            <TableCell className="font-semibold">{item.grossQuantity}</TableCell>
-                                            <TableCell className="font-semibold text-primary">{item.netQuantity}</TableCell>
-                                        </TableRow>
+                                        <AccordionItem value={item.key} key={item.key}>
+                                            <AccordionTrigger className="flex hover:no-underline p-2 text-xs">
+                                                <div className="flex-1 text-left font-medium">
+                                                    {item.boardType} - {item.thickness}mm - {item.size}ft
+                                                </div>
+                                                <div className="w-1/6 text-right font-semibold">{item.grossQuantity}</div>
+                                                <div className="w-1/6 text-right font-semibold text-primary">{item.netQuantity}</div>
+                                            </AccordionTrigger>
+                                            <AccordionContent>
+                                                <div className="p-2 bg-muted/30">
+                                                    <Table>
+                                                        <TableHeader>
+                                                           <TableRow>
+                                                                <TableHead>Total Procured</TableHead>
+                                                                <TableHead>Total Order</TableHead>
+                                                                <TableHead>Total Ready</TableHead>
+                                                                <TableHead>Total B-Grade</TableHead>
+                                                            </TableRow>
+                                                        </TableHeader>
+                                                        <TableBody>
+                                                            <TableRow>
+                                                                <TableCell>{item.totalProcured || 0}</TableCell>
+                                                                <TableCell>{item.totalOrder || 0}</TableCell>
+                                                                <TableCell>{item.totalReady || 0}</TableCell>
+                                                                <TableCell>{item.totalBGrade || 0}</TableCell>
+                                                            </TableRow>
+                                                        </TableBody>
+                                                    </Table>
+                                                </div>
+                                            </AccordionContent>
+                                        </AccordionItem>
                                     ))}
-                                    {displayData.length === 0 && (
-                                         <TableRow>
-                                            <TableCell colSpan={9} className="text-center text-muted-foreground h-24">
+                                </Accordion>
+                            ) : (
+                                <Table>
+                                    <TableBody>
+                                        <TableRow>
+                                            <TableCell colSpan={4} className="text-center text-muted-foreground h-24">
                                                 No stock data available.
                                             </TableCell>
                                         </TableRow>
-                                    )}
-                                </TableBody>
-                            </Table>
+                                    </TableBody>
+                                </Table>
+                            )}
                         </div>
                     </CardContent>
                 </Card>
