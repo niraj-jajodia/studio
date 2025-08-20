@@ -119,3 +119,14 @@ export type PlanAttachment = {
   type: string;
   uploadedAt: string;
 };
+
+export type RawBoardStockItem = {
+    key: string;
+    boardType: string;
+    thickness: number;
+    size: string;
+    totalProcured?: number;
+    totalOrder?: number;
+    totalReady?: number;
+    totalBGrade?: number;
+};

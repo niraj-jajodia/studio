@@ -19,8 +19,8 @@ export default function InventoryPage() {
       title: "Raw Board Stock",
       description: "View and manage raw board inventory.",
       icon: Warehouse,
-      link: "#",
-      disabled: true,
+      link: "/inventory/raw-board-stock",
+      disabled: false,
     },
     {
       title: "Paper Roll Stock",
