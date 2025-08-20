@@ -27,7 +27,7 @@ import { cn } from "@/lib/utils";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '../ui/card';
 import { ProductConfig, ThicknessOption, ProductVariable, RawBoardStockItem } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
-import { getRawBoardStock, updateRawBoardStockItem } from '@/data/inventory-data';
+import { getRawBoardStock } from '@/data/inventory-data';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -147,27 +147,9 @@ export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: 
         return productConfig.finishOptions;
     }, [productConfig, watchedValues.lamination]);
 
-    const proceedWithSave = async (data: z.infer<typeof orderItemSchema>) => {
+    const proceedWithSave = (data: z.infer<typeof orderItemSchema>) => {
         const itemWithWeight = { ...data, weight: calculatedWeight };
         onSave(itemWithWeight);
-
-        // Update raw board stock
-        if (!initialData) { // Only update stock for new items
-            const { boardType, thickness, size, quantity } = data;
-            const thicknessString = String(thickness).replace(/\./g, '_');
-            const key = `${boardType}-${thicknessString}-${size}`;
-            
-            try {
-                await updateRawBoardStockItem(key, { totalOrder: quantity });
-            } catch (error) {
-                console.error("Failed to update raw board stock", error);
-                toast({
-                    title: "Stock Update Failed",
-                    description: "The order item was added, but updating the raw board stock failed.",
-                    variant: "destructive"
-                });
-            }
-        }
     };
 
 
@@ -192,7 +174,7 @@ export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: 
             }
         }
 
-        await proceedWithSave(data);
+        proceedWithSave(data);
     });
 
     const handleClear = () => {

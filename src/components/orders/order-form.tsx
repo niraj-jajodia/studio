@@ -49,6 +49,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
+import { updateRawBoardStockItem } from "@/data/inventory-data";
 
 export const orderItemSchema = z.object({
   id: z.string().optional(),
@@ -296,6 +297,22 @@ export function OrderForm({ order }: OrderFormProps) {
                 contactNumber: orderData.contactNumber || '',
             } as Omit<Order, 'id'>;
             const newOrder = await addOrderFirebase(newOrderData);
+
+            // Update raw board stock for new items
+            for (const item of newOrder.items) {
+                 const thicknessString = String(item.thickness).replace(/\./g, '_');
+                 const key = `${item.boardType}-${thicknessString}-${item.size}`;
+                 try {
+                     await updateRawBoardStockItem(key, { totalOrder: item.quantity });
+                 } catch (stockError) {
+                     console.error(`Failed to update stock for item ${key}`, stockError);
+                     toast({
+                        title: "Stock Update Failed",
+                        description: `Could not update inventory for ${item.boardType}. Please check manually.`,
+                        variant: "destructive"
+                     })
+                 }
+            }
 
             if (status !== 'draft') {
                 const message = generateWhatsAppMessage(newOrder, "Created");
