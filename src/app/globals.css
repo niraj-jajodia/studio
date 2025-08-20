@@ -560,4 +560,11 @@
     content: '';
     @apply absolute bottom-1.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 bg-primary rounded-full;
   }
+  .has-shutdown {
+    @apply relative;
+  }
+  .has-shutdown::after {
+    content: '';
+    @apply absolute bottom-1.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 bg-destructive rounded-full;
+  }
 }

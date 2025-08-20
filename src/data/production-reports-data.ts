@@ -1,16 +1,17 @@
 
 import { db, storage } from "@/lib/firebase";
-import { get, ref, set } from "firebase/database";
+import { get, ref, remove, set } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL } from "firebase/storage";
 import { format } from "date-fns";
 
 const reportsRef = ref(db, 'production-reports');
 
-type ReportInfo = {
+export type ReportInfo = {
   date: string;
-  url: string;
-  name: string;
   uploadedAt: string;
+  url?: string;
+  name?: string;
+  status?: 'shutdown';
 };
 
 /**
@@ -34,6 +35,7 @@ export async function uploadProductionReport(date: Date, file: File): Promise<st
         uploadedAt: new Date().toISOString(),
     };
 
+    // This will overwrite any existing data (e.g. shutdown status) for the day
     const reportDbRef = ref(db, `production-reports/${dateString}`);
     await set(reportDbRef, reportInfo);
     
@@ -56,6 +58,41 @@ export async function getProductionReports(): Promise<Record<string, ReportInfo>
         return {};
     }
 }
+
+/**
+ * Sets the production status for a given day (e.g., shutdown).
+ * @param date The date to update.
+ * @param isShutdown True to mark as shutdown, false to mark as active (removes the record if no report).
+ */
+export async function setProductionShutdownStatus(date: Date, isShutdown: boolean): Promise<void> {
+    const dateString = format(date, "yyyy-MM-dd");
+    const reportDbRef = ref(db, `production-reports/${dateString}`);
+
+    const snapshot = await get(reportDbRef);
+    const existingData: ReportInfo | null = snapshot.val();
+
+    if (isShutdown) {
+        if (existingData?.url) {
+            throw new Error("Cannot mark as shutdown. A report has already been uploaded for this day.");
+        }
+        const shutdownInfo: Partial<ReportInfo> = {
+            status: 'shutdown',
+            date: dateString,
+            uploadedAt: new Date().toISOString(),
+        };
+        await set(reportDbRef, shutdownInfo);
+    } else {
+        // If un-checking shutdown, and there's no report URL, just delete the entry.
+        if (existingData && !existingData.url) {
+            await remove(reportDbRef);
+        } else if (existingData?.status === 'shutdown') {
+            // This case should ideally not happen if the UI prevents uploading on shutdown days,
+            // but as a fallback, we remove the status.
+            await set(reportDbRef, { ...existingData, status: undefined });
+        }
+    }
+}
+
 
 /**
  * Gets the URL of a production report for a specific date.

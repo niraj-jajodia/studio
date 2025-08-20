@@ -10,17 +10,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, Upload, FileText, Download, CheckCircle, XCircle } from "lucide-react";
+import { Loader2, Upload, FileText, Download, CheckCircle, XCircle, PowerOff } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { getProductionReports, uploadProductionReport } from "@/data/production-reports-data";
+import { getProductionReports, uploadProductionReport, setProductionShutdownStatus, ReportInfo } from "@/data/production-reports-data";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
-
-type ReportInfo = {
-  date: string;
-  url: string;
-  name: string;
-};
+import { Switch } from "@/components/ui/switch";
 
 export default function ProductionReportPage() {
   const { toast } = useToast();
@@ -32,6 +27,8 @@ export default function ProductionReportPage() {
 
   const selectedDateString = selectedDate ? format(selectedDate, "yyyy-MM-dd") : "";
   const reportForSelectedDate = reports[selectedDateString];
+  const isShutdown = reportForSelectedDate?.status === 'shutdown';
+
 
   const fetchReports = React.useCallback(async () => {
     setLoadingReports(true);
@@ -77,8 +74,33 @@ export default function ProductionReportPage() {
     }
   };
 
+  const handleShutdownToggle = async (checked: boolean) => {
+    if (!selectedDate) return;
+    setLoading(true);
+    try {
+        await setProductionShutdownStatus(selectedDate, checked);
+        toast({
+            title: `Production status updated`,
+            description: `Date marked as ${checked ? 'shut down' : 'active'}.`,
+        });
+        fetchReports(); // Refresh data
+    } catch (error: any) {
+        toast({ title: "Update Failed", description: error.message, variant: "destructive"});
+    } finally {
+        setLoading(false);
+    }
+  }
+
   const datesWithReports = React.useMemo(() => {
-      return Object.keys(reports).map(dateStr => new Date(dateStr));
+      return Object.entries(reports)
+        .filter(([, info]) => !!info.url)
+        .map(([dateStr]) => new Date(dateStr));
+  }, [reports]);
+
+  const datesWithShutdown = React.useMemo(() => {
+      return Object.entries(reports)
+        .filter(([, info]) => info.status === 'shutdown')
+        .map(([dateStr]) => new Date(dateStr));
   }, [reports]);
 
   return (
@@ -89,28 +111,49 @@ export default function ProductionReportPage() {
       />
       <div className="grid grid-cols-1 gap-4 mt-4">
         <Card>
-          <CardContent className="flex justify-center p-0">
+          <CardContent className="p-0">
              <Calendar
                 mode="single"
                 selected={selectedDate}
                 onSelect={setSelectedDate}
                 className="w-full"
-                disabled={loadingReports}
+                disabled={loadingReports || loading}
                 loading={loadingReports}
-                modifiers={{ hasReport: datesWithReports }}
-                modifiersClassNames={{ hasReport: 'has-report' }}
+                modifiers={{ hasReport: datesWithReports, hasShutdown: datesWithShutdown }}
+                modifiersClassNames={{ hasReport: 'has-report', hasShutdown: 'has-shutdown' }}
             />
           </CardContent>
         </Card>
         <Card>
             <CardHeader>
-                <CardTitle>Report for {selectedDate ? format(selectedDate, 'PPP') : '...'}</CardTitle>
-                <CardDescription>
-                    {reportForSelectedDate ? `Report "${reportForSelectedDate.name}" is available.` : 'No report uploaded for this date.'}
-                </CardDescription>
+                <div className="flex justify-between items-start">
+                    <div>
+                        <CardTitle>Report for {selectedDate ? format(selectedDate, 'PPP') : '...'}</CardTitle>
+                        <CardDescription>
+                            {reportForSelectedDate ? `Report "${reportForSelectedDate.name}" is available.` : 'No report uploaded for this date.'}
+                        </CardDescription>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                        <Label htmlFor="shutdown-switch" className="text-sm font-medium text-destructive">
+                            Shut Down
+                        </Label>
+                        <Switch
+                            id="shutdown-switch"
+                            checked={isShutdown}
+                            onCheckedChange={handleShutdownToggle}
+                            disabled={!selectedDate || loading}
+                        />
+                    </div>
+                </div>
             </CardHeader>
             <CardContent>
-                {reportForSelectedDate ? (
+                {isShutdown ? (
+                    <div className="flex flex-col items-center justify-center text-center gap-4 p-8 rounded-lg bg-muted/50 border border-dashed">
+                        <PowerOff className="h-10 w-10 text-destructive" />
+                        <h3 className="font-bold">Production was Shut Down</h3>
+                        <p className="text-sm text-muted-foreground">This day has been marked as a non-production day. Toggle the switch above to change this status.</p>
+                    </div>
+                ) : reportForSelectedDate ? (
                      <div className="flex flex-col gap-4">
                         <div className="flex items-center gap-3 rounded-lg border p-3 bg-muted/30">
                            <CheckCircle className="h-5 w-5 text-green-500" />
@@ -118,13 +161,13 @@ export default function ProductionReportPage() {
                         </div>
                         <div className="flex gap-2">
                            <Button asChild className="flex-1">
-                               <Link href={reportForSelectedDate.url} target="_blank" rel="noopener noreferrer">
+                               <Link href={reportForSelectedDate.url!} target="_blank" rel="noopener noreferrer">
                                    <FileText />
                                    <span>View Report</span>
                                </Link>
                            </Button>
                            <Button asChild variant="outline" className="flex-1">
-                               <Link href={reportForSelectedDate.url} download={reportForSelectedDate.name}>
+                               <Link href={reportForSelectedDate.url!} download={reportForSelectedDate.name}>
                                    <Download />
                                    <span>Download</span>
                                </Link>
