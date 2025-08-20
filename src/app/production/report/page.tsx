@@ -218,7 +218,7 @@ export default function ProductionReportPage() {
 
         <Card>
             <CardHeader>
-                <CardTitle>Plan for {selectedDate ? format(selectedDate, 'PPP') : '...'}</CardTitle>
+                <CardTitle>Report for {selectedDate ? format(selectedDate, 'PPP') : '...'}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
                 {productionSections.map((section) => (
