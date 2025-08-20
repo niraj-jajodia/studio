@@ -1,91 +1,72 @@
 
-import { AreaChart, CalendarCheck2, Boxes, TrendingUp, PlusCircle } from "lucide-react";
-import { StatCard } from "@/components/dashboard/stat-card";
-import { BreakdownChart } from "@/components/dashboard/breakdown-chart";
+"use client";
+
+import { Boxes, Factory, Truck, GanttChart, Receipt, Users } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
-import { getOrdersFirebase } from "@/data/firebase-data";
-import { isWithinInterval, startOfMonth, endOfMonth, startOfYear, endOfYear } from "date-fns";
-import * as React from "react";
-import { Order } from "@/lib/types";
 import { MainLayout } from "@/components/layout/main-layout";
-import { Button } from "@/components/ui/button";
-import Link from "next/link";
+import { ModuleCard } from "@/components/module-card";
 
-async function getStats() {
-  const orders = await getOrdersFirebase();
-  const now = new Date();
-  
-  const activeOrders = orders.filter((o: Order) => o.status === 'active');
-  const activeQuantity = activeOrders.flatMap(o => o.items).reduce((sum, item) => sum + item.quantity, 0);
-  
-  const completedThisMonth = orders.filter((o: Order) => 
-    o.status === 'completed' && 
-    o.createdAt &&
-    isWithinInterval(new Date(o.createdAt), { start: startOfMonth(now), end: endOfMonth(now) })
-  );
 
-  const completedThisYear = orders.filter((o: Order) => 
-    o.status === 'completed' && 
-    o.createdAt &&
-    isWithinInterval(new Date(o.createdAt), { start: startOfYear(now), end: endOfYear(now) })
-  );
+export default function ModulesPage() {
 
-  return {
-    orders,
-    stats: {
-      activeOrders: activeOrders.length,
-      activeQuantity: activeQuantity,
-      completedMonth: completedThisMonth.length,
-      completedYear: completedThisYear.length,
-    }
-  };
-}
-
-export default async function DashboardPage() {
-  const { orders, stats } = await getStats();
+  const modules = [
+    {
+      title: "Orders",
+      description: "Manage sales and customer orders.",
+      icon: Boxes,
+      link: "/orders/dashboard",
+    },
+    {
+      title: "Production",
+      description: "Oversee the production schedule.",
+      icon: Factory,
+      link: "#",
+      disabled: true,
+    },
+     {
+      title: "Dispatch",
+      description: "Coordinate delivery and logistics.",
+      icon: Truck,
+      link: "#",
+      disabled: true,
+    },
+     {
+      title: "Inventory",
+      description: "Track stock and materials.",
+      icon: GanttChart,
+      link: "#",
+      disabled: true,
+    },
+     {
+      title: "Accounts",
+      description: "Handle billing and payments.",
+      icon: Receipt,
+      link: "#",
+      disabled: true,
+    },
+     {
+      title: "Employees",
+      description: "Manage staff and user roles.",
+      icon: Users,
+      link: "#",
+      disabled: true,
+    },
+  ]
 
   return (
     <MainLayout>
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <PageHeader title="Dashboard" />
-           <Button asChild>
-              <Link href="/orders/new">
-                  <PlusCircle />
-                  <span>New Order</span>
-              </Link>
-          </Button>
-        </div>
-        <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-4">
-          <StatCard 
-            title="Total Active Orders" 
-            value={stats.activeOrders} 
-            icon={Boxes}
-            link="/orders"
-          />
-          <StatCard
-            title="Total Active Quantity"
-            value={`${stats.activeQuantity.toLocaleString()} pcs`}
-            icon={AreaChart}
-            link="/breakdown/active-orders"
-          />
-          <StatCard
-            title="Orders Completed This Month"
-            value={stats.completedMonth}
-            icon={CalendarCheck2}
-            link="/breakdown/completed-month"
-          />
-          <StatCard
-            title="Orders Completed This Year"
-            value={stats.completedYear}
-            icon={TrendingUp}
-            link="/breakdown/completed-year"
-          />
-        </div>
-        <div className="grid grid-cols-1 gap-2">
-            <BreakdownChart orders={orders} />
+      <div className="flex flex-col gap-8">
+          <PageHeader title="Welcome to JU Polymers" description="Select a module to get started." />
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {modules.map((module) => (
+            <ModuleCard 
+              key={module.title}
+              {...module}
+            />
+          ))}
         </div>
       </div>
     </MainLayout>
   );
 }
+

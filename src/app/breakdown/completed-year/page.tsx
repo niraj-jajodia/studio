@@ -110,7 +110,7 @@ export default function CompletedYearBreakdownPage() {
                         description="A summary of all items from orders completed in the selected year."
                     />
                      <Button asChild variant="outline">
-                        <Link href="/">
+                        <Link href="/orders/dashboard">
                             <ArrowLeft />
                             <span>Back to Dashboard</span>
                         </Link>

@@ -64,7 +64,7 @@ export default async function ActiveOrdersBreakdownPage() {
                         description="A summary of all items from active orders."
                     />
                     <Button asChild variant="outline">
-                        <Link href="/">
+                        <Link href="/orders/dashboard">
                             <ArrowLeft />
                             <span>Back to Dashboard</span>
                         </Link>

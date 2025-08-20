@@ -119,7 +119,7 @@ export default function CompletedMonthBreakdownPage() {
                         description="A summary of all items from orders completed in the selected month."
                     />
                     <Button asChild variant="outline">
-                        <Link href="/">
+                        <Link href="/orders/dashboard">
                             <ArrowLeft />
                             <span>Back to Dashboard</span>
                         </Link>
