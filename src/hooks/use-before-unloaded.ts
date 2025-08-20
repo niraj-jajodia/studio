@@ -1,12 +1,10 @@
 
 "use client";
 
-import { useEffect, useState, useCallback, MouseEvent } from 'react';
-import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
 import { useUnsavedChanges } from './use-unsaved-changes';
 
 const useBeforeUnload = (isDirty: boolean) => {
-    const router = useRouter();
     const { showDialog, UnsavedChangesConfirmationDialog } = useUnsavedChanges(isDirty);
 
     useEffect(() => {
@@ -19,6 +17,11 @@ const useBeforeUnload = (isDirty: boolean) => {
         };
 
         const handleClick = (event: Event) => {
+             // Let the dialog handle its own button clicks
+            if ((event.target as HTMLElement).closest('[role="alertdialog"]')) {
+                return;
+            }
+
             const target = event.target as HTMLElement;
             const link = target.closest('a');
 
@@ -29,6 +32,7 @@ const useBeforeUnload = (isDirty: boolean) => {
                 // Check if it's an internal navigation to a different path
                 if (destination.origin === current.origin && destination.pathname !== current.pathname) {
                     event.preventDefault();
+                    event.stopPropagation();
                     showDialog(destination.pathname);
                 }
             }
@@ -47,5 +51,3 @@ const useBeforeUnload = (isDirty: boolean) => {
 };
 
 export default useBeforeUnload;
-
-    

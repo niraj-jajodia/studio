@@ -48,6 +48,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 
 
 export const orderItemSchema = z.object({
@@ -141,8 +142,17 @@ export function OrderForm({ order }: OrderFormProps) {
     });
 
     const { formState: { isDirty } } = form;
+    const { showDialog, UnsavedChangesConfirmationDialog } = useUnsavedChanges(isDirty);
 
-    const UnsavedChangesConfirmationDialog = useBeforeUnload(isDirty);
+    useBeforeUnload(isDirty);
+
+    const handleCancel = () => {
+        if (isDirty) {
+            showDialog('/orders');
+        } else {
+            router.push('/orders');
+        }
+    }
 
 
     React.useEffect(() => {
@@ -588,6 +598,7 @@ export function OrderForm({ order }: OrderFormProps) {
           </Card>
           
           <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={handleCancel}>Cancel</Button>
               <Button type="button" variant="secondary" onClick={addDummyItems}>Test</Button>
               {!isEditMode && <Button type="button" variant="outline" onClick={form.handleSubmit(onSubmit('draft'))} disabled={showNewItemForm || editingItemIndex !== null || fields.length === 0}>Save as Draft</Button>}
               <Button type="button" onClick={form.handleSubmit(onSubmit(isEditMode ? order.status : 'active'))} disabled={showNewItemForm || editingItemIndex !== null || fields.length === 0}>{isEditMode ? "Update & Send" : "Save & Send"}</Button>

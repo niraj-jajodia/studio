@@ -44,5 +44,3 @@ export const useUnsavedChanges = (isDirty: boolean) => {
   
   return { showDialog, UnsavedChangesConfirmationDialog };
 };
-
-    
