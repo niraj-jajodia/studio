@@ -24,7 +24,9 @@ export function OrderItemCard({ item, index, onEdit, onDelete }: OrderItemCardPr
                     <div className="flex items-center gap-2 flex-wrap">
                         <p className="font-semibold">{item.quantity} pcs x {item.boardType} {item.thickness}mm {item.size}ft</p>
                         {item.orderItemStatus && <Badge variant="secondary">{item.orderItemStatus}</Badge>}
-                        {item.weight && item.weight > 0 && <Badge variant="outline">~{item.weight.toFixed(2)} kgs</Badge>}
+                        {item.weight && item.weight > 0 ? (
+                            <Badge variant="outline">~{item.weight.toFixed(2)} kgs</Badge>
+                        ) : null}
                     </div>
                     <p className="text-sm text-muted-foreground">
                         {item.lamination}{item.lamination !== 'Plain' ? ` - ${item.laminateFinish}` : ''}

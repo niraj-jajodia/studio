@@ -155,7 +155,7 @@ export function OrderForm({ order }: OrderFormProps) {
         const newItems = watchedItems.map(item => {
             const { boardType, thickness, size, quantity } = item;
             let itemWeight = 0;
-            if (boardType && thickness && size && quantity > 0) {
+            if (boardType && thickness && size && quantity > 0 && Object.keys(weightConfig).length > 0) {
                 const weightKey = `${boardType}-${String(thickness).replace('.', '_')}-${size}`;
                 const perItemWeight = weightConfig[weightKey];
                 if (perItemWeight) {
