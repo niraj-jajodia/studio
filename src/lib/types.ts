@@ -91,7 +91,7 @@ export type DryerPlanEntry = {
     date: string;
 }
 
-export type Press1PlanEntry = {
+export type PressPlanEntry = {
     id: string;
     orderId: string;
     customerName: string;
@@ -101,6 +101,10 @@ export type Press1PlanEntry = {
     createdAt: string;
     date: string;
 }
+
+export type Press1PlanEntry = PressPlanEntry;
+export type Press2PlanEntry = PressPlanEntry;
+
 
 export type PlanAttachment = {
   id: string;

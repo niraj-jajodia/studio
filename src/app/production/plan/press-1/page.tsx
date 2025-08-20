@@ -16,7 +16,7 @@ import { Order, Press1PlanEntry, ProductConfig } from "@/lib/types";
 import { getOrdersFirebase, getProductConfig } from "@/data/firebase-data";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { ItemSelectionCard } from "@/components/production/press1/item-selection-card";
+import { ItemSelectionCard } from "@/components/production/press/item-selection-card";
 import { addPress1PlanEntry, getPress1PlanEntries, deletePress1PlanEntry } from "@/data/production-plan-data";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 

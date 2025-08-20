@@ -43,8 +43,8 @@ const productionSections = [
   {
     title: "Press 2",
     icon: Layers,
-    link: "#",
-    disabled: true
+    link: "/production/plan/press-2",
+    disabled: false
   },
   {
     title: "Packing Machine",

@@ -1,10 +1,11 @@
 
 import { db } from "@/lib/firebase";
-import { DryerPlanEntry, Press1PlanEntry } from "@/lib/types";
+import { DryerPlanEntry, Press1PlanEntry, Press2PlanEntry } from "@/lib/types";
 import { get, ref, remove, set, push } from "firebase/database";
 
 const getDryerPlanRefForDate = (date: string) => ref(db, `productionPlan/${date}/dryer`);
 const getPress1PlanRefForDate = (date: string) => ref(db, `productionPlan/${date}/press1`);
+const getPress2PlanRefForDate = (date: string) => ref(db, `productionPlan/${date}/press2`);
 
 // --- Dryer Plan ---
 
@@ -100,6 +101,55 @@ export async function deletePress1PlanEntry(date: string, entryId: string): Prom
         const entryKey = Object.keys(data).find(key => data[key].id === entryId);
         if (entryKey) {
             const entryToDeleteRef = ref(db, `productionPlan/${date}/press1/${entryKey}`);
+            return remove(entryToDeleteRef);
+        }
+    }
+}
+
+// --- Press 2 Plan ---
+
+export async function addPress2PlanEntry(date: string, entry: Omit<Press2PlanEntry, 'id' | 'createdAt' | 'date'>): Promise<Press2PlanEntry> {
+    const press2PlanRef = getPress2PlanRefForDate(date);
+    const newEntryRef = push(press2PlanRef);
+    const newId = newEntryRef.key;
+    if (!newId) throw new Error("Failed to generate a new Press 2 plan entry ID.");
+
+    const newEntry: Press2PlanEntry = {
+        ...entry,
+        id: newId,
+        date: date,
+        createdAt: new Date().toISOString(),
+    };
+    
+    await set(newEntryRef, newEntry);
+    return newEntry;
+}
+
+export async function getPress2PlanEntries(date: string): Promise<Press2PlanEntry[]> {
+    const press2PlanRef = getPress2PlanRefForDate(date);
+    try {
+        const snapshot = await get(press2PlanRef);
+        if (snapshot.exists()) {
+            const data = snapshot.val();
+            const entries = Object.values(data) as Press2PlanEntry[];
+            return entries.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        } else {
+            return [];
+        }
+    } catch (error) {
+        console.error("Firebase read failed for Press 2 plan:", error);
+        return [];
+    }
+}
+
+export async function deletePress2PlanEntry(date: string, entryId: string): Promise<void> {
+    const press2PlanRef = getPress2PlanRefForDate(date);
+     const snapshot = await get(press2PlanRef);
+    if(snapshot.exists()){
+        const data = snapshot.val();
+        const entryKey = Object.keys(data).find(key => data[key].id === entryId);
+        if (entryKey) {
+            const entryToDeleteRef = ref(db, `productionPlan/${date}/press2/${entryKey}`);
             return remove(entryToDeleteRef);
         }
     }
