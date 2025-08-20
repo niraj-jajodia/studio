@@ -1,4 +1,3 @@
-
 "use client";
 
 import React from 'react';
@@ -26,7 +25,7 @@ import { orderItemSchema } from "./order-form";
 import { cn } from "@/lib/utils";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '../ui/card';
 import { ProductConfig, ThicknessOption, ProductVariable, RawBoardWeightConfig } from '@/lib/types';
-import { getProductConfig, getRawBoardWeightConfig } from '@/data/firebase-data';
+import { getProductConfig } from '@/data/firebase-data';
 
 interface OrderItemFormProps {
     onSave: (data: z.infer<typeof orderItemSchema>) => void;
@@ -51,8 +50,6 @@ type PopoverState = {
 export function OrderItemForm({ onSave, onCancel, initialData, weightConfig }: OrderItemFormProps) {
     const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
     const [loadingConfig, setLoadingConfig] = React.useState(true);
-    const [calculatedWeight, setCalculatedWeight] = React.useState<number | null>(null);
-
 
     const [openPopovers, setOpenPopovers] = React.useState<PopoverState>({
         boardType: false, thickness: false, size: false, lamination: false,
@@ -97,14 +94,14 @@ export function OrderItemForm({ onSave, onCancel, initialData, weightConfig }: O
             const weightKey = `${boardType}-${String(thickness).replace('.', '_')}-${size}`;
             const perItemWeight = weightConfig[weightKey];
             if (perItemWeight) {
-                setCalculatedWeight(perItemWeight * quantity);
+                form.setValue('weight', perItemWeight * quantity);
             } else {
-                setCalculatedWeight(null);
+                 form.setValue('weight', 0);
             }
         } else {
-            setCalculatedWeight(null);
+            form.setValue('weight', 0);
         }
-    }, [watchedValues, weightConfig]);
+    }, [watchedValues.boardType, watchedValues.thickness, watchedValues.size, watchedValues.quantity, weightConfig, form]);
 
     const availableThicknesses = React.useMemo(() => {
         if (!productConfig || !watchedValues.boardType) return [];
@@ -614,14 +611,6 @@ export function OrderItemForm({ onSave, onCancel, initialData, weightConfig }: O
                                     </FormItem>
                                 )}
                             />
-                             <FormItem>
-                                <FormLabel className="text-xs">Calculated Weight (Kgs)</FormLabel>
-                                <Input 
-                                    type="text" 
-                                    value={calculatedWeight !== null ? `~ ${calculatedWeight.toFixed(2)} kgs` : 'N/A'} 
-                                    disabled 
-                                />
-                            </FormItem>
                         </div>
                     </CardContent>
                     <CardFooter className="flex justify-end gap-2">

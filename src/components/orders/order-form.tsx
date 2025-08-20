@@ -1,4 +1,3 @@
-
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -552,14 +551,14 @@ export function OrderForm({ order }: OrderFormProps) {
                       </FormItem>
                       )}
                   />
-                  <FormItem>
-                    <FormLabel className="text-xs">Total Calculated Weight (Kgs)</FormLabel>
-                    <Input 
-                        type="text" 
-                        value={totalWeight > 0 ? `~ ${totalWeight.toFixed(2)} kgs` : 'N/A'} 
-                        disabled 
-                    />
-                  </FormItem>
+                  <div className="flex items-center space-x-2 pt-5">
+                     <Label className="text-xs">Total Weight:</Label>
+                     {totalWeight > 0 ? (
+                        <Badge variant="secondary">~ {totalWeight.toFixed(2)} kgs</Badge>
+                     ) : (
+                        <Badge variant="outline">N/A</Badge>
+                     )}
+                  </div>
                 </div>
             </CardContent>
           </Card>
