@@ -151,7 +151,7 @@ export function OrderForm({ order }: OrderFormProps) {
     
     const watchedItems = watch('items');
     
-     const totalOrderWeight = React.useMemo(() => {
+    const totalOrderWeight = React.useMemo(() => {
         return watchedItems.reduce((sum, item) => sum + (item.weight || 0), 0);
     }, [watchedItems]);
 
@@ -374,7 +374,11 @@ export function OrderForm({ order }: OrderFormProps) {
     const itemCount = Math.floor(Math.random() * 3) + 2; // 2 to 4 items
     for (let i = 0; i < itemCount; i++) {
         const boardType = getRandom(productConfig.boardTypes);
+        if (!boardType?.thicknesses || boardType.thicknesses.length === 0) continue;
+
         const thickness = getRandom(boardType.thicknesses);
+        if (!thickness?.sizes || thickness.sizes.length === 0) continue;
+
         const size = getRandom(thickness.sizes);
         const lamination = getRandom(productConfig.laminationOptions);
         const side1 = getRandom(productConfig.designOptions);
