@@ -53,8 +53,9 @@ export default function RawBoardWeightPage() {
             bt.thicknesses.forEach(t => {
                 if (t.sizes) {
                     t.sizes.forEach(s => {
+                        const thicknessString = String(t.value).replace('.', '_');
                         combinations.push({
-                            key: `${bt.value}-${t.value}-${s.value}`,
+                            key: `${bt.value}-${thicknessString}-${s.value}`,
                             boardType: bt.value,
                             thickness: t.value,
                             size: s.value
@@ -162,4 +163,3 @@ export default function RawBoardWeightPage() {
     </MainLayout>
   );
 }
-
