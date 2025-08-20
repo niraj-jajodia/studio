@@ -12,7 +12,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 
 const formSchema = z.object({
@@ -66,42 +65,40 @@ const LoginPage = () => {
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4">
-      <div className="w-full max-w-md text-center">
-        <div className="mb-8 flex justify-center">
+    <div className="flex min-h-screen flex-col bg-background">
+        <div className="flex flex-col items-center justify-center gap-6 bg-primary p-12 text-primary-foreground">
             <Logo />
+            <h1 className="text-3xl font-bold">Sign In</h1>
         </div>
-        <Card className="bg-[#022d8c] text-white">
-            <CardHeader>
-            <CardTitle>Welcome Back</CardTitle>
-            <CardDescription className="text-gray-300">Sign in to continue to your dashboard.</CardDescription>
-            </CardHeader>
-            <CardContent>
+        <div className="flex-1 rounded-t-3xl bg-card p-8 -mt-6">
             <Form {...form}>
-                <form onSubmit={form.handleSubmit(handleLogin)} className="space-y-4 text-left">
+                <form onSubmit={form.handleSubmit(handleLogin)} className="space-y-6">
                     <FormField control={form.control} name="email" render={({ field }) => (
                         <FormItem>
                             <FormLabel>Email</FormLabel>
-                            <FormControl><Input placeholder="you@example.com" {...field} className="bg-white/10 text-white placeholder:text-gray-400" /></FormControl>
+                            <FormControl><Input placeholder="you@example.com" {...field} className="border-0 border-b-2 rounded-none px-1 focus-visible:ring-0 focus-visible:ring-offset-0" /></FormControl>
                             <FormMessage />
                         </FormItem>
                     )} />
                         <FormField control={form.control} name="password" render={({ field }) => (
                         <FormItem>
                             <FormLabel>Password</FormLabel>
-                            <FormControl><Input type="password" placeholder="••••••••" {...field} className="bg-white/10 text-white placeholder:text-gray-400" /></FormControl>
+                            <FormControl><Input type="password" placeholder="••••••••" {...field} className="border-0 border-b-2 rounded-none px-1 focus-visible:ring-0 focus-visible:ring-offset-0" /></FormControl>
                             <FormMessage />
                         </FormItem>
                     )} />
-                    <Button type="submit" className="w-full bg-white text-[#18224D] hover:bg-gray-200" disabled={isSubmitting}>
-                        {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        Sign In
-                    </Button>
+                    <div className="pt-4 flex flex-col items-center gap-4">
+                        <Button type="submit" className="w-full bg-accent text-accent-foreground hover:bg-accent/90 rounded-full" disabled={isSubmitting}>
+                            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            Sign In
+                        </Button>
+                        <Button variant="link" size="sm" className="text-accent" type="button">
+                            Forgot Password
+                        </Button>
+                    </div>
                 </form>
             </Form>
-            </CardContent>
-        </Card>
-      </div>
+        </div>
     </div>
   );
 };
