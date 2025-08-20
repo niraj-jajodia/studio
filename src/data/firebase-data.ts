@@ -8,7 +8,6 @@ import { designOptions as defaultDesignOptions } from "./design-options";
 const ordersRef = ref(db, 'orders');
 const customersRef = ref(db, 'customers');
 const configRef = ref(db, 'productConfiguration');
-const rawBoardWeightConfigRef = ref(db, 'rawBoardWeightConfig');
 
 
 export type SharedDocument = 'productCatalogue' | 'priceList' | 'bankDetails';
@@ -268,6 +267,7 @@ const createDefaultConfig = (): ProductConfig => {
         pvcOptions: ['Both Side PVC', 'One Side PVC', 'No PVC'].map(toVariable),
         designOptions: defaultDesignOptions.map(toVariable),
         orderItemStatusOptions: defaultOrderItemStatusOptions,
+        rawBoardWeightConfig: {},
     };
 };
 
@@ -324,24 +324,26 @@ export async function updateProductConfig(config: ProductConfig): Promise<void> 
     }
 }
 
-// --- Raw Board Weight Configuration ---
+// --- Board Weight Configuration ---
 
 export async function getRawBoardWeightConfig(): Promise<RawBoardWeightConfig> {
     try {
-        const snapshot = await get(rawBoardWeightConfigRef);
-        if (snapshot.exists()) {
-            return snapshot.val();
-        }
-        return {};
+        const productConfig = await getProductConfig();
+        return productConfig.rawBoardWeightConfig || {};
     } catch (error) {
         console.error("Firebase raw board weight config read failed:", error);
         return {};
     }
 }
 
-export async function updateRawBoardWeightConfig(config: RawBoardWeightConfig): Promise<void> {
+export async function updateRawBoardWeightConfig(weightConfig: RawBoardWeightConfig): Promise<void> {
     try {
-        return await set(rawBoardWeightConfigRef, config);
+        const productConfig = await getProductConfig();
+        const updatedConfig: ProductConfig = {
+            ...productConfig,
+            rawBoardWeightConfig: weightConfig
+        };
+        return await set(configRef, updatedConfig);
     } catch (error) {
         console.error("Firebase raw board weight config update failed:", error);
         throw error;

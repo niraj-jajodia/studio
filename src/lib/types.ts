@@ -74,6 +74,7 @@ export type BoardType = ProductVariable & {
   thicknesses: ThicknessOption[];
 };
 
+export type RawBoardWeightConfig = Record<string, number | undefined>;
 
 export type ProductConfig = {
   boardTypes: BoardType[];
@@ -82,11 +83,10 @@ export type ProductConfig = {
   pvcOptions: ProductVariable[];
   designOptions: ProductVariable[];
   orderItemStatusOptions: ProductVariable[];
+  rawBoardWeightConfig?: RawBoardWeightConfig;
 };
 
-export type RawBoardWeightConfig = Record<string, number | undefined>;
-
-export type SimpleConfigKey = keyof Omit<ProductConfig, 'boardTypes'>;
+export type SimpleConfigKey = keyof Omit<ProductConfig, 'boardTypes' | 'rawBoardWeightConfig'>;
 
 export type DryerPlanEntry = {
     id: string;
