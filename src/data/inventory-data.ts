@@ -3,8 +3,8 @@ import { db } from "@/lib/firebase";
 import { PaperRollStockItem, RawBoardStockItem } from "@/lib/types";
 import { get, ref, update } from "firebase/database";
 
-const rawBoardStockRef = ref(db, 'rawBoardStock');
-const paperRollStockRef = ref(db, 'paperRollStock');
+const rawBoardStockRef = ref(db, 'inventory/rawBoardStock');
+const paperRollStockRef = ref(db, 'inventory/paperRollStock');
 
 
 export async function getRawBoardStock(): Promise<Record<string, RawBoardStockItem>> {
@@ -20,7 +20,7 @@ export async function getRawBoardStock(): Promise<Record<string, RawBoardStockIt
     }
 }
 
-export async function updateRawBoardStock(updates: Record<string, RawBoardStockItem>): Promise<void> {
+export async function updateRawBoardStock(updates: Record<string, Partial<RawBoardStockItem>>): Promise<void> {
     return update(rawBoardStockRef, updates);
 }
 
@@ -37,6 +37,6 @@ export async function getPaperRollStock(): Promise<Record<string, PaperRollStock
     }
 }
 
-export async function updatePaperRollStock(updates: Record<string, PaperRollStockItem>): Promise<void> {
+export async function updatePaperRollStock(updates: Record<string, Partial<PaperRollStockItem>>): Promise<void> {
     return update(paperRollStockRef, updates);
 }
