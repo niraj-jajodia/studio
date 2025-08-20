@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { PlusCircle, ChevronsUpDown, Check, Play } from "lucide-react";
+import { PlusCircle, ChevronsUpDown, Check, Play, Weight } from "lucide-react";
 import { Textarea } from "../ui/textarea";
 import {
   Popover,
@@ -48,6 +48,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
+import { Badge } from "../ui/badge";
 
 export const orderItemSchema = z.object({
   id: z.string().optional(),
@@ -61,6 +62,7 @@ export const orderItemSchema = z.object({
   side1Design: z.string().optional(),
   side2Design: z.string().optional(),
   orderItemStatus: z.string().optional(),
+  weight: z.number().optional(),
 });
 
 export const orderFormSchema = z.object({
@@ -70,6 +72,7 @@ export const orderFormSchema = z.object({
     specialNotes: z.string().optional(),
     items: z.array(orderItemSchema).min(1, 'Order must have at least one item.'),
     customerId: z.string().optional(),
+    totalWeight: z.number().optional(),
 });
 
 
@@ -87,6 +90,7 @@ const createEmptyItem = () => ({
     side1Design: "",
     side2Design: "",
     orderItemStatus: "",
+    weight: 0,
 });
 
 interface OrderFormProps {
@@ -129,14 +133,17 @@ export function OrderForm({ order }: OrderFormProps) {
                 side1Design: item.side1Design || "",
                 side2Design: item.side2Design || "",
                 orderItemStatus: item.orderItemStatus || "",
+                weight: item.weight || 0,
             })) || [],
             contactNumber: order.contactNumber || "",
+            totalWeight: order.totalWeight || 0,
         } : {
         customerName: "",
         contactNumber: "",
         specialNotes: "",
         expectedDispatchDate: undefined,
         items: [],
+        totalWeight: 0,
         },
     });
 
@@ -144,6 +151,10 @@ export function OrderForm({ order }: OrderFormProps) {
     const { showDialog, UnsavedChangesConfirmationDialog } = useUnsavedChanges(isDirty);
     
     const watchedItems = watch('items');
+
+    const totalOrderWeight = React.useMemo(() => {
+        return watchedItems.reduce((acc, item) => acc + (item.weight || 0), 0);
+    }, [watchedItems]);
     
     useBeforeUnload(isDirty);
 
@@ -248,10 +259,13 @@ export function OrderForm({ order }: OrderFormProps) {
             id: item.id && !item.id.startsWith('new-') ? item.id : `item-${Date.now()}-${index}`,
         }));
         
+        const finalTotalWeight = itemsWithId.reduce((acc, item) => acc + (item.weight || 0), 0);
+        
         const orderData = { 
             ...data,
             customerId,
             items: itemsWithId,
+            totalWeight: finalTotalWeight,
         };
 
         if (isEditMode && order) {
@@ -339,7 +353,7 @@ export function OrderForm({ order }: OrderFormProps) {
   }
   
   const addDummyItems = () => {
-    if (!productConfig) {
+    if (!productConfig || !productConfig.boardTypes.length) {
         toast({ title: "Please wait", description: "Product options are still loading."});
         return;
     }
@@ -381,6 +395,7 @@ export function OrderForm({ order }: OrderFormProps) {
             pvc: lamination.value !== 'Plain' ? getRandom(productConfig.pvcOptions).value : "No PVC",
             side1Design: lamination.value !== 'Plain' ? side1.value : "",
             side2Design: lamination.value !== 'Plain' ? side2.value : "",
+            weight: 0, // Will be calculated on save
         };
         handleAddNewItem(item);
     }
@@ -538,6 +553,14 @@ export function OrderForm({ order }: OrderFormProps) {
                       </FormItem>
                       )}
                   />
+                  {totalOrderWeight > 0 && (
+                     <div className="flex items-center">
+                        <Badge variant="secondary">
+                            <Weight className="mr-2 h-4 w-4" />
+                            ~{totalOrderWeight.toFixed(2)} kgs
+                        </Badge>
+                     </div>
+                  )}
                 </div>
             </CardContent>
           </Card>

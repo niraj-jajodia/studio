@@ -72,10 +72,31 @@ export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: 
              side1Design: "",
              side2Design: "",
              orderItemStatus: "",
+             weight: 0,
         },
     });
     
     const watchedValues = form.watch();
+
+    const calculateItemWeight = React.useCallback(() => {
+        const { boardType, thickness, size, quantity } = watchedValues;
+        const weightConfig = productConfig?.rawBoardWeightConfig;
+
+        if (!weightConfig || !boardType || !thickness || !size || !quantity) {
+            return 0;
+        }
+
+        const thicknessString = String(thickness).replace('.', '_');
+        const weightKey = `${boardType}-${thicknessString}-${size}`;
+        const weightPerBoard = weightConfig[weightKey] || 0;
+
+        return weightPerBoard * quantity;
+    }, [watchedValues, productConfig]);
+
+    React.useEffect(() => {
+        const newWeight = calculateItemWeight();
+        form.setValue('weight', newWeight, { shouldValidate: false, shouldDirty: true });
+    }, [watchedValues.boardType, watchedValues.thickness, watchedValues.size, watchedValues.quantity, form, calculateItemWeight]);
 
     const availableThicknesses = React.useMemo(() => {
         if (!productConfig || !watchedValues.boardType) return [];
@@ -122,6 +143,7 @@ export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: 
             side1Design: "",
             side2Design: "",
             orderItemStatus: "",
+            weight: 0,
         });
     }
     

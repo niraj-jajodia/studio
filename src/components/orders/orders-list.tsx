@@ -13,7 +13,7 @@ import {
   DropdownMenuSeparator,
 } from "../ui/dropdown-menu";
 import { Button } from "../ui/button";
-import { MoreHorizontal, Play, Pause, XCircle, Eye, Trash2, Pencil, CheckCircle, Copy } from "lucide-react";
+import { MoreHorizontal, Play, Pause, XCircle, Eye, Trash2, Pencil, CheckCircle, Copy, Weight } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import {
   AlertDialog,
@@ -170,11 +170,17 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
                             <AccordionHeader className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 w-full p-4">
                                 <AccordionTrigger className="p-0 flex-1 hover:no-underline [&[data-state=open]>svg]:-rotate-180">
                                     <div className="flex-1 text-left">
-                                        <div className="flex items-center gap-2">
+                                        <div className="flex items-center gap-2 flex-wrap">
                                             <p className="font-semibold text-primary text-sm">{order.customerName}</p>
                                             <Badge variant="outline" className={cn("capitalize text-xs px-1.5 py-0", statusColors[order.status])}>
                                                 {order.status.replace('-', ' ')}
                                             </Badge>
+                                             {order.totalWeight && order.totalWeight > 0 && (
+                                                <Badge variant="secondary">
+                                                    <Weight className="mr-1 h-3 w-3" />
+                                                    ~{order.totalWeight.toFixed(2)} kgs
+                                                </Badge>
+                                            )}
                                         </div>
                                         <span className="text-[10px] text-muted-foreground">
                                             {order.createdAt ? format(new Date(order.createdAt), "P, p") : 'Date not set'} • {totalQuantity} pcs

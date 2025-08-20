@@ -3,7 +3,7 @@
 
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Pencil, Trash2 } from "lucide-react";
+import { Pencil, Trash2, Weight } from "lucide-react";
 import { OrderItem } from "@/lib/types";
 import { Badge } from "../ui/badge";
 
@@ -24,6 +24,12 @@ export function OrderItemCard({ item, index, onEdit, onDelete }: OrderItemCardPr
                     <div className="flex items-center gap-2 flex-wrap">
                         <p className="font-semibold">{item.quantity} pcs x {item.boardType} {item.thickness}mm {item.size}ft</p>
                         {item.orderItemStatus && <Badge variant="secondary">{item.orderItemStatus}</Badge>}
+                        {item.weight && item.weight > 0 && (
+                             <Badge variant="outline">
+                                <Weight className="mr-1 h-3 w-3" />
+                                ~{item.weight.toFixed(2)} kgs
+                            </Badge>
+                        )}
                     </div>
                     <p className="text-sm text-muted-foreground">
                         {item.lamination}{item.lamination !== 'Plain' ? ` - ${item.laminateFinish}` : ''}
