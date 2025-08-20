@@ -6,26 +6,105 @@ import { PageHeader } from "@/components/layout/page-header";
 import { OrdersList } from "@/components/orders/orders-list";
 import { MainLayout } from "@/components/layout/main-layout";
 import { getOrdersFirebase } from "@/data/firebase-data";
-import { OrderStatus } from "@/lib/types";
+import { Order, OrderStatus } from "@/lib/types";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { OrderFilters, FilterValues, SortOption } from "@/components/orders/order-filters";
+import { Button } from "@/components/ui/button";
+import { Filter, Loader2 } from "lucide-react";
+import { isSameDay } from "date-fns";
 
 const relevantStatuses: OrderStatus[] = ['completed', 'cancelled'];
 
 export default function PastOrdersPage() {
-    const [pastOrderCount, setPastOrderCount] = React.useState(0);
+    const [allOrders, setAllOrders] = React.useState<Order[]>([]);
     const [loading, setLoading] = React.useState(true);
-    
-    React.useEffect(() => {
-        const fetchCount = async () => {
-            setLoading(true);
-            const orders = await getOrdersFirebase();
-            const pastOrders = orders.filter(o => relevantStatuses.includes(o.status));
-            setPastOrderCount(pastOrders.length);
-            setLoading(false);
-        };
-        fetchCount();
+    const [filters, setFilters] = React.useState<FilterValues>({
+        status: 'all',
+        customerName: '',
+        date: null,
+    });
+    const [sort, setSort] = React.useState<SortOption>('createdAt_desc');
+    const [isFilterModalOpen, setIsFilterModalOpen] = React.useState(false);
+
+    const handleOrdersChange = React.useCallback(async () => {
+        setLoading(true);
+        const freshOrders = await getOrdersFirebase();
+        const relevantOrders = freshOrders.filter(o => relevantStatuses.includes(o.status));
+        setAllOrders(relevantOrders);
+        setLoading(false);
     }, []);
 
-    const description = loading ? "Loading orders..." : `You have ${pastOrderCount} past orders.`;
+    React.useEffect(() => {
+        handleOrdersChange();
+    }, [handleOrdersChange]);
+
+    const filteredAndSortedOrders = React.useMemo(() => {
+        let filtered = [...allOrders];
+
+        // Apply filters
+        if (filters.status !== 'all') {
+        filtered = filtered.filter(order => order.status === filters.status);
+        }
+        if (filters.customerName) {
+        filtered = filtered.filter(order => order.customerName.toLowerCase().includes(filters.customerName.toLowerCase()));
+        }
+        if (filters.date) {
+        filtered = filtered.filter(order => order.createdAt && isSameDay(new Date(order.createdAt), filters.date!));
+        }
+
+        // Apply sorting
+        const [sortBy, sortDir] = sort.split('_');
+        
+        filtered.sort((a, b) => {
+        let valA: any, valB: any;
+
+        switch(sortBy) {
+            case 'createdAt':
+            valA = new Date(a.createdAt).getTime();
+            valB = new Date(b.createdAt).getTime();
+            break;
+            case 'customerName':
+            valA = a.customerName.toLowerCase();
+            valB = b.customerName.toLowerCase();
+            break;
+            case 'status':
+            valA = a.status;
+            valB = b.status;
+            break;
+            case 'quantity':
+            valA = a.items.reduce((sum, item) => sum + item.quantity, 0);
+            valB = b.items.reduce((sum, item) => sum + item.quantity, 0);
+            break;
+            default:
+            return 0;
+        }
+
+        if (valA < valB) {
+            return sortDir === 'asc' ? -1 : 1;
+        }
+        if (valA > valB) {
+            return sortDir === 'asc' ? 1 : -1;
+        }
+        return 0;
+        });
+
+        return filtered;
+
+    }, [allOrders, filters, sort]);
+
+     const handleApplyFilters = (newFilters: FilterValues, newSort: SortOption) => {
+        setFilters(newFilters);
+        setSort(newSort);
+        setIsFilterModalOpen(false);
+    };
+
+    const handleResetFilters = () => {
+        setFilters({ status: 'all', customerName: '', date: null });
+        setSort('createdAt_desc');
+        setIsFilterModalOpen(false);
+    };
+
+    const description = loading ? "Loading orders..." : `You have ${allOrders.length} past orders.`;
 
 
     return (
@@ -33,8 +112,39 @@ export default function PastOrdersPage() {
             <div className="flex flex-col gap-8">
                 <div className="flex items-center justify-between">
                     <PageHeader title="Past Orders" description={description} />
+                     <Dialog open={isFilterModalOpen} onOpenChange={setIsFilterModalOpen}>
+                        <DialogTrigger asChild>
+                            <Button variant="outline">
+                                <Filter className="mr-2 h-4 w-4"/>
+                                Filter / Sort
+                            </Button>
+                        </DialogTrigger>
+                        <DialogContent>
+                            <DialogHeader>
+                                <DialogTitle>Filter & Sort Orders</DialogTitle>
+                            </DialogHeader>
+                            <OrderFilters 
+                                availableStatuses={relevantStatuses}
+                                initialFilters={filters}
+                                initialSort={sort}
+                                onApply={handleApplyFilters}
+                                onReset={handleResetFilters}
+                                onCancel={() => setIsFilterModalOpen(false)}
+                            />
+                        </DialogContent>
+                    </Dialog>
                 </div>
-                <OrdersList availableStatuses={relevantStatuses} />
+                 {loading ? (
+                    <div className="flex items-center justify-center p-8">
+                        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                    </div>
+                ) : (
+                    <OrdersList 
+                        orders={filteredAndSortedOrders}
+                        onOrdersChange={handleOrdersChange} 
+                        isPastOrders={true}
+                    />
+                )}
             </div>
         </MainLayout>
     );

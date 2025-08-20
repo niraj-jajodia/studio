@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { PlusCircle, ChevronsUpDown, Check } from "lucide-react";
+import { PlusCircle, ChevronsUpDown, Check, Play } from "lucide-react";
 import { Textarea } from "../ui/textarea";
 import {
   Popover,
@@ -373,6 +373,18 @@ export function OrderForm({ order }: OrderFormProps) {
     setShowNewItemForm(false);
   };
 
+  const ActivateButton = () => (
+    <Button type="button" onClick={form.handleSubmit(onSubmit('active'))}>
+      <Play />
+      <span>Activate & Send</span>
+    </Button>
+  );
+
+  const SaveAndSendButton = () => {
+    const text = isEditMode ? "Update & Send" : "Save & Send";
+    return <Button type="button" onClick={form.handleSubmit(onSubmit(isEditMode ? order.status : 'active'))}>{text}</Button>
+  }
+
 
   return (
     <>
@@ -600,8 +612,16 @@ export function OrderForm({ order }: OrderFormProps) {
           <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={handleCancel}>Cancel</Button>
               <Button type="button" variant="secondary" onClick={addDummyItems}>Test</Button>
-              {!isEditMode && <Button type="button" variant="outline" onClick={form.handleSubmit(onSubmit('draft'))} disabled={showNewItemForm || editingItemIndex !== null || fields.length === 0}>Save as Draft</Button>}
-              <Button type="button" onClick={form.handleSubmit(onSubmit(isEditMode ? order.status : 'active'))} disabled={showNewItemForm || editingItemIndex !== null || fields.length === 0}>{isEditMode ? "Update & Send" : "Save & Send"}</Button>
+              
+              {isEditMode && order?.status === 'draft' && <ActivateButton />}
+              
+              {!isEditMode && (
+                <Button type="button" variant="outline" onClick={form.handleSubmit(onSubmit('draft'))} disabled={showNewItemForm || editingItemIndex !== null || fields.length === 0}>
+                  Save as Draft
+                </Button>
+              )}
+              
+              {(!isEditMode || order?.status !== 'draft') && <SaveAndSendButton />}
           </div>
         </form>
       </Form>

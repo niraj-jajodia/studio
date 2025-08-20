@@ -3,7 +3,7 @@
 
 import * as React from "react";
 import type { Order, OrderStatus } from "@/lib/types";
-import { format, isSameDay } from "date-fns";
+import { format } from "date-fns";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,7 +12,7 @@ import {
   DropdownMenuSeparator,
 } from "../ui/dropdown-menu";
 import { Button } from "../ui/button";
-import { MoreHorizontal, Play, Pause, XCircle, Eye, Trash2, Pencil, CheckCircle, Copy, Loader2, Filter } from "lucide-react";
+import { MoreHorizontal, Play, Pause, XCircle, Eye, Trash2, Pencil, CheckCircle, Copy } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import {
   AlertDialog,
@@ -24,14 +24,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { deleteOrderFirebase, getOrdersFirebase, updateOrderFirebase, uploadOrderFile } from "@/data/firebase-data";
+import { deleteOrderFirebase, updateOrderFirebase, uploadOrderFile } from "@/data/firebase-data";
 import { Card, CardContent } from "../ui/card";
 import { generateWhatsAppMessage, sendWhatsAppMessage } from "@/lib/utils";
 import Link from "next/link";
@@ -39,10 +32,11 @@ import { CompleteOrderModal } from "./complete-order-modal";
 import { OrderDetailsModal } from "./order-details-modal";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { OrderFilters, FilterValues, SortOption } from "./order-filters";
 
 interface OrdersListProps {
-  availableStatuses: OrderStatus[];
+  orders: Order[];
+  onOrdersChange: () => void;
+  isPastOrders: boolean;
 }
 
 const statusColors: Record<OrderStatus, string> = {
@@ -54,87 +48,11 @@ const statusColors: Record<OrderStatus, string> = {
 };
 
 
-export function OrdersList({ availableStatuses }: OrdersListProps) {
-  const [allOrders, setAllOrders] = React.useState<Order[]>([]);
-  const [loading, setLoading] = React.useState(true);
+export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListProps) {
   const [orderToDelete, setOrderToDelete] = React.useState<Order | null>(null);
   const [orderToComplete, setOrderToComplete] = React.useState<Order | null>(null);
   const [orderToView, setOrderToView] = React.useState<Order | null>(null);
   const { toast } = useToast();
-  const [filters, setFilters] = React.useState<FilterValues>({
-    status: 'all',
-    customerName: '',
-    date: null,
-  });
-  const [sort, setSort] = React.useState<SortOption>('createdAt_desc');
-  const [isFilterModalOpen, setIsFilterModalOpen] = React.useState(false);
-
-
-  const handleOrdersChange = React.useCallback(async () => {
-    setLoading(true);
-    const freshOrders = await getOrdersFirebase();
-    const relevantOrders = freshOrders.filter(o => availableStatuses.includes(o.status));
-    setAllOrders(relevantOrders);
-    setLoading(false);
-  }, [availableStatuses]);
-
-  React.useEffect(() => {
-    handleOrdersChange();
-  }, [handleOrdersChange]);
-
-  const filteredAndSortedOrders = React.useMemo(() => {
-    let filtered = [...allOrders];
-
-    // Apply filters
-    if (filters.status !== 'all') {
-      filtered = filtered.filter(order => order.status === filters.status);
-    }
-    if (filters.customerName) {
-      filtered = filtered.filter(order => order.customerName.toLowerCase().includes(filters.customerName.toLowerCase()));
-    }
-    if (filters.date) {
-      filtered = filtered.filter(order => isSameDay(order.createdAt, filters.date!));
-    }
-
-    // Apply sorting
-    const [sortBy, sortDir] = sort.split('_');
-    
-    filtered.sort((a, b) => {
-      let valA: any, valB: any;
-
-      switch(sortBy) {
-        case 'createdAt':
-          valA = a.createdAt.getTime();
-          valB = b.createdAt.getTime();
-          break;
-        case 'customerName':
-          valA = a.customerName.toLowerCase();
-          valB = b.customerName.toLowerCase();
-          break;
-        case 'status':
-          valA = a.status;
-          valB = b.status;
-          break;
-        case 'quantity':
-          valA = a.items.reduce((sum, item) => sum + item.quantity, 0);
-          valB = b.items.reduce((sum, item) => sum + item.quantity, 0);
-          break;
-        default:
-          return 0;
-      }
-
-      if (valA < valB) {
-        return sortDir === 'asc' ? -1 : 1;
-      }
-      if (valA > valB) {
-        return sortDir === 'asc' ? 1 : -1;
-      }
-      return 0;
-    });
-
-    return filtered;
-
-  }, [allOrders, filters, sort]);
 
   const handleUpdateStatus = async (order: Order, status: OrderStatus) => {
     try {
@@ -144,7 +62,7 @@ export function OrdersList({ availableStatuses }: OrdersListProps) {
         }
 
         await updateOrderFirebase(order.id, { status });
-        await handleOrdersChange();
+        onOrdersChange();
 
         let actionText: string = status.charAt(0).toUpperCase() + status.slice(1);
         if (status === 'active') actionText = 'Resumed';
@@ -171,7 +89,7 @@ export function OrdersList({ availableStatuses }: OrdersListProps) {
     if (!orderToDelete) return;
     try {
         await deleteOrderFirebase(orderToDelete.id);
-        await handleOrdersChange();
+        onOrdersChange();
         toast({
           title: "Order Deleted",
           description: `Order ${orderToDelete.id.substring(0,6)}... has been deleted.`,
@@ -201,14 +119,13 @@ export function OrdersList({ availableStatuses }: OrdersListProps) {
 
       await updateOrderFirebase(orderId, updates);
       
-      await handleOrdersChange();
-      setOrderToComplete(null);
-      
-      const updatedOrder = allOrders.find(o => o.id === orderId);
-      if(updatedOrder) {
-        const message = generateWhatsAppMessage({ ...updatedOrder, ...updates }, "Completed");
+      onOrdersChange();
+      const completedOrder = orders.find(o => o.id === orderId);
+      if(completedOrder) {
+        const message = generateWhatsAppMessage({ ...completedOrder, ...updates } as Order, "Completed");
         sendWhatsAppMessage(null, message);
       }
+      setOrderToComplete(null);
       
       toast({
         title: "Order Completed",
@@ -234,142 +151,94 @@ export function OrdersList({ availableStatuses }: OrdersListProps) {
     });
   }
 
-  const handleApplyFilters = (newFilters: FilterValues, newSort: SortOption) => {
-    setFilters(newFilters);
-    setSort(newSort);
-    setIsFilterModalOpen(false);
-  };
-
-  const handleResetFilters = () => {
-    setFilters({ status: 'all', customerName: '', date: null });
-    setSort('createdAt_desc');
-    setIsFilterModalOpen(false);
-  };
-
-
-  const isPastOrders = availableStatuses.includes('completed');
-
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center p-8">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
-  }
-
   return (
     <>
       <div className="space-y-4">
-        <div className="flex justify-end">
-            <Dialog open={isFilterModalOpen} onOpenChange={setIsFilterModalOpen}>
-                <DialogTrigger asChild>
-                    <Button variant="outline">
-                        <Filter className="mr-2 h-4 w-4"/>
-                        Filter / Sort
-                    </Button>
-                </DialogTrigger>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Filter & Sort Orders</DialogTitle>
-                    </DialogHeader>
-                    <OrderFilters 
-                        availableStatuses={availableStatuses}
-                        initialFilters={filters}
-                        initialSort={sort}
-                        onApply={handleApplyFilters}
-                        onReset={handleResetFilters}
-                        onCancel={() => setIsFilterModalOpen(false)}
-                    />
-                </DialogContent>
-            </Dialog>
-        </div>
-
-            {filteredAndSortedOrders.length === 0 ? (
-                <div className="text-center text-muted-foreground pt-8">No orders match your criteria.</div>
-            ) : (
-                filteredAndSortedOrders.map((order) => {
-                    const totalQuantity = order.items.reduce((sum, item) => sum + item.quantity, 0);
-                    return (
-                        <Card key={order.id}>
-                            <CardContent className="p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                                <div className="flex-1">
-                                    <div className="flex items-center gap-2">
-                                        <p className="font-semibold text-primary text-sm">{order.customerName}</p>
-                                        <Badge variant="outline" className={cn("capitalize text-xs px-1.5 py-0", statusColors[order.status])}>
-                                            {order.status.replace('-', ' ')}
-                                        </Badge>
-                                    </div>
-                                    <span className="text-[10px] text-muted-foreground">
-                                        {format(new Date(order.createdAt), "P, p")} • {totalQuantity} pcs
-                                    </span>
+        {orders.length === 0 ? (
+            <div className="text-center text-muted-foreground pt-8">No orders match your criteria.</div>
+        ) : (
+            orders.map((order) => {
+                const totalQuantity = order.items.reduce((sum, item) => sum + item.quantity, 0);
+                return (
+                    <Card key={order.id}>
+                        <CardContent className="p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                            <div className="flex-1">
+                                <div className="flex items-center gap-2">
+                                    <p className="font-semibold text-primary text-sm">{order.customerName}</p>
+                                    <Badge variant="outline" className={cn("capitalize text-xs px-1.5 py-0", statusColors[order.status])}>
+                                        {order.status.replace('-', ' ')}
+                                    </Badge>
                                 </div>
-                                <div className="flex items-center gap-2 flex-wrap">
-                                    <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => setOrderToView(order)}>
-                                        <Eye className="h-4 w-4"/>
-                                    </Button>
-                                    {!isPastOrders && (
-                                        <>
-                                            <Button asChild variant="outline" size="icon" className="h-9 w-9">
-                                                <Link href={`/orders/${order.id}/edit`}>
-                                                <Pencil className="h-4 w-4"/>
-                                                </Link>
+                                <span className="text-[10px] text-muted-foreground">
+                                    {order.createdAt ? format(new Date(order.createdAt), "P, p") : 'Date not set'} • {totalQuantity} pcs
+                                </span>
+                            </div>
+                            <div className="flex items-center gap-2 flex-wrap">
+                                <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => setOrderToView(order)}>
+                                    <Eye className="h-4 w-4"/>
+                                </Button>
+                                {!isPastOrders && (
+                                    <>
+                                        <Button asChild variant="outline" size="icon" className="h-9 w-9">
+                                            <Link href={`/orders/${order.id}/edit`}>
+                                            <Pencil className="h-4 w-4"/>
+                                            </Link>
+                                        </Button>
+
+                                        {order.status === 'active' && (
+                                            <Button variant="outline" size="icon" className="h-9 w-9 bg-yellow-100 hover:bg-yellow-200" onClick={() => handleUpdateStatus(order, 'on-hold')}>
+                                                <Pause className="h-4 w-4 text-yellow-600"/>
                                             </Button>
+                                        )}
 
-                                            {order.status === 'active' && (
-                                                <Button variant="outline" size="icon" className="h-9 w-9 bg-yellow-100 hover:bg-yellow-200" onClick={() => handleUpdateStatus(order, 'on-hold')}>
-                                                    <Pause className="h-4 w-4 text-yellow-600"/>
+                                        {(order.status === 'on-hold' || order.status === 'draft') && (
+                                            <Button variant="outline" size="icon" className="h-9 w-9 bg-blue-100 hover:bg-blue-200" onClick={() => handleUpdateStatus(order, 'active')}>
+                                                <Play className="h-4 w-4 text-blue-600"/>
+                                            </Button>
+                                        )}
+
+                                        {order.status !== 'completed' && order.status !== 'cancelled' && (
+                                            <>
+                                                <Button variant="outline" size="icon" className="h-9 w-9 bg-red-100 hover:bg-red-200" onClick={() => handleUpdateStatus(order, 'cancelled')}>
+                                                    <XCircle className="h-4 w-4 text-red-600"/>
                                                 </Button>
-                                            )}
-
-                                            {order.status === 'on-hold' && (
-                                                <Button variant="outline" size="icon" className="h-9 w-9 bg-blue-100 hover:bg-blue-200" onClick={() => handleUpdateStatus(order, 'active')}>
-                                                    <Play className="h-4 w-4 text-blue-600"/>
+                                                <Button variant="outline" size="icon" className="h-9 w-9 bg-green-100 hover:bg-green-200" onClick={() => handleUpdateStatus(order, 'completed')}>
+                                                    <CheckCircle className="h-4 w-4 text-green-600"/>
                                                 </Button>
-                                            )}
+                                            </>
+                                        )}
 
-                                            {order.status !== 'completed' && order.status !== 'cancelled' && order.status !== 'draft' && (
-                                                <>
-                                                    <Button variant="outline" size="icon" className="h-9 w-9 bg-red-100 hover:bg-red-200" onClick={() => handleUpdateStatus(order, 'cancelled')}>
-                                                        <XCircle className="h-4 w-4 text-red-600"/>
-                                                    </Button>
-                                                    <Button variant="outline" size="icon" className="h-9 w-9 bg-green-100 hover:bg-green-200" onClick={() => handleUpdateStatus(order, 'completed')}>
-                                                        <CheckCircle className="h-4 w-4 text-green-600"/>
-                                                    </Button>
-                                                </>
-                                            )}
-
-                                            <DropdownMenu>
-                                                <DropdownMenuTrigger asChild>
-                                                <Button variant="ghost" size="icon" className="h-9 w-9">
-                                                    <MoreHorizontal />
-                                                </Button>
-                                                </DropdownMenuTrigger>
-                                                <DropdownMenuContent align="end">
-                                                    <DropdownMenuItem onClick={() => copyOrderDetails(order)}>
-                                                        <Copy className="mr-2 h-4 w-4" />
-                                                        <span>Copy Details</span>
-                                                    </DropdownMenuItem>
-                                                    
-                                                    {order.status !== 'active' && (
-                                                        <>
-                                                            <DropdownMenuSeparator />
-                                                            <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive" onClick={() => setOrderToDelete(order)}>
-                                                                <Trash2 className="mr-2 h-4 w-4" />
-                                                                <span>Delete Order</span>
-                                                            </DropdownMenuItem>
-                                                        </>
-                                                    )}
-                                                </DropdownMenuContent>
-                                            </DropdownMenu>
-                                        </>
-                                    )}
-                                </div>
-                            </CardContent>
-                        </Card>
-                    );
-                })
-            )}
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger asChild>
+                                            <Button variant="ghost" size="icon" className="h-9 w-9">
+                                                <MoreHorizontal />
+                                            </Button>
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent align="end">
+                                                <DropdownMenuItem onClick={() => copyOrderDetails(order)}>
+                                                    <Copy className="mr-2 h-4 w-4" />
+                                                    <span>Copy Details</span>
+                                                </DropdownMenuItem>
+                                                
+                                                {(order.status === 'draft' || order.status === 'cancelled' || order.status === 'on-hold') && (
+                                                    <>
+                                                        <DropdownMenuSeparator />
+                                                        <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive" onClick={() => setOrderToDelete(order)}>
+                                                            <Trash2 className="mr-2 h-4 w-4" />
+                                                            <span>Delete Order</span>
+                                                        </DropdownMenuItem>
+                                                    </>
+                                                )}
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
+                                    </>
+                                )}
+                            </div>
+                        </CardContent>
+                    </Card>
+                );
+            })
+        )}
       </div>
 
       <AlertDialog open={!!orderToDelete} onOpenChange={(open) => !open && setOrderToDelete(null)}>
