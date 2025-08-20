@@ -563,47 +563,6 @@ export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: 
                                 )}
                             />
                         </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <FormField
-                                control={form.control}
-                                name="orderItemStatus"
-                                render={({ field }) => (
-                                    <FormItem className="flex flex-col">
-                                        <FormLabel className="text-xs">Item Status</FormLabel>
-                                        <Popover open={openPopovers.orderItemStatus} onOpenChange={(open) => setPopoverOpen('orderItemStatus', open)}>
-                                            <PopoverTrigger asChild>
-                                                <FormControl>
-                                                    <Button variant="outline" role="combobox" className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>
-                                                        {field.value || "Select status (optional)"}
-                                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                    </Button>
-                                                </FormControl>
-                                            </PopoverTrigger>
-                                            <PopoverContent className="w-[300px] p-0">
-                                                <Command>
-                                                    <CommandInput placeholder="Search status..." />
-                                                    <CommandList>
-                                                        <CommandEmpty>No status found.</CommandEmpty>
-                                                        <CommandGroup>
-                                                            {productConfig.orderItemStatusOptions.map(status => (
-                                                                <CommandItem value={status.value} key={status.id} onSelect={() => {
-                                                                    form.setValue('orderItemStatus', status.value);
-                                                                    setPopoverOpen('orderItemStatus', false);
-                                                                }}>
-                                                                    <Check className={cn("mr-2 h-4 w-4", status.value === field.value ? "opacity-100" : "opacity-0")} />
-                                                                    {status.value}
-                                                                </CommandItem>
-                                                            ))}
-                                                        </CommandGroup>
-                                                    </CommandList>
-                                                </Command>
-                                            </PopoverContent>
-                                        </Popover>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                        </div>
                     </CardContent>
                     <CardFooter className="flex justify-end gap-2">
                         <Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button>
