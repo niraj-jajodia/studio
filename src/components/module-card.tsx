@@ -19,21 +19,21 @@ export function ModuleCard({ title, description, icon: Icon, link, disabled = fa
   const content = (
     <Card 
         className={cn(
-            "transition-colors", 
+            "transition-colors flex flex-col h-full", 
             disabled ? "bg-muted/50 cursor-not-allowed" : "hover:border-primary hover:-translate-y-1 transition-transform duration-200"
         )}
     >
-        <CardHeader>
+        <CardHeader className="pb-4">
             <div className="flex items-center justify-between">
-                <div className={cn("flex h-12 w-12 items-center justify-center rounded-lg text-primary", disabled ? "bg-muted-foreground/20 text-muted-foreground" : "bg-primary/10")}>
-                    <Icon className="h-6 w-6" />
+                <div className={cn("flex h-10 w-10 items-center justify-center rounded-lg text-primary", disabled ? "bg-muted-foreground/20 text-muted-foreground" : "bg-primary/10")}>
+                    <Icon className="h-5 w-5" />
                 </div>
                 {disabled && <Badge variant="secondary">Coming Soon</Badge>}
             </div>
         </CardHeader>
-      <CardContent className="flex flex-col gap-2">
-        <CardTitle className={cn(disabled && "text-muted-foreground")}>{title}</CardTitle>
-        <CardDescription>{description}</CardDescription>
+      <CardContent className="flex flex-col gap-1 flex-grow">
+        <CardTitle className={cn("text-base", disabled && "text-muted-foreground")}>{title}</CardTitle>
+        <CardDescription className="text-xs">{description}</CardDescription>
       </CardContent>
     </Card>
   );
