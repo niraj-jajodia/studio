@@ -130,9 +130,9 @@ export default function CompletedYearBreakdownPage() {
                             <TableHeader>
                                 <TableRow>
                                     <TableHead>Board Type</TableHead>
-                                    <TableHead>Thickness</TableHead>
-                                    <TableHead>Size</TableHead>
-                                    <TableHead className="text-right">Total Quantity</TableHead>
+                                    <TableHead>Thickness (mm)</TableHead>
+                                    <TableHead>Size (ft)</TableHead>
+                                    <TableHead className="text-right">Total Quantity (pcs)</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -140,8 +140,8 @@ export default function CompletedYearBreakdownPage() {
                                     breakdownData.map((row) => (
                                         <TableRow key={`${row.boardType}-${row.thickness}-${row.size}`}>
                                             <TableCell>{row.boardType}</TableCell>
-                                            <TableCell>{row.thickness}mm</TableCell>
-                                            <TableCell>{row.size} ft</TableCell>
+                                            <TableCell>{row.thickness}</TableCell>
+                                            <TableCell>{row.size}</TableCell>
                                             <TableCell className="text-right font-medium">{row.quantity.toLocaleString()}</TableCell>
                                         </TableRow>
                                     ))
