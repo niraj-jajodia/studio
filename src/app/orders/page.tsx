@@ -11,14 +11,14 @@ import { OrdersList } from "@/components/orders/orders-list";
 import { MainLayout } from "@/components/layout/main-layout";
 import { getOrdersFirebase, addOrderFirebase, getProductConfig, addCustomerFirebase, getCustomersFirebase, updateCustomerFirebase } from "@/data/firebase-data";
 import { Order, OrderStatus, ProductConfig, Customer, OrderItem } from "@/lib/types";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 import { OrderFilters } from "@/components/orders/order-filters";
 import { isSameDay, parse, format as formatDate, addWeeks, isBefore } from "date-fns";
 import { useAuth } from "@/context/auth-context";
 import { FilterValues, SortOption } from "@/lib/types-ui";
 import { useToast } from "@/hooks/use-toast";
 import { updateRawBoardStockItem } from "@/data/inventory-data";
-import { ImportProgressBar } from "@/components/import-progress-bar";
+import { ImportProgressBar } from "@/components/orders/import-progress-bar";
 
 const relevantStatuses: OrderStatus[] = ['active', 'completed', 'on-hold', 'draft'];
 
@@ -385,7 +385,8 @@ export default function OrdersPage() {
                 }
 
                 const hasDispatchedItem = orderData.items.some((item: OrderItem) => item.orderItemStatus === 'Dispatched');
-                const allNonCancelledAreCompleted = orderData.items.filter((item: OrderItem) => item.orderItemStatus !== 'Cancelled').every((item: OrderItem) => item.orderItemStatus === 'Completed');
+                const nonCancelledItems = orderData.items.filter((item: OrderItem) => item.orderItemStatus !== 'Cancelled');
+                const allNonCancelledAreCompleted = nonCancelledItems.length > 0 && nonCancelledItems.every((item: OrderItem) => item.orderItemStatus === 'Completed');
 
                 let orderStatus: OrderStatus;
                 if (hasDispatchedItem) {
@@ -513,4 +514,5 @@ export default function OrdersPage() {
         </MainLayout>
     );
 }
+
 
