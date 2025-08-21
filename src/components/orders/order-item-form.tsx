@@ -3,7 +3,7 @@
 
 import React from 'react';
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { zodResolver } from "@zodresolvers/zod";
 import * as z from "zod";
 import {
   Form,
@@ -94,7 +94,7 @@ export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: 
              pvc: "",
              side1Design: "",
              side2Design: "",
-             orderItemStatus: "",
+             orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || "",
              weight: 0,
              remainingqty: 0,
         },
