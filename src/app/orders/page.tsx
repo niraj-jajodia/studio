@@ -11,13 +11,14 @@ import { OrdersList } from "@/components/orders/orders-list";
 import { MainLayout } from "@/components/layout/main-layout";
 import { getOrdersFirebase, addOrderFirebase, getProductConfig, addCustomerFirebase, getCustomersFirebase, updateCustomerFirebase } from "@/data/firebase-data";
 import { Order, OrderStatus, ProductConfig, Customer, OrderItem } from "@/lib/types";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "@/components/ui/dialog";
 import { OrderFilters } from "@/components/orders/order-filters";
 import { isSameDay, parse, format as formatDate, addWeeks, isBefore } from "date-fns";
 import { useAuth } from "@/context/auth-context";
 import { FilterValues, SortOption } from "@/lib/types-ui";
 import { useToast } from "@/hooks/use-toast";
 import { updateRawBoardStockItem } from "@/data/inventory-data";
+import { ImportProgressBar } from "@/components/import-progress-bar";
 
 const relevantStatuses: OrderStatus[] = ['active', 'completed', 'on-hold', 'draft'];
 
@@ -26,6 +27,7 @@ export default function OrdersPage() {
     const { toast } = useToast();
     const [allOrders, setAllOrders] = React.useState<Order[]>([]);
     const [loading, setLoading] = React.useState(true);
+    const [isImporting, setIsImporting] = React.useState(false);
 
     const importInputRef = React.useRef<HTMLInputElement>(null);
     
@@ -135,7 +137,8 @@ export default function OrdersPage() {
         const file = event.target.files?.[0];
         if (!file) return;
         
-        setImportProgress({ processed: 0, total: 1 }); // Indicate start
+        setIsImporting(true);
+        setImportProgress({ processed: 0, total: 1 });
 
         try {
             const productConfig = await getProductConfig();
@@ -152,6 +155,7 @@ export default function OrdersPage() {
         } catch (error: any) {
             toast({ title: "Import Failed", description: error.message, variant: "destructive" });
             setImportProgress(null);
+            setIsImporting(false);
         }
     };
     
@@ -335,11 +339,14 @@ export default function OrdersPage() {
                     };
                 }
                 
+                const isEndState = ['Completed', 'Dispatched', 'Cancelled'].includes(item.orderItemStatus);
+                const isCancelled = item.orderItemStatus === 'Cancelled';
+                
                 const weightConfig = productConfig.rawBoardWeightConfig;
                 const thicknessString = String(item.thickness).replace('.', '_');
                 const weightKey = `${item.boardType}-${thicknessString}-${item.size}`;
                 const weightPerBoard = weightConfig?.[weightKey] || 0;
-                const calculatedWeight = weightPerBoard * item.quantity;
+                const calculatedWeight = isCancelled ? 0 : (weightPerBoard * item.quantity);
                 
                 acc[key].items.push({
                     id: '', // Will be generated
@@ -352,7 +359,7 @@ export default function OrdersPage() {
                     pvc: item.pvc,
                     side1Design: item.side1Design,
                     side2Design: item.side2Design,
-                    remainingqty: item.quantity,
+                    remainingqty: isEndState ? 0 : item.quantity,
                     orderItemStatus: item.orderItemStatus,
                     weight: calculatedWeight,
                 });
@@ -369,23 +376,29 @@ export default function OrdersPage() {
                 const existingCustomer = customers.find(c => c.name.toLowerCase() === orderData.customerName.toLowerCase());
                 if(existingCustomer) {
                     customerId = existingCustomer.id;
+                    if (orderData.contactNumber && orderData.contactNumber !== existingCustomer.contactNumber) {
+                        await updateCustomerFirebase(existingCustomer.id, { contactNumber: orderData.contactNumber });
+                    }
                 } else {
                     const newCustomer = await addCustomerFirebase({ name: orderData.customerName, contactNumber: orderData.contactNumber });
                     customerId = newCustomer.id;
                 }
 
                 const hasDispatchedItem = orderData.items.some((item: OrderItem) => item.orderItemStatus === 'Dispatched');
+                const nonCancelledItems = orderData.items.filter((item: OrderItem) => item.orderItemStatus !== 'Cancelled');
+                const allNonCancelledAreCompleted = nonCancelledItems.length > 0 && nonCancelledItems.every((item: OrderItem) => item.orderItemStatus === 'Completed');
                 const allItemsCancelled = orderData.items.every((item: OrderItem) => item.orderItemStatus === 'Cancelled');
                 
                 let orderStatus: OrderStatus;
                 if (hasDispatchedItem) {
                     orderStatus = 'dispatched';
+                } else if (allNonCancelledAreCompleted) {
+                    orderStatus = 'completed';
                 } else if (allItemsCancelled) {
                     orderStatus = 'cancelled';
                 } else {
                     orderStatus = 'active';
                 }
-
 
                 const totalWeight = orderData.items.reduce((sum: number, item: OrderItem) => sum + (item.weight || 0), 0);
 
@@ -417,6 +430,7 @@ export default function OrdersPage() {
              toast({ title: "Import Failed", description: error.message, variant: "destructive" });
         } finally {
             setImportProgress(null);
+            setIsImporting(false);
         }
     };
 
@@ -425,6 +439,20 @@ export default function OrdersPage() {
 
     return (
         <MainLayout>
+             <Dialog open={isImporting} onOpenChange={setIsImporting}>
+                <DialogContent hideCloseButton={true}>
+                    <DialogHeader>
+                        <DialogTitle>Importing Orders</DialogTitle>
+                        <DialogDescription>
+                            Your file is being processed. Please do not close this window.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="py-4">
+                        <ImportProgressBar />
+                    </div>
+                </DialogContent>
+            </Dialog>
+
             <div className="flex flex-col gap-4">
                 <div className="flex items-center justify-between">
                     <PageHeader title="Active Orders" description={description} />
@@ -457,8 +485,8 @@ export default function OrdersPage() {
                             accept=".csv"
                             onChange={handleImport}
                         />
-                         <Button variant="outline" onClick={() => importInputRef.current?.click()} disabled={loading}>
-                            <Upload className="mr-2 h-4 w-4" />
+                         <Button variant="outline" onClick={() => importInputRef.current?.click()} disabled={loading || isImporting}>
+                            {isImporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
                             Import
                         </Button>
                         <Button variant="outline" onClick={handleExport} disabled={loading}>
