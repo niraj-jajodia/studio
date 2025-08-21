@@ -49,7 +49,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
-import { getRawBoardStock, getReadyBoardStock, updateRawBoardStockItem } from "@/data/inventory-data";
+import { getRawBoardStock, getReadyBoardStock, updateFulfilledStockOrderId, updateRawBoardStockItem } from "@/data/inventory-data";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { ReadyStockSuggestionModal, type SuggestedMatch } from "./ready-stock-suggestion-modal";
 
@@ -322,6 +322,7 @@ export function OrderForm({ order }: OrderFormProps) {
             });
 
         } else {
+            const placeholderId = `pending_${orderData.customerName.replace(/ /g, '_')}`;
             const newOrderData = {
                 ...orderData,
                 status,
@@ -330,6 +331,9 @@ export function OrderForm({ order }: OrderFormProps) {
                 contactNumber: orderData.contactNumber || '',
             } as Omit<Order, 'id'>;
             savedOrder = await addOrderFirebase(newOrderData);
+
+            // Update placeholder order IDs in ready stock
+            await updateFulfilledStockOrderId(placeholderId, savedOrder.id);
 
             // Update raw board stock for new items that are not on hold and not fulfilled from ready stock
             for (const item of savedOrder.items) {
@@ -628,11 +632,11 @@ export function OrderForm({ order }: OrderFormProps) {
         <AlertDialogContent>
             <AlertDialogHeader>
                 <AlertDialogTitle>Insufficient Stock</AlertDialogTitle>
-                <AlertDialogDescription asChild>
-                  <div className="space-y-2">
+                <AlertDialogDescription>
                     <p>The order quantity for the following item(s) is more than the available raw board stock.</p>
-                    <p>If you proceed, the order will be created, but the item(s) listed below will be marked with an <Badge variant="outline" className="text-yellow-500 border-yellow-500">On Hold</Badge> status and will not be added to the production queue.</p>
-                  </div>
+                     <div className="py-2">
+                          If you proceed, the order will be created, but the item(s) listed below will be marked with an <Badge variant="outline" className="text-yellow-500 border-yellow-500">On Hold</Badge> status and will not be added to the production queue.
+                     </div>
                 </AlertDialogDescription>
             </AlertDialogHeader>
              <div className="max-h-60 overflow-y-auto border rounded-md">

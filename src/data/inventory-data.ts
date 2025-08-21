@@ -132,6 +132,25 @@ export async function fulfillFromReadyStock(params: FulfillFromStockParams): Pro
 }
 
 
+export async function updateFulfilledStockOrderId(placeholderId: string, finalOrderId: string): Promise<void> {
+    const snapshot = await get(readyBoardStockRef);
+    if (!snapshot.exists()) return;
+
+    const allStock: Record<string, ReadyBoardStockItem> = snapshot.val();
+    const updates: Record<string, any> = {};
+
+    for (const key in allStock) {
+        if (allStock[key].orderId === placeholderId) {
+            updates[`/${key}/orderId`] = finalOrderId;
+        }
+    }
+
+    if (Object.keys(updates).length > 0) {
+        await update(readyBoardStockRef, updates);
+    }
+}
+
+
 export async function getAcRoomPaperStock(): Promise<Record<string, AcRoomPaperStockItem>> {
     try {
         const snapshot = await get(acRoomPaperStockRef);
