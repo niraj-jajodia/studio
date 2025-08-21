@@ -4,7 +4,7 @@
 import { MainLayout } from "@/components/layout/main-layout";
 import { ModuleCard } from "@/components/module-card";
 import { PageHeader } from "@/components/layout/page-header";
-import { Users, Wallet } from "lucide-react";
+import { Users, Wallet, ClipboardCheck, HandCoins, ClipboardList } from "lucide-react";
 
 export default function AccountsDashboardPage() {
     const accountSections = [
@@ -14,6 +14,27 @@ export default function AccountsDashboardPage() {
             icon: Users,
             link: "/accounts/staff",
             disabled: false,
+        },
+        {
+            title: "Attendance",
+            description: "Track and manage employee attendance.",
+            icon: ClipboardCheck,
+            link: "#",
+            disabled: true,
+        },
+        {
+            title: "Salary Advance",
+            description: "Handle employee salary advance requests.",
+            icon: HandCoins,
+            link: "#",
+            disabled: true,
+        },
+        {
+            title: "Salary Sheet",
+            description: "Generate and manage monthly salary sheets.",
+            icon: ClipboardList,
+            link: "#",
+            disabled: true,
         },
         {
             title: "Cash Expenses",
