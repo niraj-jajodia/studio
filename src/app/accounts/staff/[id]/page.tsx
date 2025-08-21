@@ -20,7 +20,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Employee, IdProofType } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
-import { useRouter } from "next/navigation";
+import { useRouter, useParams } from "next/navigation";
 import { addEmployee, updateEmployee, getEmployee, deleteEmployee, uploadEmployeeIdProof } from "@/data/employee-data";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
@@ -64,10 +64,11 @@ type EmployeeFormValues = z.infer<typeof employeeSchema>;
 const idProofTypes: IdProofType[] = ['Aadhar Card', 'PAN Card', 'Passport', 'Driving License'];
 
 
-export default function EmployeeFormPage({ params }: { params: { id: string } }) {
+export default function EmployeeFormPage() {
     const router = useRouter();
+    const params = useParams();
     const { toast } = useToast();
-    const { id } = params;
+    const id = params.id as string;
     const isEditMode = id !== 'add';
 
     const [employee, setEmployee] = React.useState<Employee | null>(null);
