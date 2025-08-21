@@ -196,7 +196,7 @@ export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: 
         });
     }
     
-    const isEditing = initialData && initialData.boardType;
+    const isEditing = initialData?.id && !initialData.id.startsWith('new-');
 
     if (!productConfig) {
         return (
