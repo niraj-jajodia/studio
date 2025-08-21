@@ -625,8 +625,8 @@ export function OrderForm({ order }: OrderFormProps) {
 
   const handleDuplicateItem = (index: number) => {
     const item = watchedItems[index];
-    setEditingItemIndex(null); // Ensure not in edit mode
-    setItemToDuplicate({ ...item, id: `new-${Date.now()}` }); // Set as new item
+    setEditingItemIndex(null);
+    setItemToDuplicate({ ...item, id: `new-${Date.now()}` });
     setShowNewItemForm(true);
   };
   
@@ -1017,3 +1017,5 @@ export function OrderForm({ order }: OrderFormProps) {
     </>
   );
 }
+
+    
