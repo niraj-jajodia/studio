@@ -11,7 +11,7 @@ import { OrdersList } from "@/components/orders/orders-list";
 import { MainLayout } from "@/components/layout/main-layout";
 import { getOrdersFirebase, addOrderFirebase, getProductConfig, addCustomerFirebase, getCustomersFirebase, updateCustomerFirebase } from "@/data/firebase-data";
 import { Order, OrderStatus, ProductConfig, Customer, OrderItem } from "@/lib/types";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose, DialogDescription } from "@/components/ui/dialog";
 import { OrderFilters } from "@/components/orders/order-filters";
 import { isSameDay, parse, format as formatDate, addWeeks, isBefore } from "date-fns";
 import { useAuth } from "@/context/auth-context";
@@ -416,7 +416,7 @@ export default function OrdersPage() {
                      const thicknessString = String(item.thickness).replace(/\./g, '_');
                      const stockKey = `${item.boardType}-${thicknessString}-${item.size}`;
                      try {
-                         await updateRawBoardStockItem(stockKey, { totalOrder: item.quantity });
+                         await updateRawBoardStockItem(key, { totalOrder: item.quantity });
                      } catch (stockError) {
                          console.error(`Failed to update stock for item ${stockKey}`, stockError);
                      }
