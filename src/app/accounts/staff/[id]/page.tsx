@@ -9,7 +9,7 @@ import { useForm, useFieldArray } from "react-hook-form";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, Save, Trash2, CalendarIcon, File, Download, PlusCircle } from "lucide-react";
+import { ArrowLeft, Loader2, Save, Trash2, CalendarIcon, File, Download, PlusCircle, FileText } from "lucide-react";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -24,6 +24,7 @@ import { useRouter, useParams } from "next/navigation";
 import { addEmployee, updateEmployee, getEmployee, deleteEmployee, uploadEmployeeIdProof, deleteEmployeeIdProof } from "@/data/employee-data";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
+import jsPDF from "jspdf";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -205,6 +206,69 @@ export default function EmployeeFormPage() {
         }
     };
 
+    const handleGeneratePdf = () => {
+        const doc = new jsPDF();
+        const data = form.getValues();
+
+        doc.setFontSize(18);
+        doc.text("Employee Joining Form", 105, 20, { align: "center" });
+
+        doc.setFontSize(12);
+        let y = 40;
+
+        const addSection = (title: string, details: Record<string, any>) => {
+            doc.setFontSize(14);
+            doc.text(title, 14, y);
+            y += 8;
+            doc.setLineWidth(0.5);
+            doc.line(14, y - 5, 196, y - 5);
+            doc.setFontSize(10);
+            
+            Object.entries(details).forEach(([key, value]) => {
+                if (value) {
+                    doc.text(`${key}:`, 16, y);
+                    doc.text(String(value), 60, y);
+                    y += 7;
+                }
+            });
+            y+= 5;
+        }
+
+        addSection("Personal Details", {
+            "First Name": data.firstName,
+            "Middle Name": data.middleName,
+            "Last Name": data.lastName,
+            "Date of Birth": data.dateOfBirth ? format(data.dateOfBirth, 'PPP') : '',
+            "Gender": data.gender,
+            "Father's Name": data.fatherName,
+            "Mother's Name": data.motherName,
+            "Residential Address": data.residentialAddress,
+        });
+
+        addSection("Employment Details", {
+            "Employee Number": data.employeeNumber,
+            "Job Title": data.jobTitle,
+            "Date of Joining": data.dateOfJoining ? format(data.dateOfJoining, 'PPP') : '',
+            "Referred By": data.referredBy,
+            "Salary": data.salary,
+        });
+        
+        addSection("Bank Details", {
+            "Name as per Bank": data.accountHolderName,
+            "Bank Name": data.bankName,
+            "IFSC Code": data.ifscCode,
+            "Account Number": data.accountNumber,
+        });
+
+        y += 20;
+        doc.text("Signature:", 14, y);
+        doc.line(35, y, 90, y);
+        doc.text("Date:", 120, y);
+        doc.line(130, y, 190, y);
+        
+        doc.save(`${data.firstName}_${data.lastName}_Joining_Form.pdf`);
+    };
+
     if (loading) {
         return (
             <MainLayout>
@@ -254,6 +318,10 @@ export default function EmployeeFormPage() {
                                     <span>Delete</span>
                                 </Button>
                             )}
+                             <Button type="button" variant="secondary" onClick={handleGeneratePdf}>
+                                <FileText />
+                                <span>Generate Form</span>
+                            </Button>
                             <Button type="submit" disabled={isSaving}>
                                 {isSaving ? <Loader2 className="animate-spin" /> : <Save />}
                                 <span>{isEditMode ? 'Save Changes' : 'Save Employee'}</span>
