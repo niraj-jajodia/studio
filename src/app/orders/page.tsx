@@ -230,8 +230,6 @@ export default function OrdersPage() {
             const lines = csvText.split('\n').filter(line => line.trim() !== '');
             if (lines.length < 2) throw new Error("CSV file is empty or has no data rows.");
             
-            setImportProgress({ processed: 0, total: lines.length -1 });
-
             const headers = parseCsvLine(lines[0]);
             const expectedHeaders = ["Order Date", "Customer Name", "Contact Number", "Expected Dispatch Date", "Board Type", "Thickness", "Size", "Lamination", "Finish", "PVC", "Design 1", "Design 2", "Quantity", "Special Notes", "Order Item Status"];
             if (!expectedHeaders.every(h => headers.includes(h))) {
@@ -255,7 +253,6 @@ export default function OrdersPage() {
             }, {} as Record<string, number>);
 
             const itemsToGroup = lines.slice(1).map((line, lineIndex) => {
-                setImportProgress(prev => prev ? { ...prev, processed: lineIndex + 1} : prev);
                 const values = parseCsvLine(line);
                 
                 const getItemValue = (header: string) => (values[headerIndexMap[header]] || '').trim();
@@ -366,10 +363,12 @@ export default function OrdersPage() {
                 });
                 return acc;
             }, {} as Record<string, any>);
+            
+            const ordersToCreate = Object.values(groupedOrders);
+            setImportProgress({ processed: 0, total: ordersToCreate.length });
 
             let createdCount = 0;
-            for (const key in groupedOrders) {
-                const orderData = groupedOrders[key];
+            for (const orderData of ordersToCreate) {
                 
                 let customerId = '';
                 const existingCustomer = customers.find(c => c.name.toLowerCase() === orderData.customerName.toLowerCase());
@@ -403,6 +402,8 @@ export default function OrdersPage() {
                 };
                 const savedOrder = await addOrderFirebase(orderToSave);
                 createdCount++;
+                setImportProgress(prev => prev ? { ...prev, processed: createdCount } : prev);
+
                 for (const item of savedOrder.items) {
                      const thicknessString = String(item.thickness).replace(/\./g, '_');
                      const stockKey = `${item.boardType}-${thicknessString}-${item.size}`;
