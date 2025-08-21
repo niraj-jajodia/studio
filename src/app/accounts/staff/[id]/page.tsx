@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Loader2 } from "lucide-react";
 import { format } from "date-fns";
 import { useRouter, useParams } from "next/navigation";
+import jsPDF from "jspdf";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,6 +32,7 @@ import { EmployeeFormEmploymentDetails } from "@/components/employees/employee-f
 import { EmployeeFormBankDetails } from "@/components/employees/employee-form-bank-details";
 import { EmployeeFormIdProof } from "@/components/employees/employee-form-id-proof";
 import { idCardTemplateDataUri } from "@/lib/id-card-template";
+import { letterheadDataUri } from "@/lib/letterhead";
 
 
 export default function EmployeeFormPage() {
@@ -305,6 +307,60 @@ export default function EmployeeFormPage() {
             toast({ title: "Error", description: "Could not load ID card template.", variant: "destructive"});
         };
     };
+
+    const handleGenerateJoiningForm = async () => {
+        const data = form.getValues();
+        const doc = new jsPDF();
+        
+        try {
+            const response = await fetch(letterheadDataUri);
+            const blob = await response.blob();
+            const reader = new FileReader();
+            reader.readAsDataURL(blob);
+            reader.onloadend = () => {
+                const base64data = reader.result;
+                 if (typeof base64data !== 'string') {
+                    toast({title: "Error", description: "Could not read letterhead image.", variant: "destructive"});
+                    return;
+                }
+
+                const fullName = `${data.firstName} ${data.middleName || ''} ${data.lastName}`.replace(/ +/g, ' ');
+
+                doc.addImage(base64data, 'PNG', 0, 0, 210, 297);
+                doc.setFontSize(11);
+                doc.setFont('times');
+
+                doc.text(`Date: ${format(new Date(), 'dd-MM-yyyy')}`, 160, 45);
+                doc.text('To,', 20, 60);
+                doc.text(fullName, 20, 65);
+                doc.text(data.residentialAddress || 'Address not provided', 20, 70);
+
+                doc.setFont('times', 'bold');
+                doc.text('Subject: Joining Letter', 20, 85);
+                doc.setDrawColor(0);
+                doc.line(20, 86, 60, 86);
+
+                doc.setFont('times', 'normal');
+                doc.text(`Dear ${fullName},`, 20, 95);
+                
+                const body = `With reference to your application and subsequent interview, we are pleased to offer you the position of ${data.jobTitle} with M/s. JU Polymers. Your date of joining will be ${format(new Date(data.dateOfJoining), 'dd-MM-yyyy')}.`;
+                const splitBody = doc.splitTextToSize(body, 170);
+                doc.text(splitBody, 20, 105);
+
+                doc.text('Your salary has been fixed at Rs. ' + (data.salary ? `${data.salary.toLocaleString()}/- per month.` : '[Not Specified]'), 20, 125);
+                doc.text('You will be on probation for a period of one year.', 20, 135);
+                doc.text('We welcome you to our organization and look forward to a long and successful association.', 20, 145);
+
+                doc.text('Thanking you,', 20, 165);
+                doc.text('For, JU Polymers', 20, 175);
+                doc.save(`${fullName}_Joining_Form.pdf`);
+                
+            };
+        } catch (error) {
+            console.error("Error generating PDF: ", error);
+            toast({ title: "Error", description: "Could not generate PDF. The letterhead might be missing.", variant: "destructive"});
+        }
+    };
     
     if (loading) {
         return (
@@ -337,7 +393,7 @@ export default function EmployeeFormPage() {
             </AlertDialog>
             <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-start md:items-center justify-between flex-col md:flex-row gap-4">
                         <PageHeader
                             title={isEditMode ? "Edit Employee" : "Add New Employee"}
                             description="Fill in the details below."
@@ -350,6 +406,7 @@ export default function EmployeeFormPage() {
                             userRole={userDetails?.role}
                             onDelete={() => setIsAlertOpen(true)}
                             onGenerateIdCard={handleGenerateIdCard}
+                            onGenerateJoiningForm={handleGenerateJoiningForm}
                             onStatusUpdate={handleStatusUpdate}
                         />
                     </div>
