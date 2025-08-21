@@ -194,7 +194,7 @@ export function OrderForm({ order }: OrderFormProps) {
             const [fetchedCustomers, pConfig, fetchedReadyStock] = await Promise.all([
                 getCustomersFirebase(),
                 getProductConfig(),
-                getReadyBoardStock(),
+                getReadyStock(),
             ]);
             setCustomers(fetchedCustomers);
             setProductConfig(pConfig);
@@ -438,33 +438,34 @@ export function OrderForm({ order }: OrderFormProps) {
     currentOrderData.items.forEach((item, index) => {
         if (item.remainingqty !== undefined && item.remainingqty <= 0) return;
 
-        const exactMatch = readyStock.find(stockItem =>
-            stockItem.orderId.toLowerCase() === 'stock' &&
-            stockItem.boardType === item.boardType &&
-            stockItem.thickness === item.thickness &&
-            stockItem.size === item.size &&
-            stockItem.lamination === item.lamination &&
-            stockItem.laminateFinish === item.laminateFinish &&
-            stockItem.pvc === item.pvc &&
-            stockItem.side1Design === item.side1Design &&
-            stockItem.side2Design === item.side2Design
-        );
+        const isExactMatch = (stockItem: ReadyBoardStockItem, orderItem: OrderItem) =>
+            stockItem.boardType === orderItem.boardType &&
+            stockItem.thickness === orderItem.thickness &&
+            stockItem.size === orderItem.size &&
+            stockItem.lamination === orderItem.lamination &&
+            stockItem.laminateFinish === orderItem.laminateFinish &&
+            stockItem.pvc === orderItem.pvc &&
+            stockItem.side1Design === orderItem.side1Design &&
+            stockItem.side2Design === orderItem.side2Design;
+        
+        const genericStock = readyStock.filter(si => si.orderId.toLowerCase() === 'stock');
+        
+        const exactMatches = genericStock.filter(stockItem => isExactMatch(stockItem, item));
 
-        if (exactMatch) {
+        if (exactMatches.length > 0) {
             allMatches.push({
                 order: data as Order,
                 orderItem: item,
-                readyStockItems: [exactMatch],
+                readyStockItems: exactMatches,
                 orderItemIndex: index,
                 type: 'exact'
             });
         } else {
-             const similarMatches = readyStock.filter(stockItem =>
-                stockItem.orderId.toLowerCase() === 'stock' &&
+             const similarMatches = genericStock.filter(stockItem =>
                 stockItem.boardType === item.boardType &&
                 stockItem.thickness === item.thickness &&
                 stockItem.size === item.size &&
-                (stockItem.side1Design !== item.side1Design || stockItem.side2Design !== item.side2Design)
+                !isExactMatch(stockItem, item)
             );
             if (similarMatches.length > 0) {
                 allMatches.push({
@@ -661,9 +662,9 @@ export function OrderForm({ order }: OrderFormProps) {
             <AlertDialogHeader>
                 <AlertDialogTitle>Insufficient Stock</AlertDialogTitle>
                 <AlertDialogDescription>
-                    <p className="pb-2">The order quantity for the following item(s) is more than the available raw board stock.</p>
-                     <p>
-                        If you proceed, the order will be created, but the item(s) listed below will be marked with an <Badge variant="outline" className="text-yellow-500 border-yellow-500">On Hold</Badge> status and will not be added to the production queue.
+                     <p>The order quantity for the following item(s) is more than the available raw board stock.</p>
+                     <p className="py-2">
+                          If you proceed, the order will be created, but the item(s) listed below will be marked with an <Badge variant="outline" className="text-yellow-500 border-yellow-500">On Hold</Badge> status and will not be added to the production queue.
                      </p>
                 </AlertDialogDescription>
             </AlertDialogHeader>
