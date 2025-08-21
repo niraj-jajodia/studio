@@ -262,7 +262,9 @@ const createDefaultConfig = (): ProductConfig => {
         'OSL (Pending Packing)',
         'BSL (Pending Packing)',
         'Completed',
-        'Dispatched'
+        'Dispatched',
+        'Cancelled',
+        'On Hold',
     ].map(toVariable);
 
     const defaultChemicalNames = [
