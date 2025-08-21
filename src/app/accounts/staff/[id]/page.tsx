@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeft, Loader2, Save, Trash2, CalendarIcon, File, Download, PlusCircle, FileText, Upload, Send, CheckCircle } from "lucide-react";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -277,6 +277,10 @@ export default function EmployeeFormPage() {
         const data = form.getValues();
         const pageHeight = doc.internal.pageSize.height;
         const pageWidth = doc.internal.pageSize.width;
+        const margin = 14;
+        const columnWidth = (pageWidth - 3 * margin) / 2;
+        const column1X = margin;
+        const column2X = margin + columnWidth + margin;
 
         // Add the letterhead background
         doc.addImage(letterheadDataUri, 'PNG', 0, 0, pageWidth, pageHeight);
@@ -287,21 +291,27 @@ export default function EmployeeFormPage() {
         doc.setFontSize(18);
         doc.setFont('helvetica', 'bold');
         doc.text("Employee Joining Form", pageWidth / 2, 60, { align: "center" });
-
-        doc.setFontSize(12);
-        doc.setFont('helvetica', 'normal');
+        
         let y = 80;
+        let y1 = y;
+        let y2 = y;
 
-        const addSection = (title: string, details: Record<string, any>) => {
+        const addSection = (title: string, details: Record<string, any>, col: 'left' | 'right' | 'full' = 'full') => {
+            const startX = col === 'right' ? column2X : column1X;
+            let currentY = col === 'right' ? y2 : y1;
+            const endX = col === 'full' ? pageWidth - margin : startX + columnWidth;
+            const labelX = startX + 2;
+            const valueX = startX + 40;
+            
             doc.setFontSize(14);
             doc.setFont('helvetica', 'bold');
-            doc.text(title, 14, y);
-            y += 2;
+            doc.text(title, startX, currentY);
+            currentY += 2;
             doc.setLineWidth(0.5);
-            doc.line(14, y, pageWidth - 14, y);
-            y += 8;
-            doc.setFontSize(10);
+            doc.line(startX, currentY, endX, currentY);
+            currentY += 8;
             
+            doc.setFontSize(10);
             Object.entries(details).forEach(([key, value]) => {
                 if (value || value === 0) {
                     let displayValue = String(value);
@@ -309,14 +319,17 @@ export default function EmployeeFormPage() {
                         displayValue = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(Number(value));
                     }
                     doc.setFont('helvetica', 'bold');
-                    doc.text(`${key}:`, 16, y);
+                    doc.text(`${key}:`, labelX, currentY);
                     doc.setFont('helvetica', 'normal');
-                    doc.text(displayValue, 60, y);
-                    y += 7;
+                    doc.text(displayValue, valueX, currentY);
+                    currentY += 7;
                 }
             });
-            y+= 5;
-        }
+            currentY += 5;
+
+            if (col === 'right') y2 = currentY;
+            else y1 = currentY;
+        };
 
         addSection("Personal Details", {
             "First Name": data.firstName,
@@ -327,7 +340,7 @@ export default function EmployeeFormPage() {
             "Father's Name": data.fatherName,
             "Mother's Name": data.motherName,
             "Residential Address": data.residentialAddress,
-        });
+        }, 'left');
 
         addSection("Employment Details", {
             "Employee Number": data.employeeNumber,
@@ -335,14 +348,19 @@ export default function EmployeeFormPage() {
             "Date of Joining": data.dateOfJoining ? format(data.dateOfJoining, 'PPP') : '',
             "Referred By": data.referredBy,
             "Salary": data.salary,
-        });
+        }, 'right');
+
+        y = Math.max(y1, y2); // Start the next section below the longest column
+        y1 = y; // Reset y1 for the full-width section
         
         addSection("Bank Details", {
             "Name as per Bank": data.accountHolderName,
             "Bank Name": data.bankName,
             "IFSC Code": data.ifscCode,
             "Account Number": data.accountNumber,
-        });
+        }, 'full');
+        y = y1;
+
 
         y = pageHeight - 30;
         doc.setFont('helvetica', 'normal');
