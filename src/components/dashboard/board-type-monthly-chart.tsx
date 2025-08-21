@@ -39,15 +39,18 @@ export function BoardTypeMonthlyChart({ orders }: { orders: Order[] }) {
         }
 
         relevantOrders.forEach(order => {
-            const monthKey = format(startOfMonth(new Date(order.createdAt!)), 'MMM-yy');
-            if (data[monthKey]) {
-                order.items.forEach(item => {
-                    boardTypes.add(item.boardType);
-                    if (!data[monthKey][item.boardType]) {
-                        data[monthKey][item.boardType] = 0;
-                    }
-                    data[monthKey][item.boardType] += item.quantity;
-                });
+            const orderDate = new Date(order.createdAt!);
+            if (orderDate >= startDate) {
+                 const monthKey = format(startOfMonth(orderDate), 'MMM-yy');
+                if (data[monthKey]) {
+                    order.items.forEach(item => {
+                        boardTypes.add(item.boardType);
+                        if (!data[monthKey][item.boardType]) {
+                            data[monthKey][item.boardType] = 0;
+                        }
+                        data[monthKey][item.boardType] += item.quantity;
+                    });
+                }
             }
         });
 
