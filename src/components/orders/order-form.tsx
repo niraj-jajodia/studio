@@ -49,7 +49,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
-import { getRawBoardStock, updateFulfilledStockOrderId, updateRawBoardStockItem, getReadyBoardStock } from "@/data/inventory-data";
+import { getRawBoardStock, updateFulfilledStockOrderId, updateRawBoardStockItem, revertReadyStockAllocation, addReadyBoardStock } from "@/data/inventory-data";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { ReadyStockSuggestionModal, SuggestedMatch, MatchType } from "./ready-stock-suggestion-modal";
 
@@ -120,6 +120,12 @@ type FailingItemInfo = {
     netQuantity: number;
 }
 
+type SessionFulfilledStock = {
+    stockItemId: string;
+    fulfilledQuantity: number;
+    fulfilledOrderItemId: string;
+};
+
 export function OrderForm({ order }: OrderFormProps) {
     const { toast } = useToast();
     const router = useRouter();
@@ -137,6 +143,7 @@ export function OrderForm({ order }: OrderFormProps) {
     const [readyStock, setReadyStock] = React.useState<ReadyBoardStockItem[]>([]);
     const [suggestedMatches, setSuggestedMatches] = React.useState<SuggestedMatch[]>([]);
     const [isSuggestionModalOpen, setIsSuggestionModalOpen] = React.useState(false);
+    const [sessionFulfilledStock, setSessionFulfilledStock] = React.useState<SessionFulfilledStock[]>([]);
 
 
     const isEditMode = !!order;
@@ -180,7 +187,10 @@ export function OrderForm({ order }: OrderFormProps) {
     
     useBeforeUnload(isDirty);
 
-    const handleCancel = () => {
+    const handleCancel = async () => {
+        if (sessionFulfilledStock.length > 0) {
+            await Promise.all(sessionFulfilledStock.map(sfs => revertReadyStockAllocation(sfs.stockItemId, sfs.fulfilledQuantity)));
+        }
         if (isDirty) {
             showDialog('/orders');
         } else {
@@ -448,7 +458,7 @@ export function OrderForm({ order }: OrderFormProps) {
             stockItem.side1Design === orderItem.side1Design &&
             stockItem.side2Design === orderItem.side2Design;
         
-        const genericStock = readyStock.filter(si => si.orderId.toLowerCase() === 'stock');
+        const genericStock = readyStock.filter(si => si.orderId.toLowerCase() === 'stock' && si.readyQuantity > 0);
         
         const exactMatches = genericStock.filter(stockItem => isExactMatch(stockItem, item));
 
@@ -501,9 +511,11 @@ export function OrderForm({ order }: OrderFormProps) {
   const handleUpdateFromSuggestion = (orderItemIndex: number, fulfilledQuantity: number, stockItem: ReadyBoardStockItem) => {
     const originalItem = watchedItems[orderItemIndex];
 
+    const newFulfilledItemId = `fulfilled-${stockItem.id.replace(/\./g, '_')}-${Date.now()}`;
+
     // Always create a new item for the fulfilled part
     const newItemFromStock: OrderItem = {
-        id: `new-${Date.now()}`,
+        id: newFulfilledItemId,
         boardType: stockItem.boardType,
         thickness: stockItem.thickness,
         size: stockItem.size,
@@ -517,14 +529,20 @@ export function OrderForm({ order }: OrderFormProps) {
         weight: (originalItem.weight || 0) / originalItem.quantity * fulfilledQuantity, // approximate weight
         remainingqty: 0,
     };
-    append(newItemFromStock);
+    append(newItemFromStock, { shouldFocus: false });
+
+    setSessionFulfilledStock(prev => [...prev, {
+        stockItemId: stockItem.id,
+        fulfilledQuantity,
+        fulfilledOrderItemId: newFulfilledItemId
+    }]);
     
     // Decrement the original item's quantity
-    const newOriginalQuantity = originalItem.quantity - fulfilledQuantity;
+    const newOriginalQuantity = (originalItem.remainingqty ?? originalItem.quantity) - fulfilledQuantity;
+
     if (newOriginalQuantity > 0) {
         const updatedOriginalItem = {
             ...originalItem,
-            quantity: newOriginalQuantity,
             remainingqty: newOriginalQuantity
         };
         update(orderItemIndex, updatedOriginalItem);
@@ -537,14 +555,27 @@ export function OrderForm({ order }: OrderFormProps) {
     setSuggestedMatches(prev => {
         const newMatches = prev.map(match => {
             if (match.orderItem.id === originalItem.id) {
-                const remainingStockItems = match.readyStockItems.filter(si => si.id !== stockItem.id);
+                // Decrement stock quantity
+                const updatedStockItems = match.readyStockItems.map(si => 
+                    si.id === stockItem.id 
+                        ? { ...si, readyQuantity: si.readyQuantity - fulfilledQuantity }
+                        : si
+                ).filter(si => si.readyQuantity > 0); // Remove if stock is depleted
+                
+                // Update the remaining quantity of the original order item in the suggestion
+                const newRemaining = (match.orderItem.remainingqty ?? match.orderItem.quantity) - fulfilledQuantity;
+
                 return {
                     ...match,
-                    readyStockItems: remainingStockItems
+                    orderItem: {
+                        ...match.orderItem,
+                        remainingqty: newRemaining
+                    },
+                    readyStockItems: updatedStockItems
                 }
             }
             return match;
-        }).filter(match => match.readyStockItems.length > 0);
+        }).filter(match => match.readyStockItems.length > 0 && (match.orderItem.remainingqty ?? match.orderItem.quantity) > 0);
 
         return newMatches;
     });
@@ -580,7 +611,15 @@ export function OrderForm({ order }: OrderFormProps) {
     setShowNewItemForm(true);
   }
 
-  const handleDeleteItem = (index: number) => {
+  const handleDeleteItem = async (index: number) => {
+    const itemToDelete = watchedItems[index];
+    const fulfilledInfo = sessionFulfilledStock.find(sfs => sfs.fulfilledOrderItemId === itemToDelete.id);
+
+    if (fulfilledInfo) {
+        // This item was created from ready stock during this session. Revert the stock.
+        await revertReadyStockAllocation(fulfilledInfo.stockItemId, fulfilledInfo.fulfilledQuantity);
+        setSessionFulfilledStock(prev => prev.filter(sfs => sfs.fulfilledOrderItemId !== itemToDelete.id));
+    }
     remove(index);
   }
   

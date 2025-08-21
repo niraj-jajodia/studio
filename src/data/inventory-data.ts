@@ -129,53 +129,14 @@ export async function fulfillFromReadyStock(params: FulfillFromStockParams): Pro
     }
 }
 
-export async function revertReadyStockAllocation(orderId: string): Promise<void> {
-    const snapshot = await get(readyBoardStockRef);
-    if (!snapshot.exists()) return;
-
-    const allStock: Record<string, ReadyBoardStockItem> = snapshot.val();
-    const updates: Record<string, any> = {};
-
-    for (const key in allStock) {
-        const item = allStock[key];
-        if (item.orderId === orderId && item.orderId.toLowerCase() !== 'stock') {
-            // Find if there's a corresponding generic stock item to add quantity back to
-            const originalStockKey = Object.keys(allStock).find(k => 
-                allStock[k].orderId.toLowerCase() === 'stock' &&
-                allStock[k].boardType === item.boardType &&
-                allStock[k].thickness === item.thickness &&
-                allStock[k].size === item.size &&
-                allStock[k].lamination === item.lamination &&
-                allStock[k].side1Design === item.side1Design &&
-                allStock[k].side2Design === item.side2Design &&
-                allStock[k].laminateFinish === item.laminateFinish &&
-                allStock[k].pvc === item.pvc
-            );
-
-            if (originalStockKey) {
-                // Add the quantity back to the generic stock item
-                updates[`/${originalStockKey}/readyQuantity`] = increment(item.readyQuantity);
-            } else {
-                // If no matching generic stock item exists, create a new one
-                const newStockItemRef = push(readyBoardStockRef);
-                const newStockItem: Omit<ReadyBoardStockItem, 'id' | 'createdAt'> = {
-                    ...item,
-                    orderId: 'Stock',
-                    orderItemId: undefined,
-                    customerName: undefined,
-                    orderQuantity: undefined,
-                };
-                 updates[`/${newStockItemRef.key}`] = newStockItem;
-            }
-            
-            // Delete the order-specific stock record
-            updates[`/${key}`] = null;
-        }
-    }
-
-    if (Object.keys(updates).length > 0) {
-        await update(ref(db, 'inventory/readyBoardStock'), updates);
-    }
+export async function revertReadyStockAllocation(stockItemId: string, quantityToRevert: number): Promise<void> {
+    const stockItemRef = ref(db, `inventory/readyBoardStock/${stockItemId}`);
+    
+    // Atomically increment the quantity of the stock item.
+    // This safely handles cases where the item might have been deleted or modified.
+    await update(stockItemRef, {
+        readyQuantity: increment(quantityToRevert)
+    });
 }
 
 

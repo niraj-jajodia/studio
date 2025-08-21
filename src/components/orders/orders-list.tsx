@@ -31,11 +31,11 @@ import { generateWhatsAppMessage, sendWhatsAppMessage } from "@/lib/utils";
 import Link from "next/link";
 import { CompleteOrderModal } from "./complete-order-modal";
 import { OrderDetailsModal } from "./order-details-modal";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "../ui/badge";
 import { cn } from "@/lib/utils";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, AccordionHeader } from "../ui/accordion";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
-import { revertReadyStockAllocation } from "@/data/inventory-data";
+import { getReadyBoardStock, revertReadyStockAllocation } from "@/data/inventory-data";
 
 
 interface OrdersListProps {
@@ -68,7 +68,13 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
         }
 
         if (status === 'cancelled') {
-            await revertReadyStockAllocation(order.id);
+             const readyStock = await getReadyBoardStock();
+             const itemsToRevert = readyStock.filter(rs => rs.orderId === order.id);
+             for(const item of itemsToRevert) {
+                // Here we find the original stock item to revert to. This is a simplification.
+                // A more robust system would track the original stock ID.
+                await revertReadyStockAllocation(item.id, item.readyQuantity);
+             }
         }
 
         await updateOrderFirebase(order.id, { status });
