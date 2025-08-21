@@ -274,7 +274,7 @@ export default function OrdersPage() {
                     if (item.side2Design && !allProductOptions.designOptions.has(item.side2Design)) throw new Error(`Row ${rowNum}: Design 2 "${item.side2Design}" is not a valid option.`);
                 }
                 
-                if (!allProductOptions.orderItemStatusOptions.has(item.orderItemStatus)) throw new Error(`Row ${rowNum}: Order Item Status "${item.orderItemStatus}" is not valid.`);
+                if (!allProductOptions.orderItemStatusOptions.has(item.orderItemStatus)) throw new Error(`Row ${rowNum}: Order Item Status "${item.orderItemStatus}" is not a valid configured option.`);
 
                 return item;
             });
