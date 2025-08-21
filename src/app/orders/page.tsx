@@ -26,6 +26,7 @@ export default function OrdersPage() {
     const { toast } = useToast();
     const [allOrders, setAllOrders] = React.useState<Order[]>([]);
     const [loading, setLoading] = React.useState(true);
+    const [isImporting, setIsImporting] = React.useState(false);
     const importInputRef = React.useRef<HTMLInputElement>(null);
     
     const [filters, setFilters] = React.useState<FilterValues>(() => userDetails?.activeOrdersFilters || {
@@ -134,7 +135,7 @@ export default function OrdersPage() {
         const file = event.target.files?.[0];
         if (!file) return;
 
-        setLoading(true);
+        setIsImporting(true);
         try {
             const productConfig = await getProductConfig();
             const customers = await getCustomersFirebase();
@@ -150,7 +151,7 @@ export default function OrdersPage() {
         } catch (error: any) {
             toast({ title: "Import Failed", description: error.message, variant: "destructive" });
         } finally {
-            setLoading(false);
+            setIsImporting(false);
         }
     };
     
@@ -376,9 +377,9 @@ export default function OrdersPage() {
                 const allItemsCancelled = orderData.items.every((item: OrderItem) => item.orderItemStatus === 'Cancelled');
                 
                 let orderStatus: OrderStatus = 'active';
-                if (hasDispatchedItem && allItemsCancelledOrDispatched) {
+                if (hasDispatchedItem) {
                     orderStatus = 'dispatched';
-                } else if (allItemsCancelled) {
+                } else if (allItemsCancelledOrDispatched || allItemsCancelled) {
                     orderStatus = 'cancelled';
                 }
 
@@ -409,7 +410,7 @@ export default function OrdersPage() {
         } catch (error: any) {
              toast({ title: "Import Failed", description: error.message, variant: "destructive" });
         } finally {
-            setLoading(false);
+            setIsImporting(false);
         }
     };
 
@@ -418,6 +419,17 @@ export default function OrdersPage() {
 
     return (
         <MainLayout>
+             <Dialog open={isImporting}>
+                <DialogContent hideCloseButton>
+                    <DialogHeader>
+                        <DialogTitle>Importing Orders</DialogTitle>
+                    </DialogHeader>
+                    <div className="flex items-center justify-center p-8">
+                        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                        <p className="ml-4">Please wait while we process your file...</p>
+                    </div>
+                </DialogContent>
+            </Dialog>
             <div className="flex flex-col gap-4">
                 <div className="flex items-center justify-between">
                     <PageHeader title="Active Orders" description={description} />
@@ -481,11 +493,3 @@ export default function OrdersPage() {
         </MainLayout>
     );
 }
-
-    
-
-    
-
-
-
-
