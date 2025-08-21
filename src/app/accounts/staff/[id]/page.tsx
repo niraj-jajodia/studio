@@ -62,7 +62,7 @@ const employeeSchema = z.object({
     jobTitle: z.string().min(1, "Job title is required"),
     dateOfJoining: z.date({ required_error: "Date of joining is required." }),
     referredBy: z.string().optional(),
-    salary: z.coerce.number({ required_error: "Salary is required"}).min(0, "Salary cannot be negative"),
+    salary: z.coerce.number({ required_error: "Salary is required"}).min(0, "Salary cannot be negative").optional(),
     employeeStatus: z.enum(['Active', 'On Leave', 'Resigned', 'Draft', 'Pending Approval to Join']),
     accountHolderName: z.string().optional(),
     bankName: z.string().optional(),
@@ -271,7 +271,7 @@ export default function EmployeeFormPage() {
         }
     };
 
-    const formatSalary = (salary: number | undefined) => {
+    const formatSalary = (salary: number | undefined | null) => {
         if (salary === undefined || salary === null) return '';
         const formatter = new Intl.NumberFormat('en-IN', {
             style: 'currency',
@@ -666,7 +666,7 @@ export default function EmployeeFormPage() {
                                                  <FormItem>
                                                     <FormLabel>Upload Document</FormLabel>
                                                     <FormControl>
-                                                        <Input type="file" onChange={(e) => onChange(e.target.files?.[0])} accept="image/*,.pdf" {...fieldProps} />
+                                                        <Input type="file" onChange={(e) => onChange(e.target.files?.[0])} accept="image/*,.pdf" value={undefined} {...fieldProps} />
                                                     </FormControl>
                                                     <FormMessage />
                                                 </FormItem>
@@ -693,3 +693,5 @@ export default function EmployeeFormPage() {
         </MainLayout>
     );
 }
+
+    
