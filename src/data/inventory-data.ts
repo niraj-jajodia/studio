@@ -97,7 +97,7 @@ export async function setReadyBoardStock(items: ReadyBoardStockItem[]): Promise<
 
 type FulfillFromStockParams = {
     order: Order;
-    orderItem?: OrderItem;
+    orderItem: OrderItem;
     readyStockItem: ReadyBoardStockItem;
     fulfilledQuantity: number;
 }
@@ -109,10 +109,10 @@ export async function fulfillFromReadyStock(params: FulfillFromStockParams): Pro
     const newOrderStockItem: Omit<ReadyBoardStockItem, 'id' | 'createdAt'> = {
         ...readyStockItem,
         orderId: order.id || `pending_${order.customerName.replace(/ /g, '_')}`,
-        orderItemId: orderItem?.id, // Can be undefined if a new item is created on the client for similar matches
+        orderItemId: orderItem.id, // This is now the ID of the new fulfilled item
         customerName: order.customerName,
         readyQuantity: fulfilledQuantity,
-        orderQuantity: orderItem?.quantity || fulfilledQuantity,
+        orderQuantity: orderItem.quantity,
     };
     await addReadyBoardStock(newOrderStockItem);
 
@@ -126,6 +126,55 @@ export async function fulfillFromReadyStock(params: FulfillFromStockParams): Pro
         await update(genericStockItemRef, {
             readyQuantity: newQuantity
         });
+    }
+}
+
+export async function revertReadyStockAllocation(orderId: string): Promise<void> {
+    const snapshot = await get(readyBoardStockRef);
+    if (!snapshot.exists()) return;
+
+    const allStock: Record<string, ReadyBoardStockItem> = snapshot.val();
+    const updates: Record<string, any> = {};
+
+    for (const key in allStock) {
+        const item = allStock[key];
+        if (item.orderId === orderId && item.orderId.toLowerCase() !== 'stock') {
+            // Find if there's a corresponding generic stock item to add quantity back to
+            const originalStockKey = Object.keys(allStock).find(k => 
+                allStock[k].orderId.toLowerCase() === 'stock' &&
+                allStock[k].boardType === item.boardType &&
+                allStock[k].thickness === item.thickness &&
+                allStock[k].size === item.size &&
+                allStock[k].lamination === item.lamination &&
+                allStock[k].side1Design === item.side1Design &&
+                allStock[k].side2Design === item.side2Design &&
+                allStock[k].laminateFinish === item.laminateFinish &&
+                allStock[k].pvc === item.pvc
+            );
+
+            if (originalStockKey) {
+                // Add the quantity back to the generic stock item
+                updates[`/${originalStockKey}/readyQuantity`] = increment(item.readyQuantity);
+            } else {
+                // If no matching generic stock item exists, create a new one
+                const newStockItemRef = push(readyBoardStockRef);
+                const newStockItem: Omit<ReadyBoardStockItem, 'id' | 'createdAt'> = {
+                    ...item,
+                    orderId: 'Stock',
+                    orderItemId: undefined,
+                    customerName: undefined,
+                    orderQuantity: undefined,
+                };
+                 updates[`/${newStockItemRef.key}`] = newStockItem;
+            }
+            
+            // Delete the order-specific stock record
+            updates[`/${key}`] = null;
+        }
+    }
+
+    if (Object.keys(updates).length > 0) {
+        await update(ref(db, 'inventory/readyBoardStock'), updates);
     }
 }
 

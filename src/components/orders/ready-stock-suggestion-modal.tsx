@@ -33,7 +33,7 @@ interface ReadyStockSuggestionModalProps {
   isOpen: boolean;
   onClose: () => void;
   matches: SuggestedMatch[];
-  onUpdateItem: (orderItemIndex: number, fulfilledQuantity: number, matchType: MatchType, stockItem?: ReadyBoardStockItem) => void;
+  onUpdateItem: (orderItemIndex: number, fulfilledQuantity: number, stockItem: ReadyBoardStockItem) => void;
 }
 
 type GroupedMatch = {
@@ -55,19 +55,29 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
         const stockQty = stockItemToUse.readyQuantity;
         const fulfilledQuantity = Math.min(orderQty, stockQty);
 
-        // Determine which orderItem to link in the ready_stock entry
-        // For similar matches, it will be a new item, so we pass undefined for now.
-        // The calling function will create the new item.
-        const orderItemForFulfillment = matchType === 'exact' ? groupedMatch.orderItem : undefined;
+        // Always create a new item for the fulfilled portion.
+        const newItemForFulfillment: OrderItem = {
+            ...groupedMatch.orderItem, // Base it on the original item
+            id: `fulfilled-${Date.now()}`,
+            boardType: stockItemToUse.boardType,
+            thickness: stockItemToUse.thickness,
+            size: stockItemToUse.size,
+            lamination: stockItemToUse.lamination,
+            laminateFinish: stockItemToUse.laminateFinish,
+            pvc: stockItemToUse.pvc,
+            side1Design: stockItemToUse.side1Design,
+            side2Design: stockItemToUse.side2Design,
+            quantity: fulfilledQuantity,
+        };
 
         await fulfillFromReadyStock({
             order: groupedMatch.order,
-            orderItem: orderItemForFulfillment, // Can be undefined for similar
+            orderItem: newItemForFulfillment, // The new item representing the fulfillment
             readyStockItem: stockItemToUse,
             fulfilledQuantity: fulfilledQuantity
         });
 
-        onUpdateItem(groupedMatch.orderItemIndex, fulfilledQuantity, matchType, stockItemToUse);
+        onUpdateItem(groupedMatch.orderItemIndex, fulfilledQuantity, stockItemToUse);
         
         toast({ title: "Stock Allocated", description: `${fulfilledQuantity} pcs of ${groupedMatch.orderItem.boardType} allocated from ready stock.`});
     } catch(e) {
@@ -79,10 +89,11 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
   };
 
   const groupedMatches = React.useMemo(() => {
-    const map = new Map<number, GroupedMatch>();
+    const map = new Map<string, GroupedMatch>();
     matches.forEach(match => {
-        if (!map.has(match.orderItemIndex)) {
-            map.set(match.orderItemIndex, {
+        const key = match.orderItem.id || `new-${match.orderItemIndex}`;
+        if (!map.has(key)) {
+            map.set(key, {
                 orderItem: match.orderItem,
                 orderItemIndex: match.orderItemIndex,
                 order: match.order,
@@ -90,7 +101,7 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
                 similarMatches: [],
             });
         }
-        const existing = map.get(match.orderItemIndex)!;
+        const existing = map.get(key)!;
         if (match.type === 'exact') {
             existing.exactMatches.push(...match.readyStockItems);
         } else {

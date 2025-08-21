@@ -35,6 +35,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, AccordionHeader } from "../ui/accordion";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
+import { revertReadyStockAllocation } from "@/data/inventory-data";
 
 
 interface OrdersListProps {
@@ -64,6 +65,10 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
         if (status === 'completed' && order.status !== 'completed') {
             setOrderToComplete(order);
             return;
+        }
+
+        if (status === 'cancelled') {
+            await revertReadyStockAllocation(order.id);
         }
 
         await updateOrderFirebase(order.id, { status });

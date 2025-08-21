@@ -49,7 +49,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
-import { getRawBoardStock, getReadyBoardStock, updateFulfilledStockOrderId, updateRawBoardStockItem } from "@/data/inventory-data";
+import { getRawBoardStock, updateFulfilledStockOrderId, updateRawBoardStockItem } from "@/data/inventory-data";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { ReadyStockSuggestionModal, SuggestedMatch, MatchType } from "./ready-stock-suggestion-modal";
 
@@ -498,58 +498,55 @@ export function OrderForm({ order }: OrderFormProps) {
         }
   };
 
-  const handleUpdateFromSuggestion = (orderItemIndex: number, fulfilledQuantity: number, matchType: MatchType, stockItem?: ReadyBoardStockItem) => {
+  const handleUpdateFromSuggestion = (orderItemIndex: number, fulfilledQuantity: number, stockItem: ReadyBoardStockItem) => {
     const originalItem = watchedItems[orderItemIndex];
 
-    if (matchType === 'similar' && stockItem) {
-        // Create a new item for the fulfilled part
-        const newItemFromStock: OrderItem = {
-            id: `new-${Date.now()}`,
-            boardType: stockItem.boardType,
-            thickness: stockItem.thickness,
-            size: stockItem.size,
-            quantity: fulfilledQuantity,
-            lamination: stockItem.lamination,
-            laminateFinish: stockItem.laminateFinish,
-            pvc: stockItem.pvc,
-            side1Design: stockItem.side1Design,
-            side2Design: stockItem.side2Design,
-            orderItemStatus: "Fulfilled from Ready Stock",
-            weight: (originalItem.weight || 0) / originalItem.quantity * fulfilledQuantity, // approximate weight
-            remainingqty: 0,
-        };
-        append(newItemFromStock);
-        
-        // Decrement the original item's quantity
+    // Always create a new item for the fulfilled part
+    const newItemFromStock: OrderItem = {
+        id: `new-${Date.now()}`,
+        boardType: stockItem.boardType,
+        thickness: stockItem.thickness,
+        size: stockItem.size,
+        quantity: fulfilledQuantity,
+        lamination: stockItem.lamination,
+        laminateFinish: stockItem.laminateFinish,
+        pvc: stockItem.pvc,
+        side1Design: stockItem.side1Design,
+        side2Design: stockItem.side2Design,
+        orderItemStatus: "Fulfilled from Ready Stock",
+        weight: (originalItem.weight || 0) / originalItem.quantity * fulfilledQuantity, // approximate weight
+        remainingqty: 0,
+    };
+    append(newItemFromStock);
+    
+    // Decrement the original item's quantity
+    const newOriginalQuantity = originalItem.quantity - fulfilledQuantity;
+    if (newOriginalQuantity > 0) {
         const updatedOriginalItem = {
             ...originalItem,
-            quantity: originalItem.quantity - fulfilledQuantity,
-            remainingqty: (originalItem.remainingqty ?? originalItem.quantity) - fulfilledQuantity
+            quantity: newOriginalQuantity,
+            remainingqty: newOriginalQuantity
         };
         update(orderItemIndex, updatedOriginalItem);
-
-    } else { // Exact match
-        const newRemainingQty = (originalItem.remainingqty ?? originalItem.quantity) - fulfilledQuantity;
-        const updatedItem = {
-            ...originalItem,
-            remainingqty: newRemainingQty,
-            orderItemStatus: newRemainingQty <= 0 ? "Fulfilled from Ready Stock" : "Partially Fulfilled from Stock"
-        };
-        update(orderItemIndex, updatedItem);
+    } else {
+        // If the original item is fully fulfilled, remove it
+        remove(orderItemIndex);
     }
-
+    
     // This logic removes the specific fulfilled item from the suggestions list to prevent re-suggestion.
-    // It's a bit complex because we need to find the specific match that was used.
     setSuggestedMatches(prev => {
-        return prev.map(match => {
-            if (match.orderItemIndex === orderItemIndex) {
+        const newMatches = prev.map(match => {
+            if (match.orderItem.id === originalItem.id) {
+                const remainingStockItems = match.readyStockItems.filter(si => si.id !== stockItem.id);
                 return {
                     ...match,
-                    readyStockItems: match.readyStockItems.filter(si => si.id !== stockItem?.id)
+                    readyStockItems: remainingStockItems
                 }
             }
             return match;
-        }).filter(match => match.readyStockItems.length > 0); // Remove matches with no more stock items
+        }).filter(match => match.readyStockItems.length > 0);
+
+        return newMatches;
     });
 };
 
@@ -693,8 +690,9 @@ export function OrderForm({ order }: OrderFormProps) {
         <AlertDialogContent>
             <AlertDialogHeader>
                 <AlertDialogTitle>Insufficient Stock</AlertDialogTitle>
-                <AlertDialogDescription>
-                        The order quantity for the following item(s) is more than the available raw board stock. If you proceed, the order will be created, but the item(s) listed below will be marked with an <Badge variant="outline" className="text-yellow-500 border-yellow-500">On Hold</Badge> status and will not be added to the production queue.
+                 <AlertDialogDescription>
+                    The order quantity for the following item(s) is more than the available raw board stock.
+                     If you proceed, the order will be created, but the item(s) listed below will be marked with an <Badge variant="outline" className="text-yellow-500 border-yellow-500">On Hold</Badge> status and will not be added to the production queue.
                 </AlertDialogDescription>
             </AlertDialogHeader>
              <div className="max-h-60 overflow-y-auto border rounded-md">
