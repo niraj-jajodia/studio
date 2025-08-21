@@ -18,17 +18,14 @@ import { useAuth } from "@/context/auth-context";
 import { FilterValues, SortOption } from "@/lib/types-ui";
 import { useToast } from "@/hooks/use-toast";
 import { updateRawBoardStockItem } from "@/data/inventory-data";
-import { ImportProgressBar } from "@/components/orders/import-progress-bar";
 
 const relevantStatuses: OrderStatus[] = ['active', 'completed', 'on-hold', 'draft'];
 
 export default function OrdersPage() {
-    const { userDetails, updateUser } = useAuth();
+    const { userDetails, updateUser, setImportProgress } = useAuth();
     const { toast } = useToast();
     const [allOrders, setAllOrders] = React.useState<Order[]>([]);
     const [loading, setLoading] = React.useState(true);
-    const [isImporting, setIsImporting] = React.useState(false);
-    const [importProgress, setImportProgress] = React.useState<{ processed: number, total: number } | null>(null);
 
     const importInputRef = React.useRef<HTMLInputElement>(null);
     
@@ -137,9 +134,8 @@ export default function OrdersPage() {
     const handleImport = async (event: React.ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files?.[0];
         if (!file) return;
-
-        setIsImporting(true);
-        setImportProgress({ processed: 0, total: 0 }); // Initial state
+        
+        setImportProgress({ processed: 0, total: 1 }); // Indicate start
 
         try {
             const productConfig = await getProductConfig();
@@ -155,7 +151,6 @@ export default function OrdersPage() {
             reader.readAsText(file);
         } catch (error: any) {
             toast({ title: "Import Failed", description: error.message, variant: "destructive" });
-            setIsImporting(false);
             setImportProgress(null);
         }
     };
@@ -408,20 +403,19 @@ export default function OrdersPage() {
                      const thicknessString = String(item.thickness).replace(/\./g, '_');
                      const stockKey = `${item.boardType}-${thicknessString}-${item.size}`;
                      try {
-                         await updateRawBoardStockItem(key, { totalOrder: item.quantity });
+                         await updateRawBoardStockItem(stockKey, { totalOrder: item.quantity });
                      } catch (stockError) {
                          console.error(`Failed to update stock for item ${stockKey}`, stockError);
                      }
                 }
             }
-
-            toast({ title: "Import Successful", description: `${createdCount} order(s) created from ${itemsToGroup.length} rows.` });
+            
+            toast({ title: "Import Complete", description: `${createdCount} order(s) created from ${itemsToGroup.length} rows.` });
             handleOrdersChange();
 
         } catch (error: any) {
              toast({ title: "Import Failed", description: error.message, variant: "destructive" });
         } finally {
-            setIsImporting(false);
             setImportProgress(null);
         }
     };
@@ -463,8 +457,8 @@ export default function OrdersPage() {
                             accept=".csv"
                             onChange={handleImport}
                         />
-                         <Button variant="outline" onClick={() => importInputRef.current?.click()} disabled={loading || isImporting}>
-                            {isImporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+                         <Button variant="outline" onClick={() => importInputRef.current?.click()} disabled={loading}>
+                            <Upload className="mr-2 h-4 w-4" />
                             Import
                         </Button>
                         <Button variant="outline" onClick={handleExport} disabled={loading}>
@@ -479,8 +473,6 @@ export default function OrdersPage() {
                         </Button>
                     </div>
                 </div>
-
-                {importProgress && <ImportProgressBar progress={importProgress} />}
 
                 {loading ? (
                     <div className="flex items-center justify-center p-8">

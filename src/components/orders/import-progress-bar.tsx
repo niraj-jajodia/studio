@@ -1,27 +1,23 @@
 
+
 "use client";
 
 import { Progress } from "@/components/ui/progress";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui/card";
+import { useAuth } from "@/context/auth-context";
 
-interface ImportProgressBarProps {
-    progress: {
-        processed: number;
-        total: number;
-    } | null;
-}
+export function ImportProgressBar() {
+    const { importProgress } = useAuth();
+    if (!importProgress) return null;
 
-export function ImportProgressBar({ progress }: ImportProgressBarProps) {
-    if (!progress) return null;
-
-    const percentage = progress.total > 0 ? (progress.processed / progress.total) * 100 : 0;
+    const percentage = importProgress.total > 0 ? (importProgress.processed / importProgress.total) * 100 : 0;
 
     return (
          <Card>
             <CardHeader className="p-4">
                 <CardTitle className="text-sm font-medium">Importing Orders...</CardTitle>
                 <CardDescription className="text-xs">
-                    Processing record {progress.processed.toLocaleString()} of {progress.total.toLocaleString()}
+                    Processing record {importProgress.processed.toLocaleString()} of {importProgress.total.toLocaleString()}
                 </CardDescription>
             </CardHeader>
             <CardContent className="p-4 pt-0">

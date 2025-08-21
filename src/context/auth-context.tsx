@@ -17,6 +17,8 @@ import { UserDetails } from '@/lib/types';
 import { getUserDetails, setUserDetails, updateUserDetails as updateUserDetailsFirebase, uploadProfilePicture as uploadProfilePictureFirebase } from '@/data/firebase-data';
 import { ThemeName } from '@/lib/themes';
 
+type ImportProgress = { processed: number, total: number } | null;
+
 interface AuthContextType {
   user: User | null;
   userDetails: UserDetails | null;
@@ -26,6 +28,8 @@ interface AuthContextType {
   logout: () => Promise<void>;
   updateUser: (updates: Partial<UserDetails>) => Promise<void>;
   uploadProfilePicture: (uid: string, file: File) => Promise<string>;
+  importProgress: ImportProgress;
+  setImportProgress: React.Dispatch<React.SetStateAction<ImportProgress>>;
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -37,12 +41,15 @@ const AuthContext = createContext<AuthContextType>({
   logout: async () => {},
   updateUser: async () => {},
   uploadProfilePicture: async () => '',
+  importProgress: null,
+  setImportProgress: () => {},
 });
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [userDetails, setUserDetailsState] = useState<UserDetails | null>(null);
   const [loading, setLoading] = useState(true);
+  const [importProgress, setImportProgress] = useState<ImportProgress>(null);
   const router = useRouter();
 
   const fetchUserDetails = useCallback(async (firebaseUser: User) => {
@@ -119,7 +126,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     return uploadProfilePictureFirebase(uid, file);
   };
 
-  const value = { user, userDetails, loading, login, signup, logout, updateUser, uploadProfilePicture };
+  const value = { user, userDetails, loading, login, signup, logout, updateUser, uploadProfilePicture, importProgress, setImportProgress };
 
   return (
     <AuthContext.Provider value={value}>

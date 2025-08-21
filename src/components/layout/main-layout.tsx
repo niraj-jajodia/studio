@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import React, { useEffect } from 'react';
@@ -9,6 +10,7 @@ import { BottomNav } from "./bottom-nav";
 import { Footer } from "./footer";
 import { Header } from "./header";
 import { usePathname } from 'next/navigation';
+import { ImportProgressBar } from '../orders/import-progress-bar';
 
 
 type Props = {
@@ -16,7 +18,7 @@ type Props = {
 };
 
 export function MainLayout({ children }: Props) {
-  const { user, loading } = useAuth();
+  const { user, loading, importProgress } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -36,11 +38,17 @@ export function MainLayout({ children }: Props) {
 
   const isDashboard = pathname === '/' || pathname.endsWith('/dashboard');
   const mainPadding = isDashboard ? "py-2" : "py-8";
+  const isOrdersPage = pathname === '/orders';
 
   return (
       <div className="relative flex min-h-screen w-full flex-col bg-header-background">
         <Header />
-        <main className={`container flex-1 ${mainPadding} bg-background rounded-t-3xl`}>{children}</main>
+        <main className={`container flex-1 ${mainPadding} bg-background rounded-t-3xl`}>
+            {isOrdersPage && importProgress && <ImportProgressBar />}
+            <div className={isOrdersPage && importProgress ? 'mt-4' : ''}>
+                 {children}
+            </div>
+        </main>
         <div className="bg-background">
             <Footer />
         </div>
