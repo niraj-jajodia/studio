@@ -39,17 +39,8 @@ export default function ReadyBoardStockPage() {
                 getOrdersFirebase(),
                 getProductConfig()
             ]);
-            const ordersMap = new Map(orders.map(o => [o.id, o]));
-            const dataWithOrderQty = data.map(item => {
-                const order = ordersMap.get(item.orderId);
-                const orderItem = order?.items.find(oi => oi.id === item.orderItemId);
-                return {
-                    ...item,
-                    orderQuantity: orderItem?.quantity
-                };
-            });
-
-            setStockData(dataWithOrderQty);
+            
+            setStockData(data);
             setAllOrders(orders);
             setProductConfig(pConfig);
         } catch (error) {
