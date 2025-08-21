@@ -64,6 +64,7 @@ export default function ReadyBoardStockPage() {
     }, [fetchInitialData]);
 
     const handleOrderIdClick = async (orderId: string) => {
+        if (orderId.toLowerCase() === 'stock') return;
         try {
             const order = await getOrderByIdFirebase(orderId);
             if (order) {
@@ -95,8 +96,8 @@ export default function ReadyBoardStockPage() {
         const headers = ["Order ID", "Customer Name", "Order Item ID", "Board Type", "Thickness (mm)", "Size (ft)", "Design 1", "Design 2", "Lamination", "Finish", "PVC", "Order Quantity", "Ready Quantity"];
         const rows = stockData.map(item => [
             `"${item.orderId}"`,
-            `"${item.customerName}"`,
-            `"${item.orderItemId}"`,
+            `"${item.customerName || ''}"`,
+            `"${item.orderItemId || ''}"`,
             `"${item.boardType}"`,
             item.thickness,
             `"${item.size}"`,
@@ -152,7 +153,10 @@ export default function ReadyBoardStockPage() {
                     const values = lines[i].trim().split(',').map(v => v.replace(/"/g, '').trim());
                     const [orderId, customerName, orderItemId, boardType, thickness, size, side1Design, side2Design, lamination, finish, pvc, orderQuantity, readyQuantity] = values;
 
-                    if (!orderIdSet.has(orderId)) throw new Error(`Invalid Order ID on row ${i + 1}: "${orderId}". This order does not exist.`);
+                    if (orderId.toLowerCase() !== 'stock' && !orderIdSet.has(orderId)) {
+                        throw new Error(`Invalid Order ID on row ${i + 1}: "${orderId}". This order does not exist.`);
+                    }
+
                     if (!allProductOptions.boardType.has(boardType)) throw new Error(`Invalid Board Type on row ${i + 1}: "${boardType}".`);
                     if (!allProductOptions.thickness.has(Number(thickness))) throw new Error(`Invalid Thickness on row ${i + 1}: "${thickness}".`);
                     if (!allProductOptions.size.has(size)) throw new Error(`Invalid Size on row ${i + 1}: "${size}".`);
@@ -162,9 +166,12 @@ export default function ReadyBoardStockPage() {
                     if (side1Design && !allProductOptions.design.has(side1Design)) throw new Error(`Invalid Design 1 on row ${i + 1}: "${side1Design}".`);
                     if (side2Design && !allProductOptions.design.has(side2Design)) throw new Error(`Invalid Design 2 on row ${i + 1}: "${side2Design}".`);
                     
-                    const uniqueKey = `${orderId}-${orderItemId}`;
+                    const uniqueKey = orderId.toLowerCase() === 'stock'
+                        ? `stock-${boardType}-${thickness}-${size}-${lamination}-${side1Design}-${side2Design}`
+                        : `${orderId}-${orderItemId}`;
+
                      if (uniqueKeys.has(uniqueKey)) {
-                        throw new Error(`Duplicate entry found in CSV on row ${i + 1} for Order ID: "${orderId}" and Order Item ID: "${orderItemId}". Each combination must be unique.`);
+                        throw new Error(`Duplicate entry found in CSV on row ${i + 1}. Each combination must be unique.`);
                     }
                     uniqueKeys.add(uniqueKey);
 
@@ -203,7 +210,8 @@ export default function ReadyBoardStockPage() {
 
     const filteredStockData = React.useMemo(() => {
         return stockData.filter(item => 
-            item.orderId.toLowerCase().includes(filter.toLowerCase())
+            item.orderId.toLowerCase().includes(filter.toLowerCase()) ||
+            (item.customerName || "").toLowerCase().includes(filter.toLowerCase())
         );
     }, [stockData, filter]);
     
@@ -277,7 +285,7 @@ export default function ReadyBoardStockPage() {
                             <div>
                                 <CardTitle>Stock Levels</CardTitle>
                                 <CardDescription>
-                                    Finished boards from production, linked to their original sales order.
+                                    Finished boards from production, linked to their original sales order or as general stock.
                                 </CardDescription>
                             </div>
                             <Button variant="outline" size="icon" onClick={handleToggleFilter}>
@@ -287,7 +295,7 @@ export default function ReadyBoardStockPage() {
                         </div>
                          {isFilterVisible && (
                             <Input
-                                placeholder="Filter by Order ID..."
+                                placeholder="Filter by Order ID or Customer..."
                                 value={filter}
                                 onChange={(e) => setFilter(e.target.value)}
                                 className="mt-2"
@@ -324,12 +332,20 @@ export default function ReadyBoardStockPage() {
                                     ) : filteredStockData.map(item => (
                                         <TableRow key={item.id}>
                                             <TableCell>
-                                                <Button variant="link" className="p-0 h-auto text-xs" onClick={() => handleOrderIdClick(item.orderId)}>
-                                                    #{item.orderId.substring(0, 6)}...
-                                                </Button>
+                                                {item.orderId.toLowerCase() === 'stock' ? (
+                                                    <span className="font-semibold text-muted-foreground">Stock</span>
+                                                ) : (
+                                                    <Button variant="link" className="p-0 h-auto text-xs" onClick={() => handleOrderIdClick(item.orderId)}>
+                                                        #{item.orderId.substring(0, 6)}...
+                                                    </Button>
+                                                )}
                                             </TableCell>
-                                            <TableCell>{item.customerName}</TableCell>
-                                            <TableCell>#{item.orderItemId.substring(0, 6)}...</TableCell>
+                                            <TableCell>{item.customerName || "N/A"}</TableCell>
+                                            <TableCell>
+                                                {item.orderItemId ? (
+                                                    item.orderItemId.toLowerCase() === 'stock' ? 'Stock' : `#${item.orderItemId.substring(0, 6)}...`
+                                                ) : 'N/A'}
+                                            </TableCell>
                                             <TableCell>{item.boardType}</TableCell>
                                             <TableCell>{item.thickness}</TableCell>
                                             <TableCell>{item.size}</TableCell>
@@ -338,7 +354,7 @@ export default function ReadyBoardStockPage() {
                                             <TableCell>{item.lamination}</TableCell>
                                             <TableCell>{item.laminateFinish || 'N/A'}</TableCell>
                                             <TableCell>{item.pvc || 'N/A'}</TableCell>
-                                            <TableCell>{item.orderQuantity}</TableCell>
+                                            <TableCell>{item.orderQuantity || "N/A"}</TableCell>
                                             <TableCell className="font-semibold">{item.readyQuantity}</TableCell>
                                         </TableRow>
                                     ))}

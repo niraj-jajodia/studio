@@ -428,6 +428,7 @@ export function OrderForm({ order }: OrderFormProps) {
     const matches: SuggestedMatch[] = [];
     data.items.forEach((item, index) => {
         const found = readyStock.find(stockItem => 
+            stockItem.orderId === 'Stock' &&
             stockItem.boardType === item.boardType &&
             stockItem.thickness === item.thickness &&
             stockItem.size === item.size &&
@@ -471,8 +472,7 @@ export function OrderForm({ order }: OrderFormProps) {
             side2Design: readyStockItem.side2Design,
             laminateFinish: readyStockItem.laminateFinish,
             pvc: readyStockItem.pvc,
-            // You might want to flag this item as "from ready stock"
-            specialNotes: "Fulfilled from ready stock."
+            orderItemStatus: "Fulfilled from Ready Stock",
         });
 
         // Remove the matched item from the suggestion list

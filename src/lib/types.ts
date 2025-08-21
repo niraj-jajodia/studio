@@ -148,8 +148,8 @@ export type PaperRollStockItem = {
 export type ReadyBoardStockItem = {
     id: string; // Unique ID for this entry
     orderId: string;
-    orderItemId: string;
-    customerName: string;
+    orderItemId?: string; // Optional for generic stock
+    customerName?: string; // Optional for generic stock
     boardType: string;
     thickness: number;
     size: string;
@@ -159,9 +159,10 @@ export type ReadyBoardStockItem = {
     laminateFinish?: string;
     pvc?: string;
     readyQuantity: number;
-    orderQuantity?: number;
+    orderQuantity?: number; // Only relevant for order-specific ready stock
     createdAt: string;
 };
+
 
 export type AcRoomPaperStockItem = {
     key: string;
