@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { useAuth } from "@/context/auth-context";
+import { letterheadDataUri } from "@/lib/letterhead";
 
 const idProofSchema = z.object({
     id: z.string(),
@@ -274,28 +275,42 @@ export default function EmployeeFormPage() {
     const handleGeneratePdf = () => {
         const doc = new jsPDF();
         const data = form.getValues();
+        const pageHeight = doc.internal.pageSize.height;
+        const pageWidth = doc.internal.pageSize.width;
+
+        // Add the letterhead background
+        doc.addImage(letterheadDataUri, 'PNG', 0, 0, pageWidth, pageHeight);
+
+        // Set text color to black
+        doc.setTextColor(0, 0, 0);
 
         doc.setFontSize(18);
-        doc.text("Employee Joining Form", 105, 20, { align: "center" });
+        doc.setFont('helvetica', 'bold');
+        doc.text("Employee Joining Form", pageWidth / 2, 60, { align: "center" });
 
         doc.setFontSize(12);
-        let y = 40;
+        doc.setFont('helvetica', 'normal');
+        let y = 80;
 
         const addSection = (title: string, details: Record<string, any>) => {
             doc.setFontSize(14);
+            doc.setFont('helvetica', 'bold');
             doc.text(title, 14, y);
-            y += 8;
+            y += 2;
             doc.setLineWidth(0.5);
-            doc.line(14, y - 5, 196, y - 5);
+            doc.line(14, y, pageWidth - 14, y);
+            y += 8;
             doc.setFontSize(10);
             
             Object.entries(details).forEach(([key, value]) => {
-                if (value) {
+                if (value || value === 0) {
                     let displayValue = String(value);
-                    if (key === 'Salary') {
+                    if (key.toLowerCase().includes('salary')) {
                         displayValue = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(Number(value));
                     }
+                    doc.setFont('helvetica', 'bold');
                     doc.text(`${key}:`, 16, y);
+                    doc.setFont('helvetica', 'normal');
                     doc.text(displayValue, 60, y);
                     y += 7;
                 }
@@ -329,7 +344,8 @@ export default function EmployeeFormPage() {
             "Account Number": data.accountNumber,
         });
 
-        y += 20;
+        y = pageHeight - 30;
+        doc.setFont('helvetica', 'normal');
         doc.text("Signature:", 14, y);
         doc.line(35, y, 90, y);
         doc.text("Date:", 120, y);
