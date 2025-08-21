@@ -185,6 +185,8 @@ export type PvcStockItem = {
     quantity?: number;
 };
 
+export type IdProofType = 'Aadhar Card' | 'PAN Card' | 'Passport' | 'Driving License';
+
 export type Employee = {
     id: string;
     // Personal Details
@@ -202,6 +204,15 @@ export type Employee = {
     dateOfJoining: string; // ISO string
     referredBy?: string;
     salary?: number;
+    // Bank Details
+    accountHolderName?: string;
+    bankName?: string;
+    ifscCode?: string;
+    accountNumber?: string;
+    // Identification Proof
+    idProofType?: IdProofType;
+    idProofUrl?: string;
+    idProofFileName?: string;
     // System fields
     createdAt: string;
     updatedAt: string;

@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -8,7 +9,7 @@ import { useForm } from "react-hook-form";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, Save, Trash2, CalendarIcon } from "lucide-react";
+import { ArrowLeft, Loader2, Save, Trash2, CalendarIcon, File, Download } from "lucide-react";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -17,10 +18,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Employee } from "@/lib/types";
+import { Employee, IdProofType } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
-import { addEmployee, updateEmployee, getEmployee, deleteEmployee } from "@/data/employee-data";
+import { addEmployee, updateEmployee, getEmployee, deleteEmployee, uploadEmployeeIdProof } from "@/data/employee-data";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import {
@@ -33,6 +34,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 
 
 const employeeSchema = z.object({
@@ -49,9 +51,18 @@ const employeeSchema = z.object({
     dateOfJoining: z.date({ required_error: "Date of joining is required." }),
     referredBy: z.string().optional(),
     salary: z.coerce.number().optional(),
+    accountHolderName: z.string().optional(),
+    bankName: z.string().optional(),
+    ifscCode: z.string().optional(),
+    accountNumber: z.string().optional(),
+    idProofType: z.enum(['Aadhar Card', 'PAN Card', 'Passport', 'Driving License']).optional(),
+    idProofUrl: z.string().optional(),
+    idProofFileName: z.string().optional(),
 });
 
 type EmployeeFormValues = z.infer<typeof employeeSchema>;
+const idProofTypes: IdProofType[] = ['Aadhar Card', 'PAN Card', 'Passport', 'Driving License'];
+
 
 export default function EmployeeFormPage({ params }: { params: { id: string } }) {
     const router = useRouter();
@@ -64,6 +75,8 @@ export default function EmployeeFormPage({ params }: { params: { id: string } })
     const [isSaving, setIsSaving] = React.useState(false);
     const [isDeleting, setIsDeleting] = React.useState(false);
     const [isAlertOpen, setIsAlertOpen] = React.useState(false);
+    const [idProofFile, setIdProofFile] = React.useState<File | null>(null);
+
 
     const form = useForm<EmployeeFormValues>({
         resolver: zodResolver(employeeSchema),
@@ -81,6 +94,13 @@ export default function EmployeeFormPage({ params }: { params: { id: string } })
             dateOfJoining: undefined,
             referredBy: '',
             salary: undefined,
+            accountHolderName: '',
+            bankName: '',
+            ifscCode: '',
+            accountNumber: '',
+            idProofType: undefined,
+            idProofUrl: '',
+            idProofFileName: '',
         }
     });
 
@@ -105,13 +125,31 @@ export default function EmployeeFormPage({ params }: { params: { id: string } })
         }
     }, [id, isEditMode, router, toast, form]);
 
+    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        if (e.target.files && e.target.files.length > 0) {
+            setIdProofFile(e.target.files[0]);
+        }
+    };
+
     const onSubmit = async (data: EmployeeFormValues) => {
         setIsSaving(true);
         try {
+            let idProofUrl = employee?.idProofUrl || '';
+            let idProofFileName = employee?.idProofFileName || '';
+
+            if (idProofFile) {
+                const employeeId = isEditMode ? id : `new_${data.employeeNumber}`;
+                const uploadResult = await uploadEmployeeIdProof(employeeId, idProofFile);
+                idProofUrl = uploadResult.downloadUrl;
+                idProofFileName = uploadResult.fileName;
+            }
+
             const employeeData = {
                 ...data,
                 dateOfBirth: data.dateOfBirth.toISOString(),
                 dateOfJoining: data.dateOfJoining.toISOString(),
+                idProofUrl,
+                idProofFileName,
             };
 
             if (isEditMode) {
@@ -282,6 +320,68 @@ export default function EmployeeFormPage({ params }: { params: { id: string } })
                             <FormField control={form.control} name="salary" render={({ field }) => (
                                 <FormItem><FormLabel>Salary (Monthly)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
                             )} />
+                        </CardContent>
+                    </Card>
+
+                     <Card>
+                        <CardHeader>
+                            <CardTitle>Bank Details</CardTitle>
+                        </CardHeader>
+                        <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                           <FormField control={form.control} name="accountHolderName" render={({ field }) => (
+                                <FormItem><FormLabel>Name as per Bank Records</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            )} />
+                            <FormField control={form.control} name="bankName" render={({ field }) => (
+                                <FormItem><FormLabel>Bank Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            )} />
+                            <FormField control={form.control} name="ifscCode" render={({ field }) => (
+                                <FormItem><FormLabel>IFSC Code</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            )} />
+                            <FormField control={form.control} name="accountNumber" render={({ field }) => (
+                                <FormItem><FormLabel>Account Number</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            )} />
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Identification Proof</CardTitle>
+                        </CardHeader>
+                        <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <FormField control={form.control} name="idProofType" render={({ field }) => (
+                                <FormItem><FormLabel>Document Type</FormLabel>
+                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                    <FormControl><SelectTrigger><SelectValue placeholder="Select a document type" /></SelectTrigger></FormControl>
+                                    <SelectContent>
+                                        {idProofTypes.map(type => (
+                                            <SelectItem key={type} value={type}>{type}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select><FormMessage /></FormItem>
+                            )} />
+                            <FormItem>
+                                <FormLabel>Upload Document</FormLabel>
+                                <FormControl>
+                                    <Input type="file" onChange={handleFileChange} accept="image/*,.pdf" />
+                                </FormControl>
+                                 <FormDescription>
+                                    {idProofFile ? `Selected: ${idProofFile.name}` : 'Upload PDF or image.'}
+                                </FormDescription>
+                            </FormItem>
+                            {employee?.idProofUrl && (
+                                <div className="md:col-span-2">
+                                     <Badge>
+                                        <File className="mr-2 h-4 w-4" />
+                                        Current Document: {employee.idProofFileName}
+                                     </Badge>
+                                    <Button asChild variant="link">
+                                        <Link href={employee.idProofUrl} target="_blank" rel="noopener noreferrer">
+                                            <Download className="mr-2 h-4 w-4" />
+                                            View / Download
+                                        </Link>
+                                    </Button>
+                                </div>
+                            )}
                         </CardContent>
                     </Card>
                 </form>

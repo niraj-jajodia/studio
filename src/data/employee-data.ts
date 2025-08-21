@@ -1,7 +1,10 @@
 
-import { db } from "@/lib/firebase";
+
+import { db, storage } from "@/lib/firebase";
 import { Employee } from "@/lib/types";
 import { get, ref, remove, set, push, update } from "firebase/database";
+import { uploadBytes, ref as storageRef, getDownloadURL } from "firebase/storage";
+
 
 const employeesRef = ref(db, 'employees');
 
@@ -43,15 +46,24 @@ export async function addEmployee(employee: Omit<Employee, 'id' | 'createdAt' | 
     if (!newId) throw new Error("Failed to generate a new employee ID.");
 
     const now = new Date().toISOString();
-    const newEmployee: Employee = {
+    const newEmployeeData = {
+        ...employee,
+        id: newId, // Store id inside the object as well
+        createdAt: now,
+        updatedAt: now,
+    };
+    
+    await set(newEmployeeRef, newEmployeeData);
+    
+    // Return the full employee object including the generated ID
+    const savedEmployee: Employee = {
         ...employee,
         id: newId,
         createdAt: now,
         updatedAt: now,
     };
-    
-    await set(newEmployeeRef, newEmployee);
-    return newEmployee;
+
+    return savedEmployee;
 }
 
 
@@ -68,4 +80,12 @@ export async function updateEmployee(id: string, updates: Partial<Omit<Employee,
 export async function deleteEmployee(id: string): Promise<void> {
     const employeeRef = ref(db, `employees/${id}`);
     return remove(employeeRef);
+}
+
+export async function uploadEmployeeIdProof(employeeId: string, file: File): Promise<{downloadUrl: string, fileName: string}> {
+    const filePath = `employees/${employeeId}/idProof/${file.name}`;
+    const fileStorageRef = storageRef(storage, filePath);
+    await uploadBytes(fileStorageRef, file);
+    const downloadUrl = await getDownloadURL(fileStorageRef);
+    return { downloadUrl, fileName: file.name };
 }
