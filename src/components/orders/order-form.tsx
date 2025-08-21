@@ -194,7 +194,7 @@ export function OrderForm({ order }: OrderFormProps) {
             const [fetchedCustomers, pConfig, fetchedReadyStock] = await Promise.all([
                 getCustomersFirebase(),
                 getProductConfig(),
-                getReadyStock(),
+                getReadyBoardStock(),
             ]);
             setCustomers(fetchedCustomers);
             setProductConfig(pConfig);
@@ -460,22 +460,22 @@ export function OrderForm({ order }: OrderFormProps) {
                 orderItemIndex: index,
                 type: 'exact'
             });
-        } else {
-             const similarMatches = genericStock.filter(stockItem =>
-                stockItem.boardType === item.boardType &&
-                stockItem.thickness === item.thickness &&
-                stockItem.size === item.size &&
-                !isExactMatch(stockItem, item)
-            );
-            if (similarMatches.length > 0) {
-                allMatches.push({
-                    order: data as Order,
-                    orderItem: item,
-                    readyStockItems: similarMatches,
-                    orderItemIndex: index,
-                    type: 'similar'
-                });
-            }
+        }
+        
+        const similarMatches = genericStock.filter(stockItem =>
+            stockItem.boardType === item.boardType &&
+            stockItem.thickness === item.thickness &&
+            stockItem.size === item.size &&
+            !isExactMatch(stockItem, item)
+        );
+        if (similarMatches.length > 0) {
+            allMatches.push({
+                order: data as Order,
+                orderItem: item,
+                readyStockItems: similarMatches,
+                orderItemIndex: index,
+                type: 'similar'
+            });
         }
     });
 
@@ -661,12 +661,12 @@ export function OrderForm({ order }: OrderFormProps) {
         <AlertDialogContent>
             <AlertDialogHeader>
                 <AlertDialogTitle>Insufficient Stock</AlertDialogTitle>
-                <AlertDialogDescription>
-                     <p>The order quantity for the following item(s) is more than the available raw board stock.</p>
-                     <p className="py-2">
-                          If you proceed, the order will be created, but the item(s) listed below will be marked with an <Badge variant="outline" className="text-yellow-500 border-yellow-500">On Hold</Badge> status and will not be added to the production queue.
-                     </p>
-                </AlertDialogDescription>
+                    <AlertDialogDescription>
+                        <p>The order quantity for the following item(s) is more than the available raw board stock.</p>
+                         <p className="py-2">
+                              If you proceed, the order will be created, but the item(s) listed below will be marked with an <Badge variant="outline" className="text-yellow-500 border-yellow-500">On Hold</Badge> status and will not be added to the production queue.
+                         </p>
+                    </AlertDialogDescription>
             </AlertDialogHeader>
              <div className="max-h-60 overflow-y-auto border rounded-md">
                 <Table>
