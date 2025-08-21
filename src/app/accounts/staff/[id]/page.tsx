@@ -1,0 +1,291 @@
+
+"use client";
+
+import * as React from "react";
+import * as z from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
+import { MainLayout } from "@/components/layout/main-layout";
+import { PageHeader } from "@/components/layout/page-header";
+import { Button } from "@/components/ui/button";
+import { ArrowLeft, Loader2, Save, Trash2, CalendarIcon } from "lucide-react";
+import Link from "next/link";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Employee } from "@/lib/types";
+import { useToast } from "@/hooks/use-toast";
+import { useRouter } from "next/navigation";
+import { addEmployee, updateEmployee, getEmployee, deleteEmployee } from "@/data/employee-data";
+import { cn } from "@/lib/utils";
+import { format } from "date-fns";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+
+
+const employeeSchema = z.object({
+    firstName: z.string().min(1, "First name is required"),
+    middleName: z.string().optional(),
+    lastName: z.string().min(1, "Last name is required"),
+    dateOfBirth: z.date({ required_error: "Date of birth is required." }),
+    gender: z.enum(['Male', 'Female', 'Other'], { required_error: "Gender is required." }),
+    fatherName: z.string().optional(),
+    motherName: z.string().optional(),
+    residentialAddress: z.string().optional(),
+    employeeNumber: z.string().min(1, "Employee number is required"),
+    jobTitle: z.string().min(1, "Job title is required"),
+    dateOfJoining: z.date({ required_error: "Date of joining is required." }),
+    referredBy: z.string().optional(),
+    salary: z.coerce.number().optional(),
+});
+
+type EmployeeFormValues = z.infer<typeof employeeSchema>;
+
+export default function EmployeeFormPage({ params }: { params: { id: string } }) {
+    const router = useRouter();
+    const { toast } = useToast();
+    const { id } = params;
+    const isEditMode = id !== 'add';
+
+    const [employee, setEmployee] = React.useState<Employee | null>(null);
+    const [loading, setLoading] = React.useState(isEditMode);
+    const [isSaving, setIsSaving] = React.useState(false);
+    const [isDeleting, setIsDeleting] = React.useState(false);
+    const [isAlertOpen, setIsAlertOpen] = React.useState(false);
+
+    const form = useForm<EmployeeFormValues>({
+        resolver: zodResolver(employeeSchema),
+        defaultValues: {
+            firstName: '',
+            middleName: '',
+            lastName: '',
+            dateOfBirth: undefined,
+            gender: undefined,
+            fatherName: '',
+            motherName: '',
+            residentialAddress: '',
+            employeeNumber: '',
+            jobTitle: '',
+            dateOfJoining: undefined,
+            referredBy: '',
+            salary: undefined,
+        }
+    });
+
+    React.useEffect(() => {
+        if (isEditMode) {
+            const fetchEmployee = async () => {
+                const data = await getEmployee(id);
+                if (data) {
+                    setEmployee(data);
+                    form.reset({
+                        ...data,
+                        dateOfBirth: new Date(data.dateOfBirth),
+                        dateOfJoining: new Date(data.dateOfJoining)
+                    });
+                } else {
+                    toast({ title: "Error", description: "Employee not found.", variant: "destructive" });
+                    router.push('/accounts/staff');
+                }
+                setLoading(false);
+            };
+            fetchEmployee();
+        }
+    }, [id, isEditMode, router, toast, form]);
+
+    const onSubmit = async (data: EmployeeFormValues) => {
+        setIsSaving(true);
+        try {
+            const employeeData = {
+                ...data,
+                dateOfBirth: data.dateOfBirth.toISOString(),
+                dateOfJoining: data.dateOfJoining.toISOString(),
+            };
+
+            if (isEditMode) {
+                await updateEmployee(id, employeeData);
+                toast({ title: "Success", description: "Employee details updated." });
+            } else {
+                await addEmployee(employeeData);
+                toast({ title: "Success", description: "New employee added." });
+            }
+            router.push('/accounts/staff');
+            router.refresh();
+        } catch (error) {
+            console.error("Failed to save employee", error);
+            toast({ title: "Error", description: "Could not save employee details.", variant: "destructive" });
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
+    const handleDelete = async () => {
+        if (!isEditMode) return;
+        setIsDeleting(true);
+        try {
+            await deleteEmployee(id);
+            toast({ title: "Success", description: "Employee record deleted.", variant: "destructive"});
+            router.push('/accounts/staff');
+            router.refresh();
+        } catch (error) {
+            console.error("Failed to delete employee", error);
+            toast({ title: "Error", description: "Could not delete employee.", variant: "destructive"});
+        } finally {
+            setIsDeleting(false);
+            setIsAlertOpen(false);
+        }
+    };
+
+    if (loading) {
+        return (
+            <MainLayout>
+                <div className="flex justify-center items-center h-full">
+                    <Loader2 className="h-8 w-8 animate-spin" />
+                </div>
+            </MainLayout>
+        );
+    }
+    
+    return (
+        <MainLayout>
+            <AlertDialog open={isAlertOpen} onOpenChange={setIsAlertOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This action cannot be undone. This will permanently delete the employee record for {employee?.firstName} {employee?.lastName}.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90" disabled={isDeleting}>
+                             {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            Delete
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+            <Form {...form}>
+                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+                    <div className="flex items-center justify-between">
+                        <PageHeader
+                            title={isEditMode ? "Edit Employee" : "Add New Employee"}
+                            description="Fill in the details below."
+                        />
+                        <div className="flex gap-2">
+                             <Button asChild variant="outline">
+                                <Link href="/accounts/staff">
+                                    <ArrowLeft />
+                                    <span>Back</span>
+                                </Link>
+                            </Button>
+                            {isEditMode && (
+                                <Button type="button" variant="destructive" onClick={() => setIsAlertOpen(true)} disabled={isDeleting}>
+                                    <Trash2/>
+                                    <span>Delete</span>
+                                </Button>
+                            )}
+                            <Button type="submit" disabled={isSaving}>
+                                {isSaving ? <Loader2 className="animate-spin" /> : <Save />}
+                                <span>{isEditMode ? 'Save Changes' : 'Save Employee'}</span>
+                            </Button>
+                        </div>
+                    </div>
+
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Personal Details</CardTitle>
+                        </CardHeader>
+                        <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                            <FormField control={form.control} name="firstName" render={({ field }) => (
+                                <FormItem><FormLabel>First Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            )} />
+                            <FormField control={form.control} name="middleName" render={({ field }) => (
+                                <FormItem><FormLabel>Middle Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            )} />
+                            <FormField control={form.control} name="lastName" render={({ field }) => (
+                                <FormItem><FormLabel>Last Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            )} />
+                            <FormField control={form.control} name="dateOfBirth" render={({ field }) => (
+                                <FormItem className="flex flex-col"><FormLabel>Date of Birth</FormLabel>
+                                <Popover><PopoverTrigger asChild><FormControl>
+                                    <Button variant="outline" className={cn("pl-3 text-left font-normal", !field.value && "text-muted-foreground")}>
+                                        {field.value ? format(field.value, "PPP") : <span>Pick a date</span>}
+                                        <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                                    </Button>
+                                </FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start">
+                                    <Calendar mode="single" selected={field.value} onSelect={field.onChange} disabled={(date) => date > new Date() || date < new Date("1900-01-01")} initialFocus />
+                                </PopoverContent></Popover><FormMessage />
+                                </FormItem>
+                            )} />
+                            <FormField control={form.control} name="gender" render={({ field }) => (
+                                <FormItem><FormLabel>Gender</FormLabel>
+                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                    <FormControl><SelectTrigger><SelectValue placeholder="Select gender" /></SelectTrigger></FormControl>
+                                    <SelectContent>
+                                        <SelectItem value="Male">Male</SelectItem>
+                                        <SelectItem value="Female">Female</SelectItem>
+                                        <SelectItem value="Other">Other</SelectItem>
+                                    </SelectContent>
+                                </Select><FormMessage /></FormItem>
+                            )} />
+                            <FormField control={form.control} name="fatherName" render={({ field }) => (
+                                <FormItem><FormLabel>Father's Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            )} />
+                            <FormField control={form.control} name="motherName" render={({ field }) => (
+                                <FormItem><FormLabel>Mother's Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            )} />
+                            <FormField control={form.control} name="residentialAddress" render={({ field }) => (
+                                <FormItem className="lg:col-span-2"><FormLabel>Residential Address</FormLabel><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>
+                            )} />
+                        </CardContent>
+                    </Card>
+
+                     <Card>
+                        <CardHeader>
+                            <CardTitle>Employment Details</CardTitle>
+                        </CardHeader>
+                        <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                           <FormField control={form.control} name="employeeNumber" render={({ field }) => (
+                                <FormItem><FormLabel>Employee Number</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            )} />
+                             <FormField control={form.control} name="jobTitle" render={({ field }) => (
+                                <FormItem><FormLabel>Job Title</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            )} />
+                             <FormField control={form.control} name="dateOfJoining" render={({ field }) => (
+                                <FormItem className="flex flex-col"><FormLabel>Date of Joining</FormLabel>
+                                <Popover><PopoverTrigger asChild><FormControl>
+                                    <Button variant="outline" className={cn("pl-3 text-left font-normal", !field.value && "text-muted-foreground")}>
+                                        {field.value ? format(field.value, "PPP") : <span>Pick a date</span>}
+                                        <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                                    </Button>
+                                </FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start">
+                                    <Calendar mode="single" selected={field.value} onSelect={field.onChange} disabled={(date) => date > new Date()} initialFocus />
+                                </PopoverContent></Popover><FormMessage />
+                                </FormItem>
+                            )} />
+                            <FormField control={form.control} name="referredBy" render={({ field }) => (
+                                <FormItem><FormLabel>Referred By</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            )} />
+                            <FormField control={form.control} name="salary" render={({ field }) => (
+                                <FormItem><FormLabel>Salary (Monthly)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                            )} />
+                        </CardContent>
+                    </Card>
+                </form>
+            </Form>
+        </MainLayout>
+    );
+}

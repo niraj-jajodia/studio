@@ -184,3 +184,25 @@ export type PvcStockItem = {
     width: number;
     quantity?: number;
 };
+
+export type Employee = {
+    id: string;
+    // Personal Details
+    firstName: string;
+    middleName?: string;
+    lastName: string;
+    dateOfBirth: string; // ISO string
+    gender: 'Male' | 'Female' | 'Other';
+    fatherName?: string;
+    motherName?: string;
+    residentialAddress?: string;
+    // Employment Details
+    employeeNumber: string;
+    jobTitle: string;
+    dateOfJoining: string; // ISO string
+    referredBy?: string;
+    salary?: number;
+    // System fields
+    createdAt: string;
+    updatedAt: string;
+};

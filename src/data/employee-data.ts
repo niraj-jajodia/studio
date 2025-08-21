@@ -1,0 +1,71 @@
+
+import { db } from "@/lib/firebase";
+import { Employee } from "@/lib/types";
+import { get, ref, remove, set, push, update } from "firebase/database";
+
+const employeesRef = ref(db, 'employees');
+
+export async function getEmployees(): Promise<Employee[]> {
+    try {
+        const snapshot = await get(employeesRef);
+        if (snapshot.exists()) {
+            const data = snapshot.val();
+            const employees = Object.entries(data).map(([id, employeeData]: [string, any]) => ({
+                id,
+                ...employeeData
+            }));
+            return employees.sort((a,b) => a.firstName.localeCompare(b.firstName));
+        }
+        return [];
+    } catch (error) {
+        console.error("Firebase: Could not fetch employees", error);
+        throw error;
+    }
+}
+
+export async function getEmployee(id: string): Promise<Employee | null> {
+    try {
+        const employeeRef = ref(db, `employees/${id}`);
+        const snapshot = await get(employeeRef);
+        if (snapshot.exists()) {
+            return { id, ...snapshot.val() };
+        }
+        return null;
+    } catch (error) {
+         console.error(`Firebase: Could not fetch employee ${id}`, error);
+        throw error;
+    }
+}
+
+export async function addEmployee(employee: Omit<Employee, 'id' | 'createdAt' | 'updatedAt'>): Promise<Employee> {
+    const newEmployeeRef = push(employeesRef);
+    const newId = newEmployeeRef.key;
+    if (!newId) throw new Error("Failed to generate a new employee ID.");
+
+    const now = new Date().toISOString();
+    const newEmployee: Employee = {
+        ...employee,
+        id: newId,
+        createdAt: now,
+        updatedAt: now,
+    };
+    
+    await set(newEmployeeRef, newEmployee);
+    return newEmployee;
+}
+
+
+export async function updateEmployee(id: string, updates: Partial<Omit<Employee, 'id' | 'createdAt'>>): Promise<void> {
+    const employeeRef = ref(db, `employees/${id}`);
+    const updatesWithTimestamp = {
+        ...updates,
+        updatedAt: new Date().toISOString(),
+    };
+    return update(employeeRef, updatesWithTimestamp);
+}
+
+
+export async function deleteEmployee(id: string): Promise<void> {
+    const employeeRef = ref(db, `employees/${id}`);
+    return remove(employeeRef);
+}

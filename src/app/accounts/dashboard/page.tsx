@@ -12,8 +12,8 @@ export default function AccountsDashboardPage() {
             title: "Staff",
             description: "Manage employee details and roles.",
             icon: Users,
-            link: "#",
-            disabled: true,
+            link: "/accounts/staff",
+            disabled: false,
         },
         {
             title: "Cash Expenses",
