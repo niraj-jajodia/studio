@@ -6,13 +6,15 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PlusCircle, Trash2 } from "lucide-react";
-import { ProductConfig, SimpleConfigKey } from "@/lib/types";
+import { ProductConfig, ProductVariable } from "@/lib/types";
 import {
   Table,
   TableBody,
   TableCell,
   TableRow,
 } from "@/components/ui/table";
+
+type SimpleConfigKey = keyof Omit<ProductConfig, 'boardTypes' | 'rawBoardWeightConfig'>;
 
 interface SimpleListEditorProps {
     configKey: SimpleConfigKey;
@@ -23,22 +25,21 @@ interface SimpleListEditorProps {
 
 export function SimpleListEditor({ configKey, label, config, onConfigChange }: SimpleListEditorProps) {
     const [newItemValue, setNewItemValue] = React.useState('');
+    const items = config[configKey as keyof ProductConfig] as ProductVariable[] | undefined || [];
 
     const handleAddItem = () => {
         const value = newItemValue.trim();
         if (!value) return;
         const newId = value.toLowerCase().replace(/ /g, '-');
-        const newItems = [...config[configKey], { id: newId, value }];
+        const newItems = [...items, { id: newId, value }];
         onConfigChange({ ...config, [configKey]: newItems });
         setNewItemValue('');
     };
 
     const handleDeleteItem = (id: string) => {
-        const newItems = config[configKey].filter(item => item.id !== id);
+        const newItems = items.filter(item => item.id !== id);
         onConfigChange({ ...config, [configKey]: newItems });
     };
-    
-    const items = config[configKey];
 
     return (
         <Card>
@@ -84,4 +85,3 @@ export function SimpleListEditor({ configKey, label, config, onConfigChange }: S
         </Card>
     );
 }
-

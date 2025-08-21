@@ -9,16 +9,20 @@ import { Button } from "@/components/ui/button";
 import { Loader2, Save } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { getProductConfig, updateProductConfig } from "@/data/firebase-data";
-import { ProductConfig, SimpleConfigKey } from "@/lib/types";
+import { ProductConfig } from "@/lib/types";
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
 import { BoardTypeEditor } from "@/components/settings/products/board-type-editor";
 import { SimpleListEditor } from "@/components/settings/products/simple-list-editor";
 
-const SIMPLE_CONFIG_LABELS: Record<SimpleConfigKey, string> = {
+const SIMPLE_CONFIG_KEYS = {
   laminationOptions: "Lamination Options",
   finishOptions: "Finish Options",
   pvcOptions: "PVC Options",
   designOptions: "Design Options",
+  pvcTypeOptions: "PVC Types",
+  chemicalNames: "Chemical Names",
+  orderItemStatusOptions: "Order Item Status Options",
+  paperSizeOptions: "Paper Size Options (for AC-Room Stock)",
 };
 
 export default function ProductSettingsPage() {
@@ -93,46 +97,13 @@ export default function ProductSettingsPage() {
                     <BoardTypeEditor config={config} onConfigChange={handleConfigChange} />
                 </AccordionContent>
             </AccordionItem>
-            <AccordionItem value="pvcTypeOptions">
-                <AccordionTrigger>PVC Types</AccordionTrigger>
-                <AccordionContent>
-                    <SimpleListEditor 
-                        configKey="pvcTypeOptions"
-                        label="PVC Types"
-                        config={config}
-                        onConfigChange={handleConfigChange}
-                    />
-                </AccordionContent>
-            </AccordionItem>
-            <AccordionItem value="chemicalNames">
-                <AccordionTrigger>Chemical Names</AccordionTrigger>
-                <AccordionContent>
-                    <SimpleListEditor 
-                        configKey="chemicalNames"
-                        label="Chemical Names"
-                        config={config}
-                        onConfigChange={handleConfigChange}
-                    />
-                </AccordionContent>
-            </AccordionItem>
-            <AccordionItem value="orderItemStatusOptions">
-                 <AccordionTrigger>Order Item Status Options</AccordionTrigger>
-                 <AccordionContent>
-                     <SimpleListEditor
-                         configKey="orderItemStatusOptions"
-                         label="Order Item Status Options"
-                         config={config}
-                         onConfigChange={handleConfigChange}
-                     />
-                 </AccordionContent>
-             </AccordionItem>
-            {(Object.keys(SIMPLE_CONFIG_LABELS) as SimpleConfigKey[]).map((key) => (
+            {Object.entries(SIMPLE_CONFIG_KEYS).map(([key, label]) => (
                 <AccordionItem value={key} key={key}>
-                    <AccordionTrigger>{SIMPLE_CONFIG_LABELS[key]}</AccordionTrigger>
+                    <AccordionTrigger>{label}</AccordionTrigger>
                     <AccordionContent>
                         <SimpleListEditor 
-                            configKey={key}
-                            label={SIMPLE_CONFIG_LABELS[key]}
+                            configKey={key as keyof typeof SIMPLE_CONFIG_KEYS}
+                            label={label}
                             config={config}
                             onConfigChange={handleConfigChange}
                         />

@@ -91,7 +91,7 @@ export type ProductConfig = {
   rawBoardWeightConfig?: RawBoardWeightConfig;
 };
 
-export type SimpleConfigKey = keyof Omit<ProductConfig, 'boardTypes' | 'rawBoardWeightConfig' | 'paperSizeOptions' | 'chemicalNames' | 'pvcTypeOptions' | 'orderItemStatusOptions'>;
+export type SimpleConfigKey = keyof Omit<ProductConfig, 'boardTypes' | 'rawBoardWeightConfig'>;
 
 export type DryerPlanEntry = {
     id: string;
