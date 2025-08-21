@@ -51,7 +51,7 @@ import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
 import { getRawBoardStock, getReadyBoardStock, updateFulfilledStockOrderId, updateRawBoardStockItem } from "@/data/inventory-data";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
-import { ReadyStockSuggestionModal, type SuggestedMatch } from "./ready-stock-suggestion-modal";
+import { ReadyStockSuggestionModal, SuggestedMatch, MatchType } from "./ready-stock-suggestion-modal";
 
 
 export const orderItemSchema = z.object({
@@ -498,28 +498,60 @@ export function OrderForm({ order }: OrderFormProps) {
         }
   };
 
-  const handleUpdateFromSuggestion = (orderItemIndex: number, fulfilledQuantity: number, newSpecs?: Partial<OrderItem>) => {
-        const currentItem = watchedItems[orderItemIndex];
-        const newRemainingQty = (currentItem.remainingqty ?? currentItem.quantity) - fulfilledQuantity;
+  const handleUpdateFromSuggestion = (orderItemIndex: number, fulfilledQuantity: number, matchType: MatchType, stockItem?: ReadyBoardStockItem) => {
+    const originalItem = watchedItems[orderItemIndex];
+
+    if (matchType === 'similar' && stockItem) {
+        // Create a new item for the fulfilled part
+        const newItemFromStock: OrderItem = {
+            id: `new-${Date.now()}`,
+            boardType: stockItem.boardType,
+            thickness: stockItem.thickness,
+            size: stockItem.size,
+            quantity: fulfilledQuantity,
+            lamination: stockItem.lamination,
+            laminateFinish: stockItem.laminateFinish,
+            pvc: stockItem.pvc,
+            side1Design: stockItem.side1Design,
+            side2Design: stockItem.side2Design,
+            orderItemStatus: "Fulfilled from Ready Stock",
+            weight: (originalItem.weight || 0) / originalItem.quantity * fulfilledQuantity, // approximate weight
+            remainingqty: 0,
+        };
+        append(newItemFromStock);
         
+        // Decrement the original item's quantity
+        const updatedOriginalItem = {
+            ...originalItem,
+            quantity: originalItem.quantity - fulfilledQuantity,
+            remainingqty: (originalItem.remainingqty ?? originalItem.quantity) - fulfilledQuantity
+        };
+        update(orderItemIndex, updatedOriginalItem);
+
+    } else { // Exact match
+        const newRemainingQty = (originalItem.remainingqty ?? originalItem.quantity) - fulfilledQuantity;
         const updatedItem = {
-            ...currentItem,
-            ...newSpecs, // Apply new specifications if it was a similar match
+            ...originalItem,
             remainingqty: newRemainingQty,
             orderItemStatus: newRemainingQty <= 0 ? "Fulfilled from Ready Stock" : "Partially Fulfilled from Stock"
         };
         update(orderItemIndex, updatedItem);
+    }
 
-        // Remove the matched item from the suggestion list if it's fully fulfilled
-        setSuggestedMatches(prev => prev.filter(match => {
+    // This logic removes the specific fulfilled item from the suggestions list to prevent re-suggestion.
+    // It's a bit complex because we need to find the specific match that was used.
+    setSuggestedMatches(prev => {
+        return prev.map(match => {
             if (match.orderItemIndex === orderItemIndex) {
-                 const remainingToFulfill = (match.orderItem.remainingqty ?? match.orderItem.quantity) - fulfilledQuantity;
-                 // Keep it if there's still quantity to fulfill and stock might exist
-                 return remainingToFulfill > 0;
+                return {
+                    ...match,
+                    readyStockItems: match.readyStockItems.filter(si => si.id !== stockItem?.id)
+                }
             }
-            return true;
-        }));
-  };
+            return match;
+        }).filter(match => match.readyStockItems.length > 0); // Remove matches with no more stock items
+    });
+};
 
 
   const handleAddNewItem = (itemData: z.infer<typeof orderItemSchema>) => {
@@ -661,12 +693,9 @@ export function OrderForm({ order }: OrderFormProps) {
         <AlertDialogContent>
             <AlertDialogHeader>
                 <AlertDialogTitle>Insufficient Stock</AlertDialogTitle>
-                    <AlertDialogDescription>
-                        <p>The order quantity for the following item(s) is more than the available raw board stock.</p>
-                         <p className="py-2">
-                              If you proceed, the order will be created, but the item(s) listed below will be marked with an <Badge variant="outline" className="text-yellow-500 border-yellow-500">On Hold</Badge> status and will not be added to the production queue.
-                         </p>
-                    </AlertDialogDescription>
+                <AlertDialogDescription>
+                        The order quantity for the following item(s) is more than the available raw board stock. If you proceed, the order will be created, but the item(s) listed below will be marked with an <Badge variant="outline" className="text-yellow-500 border-yellow-500">On Hold</Badge> status and will not be added to the production queue.
+                </AlertDialogDescription>
             </AlertDialogHeader>
              <div className="max-h-60 overflow-y-auto border rounded-md">
                 <Table>

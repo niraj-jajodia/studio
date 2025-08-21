@@ -33,7 +33,7 @@ interface ReadyStockSuggestionModalProps {
   isOpen: boolean;
   onClose: () => void;
   matches: SuggestedMatch[];
-  onUpdateItem: (orderItemIndex: number, fulfilledQuantity: number, newSpecs?: Partial<OrderItem>) => void;
+  onUpdateItem: (orderItemIndex: number, fulfilledQuantity: number, matchType: MatchType, stockItem?: ReadyBoardStockItem) => void;
 }
 
 type GroupedMatch = {
@@ -55,25 +55,19 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
         const stockQty = stockItemToUse.readyQuantity;
         const fulfilledQuantity = Math.min(orderQty, stockQty);
 
+        // Determine which orderItem to link in the ready_stock entry
+        // For similar matches, it will be a new item, so we pass undefined for now.
+        // The calling function will create the new item.
+        const orderItemForFulfillment = matchType === 'exact' ? groupedMatch.orderItem : undefined;
+
         await fulfillFromReadyStock({
             order: groupedMatch.order,
-            orderItem: groupedMatch.orderItem,
+            orderItem: orderItemForFulfillment, // Can be undefined for similar
             readyStockItem: stockItemToUse,
             fulfilledQuantity: fulfilledQuantity
         });
 
-        let newSpecs: Partial<OrderItem> | undefined;
-        if (matchType === 'similar') {
-            newSpecs = {
-                lamination: stockItemToUse.lamination,
-                laminateFinish: stockItemToUse.laminateFinish,
-                pvc: stockItemToUse.pvc,
-                side1Design: stockItemToUse.side1Design,
-                side2Design: stockItemToUse.side2Design,
-            };
-        }
-
-        onUpdateItem(groupedMatch.orderItemIndex, fulfilledQuantity, newSpecs);
+        onUpdateItem(groupedMatch.orderItemIndex, fulfilledQuantity, matchType, stockItemToUse);
         
         toast({ title: "Stock Allocated", description: `${fulfilledQuantity} pcs of ${groupedMatch.orderItem.boardType} allocated from ready stock.`});
     } catch(e) {

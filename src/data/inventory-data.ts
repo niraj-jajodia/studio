@@ -97,7 +97,7 @@ export async function setReadyBoardStock(items: ReadyBoardStockItem[]): Promise<
 
 type FulfillFromStockParams = {
     order: Order;
-    orderItem: OrderItem;
+    orderItem?: OrderItem;
     readyStockItem: ReadyBoardStockItem;
     fulfilledQuantity: number;
 }
@@ -105,26 +105,24 @@ type FulfillFromStockParams = {
 export async function fulfillFromReadyStock(params: FulfillFromStockParams): Promise<void> {
     const { order, orderItem, readyStockItem, fulfilledQuantity } = params;
 
-    // 1. Create a new ready stock item linked to the order
+    // Create a new ready stock item linked to the order
     const newOrderStockItem: Omit<ReadyBoardStockItem, 'id' | 'createdAt'> = {
         ...readyStockItem,
-        orderId: order.id || `pending_${order.customerName.replace(/ /g, '_')}`, // Use placeholder if order ID doesn't exist yet
-        orderItemId: orderItem.id,
+        orderId: order.id || `pending_${order.customerName.replace(/ /g, '_')}`,
+        orderItemId: orderItem?.id, // Can be undefined if a new item is created on the client for similar matches
         customerName: order.customerName,
         readyQuantity: fulfilledQuantity,
-        orderQuantity: orderItem.quantity,
+        orderQuantity: orderItem?.quantity || fulfilledQuantity,
     };
     await addReadyBoardStock(newOrderStockItem);
 
-    // 2. Decrement the generic stock item
+    // Decrement the generic stock item
     const genericStockItemRef = ref(db, `inventory/readyBoardStock/${readyStockItem.id}`);
     const newQuantity = readyStockItem.readyQuantity - fulfilledQuantity;
 
     if (newQuantity <= 0) {
-        // Delete the generic stock item if quantity is zero or less
         await remove(genericStockItemRef);
     } else {
-        // Update the quantity of the generic stock item
         await update(genericStockItemRef, {
             readyQuantity: newQuantity
         });
