@@ -9,7 +9,7 @@ import { useForm, useFieldArray } from "react-hook-form";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, Save, Trash2, CalendarIcon, File, Download, PlusCircle, FileText, Upload } from "lucide-react";
+import { ArrowLeft, Loader2, Save, Trash2, CalendarIcon, File, Download, PlusCircle, FileText, Upload, Send, CheckCircle } from "lucide-react";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -36,6 +36,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
+import { useAuth } from "@/context/auth-context";
 
 const idProofSchema = z.object({
     id: z.string(),
@@ -62,7 +63,7 @@ const employeeSchema = z.object({
     dateOfJoining: z.date({ required_error: "Date of joining is required." }),
     referredBy: z.string().optional(),
     salary: z.coerce.number({ required_error: "Salary is required"}).min(0, "Salary cannot be negative"),
-    employeeStatus: z.enum(['Active', 'On Leave', 'Resigned'], { required_error: "Employee status is required." }),
+    employeeStatus: z.enum(['Active', 'On Leave', 'Resigned', 'Draft', 'Pending Approval to Join']),
     accountHolderName: z.string().optional(),
     bankName: z.string().optional(),
     ifscCode: z.string().optional(),
@@ -71,13 +72,13 @@ const employeeSchema = z.object({
 });
 
 type EmployeeFormValues = z.infer<typeof employeeSchema>;
-const idProofTypes: IdProofType[] = ['Aadhar Card', 'PAN Card', 'Passport', 'Driving License'];
-const employeeStatuses: EmployeeStatus[] = ['Active', 'On Leave', 'Resigned'];
+const employeeStatuses: EmployeeStatus[] = ['Active', 'On Leave', 'Resigned', 'Draft', 'Pending Approval to Join'];
 
 
 export default function EmployeeFormPage() {
     const router = useRouter();
     const params = useParams();
+    const { userDetails } = useAuth();
     const { toast } = useToast();
     const id = params.id as string;
     const isEditMode = id !== 'add';
@@ -110,7 +111,7 @@ export default function EmployeeFormPage() {
             dateOfJoining: undefined,
             referredBy: '',
             salary: undefined,
-            employeeStatus: 'Active',
+            employeeStatus: 'Draft',
             accountHolderName: '',
             bankName: '',
             ifscCode: '',
@@ -124,9 +125,9 @@ export default function EmployeeFormPage() {
         name: "idProofs"
     });
 
-    React.useEffect(() => {
-        const fetchEmployeeData = async () => {
+    const fetchEmployeeData = React.useCallback(async () => {
             if (isEditMode) {
+                setLoading(true);
                 const data = await getEmployee(id);
                 if (data) {
                     setEmployee(data);
@@ -146,9 +147,12 @@ export default function EmployeeFormPage() {
                 form.setValue('employeeNumber', nextNumber);
             }
             setLoading(false);
-        };
+        }, [id, isEditMode, router, toast, form]);
+
+
+    React.useEffect(() => {
         fetchEmployeeData();
-    }, [id, isEditMode, router, toast, form]);
+    }, [fetchEmployeeData]);
 
     const handleProfilePicChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (e.target.files && e.target.files.length > 0) {
@@ -201,11 +205,12 @@ export default function EmployeeFormPage() {
             if (isEditMode) {
                 await updateEmployee(id, employeeData);
                 toast({ title: "Success", description: "Employee details updated." });
+                fetchEmployeeData();
             } else {
-                await addEmployee(employeeData);
-                toast({ title: "Success", description: "New employee added." });
+                const savedEmployee = await addEmployee(employeeData);
+                toast({ title: "Success", description: "New employee draft saved." });
+                router.push(`/accounts/staff/${savedEmployee.id}`);
             }
-            router.push('/accounts/staff');
             router.refresh();
         } catch (error) {
             console.error("Failed to save employee", error);
@@ -215,6 +220,22 @@ export default function EmployeeFormPage() {
         }
     };
     
+    const handleStatusUpdate = async (newStatus: EmployeeStatus) => {
+        if (!isEditMode) return;
+        setIsSaving(true);
+        try {
+            await updateEmployee(id, { employeeStatus: newStatus });
+            toast({ title: "Status Updated", description: `Employee status changed to ${newStatus}.` });
+            fetchEmployeeData();
+        } catch (error) {
+            console.error("Failed to update status", error);
+            toast({ title: "Error", description: "Could not update status.", variant: "destructive" });
+        } finally {
+            setIsSaving(false);
+        }
+    }
+
+
     const handleRemoveIdProof = async (index: number) => {
         if (!isEditMode) {
             removeIdProof(index);
@@ -361,18 +382,32 @@ export default function EmployeeFormPage() {
                                 </Link>
                             </Button>
                             {isEditMode && (
-                                <Button type="button" variant="destructive" onClick={() => setIsAlertOpen(true)} disabled={isDeleting}>
-                                    <Trash2/>
-                                    <span>Delete</span>
+                                <>
+                                    <Button type="button" variant="destructive" onClick={() => setIsAlertOpen(true)} disabled={isDeleting}>
+                                        <Trash2/>
+                                        <span>Delete</span>
+                                    </Button>
+                                    <Button type="button" variant="secondary" onClick={handleGeneratePdf}>
+                                        <FileText />
+                                        <span>Generate Form</span>
+                                    </Button>
+                                </>
+                            )}
+                            {isEditMode && employee?.employeeStatus === 'Draft' && (
+                                <Button type="button" onClick={() => handleStatusUpdate('Pending Approval to Join')} disabled={isSaving}>
+                                    {isSaving ? <Loader2 className="animate-spin" /> : <Send />}
+                                    <span>Request for Approval</span>
                                 </Button>
                             )}
-                             <Button type="button" variant="secondary" onClick={handleGeneratePdf}>
-                                <FileText />
-                                <span>Generate Form</span>
-                            </Button>
-                            <Button type="submit" disabled={isSaving}>
+                             {isEditMode && employee?.employeeStatus === 'Pending Approval to Join' && userDetails?.role === 'Admin' && (
+                                <Button type="button" onClick={() => handleStatusUpdate('Active')} disabled={isSaving} className="bg-green-600 hover:bg-green-700">
+                                    {isSaving ? <Loader2 className="animate-spin" /> : <CheckCircle />}
+                                    <span>Approve</span>
+                                </Button>
+                            )}
+                             <Button type="submit" disabled={isSaving}>
                                 {isSaving ? <Loader2 className="animate-spin" /> : <Save />}
-                                <span>{isEditMode ? 'Save Changes' : 'Save Employee'}</span>
+                                <span>{isEditMode ? 'Save Changes' : 'Save as Draft'}</span>
                             </Button>
                         </div>
                     </div>
@@ -455,15 +490,17 @@ export default function EmployeeFormPage() {
                              <FormField control={form.control} name="jobTitle" render={({ field }) => (
                                 <FormItem><FormLabel>Job Title</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                             )} />
-                              <FormField control={form.control} name="employeeStatus" render={({ field }) => (
-                                <FormItem><FormLabel>Employee Status</FormLabel>
-                                <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                    <FormControl><SelectTrigger><SelectValue placeholder="Select status" /></SelectTrigger></FormControl>
-                                    <SelectContent>
-                                        {employeeStatuses.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-                                    </SelectContent>
-                                </Select><FormMessage /></FormItem>
-                            )} />
+                            {isEditMode && (
+                                <FormField control={form.control} name="employeeStatus" render={({ field }) => (
+                                    <FormItem><FormLabel>Employee Status</FormLabel>
+                                    <Select onValueChange={field.onChange} value={field.value} disabled={field.value === 'Draft' || field.value === 'Pending Approval to Join'}>
+                                        <FormControl><SelectTrigger><SelectValue placeholder="Select status" /></SelectTrigger></FormControl>
+                                        <SelectContent>
+                                            {employeeStatuses.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                                        </SelectContent>
+                                    </Select><FormMessage /></FormItem>
+                                )} />
+                            )}
                              <FormField control={form.control} name="dateOfJoining" render={({ field }) => (
                                 <FormItem className="flex flex-col"><FormLabel>Date of Joining</FormLabel>
                                 <Popover><PopoverTrigger asChild><FormControl>
@@ -549,7 +586,7 @@ export default function EmployeeFormPage() {
                                                     <Select onValueChange={field.onChange} defaultValue={field.value}>
                                                         <FormControl><SelectTrigger><SelectValue placeholder="Select a document type" /></SelectTrigger></FormControl>
                                                         <SelectContent>
-                                                            {idProofTypes.map(type => <SelectItem key={type} value={type}>{type}</SelectItem>)}
+                                                            {['Aadhar Card', 'PAN Card', 'Passport', 'Driving License'].map(type => <SelectItem key={type} value={type}>{type}</SelectItem>)}
                                                         </SelectContent>
                                                     </Select>
                                                     <FormMessage />

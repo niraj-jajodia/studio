@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -8,10 +9,21 @@ import { Button } from "@/components/ui/button";
 import { PlusCircle, Loader2, User } from "lucide-react";
 import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
-import { Employee } from "@/lib/types";
+import { Employee, EmployeeStatus } from "@/lib/types";
 import { getEmployees } from "@/data/employee-data";
 import { useToast } from "@/hooks/use-toast";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
+
+const statusColors: Record<EmployeeStatus, string> = {
+    Active: "border-green-500 text-green-500",
+    'On Leave': "border-yellow-500 text-yellow-500",
+    Resigned: "border-red-500 text-red-500",
+    Draft: "border-gray-500 text-gray-500",
+    'Pending Approval to Join': "border-blue-500 text-blue-500",
+};
+
 
 export default function StaffListPage() {
     const [employees, setEmployees] = React.useState<Employee[]>([]);
@@ -75,6 +87,9 @@ export default function StaffListPage() {
                                                         <p className="text-sm text-muted-foreground">{employee.jobTitle}</p>
                                                     </div>
                                                 </div>
+                                                <Badge variant="outline" className={cn("capitalize text-xs px-1.5 py-0", statusColors[employee.employeeStatus])}>
+                                                    {employee.employeeStatus}
+                                                </Badge>
                                             </div>
                                         </Link>
                                     ))}

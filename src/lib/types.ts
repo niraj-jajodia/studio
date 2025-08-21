@@ -194,7 +194,7 @@ export type IdProofDocument = {
   fileName: string;
 };
 
-export type EmployeeStatus = 'Active' | 'On Leave' | 'Resigned';
+export type EmployeeStatus = 'Active' | 'On Leave' | 'Resigned' | 'Draft' | 'Pending Approval to Join';
 
 export type Employee = {
     id: string;
