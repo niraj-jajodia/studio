@@ -24,7 +24,7 @@ export type MatchType = 'exact' | 'similar';
 export type SuggestedMatch = {
   order: Order;
   orderItem: OrderItem;
-  readyStockItems: ReadyBoardStockItem[]; // Can be one for exact, multiple for similar
+  readyStockItems: ReadyBoardStockItem[];
   orderItemIndex: number;
   type: MatchType;
 };
@@ -36,26 +36,34 @@ interface ReadyStockSuggestionModalProps {
   onUpdateItem: (orderItemIndex: number, fulfilledQuantity: number, newSpecs?: Partial<OrderItem>) => void;
 }
 
+type GroupedMatch = {
+    orderItem: OrderItem;
+    orderItemIndex: number;
+    order: Order;
+    exactMatches: ReadyBoardStockItem[];
+    similarMatches: ReadyBoardStockItem[];
+}
+
 export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateItem }: ReadyStockSuggestionModalProps) {
   const { toast } = useToast();
   const [loadingItemId, setLoadingItemId] = React.useState<string | null>(null);
 
-  const handleUpdate = async (match: SuggestedMatch, stockItemToUse: ReadyBoardStockItem) => {
+  const handleUpdate = async (groupedMatch: GroupedMatch, stockItemToUse: ReadyBoardStockItem, matchType: MatchType) => {
     setLoadingItemId(stockItemToUse.id);
     try {
-        const orderQty = match.orderItem.remainingqty ?? match.orderItem.quantity;
+        const orderQty = groupedMatch.orderItem.remainingqty ?? groupedMatch.orderItem.quantity;
         const stockQty = stockItemToUse.readyQuantity;
         const fulfilledQuantity = Math.min(orderQty, stockQty);
 
         await fulfillFromReadyStock({
-            order: match.order,
-            orderItem: match.orderItem,
+            order: groupedMatch.order,
+            orderItem: groupedMatch.orderItem,
             readyStockItem: stockItemToUse,
             fulfilledQuantity: fulfilledQuantity
         });
 
         let newSpecs: Partial<OrderItem> | undefined;
-        if (match.type === 'similar') {
+        if (matchType === 'similar') {
             newSpecs = {
                 lamination: stockItemToUse.lamination,
                 laminateFinish: stockItemToUse.laminateFinish,
@@ -65,9 +73,9 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
             };
         }
 
-        onUpdateItem(match.orderItemIndex, fulfilledQuantity, newSpecs);
+        onUpdateItem(groupedMatch.orderItemIndex, fulfilledQuantity, newSpecs);
         
-        toast({ title: "Stock Allocated", description: `${fulfilledQuantity} pcs of ${match.orderItem.boardType} allocated from ready stock.`});
+        toast({ title: "Stock Allocated", description: `${fulfilledQuantity} pcs of ${groupedMatch.orderItem.boardType} allocated from ready stock.`});
     } catch(e) {
         console.error("Failed to allocate from ready stock", e);
         toast({ title: "Error", description: "Could not allocate stock. Please try again.", variant: "destructive" });
@@ -75,13 +83,35 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
         setLoadingItemId(null);
     }
   };
+
+  const groupedMatches = React.useMemo(() => {
+    const map = new Map<number, GroupedMatch>();
+    matches.forEach(match => {
+        if (!map.has(match.orderItemIndex)) {
+            map.set(match.orderItemIndex, {
+                orderItem: match.orderItem,
+                orderItemIndex: match.orderItemIndex,
+                order: match.order,
+                exactMatches: [],
+                similarMatches: [],
+            });
+        }
+        const existing = map.get(match.orderItemIndex)!;
+        if (match.type === 'exact') {
+            existing.exactMatches.push(...match.readyStockItems);
+        } else {
+            existing.similarMatches.push(...match.readyStockItems);
+        }
+    });
+    return Array.from(map.values());
+  }, [matches]);
   
   // Close the modal if there are no more matches left to show.
   React.useEffect(() => {
-    if (isOpen && matches.length === 0) {
+    if (isOpen && groupedMatches.length === 0) {
         onClose();
     }
-  }, [matches, isOpen, onClose]);
+  }, [groupedMatches, isOpen, onClose]);
 
 
   if (!isOpen) return null;
@@ -97,73 +127,98 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
         </DialogHeader>
         <ScrollArea className="max-h-[60vh] pr-4">
           <div className="space-y-6 py-4">
-            {matches.map((match, index) => {
-                const stockItem = match.readyStockItems[0]; // For exact match
-                return (
-              <div key={index} className="space-y-4 p-4 border rounded-lg">
-                <div className="flex items-center justify-between">
-                    <h4 className="font-semibold">Order Item</h4>
-                    <Badge variant={match.type === 'exact' ? 'default' : 'secondary'}>
-                        {match.type === 'exact' ? 'Exact Match Found' : 'Similar Items Found'}
-                    </Badge>
+            {groupedMatches.map((groupedMatch) => (
+              <div key={groupedMatch.orderItemIndex} className="space-y-4 p-4 border rounded-lg">
+                <div>
+                    <h4 className="font-semibold text-lg">Order Item</h4>
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Board</TableHead>
+                                <TableHead>Details</TableHead>
+                                <TableHead className="text-right">Order Qty</TableHead>
+                                <TableHead className="text-right">Remaining</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            <TableRow>
+                                <TableCell>{groupedMatch.orderItem.boardType} {groupedMatch.orderItem.thickness}mm {groupedMatch.orderItem.size}ft</TableCell>
+                                <TableCell>{groupedMatch.orderItem.lamination}, {groupedMatch.orderItem.side1Design}{groupedMatch.orderItem.side2Design && ` / ${groupedMatch.orderItem.side2Design}`}</TableCell>
+                                <TableCell className="text-right font-bold">{groupedMatch.orderItem.quantity}</TableCell>
+                                <TableCell className="text-right font-bold text-destructive">{groupedMatch.orderItem.remainingqty ?? groupedMatch.orderItem.quantity}</TableCell>
+                            </TableRow>
+                        </TableBody>
+                    </Table>
                 </div>
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Board</TableHead>
-                        <TableHead>Details</TableHead>
-                        <TableHead className="text-right">Order Qty</TableHead>
-                        <TableHead className="text-right">Remaining</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      <TableRow>
-                        <TableCell>{match.orderItem.boardType} {match.orderItem.thickness}mm {match.orderItem.size}ft</TableCell>
-                        <TableCell>{match.orderItem.lamination}, {match.orderItem.side1Design}{match.orderItem.side2Design && ` / ${match.orderItem.side2Design}`}</TableCell>
-                        <TableCell className="text-right font-bold">{match.orderItem.quantity}</TableCell>
-                        <TableCell className="text-right font-bold text-destructive">{match.orderItem.remainingqty ?? match.orderItem.quantity}</TableCell>
-                      </TableRow>
-                    </TableBody>
-                  </Table>
                 
                 <div className="flex justify-center">
                     <ArrowDown className="text-primary"/>
                 </div>
 
-                <div>
-                  <h4 className="font-semibold mb-2">Available in Ready Stock</h4>
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Board</TableHead>
-                        <TableHead>Details</TableHead>
-                        <TableHead>Finish</TableHead>
-                        <TableHead>PVC</TableHead>
-                        <TableHead className="text-right">Ready Qty</TableHead>
-                        <TableHead className="w-[150px]"></TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {match.readyStockItems.map(stockItem => (
-                        <TableRow key={stockItem.id}>
-                          <TableCell>{stockItem.boardType} {stockItem.thickness}mm {stockItem.size}ft</TableCell>
-                          <TableCell>{stockItem.lamination}, {stockItem.side1Design}{stockItem.side2Design && ` / ${stockItem.side2Design}`}</TableCell>
-                          <TableCell>{stockItem.laminateFinish || "N/A"}</TableCell>
-                          <TableCell>{stockItem.pvc || "N/A"}</TableCell>
-                          <TableCell className="text-right font-bold text-green-600">{stockItem.readyQuantity}</TableCell>
-                          <TableCell className="text-right">
-                              <Button size="sm" onClick={() => handleUpdate(match, stockItem)} disabled={loadingItemId === stockItem.id}>
-                                  {loadingItemId === stockItem.id && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
-                                  Fulfill With This
-                              </Button>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
+                {groupedMatch.exactMatches.length > 0 && (
+                    <div>
+                        <h4 className="font-semibold mb-2 flex items-center gap-2">
+                           Available in Ready Stock <Badge variant="default">Exact Match</Badge>
+                        </h4>
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead className="text-right">Ready Qty</TableHead>
+                                    <TableHead className="w-[150px]"></TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {groupedMatch.exactMatches.map(stockItem => (
+                                    <TableRow key={stockItem.id}>
+                                        <TableCell className="text-right font-bold text-green-600">{stockItem.readyQuantity}</TableCell>
+                                        <TableCell className="text-right">
+                                            <Button size="sm" onClick={() => handleUpdate(groupedMatch, stockItem, 'exact')} disabled={loadingItemId === stockItem.id}>
+                                                {loadingItemId === stockItem.id && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                                                Fulfill With This
+                                            </Button>
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </div>
+                )}
+                 {groupedMatch.similarMatches.length > 0 && (
+                    <div>
+                        <h4 className="font-semibold mb-2 flex items-center gap-2">
+                            Similar Items in Ready Stock <Badge variant="secondary">Similar Match</Badge>
+                        </h4>
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Details</TableHead>
+                                    <TableHead>Finish</TableHead>
+                                    <TableHead>PVC</TableHead>
+                                    <TableHead className="text-right">Ready Qty</TableHead>
+                                    <TableHead className="w-[150px]"></TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {groupedMatch.similarMatches.map(stockItem => (
+                                    <TableRow key={stockItem.id}>
+                                        <TableCell>{stockItem.lamination}, {stockItem.side1Design}{stockItem.side2Design && ` / ${stockItem.side2Design}`}</TableCell>
+                                        <TableCell>{stockItem.laminateFinish || "N/A"}</TableCell>
+                                        <TableCell>{stockItem.pvc || "N/A"}</TableCell>
+                                        <TableCell className="text-right font-bold text-green-600">{stockItem.readyQuantity}</TableCell>
+                                        <TableCell className="text-right">
+                                            <Button size="sm" onClick={() => handleUpdate(groupedMatch, stockItem, 'similar')} disabled={loadingItemId === stockItem.id}>
+                                                {loadingItemId === stockItem.id && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                                                Fulfill With This
+                                            </Button>
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </div>
+                 )}
               </div>
-            )})}
+            ))}
           </div>
         </ScrollArea>
         <DialogFooter>
