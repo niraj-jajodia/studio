@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import React from 'react';
@@ -44,6 +45,7 @@ interface OrderItemFormProps {
     onCancel: () => void;
     initialData?: z.infer<typeof orderItemSchema>;
     productConfig: ProductConfig | null;
+    isEditing: boolean;
 }
 
 type PopoverState = {
@@ -57,7 +59,7 @@ type PopoverState = {
     side2Design: boolean;
 };
 
-export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: OrderItemFormProps) {
+export function OrderItemForm({ onSave, onCancel, initialData, productConfig, isEditing }: OrderItemFormProps) {
     const { toast } = useToast();
     const [rawBoardStock, setRawBoardStock] = React.useState<Record<string, RawBoardStockItem>>({});
     const [isStockAlertOpen, setIsStockAlertOpen] = React.useState(false);
@@ -196,8 +198,6 @@ export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: 
         });
     }
     
-    const isEditing = initialData?.id && !initialData.id.startsWith('new-');
-
     if (!productConfig) {
         return (
             <Card>

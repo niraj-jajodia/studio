@@ -331,7 +331,7 @@ export function OrderForm({ order }: OrderFormProps) {
             });
 
         } else {
-            const placeholderOrderId = order?.id || `pending_${orderData.customerName.replace(/ /g, '_')}`;
+            const placeholderOrderId = `pending_${orderData.customerName.replace(/ /g, '_')}`;
             const newOrderData = {
                 ...orderData,
                 status,
@@ -341,6 +341,7 @@ export function OrderForm({ order }: OrderFormProps) {
             } as Omit<Order, 'id'>;
             savedOrder = await addOrderFirebase(newOrderData);
             
+            // Update placeholder order IDs in ready stock
             await updateFulfilledStockOrderId(placeholderOrderId, savedOrder.id);
 
             // Update raw board stock for new items that are not on hold and not fulfilled from ready stock
@@ -961,7 +962,7 @@ export function OrderForm({ order }: OrderFormProps) {
              </Card>
           )}
 
-          {(showNewItemForm || editingItemIndex !== null || itemToDuplicate !== null) && productConfig && (
+          {(showNewItemForm) && productConfig && (
               <OrderItemForm 
                   key={editingItemIndex !== null ? fields[editingItemIndex]?.id : (itemToDuplicate?.id ?? 'new')}
                   onSave={editingItemIndex !== null ? handleUpdateItem : handleAddNewItem}
@@ -972,6 +973,7 @@ export function OrderForm({ order }: OrderFormProps) {
                   }}
                   initialData={itemToDuplicate ? itemToDuplicate : (editingItemIndex !== null ? watchedItems[editingItemIndex] : undefined)}
                   productConfig={productConfig}
+                  isEditing={editingItemIndex !== null}
               />
           )}
           
@@ -982,6 +984,7 @@ export function OrderForm({ order }: OrderFormProps) {
               className="w-full"
               onClick={() => {
                 setItemToDuplicate(null); // Ensure duplicate data is cleared
+                setEditingItemIndex(null); // Ensure we are not in edit mode
                 setShowNewItemForm(true);
               }}
             >
