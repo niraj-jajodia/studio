@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -29,7 +28,7 @@ import { cn, generateWhatsAppMessage, sendWhatsAppMessage } from "@/lib/utils";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
-import type { Order, Customer, OrderStatus, ProductConfig, RawBoardStockItem, OrderItem } from "@/lib/types";
+import type { Order, Customer, OrderStatus, ProductConfig, RawBoardStockItem, OrderItem, ReadyBoardStockItem } from "@/lib/types";
 import React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { OrderItemForm } from "./order-item-form";
@@ -50,8 +49,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
-import { getRawBoardStock, updateRawBoardStockItem } from "@/data/inventory-data";
+import { getRawBoardStock, getReadyBoardStock, updateRawBoardStockItem } from "@/data/inventory-data";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
+import { ReadyStockSuggestionModal, type SuggestedMatch } from "./ready-stock-suggestion-modal";
 
 
 export const orderItemSchema = z.object({
@@ -134,6 +134,9 @@ export function OrderForm({ order }: OrderFormProps) {
     const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
     const [isStockAlertOpen, setIsStockAlertOpen] = React.useState(false);
     const [failingItems, setFailingItems] = React.useState<FailingItemInfo[]>([]);
+    const [readyStock, setReadyStock] = React.useState<ReadyBoardStockItem[]>([]);
+    const [suggestedMatches, setSuggestedMatches] = React.useState<SuggestedMatch[]>([]);
+    const [isSuggestionModalOpen, setIsSuggestionModalOpen] = React.useState(false);
 
 
     const isEditMode = !!order;
@@ -187,12 +190,14 @@ export function OrderForm({ order }: OrderFormProps) {
 
     React.useEffect(() => {
         const fetchInitialData = async () => {
-            const [fetchedCustomers, pConfig] = await Promise.all([
+            const [fetchedCustomers, pConfig, fetchedReadyStock] = await Promise.all([
                 getCustomersFirebase(),
                 getProductConfig(),
+                getReadyBoardStock(),
             ]);
             setCustomers(fetchedCustomers);
             setProductConfig(pConfig);
+            setReadyStock(fetchedReadyStock);
         };
         fetchInitialData();
     }, []);
@@ -372,8 +377,8 @@ export function OrderForm({ order }: OrderFormProps) {
     }
   };
 
-  const onSubmit = (status: OrderStatus) => async (data: OrderFormValues) => {
-    // Stock validation
+  const continueSubmissionAfterSuggestions = async (data: OrderFormValues, status: OrderStatus) => {
+    // Stock validation for raw boards
     const rawBoardStock = await getRawBoardStock();
     const itemsFailingStockCheck: FailingItemInfo[] = [];
     
@@ -416,7 +421,66 @@ export function OrderForm({ order }: OrderFormProps) {
     } else {
         await proceedWithSubmit(data, status);
     }
+  };
+
+
+  const onSubmit = (status: OrderStatus) => async (data: OrderFormValues) => {
+    const matches: SuggestedMatch[] = [];
+    data.items.forEach((item, index) => {
+        const found = readyStock.find(stockItem => 
+            stockItem.boardType === item.boardType &&
+            stockItem.thickness === item.thickness &&
+            stockItem.size === item.size &&
+            stockItem.lamination === item.lamination &&
+            stockItem.side1Design === item.side1Design &&
+            stockItem.side2Design === item.side2Design
+        );
+        if (found) {
+            matches.push({ orderItem: item, readyStockItem: found, orderItemIndex: index });
+        }
+    });
+
+    if (matches.length > 0) {
+        setSuggestedMatches(matches);
+        setIsSuggestionModalOpen(true);
+        setFormDataToSubmit(data); // Save form data to continue later
+        setStatusToSubmit(status);
+    } else {
+        await continueSubmissionAfterSuggestions(data, status);
+    }
   }
+  
+  const handleSuggestionModalClose = () => {
+        setIsSuggestionModalOpen(false);
+        if (formDataToSubmit) {
+            // Re-fetch current form values as they might have been updated
+            const currentData = form.getValues();
+            continueSubmissionAfterSuggestions(currentData, statusToSubmit);
+        }
+  };
+
+  const handleUpdateFromSuggestion = (orderItemIndex: number, readyStockItem: ReadyBoardStockItem) => {
+        // Update the form with the new item details from ready stock
+        update(orderItemIndex, {
+            ...watchedItems[orderItemIndex], // keep id and other unchanged fields
+            boardType: readyStockItem.boardType,
+            thickness: readyStockItem.thickness,
+            size: readyStockItem.size,
+            lamination: readyStockItem.lamination,
+            side1Design: readyStockItem.side1Design,
+            side2Design: readyStockItem.side2Design,
+            laminateFinish: readyStockItem.laminateFinish,
+            pvc: readyStockItem.pvc,
+            // You might want to flag this item as "from ready stock"
+            specialNotes: "Fulfilled from ready stock."
+        });
+
+        // Remove the matched item from the suggestion list
+        setSuggestedMatches(prev => prev.filter(match => match.orderItemIndex !== orderItemIndex));
+
+        toast({ title: "Item Updated", description: "Order item has been updated with ready stock specifications." });
+  };
+
 
   const handleAddNewItem = (itemData: z.infer<typeof orderItemSchema>) => {
     const newItem = { 
@@ -559,6 +623,9 @@ export function OrderForm({ order }: OrderFormProps) {
                 <AlertDialogTitle>Insufficient Stock</AlertDialogTitle>
                 <AlertDialogDescription>
                     The order quantity for the following item(s) is more than the available raw board stock.
+                    <div>
+                         If you proceed, the order will be created, but the item(s) listed below will be marked with an <Badge variant="outline" className="text-yellow-500 border-yellow-500">On Hold</Badge> status and will not be added to the production queue.
+                    </div>
                 </AlertDialogDescription>
             </AlertDialogHeader>
              <div className="max-h-60 overflow-y-auto border rounded-md">
@@ -584,9 +651,6 @@ export function OrderForm({ order }: OrderFormProps) {
                     </TableBody>
                 </Table>
             </div>
-            <div className="text-sm text-muted-foreground">
-                If you proceed, the order will be created, but the item(s) listed above will be marked with an <Badge variant="outline" className="text-yellow-500 border-yellow-500">On Hold</Badge> status and will not be added to the production queue.
-            </div>
             <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
                 <AlertDialogAction onClick={handleProceedWithStockWarning}>
@@ -595,6 +659,14 @@ export function OrderForm({ order }: OrderFormProps) {
             </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <ReadyStockSuggestionModal
+        isOpen={isSuggestionModalOpen}
+        onClose={handleSuggestionModalClose}
+        matches={suggestedMatches}
+        onUpdateItem={handleUpdateFromSuggestion}
+      />
+
 
       <Form {...form}>
         <form className="space-y-4">
@@ -823,4 +895,3 @@ export function OrderForm({ order }: OrderFormProps) {
     </>
   );
 }
-
