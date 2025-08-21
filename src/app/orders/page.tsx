@@ -373,7 +373,7 @@ export default function OrdersPage() {
     };
 
 
-    const description = loading ? "Loading orders..." : `You have ${allOrders.length} active orders.`;
+    const description = loading ? "Loading orders..." : `You have ${filteredAndSortedOrders.length} matching orders.`;
 
     return (
         <MainLayout>
