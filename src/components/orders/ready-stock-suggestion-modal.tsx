@@ -55,24 +55,9 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
         const stockQty = stockItemToUse.readyQuantity;
         const fulfilledQuantity = Math.min(orderQty, stockQty);
 
-        // Always create a new item for the fulfilled portion.
-        const newItemForFulfillment: OrderItem = {
-            ...groupedMatch.orderItem, // Base it on the original item
-            id: `fulfilled-${Date.now()}`.replace(/\./g, '_'),
-            boardType: stockItemToUse.boardType,
-            thickness: stockItemToUse.thickness,
-            size: stockItemToUse.size,
-            lamination: stockItemToUse.lamination,
-            laminateFinish: stockItemToUse.laminateFinish,
-            pvc: stockItemToUse.pvc,
-            side1Design: stockItemToUse.side1Design,
-            side2Design: stockItemToUse.side2Design,
-            quantity: fulfilledQuantity,
-        };
-
         await fulfillFromReadyStock({
             order: groupedMatch.order,
-            orderItem: newItemForFulfillment, // The new item representing the fulfillment
+            orderItem: groupedMatch.orderItem,
             readyStockItem: stockItemToUse,
             fulfilledQuantity: fulfilledQuantity
         });
@@ -233,7 +218,7 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
           </div>
         </ScrollArea>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Close & Continue Order</Button>
+          <Button variant="outline" onClick={onClose}>Done</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

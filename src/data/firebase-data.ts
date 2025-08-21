@@ -1,8 +1,8 @@
 
 
 import { db, storage } from "@/lib/firebase";
-import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, RawBoardWeightConfig } from "@/lib/types";
-import { get, ref, remove, set, update, push } from "firebase/database";
+import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem } from "@/lib/types";
+import { get, ref, remove, set, update, push, increment } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, listAll, deleteObject } from "firebase/storage";
 import { designOptions as defaultDesignOptions } from "./design-options";
 
@@ -124,6 +124,26 @@ export async function uploadOrderFile(orderId: string, file: File, fileType: 'lo
     const downloadUrl = await getDownloadURL(fileStorageRef);
     return downloadUrl;
 }
+
+export async function revertReadyStockAllocation(itemId: string, quantity: number): Promise<void> {
+    // Find the original generic stock item this fulfilled item came from.
+    // This assumes a naming convention for the fulfilled item's ID, e.g., "fulfilled-[originalStockId]-timestamp"
+    const parts = itemId.split('-');
+    if (parts[0] !== 'fulfilled' || parts.length < 2) {
+      console.warn("Cannot revert stock for item without original stock ID:", itemId);
+      return;
+    }
+    const originalStockId = parts[1];
+  
+    // Increment the generic stock item's quantity
+    const genericStockItemRef = ref(db, `inventory/readyBoardStock/${originalStockId}`);
+    await update(genericStockItemRef, {
+      readyQuantity: increment(quantity)
+    });
+  
+    // Remove the fulfilled item from the order (this needs to be handled in the order logic itself)
+    // The responsibility here is just to update the inventory.
+  }
 
 // --- Customers ---
 export async function getCustomersFirebase(): Promise<Customer[]> {
@@ -266,6 +286,7 @@ const createDefaultConfig = (): ProductConfig => {
         'Dispatched',
         'Cancelled',
         'On Hold',
+        'Fulfilled from Ready Stock',
     ].map(toVariable);
 
     const defaultChemicalNames = [
@@ -317,7 +338,15 @@ export async function getProductConfig(): Promise<ProductConfig> {
             if (!config.orderItemStatusOptions) {
                 config.orderItemStatusOptions = createDefaultConfig().orderItemStatusOptions;
                 needsUpdate = true;
+            } else {
+                // Ensure 'Fulfilled from Ready Stock' exists
+                const hasFulfilled = config.orderItemStatusOptions.some((o: ProductVariable) => o.value === 'Fulfilled from Ready Stock');
+                if (!hasFulfilled) {
+                    config.orderItemStatusOptions.push({ id: 'fulfilled-from-ready-stock', value: 'Fulfilled from Ready Stock' });
+                    needsUpdate = true;
+                }
             }
+
 
             // Add paperSizeOptions if it doesn't exist
              if (!config.paperSizeOptions) {
@@ -365,9 +394,17 @@ export async function updateProductConfig(config: ProductConfig): Promise<void> 
 
 async function deleteFolderContents(path: string) {
     const folderRef = storageRef(storage, path);
-    const res = await listAll(folderRef);
-    const deletePromises = res.items.map((itemRef) => deleteObject(itemRef));
-    await Promise.all(deletePromises);
+    try {
+        const res = await listAll(folderRef);
+        const deletePromises = res.items.map((itemRef) => deleteObject(itemRef));
+        await Promise.all(deletePromises);
+        // Also delete subfolders
+        const folderPromises = res.prefixes.map(prefixRef => deleteFolderContents(prefixRef.fullPath));
+        await Promise.all(folderPromises);
+    } catch (error) {
+        console.error(`Failed to delete folder contents at ${path}:`, error);
+        // Don't re-throw, allow other deletions to proceed.
+    }
 }
 
 

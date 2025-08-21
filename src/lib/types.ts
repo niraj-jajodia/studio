@@ -23,6 +23,7 @@ export type OrderItem = {
   orderItemStatus?: string;
   weight?: number;
   remainingqty?: number;
+  isFulfilledFromStock?: boolean;
 };
 
 export type OrderStatus = 'active' | 'on-hold' | 'completed' | 'dispatched' | 'cancelled' | 'draft';
