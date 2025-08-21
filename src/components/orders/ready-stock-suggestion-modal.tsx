@@ -163,6 +163,9 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
                         <Table>
                             <TableHeader>
                                 <TableRow>
+                                    <TableHead>Details</TableHead>
+                                    <TableHead>Finish</TableHead>
+                                    <TableHead>PVC</TableHead>
                                     <TableHead className="text-right">Ready Qty</TableHead>
                                     <TableHead className="w-[150px]"></TableHead>
                                 </TableRow>
@@ -170,6 +173,9 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
                             <TableBody>
                                 {groupedMatch.exactMatches.map(stockItem => (
                                     <TableRow key={stockItem.id}>
+                                        <TableCell>{stockItem.lamination}, {stockItem.side1Design}{stockItem.side2Design && ` / ${stockItem.side2Design}`}</TableCell>
+                                        <TableCell>{stockItem.laminateFinish || "N/A"}</TableCell>
+                                        <TableCell>{stockItem.pvc || "N/A"}</TableCell>
                                         <TableCell className="text-right font-bold text-green-600">{stockItem.readyQuantity}</TableCell>
                                         <TableCell className="text-right">
                                             <Button size="sm" onClick={() => handleUpdate(groupedMatch, stockItem, 'exact')} disabled={loadingItemId === stockItem.id}>
