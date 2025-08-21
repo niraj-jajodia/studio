@@ -66,25 +66,29 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
             setOrderToComplete(order);
             return;
         }
+        
+        let updates: Partial<Order> = { status };
 
         if (status === 'cancelled') {
              const readyStock = await getReadyBoardStock();
              const itemsToRevert = readyStock.filter(rs => rs.orderId === order.id);
              for(const item of itemsToRevert) {
-                // Here we find the original stock item to revert to. This is a simplification.
-                // A more robust system would track the original stock ID.
                 await revertReadyStockAllocation(item.id, item.readyQuantity);
              }
+             
+             // Also update the status of all items in the order
+             const updatedItems = order.items.map(item => ({...item, orderItemStatus: 'Cancelled'}));
+             updates.items = updatedItems;
         }
 
-        await updateOrderFirebase(order.id, { status });
+        await updateOrderFirebase(order.id, updates);
         onOrdersChange();
 
         let actionText: string = status.charAt(0).toUpperCase() + status.slice(1);
         if (status === 'active') actionText = 'Resumed';
         if (status === 'on-hold') actionText = 'On Hold';
         
-        const message = generateWhatsAppMessage({...order, status}, actionText);
+        const message = generateWhatsAppMessage({...order, ...updates}, actionText);
         sendWhatsAppMessage(null, message);
         
         toast({
