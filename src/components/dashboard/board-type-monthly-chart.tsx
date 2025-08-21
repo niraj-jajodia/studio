@@ -29,7 +29,7 @@ export function BoardTypeMonthlyChart({ orders }: { orders: Order[] }) {
         const startDate = startOfMonth(subMonths(now, period - 1));
 
         const relevantOrders = orders.filter(o => 
-            o.createdAt && new Date(o.createdAt) >= startDate
+            o.createdAt && new Date(o.createdAt) >= startDate && o.status !== 'cancelled' && o.status !== 'draft'
         );
 
         for (let i = 0; i < period; i++) {

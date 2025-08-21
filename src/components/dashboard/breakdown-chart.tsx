@@ -70,7 +70,7 @@ const renderActiveShape = (props: any) => {
       />
        <path d={`M${sx},${sy}L${mx},${my}L${ex},${ey}`} stroke={fill} fill="none" />
       <circle cx={ex} cy={ey} r={2} fill={fill} stroke="none" />
-      <text x={ex + (cos >= 0 ? 1 : -1) * 12} y={ey} dy={4} textAnchor={textAnchor} fill="#333" className="text-xs">{`${value.toLocaleString()} pcs`}</text>
+      <text x={ex + (cos >= 0 ? 1 : -1) * 12} y={ey} dy={4} textAnchor={textAnchor} fill="hsl(var(--foreground))" className="text-xs">{`${value.toLocaleString()} pcs`}</text>
     </g>
   );
 };
@@ -227,8 +227,8 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
                             data={getChartData}
                             cx="50%"
                             cy="50%"
-                            innerRadius={60}
-                            outerRadius={80}
+                            innerRadius={70}
+                            outerRadius={90}
                             fill="#8884d8"
                             dataKey="value"
                             onMouseEnter={onPieEnter}
