@@ -11,13 +11,14 @@ import { OrdersList } from "@/components/orders/orders-list";
 import { MainLayout } from "@/components/layout/main-layout";
 import { getOrdersFirebase, addOrderFirebase, getProductConfig, addCustomerFirebase, getCustomersFirebase, updateCustomerFirebase } from "@/data/firebase-data";
 import { Order, OrderStatus, ProductConfig, Customer, OrderItem } from "@/lib/types";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { OrderFilters } from "@/components/orders/order-filters";
 import { isSameDay, parse, format as formatDate, addWeeks, isBefore } from "date-fns";
 import { useAuth } from "@/context/auth-context";
 import { FilterValues, SortOption } from "@/lib/types-ui";
 import { useToast } from "@/hooks/use-toast";
 import { updateRawBoardStockItem } from "@/data/inventory-data";
+import { ImportProgressBar } from "@/components/import-progress-bar";
 
 const relevantStatuses: OrderStatus[] = ['active', 'completed', 'on-hold', 'draft'];
 
