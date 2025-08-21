@@ -210,7 +210,16 @@ export default function OrdersPage() {
                 throw new Error("CSV headers do not match the expected format.");
             }
             
-            const validDesignNames = new Set(productConfig.designOptions.map(d => d.value));
+            // Build sets for quick validation lookups
+            const allProductOptions = {
+                boardTypes: new Set(productConfig.boardTypes.map(o => o.value)),
+                laminationOptions: new Set(productConfig.laminationOptions.map(o => o.value)),
+                finishOptions: new Set(productConfig.finishOptions.map(o => o.value)),
+                pvcOptions: new Set(productConfig.pvcOptions.map(o => o.value)),
+                designOptions: new Set(productConfig.designOptions.map(o => o.value)),
+                orderItemStatusOptions: new Set(productConfig.orderItemStatusOptions.map(o => o.value)),
+                boardTypeConfigs: new Map(productConfig.boardTypes.map(bt => [bt.value, bt])),
+            };
 
             const headerIndexMap = headers.reduce((acc, header, index) => {
                 acc[header] = index;
@@ -221,9 +230,10 @@ export default function OrdersPage() {
                 const values = line.split(',');
                 
                 const getItemValue = (header: string) => (values[headerIndexMap[header]] || '').trim();
+                const rowNum = lineIndex + 2;
 
                 const item = {
-                    line: lineIndex + 2,
+                    line: rowNum,
                     orderDate: getItemValue("Order Date"),
                     customerName: getItemValue("Customer Name"),
                     contactNumber: getItemValue("Contact Number"),
@@ -240,18 +250,29 @@ export default function OrdersPage() {
                     orderItemStatus: getItemValue("Order Item Status"),
                 };
                 
+                // --- Comprehensive Validation ---
                 if (!item.orderDate || !item.customerName || !item.boardType || isNaN(item.thickness) || !item.size || isNaN(item.quantity) || !item.lamination) {
-                    throw new Error(`Row ${item.line} has missing or invalid required data.`);
+                    throw new Error(`Row ${rowNum}: Missing or invalid required data. Check date, customer name, and board specifications.`);
                 }
+                if (!allProductOptions.boardTypes.has(item.boardType)) throw new Error(`Row ${rowNum}: Board Type "${item.boardType}" is not a valid option.`);
                 
-                if (item.side1Design && !validDesignNames.has(item.side1Design)) {
-                    throw new Error(`Invalid Design 1 in CSV on row ${item.line}: "${item.side1Design}". Please ensure it exists in the product configuration.`);
-                }
+                const boardConfig = allProductOptions.boardTypeConfigs.get(item.boardType);
+                const thicknessConfig = boardConfig?.thicknesses.find(t => t.value === item.thickness);
+                if (!thicknessConfig) throw new Error(`Row ${rowNum}: Thickness "${item.thickness}mm" is not valid for Board Type "${item.boardType}".`);
                 
-                if (item.side2Design && !validDesignNames.has(item.side2Design)) {
-                    throw new Error(`Invalid Design 2 in CSV on row ${item.line}: "${item.side2Design}". Please ensure it exists in the product configuration.`);
-                }
+                const sizeConfig = thicknessConfig.sizes.find(s => s.value === item.size);
+                if (!sizeConfig) throw new Error(`Row ${rowNum}: Size "${item.size}ft" is not valid for Thickness "${item.thickness}mm".`);
 
+                if (!allProductOptions.laminationOptions.has(item.lamination)) throw new Error(`Row ${rowNum}: Lamination "${item.lamination}" is not a valid option.`);
+                
+                if(item.lamination !== 'Plain') {
+                    if (item.laminateFinish && !allProductOptions.finishOptions.has(item.laminateFinish)) throw new Error(`Row ${rowNum}: Finish "${item.laminateFinish}" is not a valid option.`);
+                    if (item.pvc && !allProductOptions.pvcOptions.has(item.pvc)) throw new Error(`Row ${rowNum}: PVC "${item.pvc}" is not a valid option.`);
+                    if (item.side1Design && !allProductOptions.designOptions.has(item.side1Design)) throw new Error(`Row ${rowNum}: Design 1 "${item.side1Design}" is not a valid option.`);
+                    if (item.side2Design && !allProductOptions.designOptions.has(item.side2Design)) throw new Error(`Row ${rowNum}: Design 2 "${item.side2Design}" is not a valid option.`);
+                }
+                
+                if (item.orderItemStatus && !allProductOptions.orderItemStatusOptions.has(item.orderItemStatus)) throw new Error(`Row ${rowNum}: Order Item Status "${item.orderItemStatus}" is not valid.`);
 
                 return item;
             });
@@ -264,7 +285,7 @@ export default function OrdersPage() {
                         customerName: item.customerName,
                         contactNumber: item.contactNumber,
                         expectedDispatchDate: addWeeks(orderDate, 1),
-                        createdAt: new Date(),
+                        createdAt: orderDate,
                         updatedAt: new Date(),
                         items: [],
                         specialNotes: item.specialNotes
@@ -325,7 +346,6 @@ export default function OrdersPage() {
                     customerId,
                     status: orderStatus,
                     totalWeight,
-                    createdAt: orderData.createdAt
                 };
                 const savedOrder = await addOrderFirebase(orderToSave);
                 createdCount++;
