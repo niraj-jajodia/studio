@@ -508,7 +508,7 @@ export default function EmployeeFormPage() {
                                 <FormItem><FormLabel>Contact Number (Optional)</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
                             )} />
                              <FormField control={form.control} name="email" render={({ field }) => (
-                                <FormItem><FormLabel>Email Address (Optional)</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>
+                                <FormItem><FormLabel>Email Address (Optional)</FormLabel><FormControl><Input type="email" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
                             )} />
                             <FormField control={form.control} name="dateOfBirth" render={({ field }) => (
                                 <FormItem className="flex flex-col"><FormLabel>Date of Birth</FormLabel>
