@@ -283,7 +283,7 @@ export default function EmployeeFormPage() {
     }
 
     const handleGeneratePdf = () => {
-        const doc = new jsPDF();
+        const doc = new jsPDF({ compress: true });
         const data = form.getValues();
         const pageHeight = doc.internal.pageSize.height;
         const pageWidth = doc.internal.pageSize.width;
@@ -693,5 +693,7 @@ export default function EmployeeFormPage() {
         </MainLayout>
     );
 }
+
+    
 
     
