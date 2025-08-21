@@ -17,17 +17,17 @@ async function getStats() {
   const orders = await getOrdersFirebase();
   const now = new Date();
   
-  const activeOrders = orders.filter((o: Order) => o.status === 'active');
+  const activeOrders = orders.filter((o: Order) => o.status === 'active' || o.status === 'completed');
   const activeQuantity = activeOrders.flatMap(o => o.items).reduce((sum, item) => sum + item.quantity, 0);
   
   const completedThisMonth = orders.filter((o: Order) => 
-    o.status === 'completed' && 
+    o.status === 'dispatched' && 
     o.createdAt &&
     isWithinInterval(new Date(o.createdAt), { start: startOfMonth(now), end: endOfMonth(now) })
   );
 
   const completedThisYear = orders.filter((o: Order) => 
-    o.status === 'completed' && 
+    o.status === 'dispatched' && 
     o.createdAt &&
     isWithinInterval(new Date(o.createdAt), { start: startOfYear(now), end: endOfYear(now) })
   );
@@ -72,13 +72,13 @@ export default async function DashboardPage() {
             link="/breakdown/active-orders"
           />
           <StatCard
-            title="Orders Completed This Month"
+            title="Orders Dispatched This Month"
             value={stats.completedMonth}
             icon={CalendarCheck2}
             link="/breakdown/completed-month"
           />
           <StatCard
-            title="Orders Completed This Year"
+            title="Orders Dispatched This Year"
             value={stats.completedYear}
             icon={TrendingUp}
             link="/breakdown/completed-year"

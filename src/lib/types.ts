@@ -25,7 +25,7 @@ export type OrderItem = {
   remainingqty?: number;
 };
 
-export type OrderStatus = 'active' | 'on-hold' | 'completed' | 'cancelled' | 'draft';
+export type OrderStatus = 'active' | 'on-hold' | 'completed' | 'dispatched' | 'cancelled' | 'draft';
 
 export type Order = {
   id: string;

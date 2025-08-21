@@ -19,7 +19,7 @@ import { FilterValues, SortOption } from "@/lib/types-ui";
 import { useToast } from "@/hooks/use-toast";
 import { updateRawBoardStockItem } from "@/data/inventory-data";
 
-const relevantStatuses: OrderStatus[] = ['active', 'on-hold', 'draft'];
+const relevantStatuses: OrderStatus[] = ['active', 'on-hold', 'draft', 'completed'];
 
 export default function OrdersPage() {
     const { userDetails, updateUser } = useAuth();
@@ -302,7 +302,7 @@ export default function OrdersPage() {
                 
                 let orderStatus: OrderStatus = 'active';
                 if (allItemsDispatched) {
-                    orderStatus = 'completed';
+                    orderStatus = 'dispatched';
                 } else if (allItemsCancelled) {
                     orderStatus = 'cancelled';
                 }

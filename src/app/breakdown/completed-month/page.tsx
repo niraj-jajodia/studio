@@ -45,7 +45,7 @@ export default function CompletedMonthBreakdownPage() {
     const availableMonths = React.useMemo(() => {
         if (!orders) return [];
         const monthMap = orders.reduce((acc, order) => {
-            if (order.status === 'completed' && order.createdAt) {
+            if (order.status === 'dispatched' && order.createdAt) {
                 const orderDate = new Date(order.createdAt);
                 const year = getYear(orderDate);
                 const month = getMonth(orderDate);
@@ -72,7 +72,7 @@ export default function CompletedMonthBreakdownPage() {
     const monthEnd = endOfMonth(selectedDate);
 
     const completedThisMonthItems = orders
-        .filter((o) => o.status === "completed" && o.createdAt && isWithinInterval(new Date(o.createdAt), { start: monthStart, end: monthEnd }))
+        .filter((o) => o.status === "dispatched" && o.createdAt && isWithinInterval(new Date(o.createdAt), { start: monthStart, end: monthEnd }))
         .flatMap((o) => o.items);
 
     const breakdown = completedThisMonthItems.reduce<Record<string, BreakdownRow>>((acc, item) => {
@@ -115,8 +115,8 @@ export default function CompletedMonthBreakdownPage() {
             <div className="flex flex-col gap-8">
                 <div className="flex items-center justify-between">
                      <PageHeader
-                        title="Completed Orders by Month"
-                        description="A summary of all items from orders completed in the selected month."
+                        title="Dispatched Orders by Month"
+                        description="A summary of all items from orders dispatched in the selected month."
                     />
                     <Button asChild variant="outline">
                         <Link href="/orders/dashboard">
@@ -190,7 +190,7 @@ export default function CompletedMonthBreakdownPage() {
                             <Table>
                                 <TableBody>
                                     <TableRow>
-                                        <TableCell colSpan={4} className="text-center">No completed orders found for this month.</TableCell>
+                                        <TableCell colSpan={4} className="text-center">No dispatched orders found for this month.</TableCell>
                                     </TableRow>
                                 </TableBody>
                             </Table>

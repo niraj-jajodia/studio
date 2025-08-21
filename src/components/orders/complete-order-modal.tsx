@@ -46,7 +46,7 @@ export function CompleteOrderModal({ order, isOpen, onClose, onComplete }: Compl
         <DialogHeader>
           <DialogTitle>Complete Order: {order.customerName}</DialogTitle>
           <DialogDescription>
-            Upload the loading slip and invoice for this order. This step is optional.
+            This will mark the order as ready for dispatch. You can optionally upload the loading slip and invoice.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 py-4">

@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -12,7 +13,7 @@ import {
   DropdownMenuSeparator,
 } from "../ui/dropdown-menu";
 import { Button } from "../ui/button";
-import { MoreHorizontal, Play, Pause, XCircle, Eye, Trash2, Pencil, CheckCircle, Copy, Weight } from "lucide-react";
+import { MoreHorizontal, Play, Pause, XCircle, Eye, Trash2, Pencil, CheckCircle, Copy, Weight, Truck } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import {
   AlertDialog,
@@ -46,6 +47,7 @@ const statusColors: Record<OrderStatus, string> = {
     active: "border-blue-500 text-blue-500",
     "on-hold": "border-yellow-500 text-yellow-500",
     completed: "border-green-500 text-green-500",
+    dispatched: "border-purple-500 text-purple-500",
     cancelled: "border-red-500 text-red-500",
     draft: "border-gray-500 text-gray-500",
 };
@@ -59,7 +61,7 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
 
   const handleUpdateStatus = async (order: Order, status: OrderStatus) => {
     try {
-        if (status === 'completed') {
+        if (status === 'completed' && order.status !== 'completed') {
             setOrderToComplete(order);
             return;
         }
@@ -223,18 +225,24 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
                                                             <span>Resume / Activate</span>
                                                         </DropdownMenuItem>
                                                     )}
-                                                     {order.status !== 'completed' && order.status !== 'cancelled' && (
+                                                     {order.status !== 'completed' && order.status !== 'cancelled' && order.status !== 'dispatched' && (
                                                         <>
                                                             <DropdownMenuSeparator />
                                                             <DropdownMenuItem onClick={() => handleUpdateStatus(order, 'completed')} className="text-green-600 focus:text-green-700">
                                                                 <CheckCircle className="mr-2 h-4 w-4"/>
-                                                                <span>Complete</span>
+                                                                <span>Mark as Completed</span>
                                                             </DropdownMenuItem>
                                                             <DropdownMenuItem onClick={() => handleUpdateStatus(order, 'cancelled')} className="text-destructive focus:text-destructive">
                                                                 <XCircle className="mr-2 h-4 w-4"/>
                                                                 <span>Cancel</span>
                                                             </DropdownMenuItem>
                                                         </>
+                                                     )}
+                                                     {order.status === 'completed' && (
+                                                        <DropdownMenuItem onClick={() => handleUpdateStatus(order, 'dispatched')} className="text-purple-600 focus:text-purple-700">
+                                                            <Truck className="mr-2 h-4 w-4"/>
+                                                            <span>Dispatch</span>
+                                                        </DropdownMenuItem>
                                                      )}
                                                     {(order.status === 'draft' || order.status === 'cancelled' || order.status === 'on-hold') && (
                                                         <>

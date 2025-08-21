@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -59,16 +60,16 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
 
     switch (activeFilter) {
         case "active":
-            allItems = parsedOrders.filter((o) => o.status === "active").flatMap((o) => o.items);
+            allItems = parsedOrders.filter((o) => o.status === "active" || o.status === "completed").flatMap((o) => o.items);
             break;
         case "completedMonth":
             allItems = parsedOrders
-                .filter(o => o.status === 'completed' && o.createdAt && isWithinInterval(o.createdAt, { start: startOfMonth(now), end: endOfMonth(now) }))
+                .filter(o => o.status === 'dispatched' && o.createdAt && isWithinInterval(o.createdAt, { start: startOfMonth(now), end: endOfMonth(now) }))
                 .flatMap((o) => o.items);
             break;
         case "completedYear":
              allItems = parsedOrders
-                .filter(o => o.status === 'completed' && o.createdAt && isWithinInterval(o.createdAt, { start: startOfYear(now), end: endOfYear(now) }))
+                .filter(o => o.status === 'dispatched' && o.createdAt && isWithinInterval(o.createdAt, { start: startOfYear(now), end: endOfYear(now) }))
                 .flatMap((o) => o.items);
             break;
     }

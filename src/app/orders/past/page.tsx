@@ -16,7 +16,7 @@ import { isSameDay } from "date-fns";
 import { useAuth } from "@/context/auth-context";
 import { FilterValues, SortOption } from "@/lib/types-ui";
 
-const relevantStatuses: OrderStatus[] = ['completed', 'cancelled'];
+const relevantStatuses: OrderStatus[] = ['dispatched', 'cancelled'];
 
 export default function PastOrdersPage() {
     const { userDetails, updateUser } = useAuth();

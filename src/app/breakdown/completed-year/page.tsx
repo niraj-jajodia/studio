@@ -48,7 +48,7 @@ export default function CompletedYearBreakdownPage() {
         if (!orders) return [];
         return Array.from(new Set(
             orders
-                .filter(o => o.status === 'completed' && o.createdAt)
+                .filter(o => o.status === 'dispatched' && o.createdAt)
                 .map(o => getYear(new Date(o.createdAt)))
         )).sort((a, b) => b - a);
     }, [orders]);
@@ -63,7 +63,7 @@ export default function CompletedYearBreakdownPage() {
     const yearEnd = endOfYear(yearDate);
 
     const completedThisYearItems = orders
-        .filter((o) => o.status === "completed" && o.createdAt && isWithinInterval(new Date(o.createdAt), { start: yearStart, end: yearEnd }))
+        .filter((o) => o.status === "dispatched" && o.createdAt && isWithinInterval(new Date(o.createdAt), { start: yearStart, end: yearEnd }))
         .flatMap((o) => o.items);
 
     const breakdown = completedThisYearItems.reduce<Record<string, BreakdownRow>>((acc, item) => {
@@ -106,8 +106,8 @@ export default function CompletedYearBreakdownPage() {
             <div className="flex flex-col gap-8">
                 <div className="flex items-center justify-between">
                      <PageHeader
-                        title="Completed Orders by Year"
-                        description="A summary of all items from orders completed in the selected year."
+                        title="Dispatched Orders by Year"
+                        description="A summary of all items from orders dispatched in the selected year."
                     />
                      <Button asChild variant="outline">
                         <Link href="/orders/dashboard">
@@ -177,7 +177,7 @@ export default function CompletedYearBreakdownPage() {
                              <Table>
                                  <TableBody>
                                     <TableRow>
-                                        <TableCell colSpan={4} className="text-center">No completed orders found for this year.</TableCell>
+                                        <TableCell colSpan={4} className="text-center">No dispatched orders found for this year.</TableCell>
                                     </TableRow>
                                  </TableBody>
                             </Table>
