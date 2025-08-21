@@ -2,7 +2,7 @@
 "use client";
 
 import * as React from "react";
-import { Pie, PieChart, Cell, ResponsiveContainer, Tooltip, Sector } from "recharts";
+import { Pie, PieChart, Sector } from "recharts";
 import {
   Card,
   CardContent,
@@ -14,6 +14,7 @@ import type { Order, OrderItem } from "@/lib/types";
 import { ChevronRight, Home } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { startOfMonth, endOfMonth, startOfYear, endOfYear, isWithinInterval } from "date-fns";
+import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartConfig } from "@/components/ui/chart";
 import { cn } from "@/lib/utils";
 
 type BreakdownLevel = "boardType" | "thickness" | "size";
@@ -30,52 +31,6 @@ const filterTitles: Record<FilterType, string> = {
     completedYear: "Completed This Year",
 };
 
-const COLORS = ["#0088FE", "#00C49F", "#FFBB28", "#FF8042", "#AF19FF", "#FF4560", "#775DD0"];
-
-const renderActiveShape = (props: any) => {
-  const RADIAN = Math.PI / 180;
-  const { cx, cy, midAngle, innerRadius, outerRadius, startAngle, endAngle, fill, payload, percent, value } = props;
-  const sin = Math.sin(-RADIAN * midAngle);
-  const cos = Math.cos(-RADIAN * midAngle);
-  const sx = cx + (outerRadius + 10) * cos;
-  const sy = cy + (outerRadius + 10) * sin;
-  const mx = cx + (outerRadius + 30) * cos;
-  const my = cy + (outerRadius + 30) * sin;
-  const ex = mx + (cos >= 0 ? 1 : -1) * 22;
-  const ey = my;
-  const textAnchor = cos >= 0 ? 'start' : 'end';
-
-  return (
-    <g>
-      <text x={cx} y={cy} dy={8} textAnchor="middle" fill={fill} className="font-bold">
-        {payload.name}
-      </text>
-      <Sector
-        cx={cx}
-        cy={cy}
-        innerRadius={innerRadius}
-        outerRadius={outerRadius}
-        startAngle={startAngle}
-        endAngle={endAngle}
-        fill={fill}
-      />
-      <Sector
-        cx={cx}
-        cy={cy}
-        startAngle={startAngle}
-        endAngle={endAngle}
-        innerRadius={outerRadius + 6}
-        outerRadius={outerRadius + 10}
-        fill={fill}
-      />
-       <path d={`M${sx},${sy}L${mx},${my}L${ex},${ey}`} stroke={fill} fill="none" />
-      <circle cx={ex} cy={ey} r={2} fill={fill} stroke="none" />
-      <text x={ex + (cos >= 0 ? 1 : -1) * 12} y={ey} dy={4} textAnchor={textAnchor} fill="hsl(var(--foreground))" className="text-xs">{`${value.toLocaleString()} pcs`}</text>
-    </g>
-  );
-};
-
-
 export function BreakdownChart({ orders }: { orders: Order[] }) {
   const [activeFilter, setActiveFilter] = React.useState<FilterType>("active");
   const [drilldownPath, setDrilldownPath] = React.useState<DrilldownState[]>([
@@ -86,15 +41,16 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
   React.useEffect(() => {
     // Reset drilldown when filter changes
     setDrilldownPath([{ level: "boardType", filter: {} }]);
+    setActiveIndex(0);
   }, [activeFilter]);
 
   const activeDrilldown = drilldownPath[drilldownPath.length - 1];
 
-  const getChartData = React.useMemo(() => {
+  const { chartData, chartConfig } = React.useMemo(() => {
     const now = new Date();
     let allItems: OrderItem[] = [];
 
-    if(!orders) return [];
+    if(!orders) return { chartData: [], chartConfig: {} };
     
     const parsedOrders = orders.map(o => ({
       ...o,
@@ -116,7 +72,6 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
                 .flatMap((o) => o.items);
             break;
     }
-
 
     if (activeDrilldown.filter.boardType) {
       allItems = allItems.filter(
@@ -141,14 +96,24 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
       return acc;
     }, {} as Record<string, { name: string; value: number }>);
     
-    return Object.values(groupedData).sort((a,b) => b.value - a.value);
+    const data = Object.values(groupedData).sort((a,b) => b.value - a.value);
+    
+    const config: ChartConfig = data.reduce((acc, item, index) => {
+        acc[item.name] = {
+            label: item.name,
+            color: `hsl(var(--chart-${(index % 5) + 1}))`
+        };
+        return acc;
+    }, {} as ChartConfig);
+
+    return { chartData: data, chartConfig: config };
+
   }, [activeFilter, activeDrilldown, orders]);
 
 
-  const handleDrilldown = (data: any, index: number) => {
-    setActiveIndex(index);
+  const handleDrilldown = (data: any) => {
     const name = data.name;
-    if (activeDrilldown.level === "size" || getChartData.length <= 1) return;
+    if (activeDrilldown.level === "size" || chartData.length <= 1) return;
 
     if (activeDrilldown.level === "boardType") {
       setDrilldownPath([
@@ -167,10 +132,12 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
         },
       ]);
     }
+    setActiveIndex(0);
   };
 
   const handleBreadcrumbClick = (index: number) => {
     setDrilldownPath(drilldownPath.slice(0, index + 1));
+    setActiveIndex(0);
   };
   
   const levelTitles: Record<BreakdownLevel, string> = {
@@ -178,11 +145,6 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
     thickness: "by Thickness (mm)",
     size: "by Size (ft)",
   }
-
-  const onPieEnter = (_: any, index: number) => {
-    setActiveIndex(index);
-  };
-
 
   return (
     <>
@@ -217,35 +179,34 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
             </div>
       </CardHeader>
       <CardContent className="flex-1 pb-0">
-        {getChartData.length > 0 ? (
-           <div className="mx-auto aspect-square max-h-[300px]">
-                <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                        <Pie
-                            activeIndex={activeIndex}
-                            activeShape={renderActiveShape}
-                            data={getChartData}
-                            cx="50%"
-                            cy="50%"
-                            innerRadius={70}
-                            outerRadius={90}
-                            fill="#8884d8"
-                            dataKey="value"
-                            onMouseEnter={onPieEnter}
-                            onClick={handleDrilldown}
-                            className={cn((activeDrilldown.level !== 'size' && getChartData.length > 1) && 'cursor-pointer')}
-                        >
-                             {getChartData.map((entry, index) => (
-                                <Cell 
-                                    key={`cell-${index}`} 
-                                    fill={COLORS[index % COLORS.length]}
-                                    className="focus:outline-none"
-                                />
-                            ))}
-                        </Pie>
-                    </PieChart>
-                </ResponsiveContainer>
-            </div>
+        {chartData.length > 0 ? (
+           <ChartContainer
+                config={chartConfig}
+                className="mx-auto aspect-square max-h-[300px]"
+            >
+                <PieChart>
+                    <ChartTooltip
+                        cursor={false}
+                        content={<ChartTooltipContent hideLabel />}
+                    />
+                    <Pie
+                        data={chartData}
+                        dataKey="value"
+                        nameKey="name"
+                        innerRadius={60}
+                        strokeWidth={5}
+                        activeIndex={activeIndex}
+                        activeShape={({ outerRadius = 0, ...props }) => (
+                            <g>
+                                <Sector {...props} outerRadius={outerRadius + 10} />
+                            </g>
+                        )}
+                        onMouseOver={(_, index) => setActiveIndex(index)}
+                        onClick={(_, index) => handleDrilldown(chartData[index])}
+                        className={cn((activeDrilldown.level !== 'size' && chartData.length > 1) && 'cursor-pointer')}
+                    />
+                </PieChart>
+           </ChartContainer>
         ) : (
             <div className="flex items-center justify-center aspect-square max-h-[300px] text-muted-foreground">
                 No data available for this period.
