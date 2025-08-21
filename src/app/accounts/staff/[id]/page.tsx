@@ -318,9 +318,24 @@ export default function EmployeeFormPage() {
                             <FormField control={form.control} name="referredBy" render={({ field }) => (
                                 <FormItem><FormLabel>Referred By</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                             )} />
-                            <FormField control={form.control} name="salary" render={({ field }) => (
-                                <FormItem><FormLabel>Salary (Monthly)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
-                            )} />
+                            <FormField
+                                control={form.control}
+                                name="salary"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Salary (Monthly)</FormLabel>
+                                        <FormControl>
+                                            <Input
+                                                type="number"
+                                                {...field}
+                                                value={field.value ?? ''}
+                                                onChange={(e) => field.onChange(e.target.value === '' ? undefined : Number(e.target.value))}
+                                            />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
                         </CardContent>
                     </Card>
 
