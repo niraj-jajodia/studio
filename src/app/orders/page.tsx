@@ -19,7 +19,7 @@ import { FilterValues, SortOption } from "@/lib/types-ui";
 import { useToast } from "@/hooks/use-toast";
 import { updateRawBoardStockItem } from "@/data/inventory-data";
 
-const relevantStatuses: OrderStatus[] = ['active', 'on-hold', 'draft', 'completed'];
+const relevantStatuses: OrderStatus[] = ['active', 'completed', 'on-hold', 'draft'];
 
 export default function OrdersPage() {
     const { userDetails, updateUser } = useAuth();
@@ -212,13 +212,13 @@ export default function OrdersPage() {
             
             // Build sets for quick validation lookups
             const allProductOptions = {
-                boardTypes: new Set(productConfig.boardTypes.map(o => o.value)),
-                laminationOptions: new Set(productConfig.laminationOptions.map(o => o.value)),
-                finishOptions: new Set(productConfig.finishOptions.map(o => o.value)),
-                pvcOptions: new Set(productConfig.pvcOptions.map(o => o.value)),
-                designOptions: new Set(productConfig.designOptions.map(o => o.value)),
-                orderItemStatusOptions: new Set(productConfig.orderItemStatusOptions.map(o => o.value)),
-                boardTypeConfigs: new Map(productConfig.boardTypes.map(bt => [bt.value, bt])),
+                boardTypes: new Set((productConfig.boardTypes || []).map(o => o.value)),
+                laminationOptions: new Set((productConfig.laminationOptions || []).map(o => o.value)),
+                finishOptions: new Set((productConfig.finishOptions || []).map(o => o.value)),
+                pvcOptions: new Set((productConfig.pvcOptions || []).map(o => o.value)),
+                designOptions: new Set((productConfig.designOptions || []).map(o => o.value)),
+                orderItemStatusOptions: new Set((productConfig.orderItemStatusOptions || []).map(o => o.value)),
+                boardTypeConfigs: new Map((productConfig.boardTypes || []).map(bt => [bt.value, bt])),
             };
 
             const headerIndexMap = headers.reduce((acc, header, index) => {
@@ -251,13 +251,15 @@ export default function OrdersPage() {
                 };
                 
                 // --- Comprehensive Validation ---
-                if (!item.orderDate || !item.customerName || !item.boardType || isNaN(item.thickness) || !item.size || isNaN(item.quantity) || !item.lamination) {
-                    throw new Error(`Row ${rowNum}: Missing or invalid required data. Check date, customer name, and board specifications.`);
+                if (!item.orderDate || !item.customerName || !item.boardType || isNaN(item.thickness) || !item.size || isNaN(item.quantity) || !item.lamination || !item.orderItemStatus) {
+                    throw new Error(`Row ${rowNum}: Missing or invalid required data. Check date, customer name, order item status, and board specifications.`);
                 }
                 if (!allProductOptions.boardTypes.has(item.boardType)) throw new Error(`Row ${rowNum}: Board Type "${item.boardType}" is not a valid option.`);
                 
                 const boardConfig = allProductOptions.boardTypeConfigs.get(item.boardType);
-                const thicknessConfig = boardConfig?.thicknesses.find(t => t.value === item.thickness);
+                if (!boardConfig) throw new Error(`Row ${rowNum}: Invalid configuration for Board Type "${item.boardType}".`);
+
+                const thicknessConfig = boardConfig.thicknesses.find(t => t.value === item.thickness);
                 if (!thicknessConfig) throw new Error(`Row ${rowNum}: Thickness "${item.thickness}mm" is not valid for Board Type "${item.boardType}".`);
                 
                 const sizeConfig = thicknessConfig.sizes.find(s => s.value === item.size);
@@ -272,7 +274,7 @@ export default function OrdersPage() {
                     if (item.side2Design && !allProductOptions.designOptions.has(item.side2Design)) throw new Error(`Row ${rowNum}: Design 2 "${item.side2Design}" is not a valid option.`);
                 }
                 
-                if (item.orderItemStatus && !allProductOptions.orderItemStatusOptions.has(item.orderItemStatus)) throw new Error(`Row ${rowNum}: Order Item Status "${item.orderItemStatus}" is not valid.`);
+                if (!allProductOptions.orderItemStatusOptions.has(item.orderItemStatus)) throw new Error(`Row ${rowNum}: Order Item Status "${item.orderItemStatus}" is not valid.`);
 
                 return item;
             });
