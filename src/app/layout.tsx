@@ -47,7 +47,7 @@ export default function RootLayout({
         <AuthProvider>
           <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
             <SplashScreen>
-              <div className="mx-auto flex min-h-screen w-full max-w-lg flex-col border-x bg-background shadow-2xl">
+              <div className="flex min-h-screen w-full flex-col bg-background">
                 {children}
                 <Toaster />
               </div>
