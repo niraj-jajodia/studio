@@ -371,11 +371,12 @@ export default function OrdersPage() {
                     customerId = newCustomer.id;
                 }
 
-                const allItemsDispatched = orderData.items.every((item: OrderItem) => item.orderItemStatus === 'Dispatched');
+                const hasDispatchedItem = orderData.items.some((item: OrderItem) => item.orderItemStatus === 'Dispatched');
+                const allItemsCancelledOrDispatched = orderData.items.every((item: OrderItem) => ['Cancelled', 'Dispatched'].includes(item.orderItemStatus || ''));
                 const allItemsCancelled = orderData.items.every((item: OrderItem) => item.orderItemStatus === 'Cancelled');
                 
                 let orderStatus: OrderStatus = 'active';
-                if (allItemsDispatched) {
+                if (hasDispatchedItem && allItemsCancelledOrDispatched) {
                     orderStatus = 'dispatched';
                 } else if (allItemsCancelled) {
                     orderStatus = 'cancelled';
@@ -484,6 +485,7 @@ export default function OrdersPage() {
     
 
     
+
 
 
 
