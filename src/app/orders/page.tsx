@@ -18,6 +18,7 @@ import { useAuth } from "@/context/auth-context";
 import { FilterValues, SortOption } from "@/lib/types-ui";
 import { useToast } from "@/hooks/use-toast";
 import { updateRawBoardStockItem } from "@/data/inventory-data";
+import { ImportProgressBar } from "@/components/orders/import-progress-bar";
 
 const relevantStatuses: OrderStatus[] = ['active', 'completed', 'on-hold', 'draft'];
 
@@ -27,6 +28,8 @@ export default function OrdersPage() {
     const [allOrders, setAllOrders] = React.useState<Order[]>([]);
     const [loading, setLoading] = React.useState(true);
     const [isImporting, setIsImporting] = React.useState(false);
+    const [importProgress, setImportProgress] = React.useState<{ processed: number, total: number } | null>(null);
+
     const importInputRef = React.useRef<HTMLInputElement>(null);
     
     const [filters, setFilters] = React.useState<FilterValues>(() => userDetails?.activeOrdersFilters || {
@@ -136,6 +139,8 @@ export default function OrdersPage() {
         if (!file) return;
 
         setIsImporting(true);
+        setImportProgress({ processed: 0, total: 0 }); // Initial state
+
         try {
             const productConfig = await getProductConfig();
             const customers = await getCustomersFirebase();
@@ -150,8 +155,8 @@ export default function OrdersPage() {
             reader.readAsText(file);
         } catch (error: any) {
             toast({ title: "Import Failed", description: error.message, variant: "destructive" });
-        } finally {
             setIsImporting(false);
+            setImportProgress(null);
         }
     };
     
@@ -225,6 +230,8 @@ export default function OrdersPage() {
             const lines = csvText.split('\n').filter(line => line.trim() !== '');
             if (lines.length < 2) throw new Error("CSV file is empty or has no data rows.");
             
+            setImportProgress({ processed: 0, total: lines.length -1 });
+
             const headers = parseCsvLine(lines[0]);
             const expectedHeaders = ["Order Date", "Customer Name", "Contact Number", "Expected Dispatch Date", "Board Type", "Thickness", "Size", "Lamination", "Finish", "PVC", "Design 1", "Design 2", "Quantity", "Special Notes", "Order Item Status"];
             if (!expectedHeaders.every(h => headers.includes(h))) {
@@ -248,6 +255,7 @@ export default function OrdersPage() {
             }, {} as Record<string, number>);
 
             const itemsToGroup = lines.slice(1).map((line, lineIndex) => {
+                setImportProgress(prev => prev ? { ...prev, processed: lineIndex + 1} : prev);
                 const values = parseCsvLine(line);
                 
                 const getItemValue = (header: string) => (values[headerIndexMap[header]] || '').trim();
@@ -373,15 +381,17 @@ export default function OrdersPage() {
                 }
 
                 const hasDispatchedItem = orderData.items.some((item: OrderItem) => item.orderItemStatus === 'Dispatched');
-                const allItemsCancelledOrDispatched = orderData.items.every((item: OrderItem) => ['Cancelled', 'Dispatched'].includes(item.orderItemStatus || ''));
                 const allItemsCancelled = orderData.items.every((item: OrderItem) => item.orderItemStatus === 'Cancelled');
                 
-                let orderStatus: OrderStatus = 'active';
+                let orderStatus: OrderStatus;
                 if (hasDispatchedItem) {
                     orderStatus = 'dispatched';
-                } else if (allItemsCancelledOrDispatched || allItemsCancelled) {
+                } else if (allItemsCancelled) {
                     orderStatus = 'cancelled';
+                } else {
+                    orderStatus = 'active';
                 }
+
 
                 const totalWeight = orderData.items.reduce((sum: number, item: OrderItem) => sum + (item.weight || 0), 0);
 
@@ -404,13 +414,14 @@ export default function OrdersPage() {
                 }
             }
 
-            toast({ title: "Import Successful", description: `${createdCount} order(s) created.` });
+            toast({ title: "Import Successful", description: `${createdCount} order(s) created from ${itemsToGroup.length} rows.` });
             handleOrdersChange();
 
         } catch (error: any) {
              toast({ title: "Import Failed", description: error.message, variant: "destructive" });
         } finally {
             setIsImporting(false);
+            setImportProgress(null);
         }
     };
 
@@ -419,17 +430,6 @@ export default function OrdersPage() {
 
     return (
         <MainLayout>
-             <Dialog open={isImporting}>
-                <DialogContent hideCloseButton>
-                    <DialogHeader>
-                        <DialogTitle>Importing Orders</DialogTitle>
-                    </DialogHeader>
-                    <div className="flex items-center justify-center p-8">
-                        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                        <p className="ml-4">Please wait while we process your file...</p>
-                    </div>
-                </DialogContent>
-            </Dialog>
             <div className="flex flex-col gap-4">
                 <div className="flex items-center justify-between">
                     <PageHeader title="Active Orders" description={description} />
@@ -462,8 +462,8 @@ export default function OrdersPage() {
                             accept=".csv"
                             onChange={handleImport}
                         />
-                         <Button variant="outline" onClick={() => importInputRef.current?.click()} disabled={loading}>
-                            <Upload className="mr-2 h-4 w-4" />
+                         <Button variant="outline" onClick={() => importInputRef.current?.click()} disabled={loading || isImporting}>
+                            {isImporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
                             Import
                         </Button>
                         <Button variant="outline" onClick={handleExport} disabled={loading}>
@@ -478,6 +478,9 @@ export default function OrdersPage() {
                         </Button>
                     </div>
                 </div>
+
+                {importProgress && <ImportProgressBar progress={importProgress} />}
+
                 {loading ? (
                     <div className="flex items-center justify-center p-8">
                         <Loader2 className="h-8 w-8 animate-spin text-primary" />
