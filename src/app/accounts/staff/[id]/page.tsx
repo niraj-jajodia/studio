@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeft, Loader2, Save, Trash2, CalendarIcon, File, Download, PlusCircle, FileText, Upload, Send, CheckCircle } from "lucide-react";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -278,21 +278,43 @@ export default function EmployeeFormPage() {
         const pageHeight = doc.internal.pageSize.height;
         const pageWidth = doc.internal.pageSize.width;
         const margin = 14;
+        let y = 60; // Initial Y position after header
+
+        // Add the letterhead background
+        doc.addImage(letterheadDataUri, 'PNG', 0, 0, pageWidth, pageHeight);
+        doc.setTextColor(0, 0, 0);
+
+        // Subject
+        doc.setFontSize(12);
+        doc.setFont('helvetica', 'bold');
+        doc.text("Subject: Joining Confirmation Letter", margin, y);
+        y += 10;
+
+        // Letter Body
+        const fullName = `${data.firstName} ${data.middleName || ''} ${data.lastName}`.replace(/ +/g, ' ');
+        const joiningDate = data.dateOfJoining ? format(data.dateOfJoining, 'PPP') : '[Joining Date]';
+        const jobTitle = data.jobTitle || '[Job Title]';
+        const salary = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(data.salary || 0);
+
+        const letterBody = [
+            `Dear ${fullName},`,
+            `We are pleased to confirm your joining as a ${jobTitle} at our factory in Rani, Guwahati, effective from ${joiningDate}.`,
+            `Your starting monthly salary will be ${salary}, subject to deductions as per company policy and applicable laws. We look forward to your valuable contribution and wish you a successful career with us.`,
+            `Welcome to the team!`
+        ];
+
+        doc.setFontSize(10);
+        doc.setFont('helvetica', 'normal');
+        
+        const textLines = doc.splitTextToSize(letterBody.join('\n\n'), pageWidth - margin * 2);
+        doc.text(textLines, margin, y);
+        y += doc.getTextDimensions(textLines).h + 15;
+
+        // Details Section
         const columnWidth = (pageWidth - 3 * margin) / 2;
         const column1X = margin;
         const column2X = margin + columnWidth + margin;
 
-        // Add the letterhead background
-        doc.addImage(letterheadDataUri, 'PNG', 0, 0, pageWidth, pageHeight);
-
-        // Set text color to black
-        doc.setTextColor(0, 0, 0);
-
-        doc.setFontSize(18);
-        doc.setFont('helvetica', 'bold');
-        doc.text("Employee Joining Form", pageWidth / 2, 60, { align: "center" });
-        
-        let y = 80;
         let y1 = y;
         let y2 = y;
 
@@ -350,8 +372,8 @@ export default function EmployeeFormPage() {
             "Salary": data.salary,
         }, 'right');
 
-        y = Math.max(y1, y2); // Start the next section below the longest column
-        y1 = y; // Reset y1 for the full-width section
+        y = Math.max(y1, y2);
+        y1 = y;
         
         addSection("Bank Details", {
             "Name as per Bank": data.accountHolderName,
@@ -364,7 +386,7 @@ export default function EmployeeFormPage() {
 
         y = pageHeight - 30;
         doc.setFont('helvetica', 'normal');
-        doc.text("Signature:", 14, y);
+        doc.text("Signature:", margin, y);
         doc.line(35, y, 90, y);
         doc.text("Date:", 120, y);
         doc.line(130, y, 190, y);
