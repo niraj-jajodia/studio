@@ -194,6 +194,8 @@ export type IdProofDocument = {
   fileName: string;
 };
 
+export type EmployeeStatus = 'Active' | 'On Leave' | 'Resigned';
+
 export type Employee = {
     id: string;
     // Personal Details
@@ -205,12 +207,16 @@ export type Employee = {
     fatherName?: string;
     motherName?: string;
     residentialAddress?: string;
+    photoURL?: string;
+    contactNumber?: string;
+    email?: string;
     // Employment Details
     employeeNumber: string;
     jobTitle: string;
     dateOfJoining: string; // ISO string
     referredBy?: string;
-    salary?: number;
+    salary: number;
+    employeeStatus: EmployeeStatus;
     // Bank Details
     accountHolderName?: string;
     bankName?: string;

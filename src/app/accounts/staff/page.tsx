@@ -64,9 +64,10 @@ export default function StaffListPage() {
                                         <Link href={`/accounts/staff/${employee.id}`} key={employee.id} className="block">
                                             <div className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-muted/50">
                                                 <div className="flex items-center gap-4">
-                                                    <Avatar>
+                                                    <Avatar className="h-12 w-12">
+                                                        <AvatarImage src={employee.photoURL} alt={`${employee.firstName} ${employee.lastName}`} />
                                                         <AvatarFallback>
-                                                            <User />
+                                                            {employee.firstName.charAt(0)}{employee.lastName.charAt(0)}
                                                         </AvatarFallback>
                                                     </Avatar>
                                                     <div>

@@ -9,7 +9,7 @@ import { useForm, useFieldArray } from "react-hook-form";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, Save, Trash2, CalendarIcon, File, Download, PlusCircle, FileText } from "lucide-react";
+import { ArrowLeft, Loader2, Save, Trash2, CalendarIcon, File, Download, PlusCircle, FileText, Upload } from "lucide-react";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -18,10 +18,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Employee, IdProofDocument, IdProofType } from "@/lib/types";
+import { Employee, IdProofDocument, IdProofType, EmployeeStatus } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter, useParams } from "next/navigation";
-import { addEmployee, updateEmployee, getEmployee, deleteEmployee, uploadEmployeeIdProof, deleteEmployeeIdProof } from "@/data/employee-data";
+import { addEmployee, updateEmployee, getEmployee, deleteEmployee, uploadEmployeeFile, deleteEmployeeIdProof, getNextEmployeeNumber, deleteEmployeeProfilePicture } from "@/data/employee-data";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import jsPDF from "jspdf";
@@ -35,6 +35,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 
 const idProofSchema = z.object({
     id: z.string(),
@@ -53,11 +54,15 @@ const employeeSchema = z.object({
     fatherName: z.string().optional(),
     motherName: z.string().optional(),
     residentialAddress: z.string().optional(),
+    photoURL: z.string().optional(),
+    contactNumber: z.string().optional(),
+    email: z.string().email({ message: "Invalid email address." }).optional().or(z.literal('')),
     employeeNumber: z.string().min(1, "Employee number is required"),
     jobTitle: z.string().min(1, "Job title is required"),
     dateOfJoining: z.date({ required_error: "Date of joining is required." }),
     referredBy: z.string().optional(),
-    salary: z.coerce.number().optional(),
+    salary: z.coerce.number({ required_error: "Salary is required"}).min(0, "Salary cannot be negative"),
+    employeeStatus: z.enum(['Active', 'On Leave', 'Resigned'], { required_error: "Employee status is required." }),
     accountHolderName: z.string().optional(),
     bankName: z.string().optional(),
     ifscCode: z.string().optional(),
@@ -67,6 +72,7 @@ const employeeSchema = z.object({
 
 type EmployeeFormValues = z.infer<typeof employeeSchema>;
 const idProofTypes: IdProofType[] = ['Aadhar Card', 'PAN Card', 'Passport', 'Driving License'];
+const employeeStatuses: EmployeeStatus[] = ['Active', 'On Leave', 'Resigned'];
 
 
 export default function EmployeeFormPage() {
@@ -81,6 +87,9 @@ export default function EmployeeFormPage() {
     const [isSaving, setIsSaving] = React.useState(false);
     const [isDeleting, setIsDeleting] = React.useState(false);
     const [isAlertOpen, setIsAlertOpen] = React.useState(false);
+    const [profilePicFile, setProfilePicFile] = React.useState<File | null>(null);
+    const [profilePicPreview, setProfilePicPreview] = React.useState<string | null>(null);
+    const profilePicInputRef = React.useRef<HTMLInputElement>(null);
     
     const form = useForm<EmployeeFormValues>({
         resolver: zodResolver(employeeSchema),
@@ -93,11 +102,15 @@ export default function EmployeeFormPage() {
             fatherName: '',
             motherName: '',
             residentialAddress: '',
+            photoURL: '',
+            contactNumber: '',
+            email: '',
             employeeNumber: '',
             jobTitle: '',
             dateOfJoining: undefined,
             referredBy: '',
             salary: undefined,
+            employeeStatus: 'Active',
             accountHolderName: '',
             bankName: '',
             ifscCode: '',
@@ -112,13 +125,14 @@ export default function EmployeeFormPage() {
     });
 
     React.useEffect(() => {
-        if (isEditMode) {
-            const fetchEmployee = async () => {
+        const fetchEmployeeData = async () => {
+            if (isEditMode) {
                 const data = await getEmployee(id);
                 if (data) {
                     setEmployee(data);
                     form.reset({
                         ...data,
+                        salary: data.salary ?? undefined,
                         dateOfBirth: new Date(data.dateOfBirth),
                         dateOfJoining: new Date(data.dateOfJoining),
                         idProofs: data.idProofs || [],
@@ -127,28 +141,58 @@ export default function EmployeeFormPage() {
                     toast({ title: "Error", description: "Employee not found.", variant: "destructive" });
                     router.push('/accounts/staff');
                 }
-                setLoading(false);
-            };
-            fetchEmployee();
-        }
+            } else {
+                const nextNumber = await getNextEmployeeNumber();
+                form.setValue('employeeNumber', nextNumber);
+            }
+            setLoading(false);
+        };
+        fetchEmployeeData();
     }, [id, isEditMode, router, toast, form]);
+
+    const handleProfilePicChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        if (e.target.files && e.target.files.length > 0) {
+            const file = e.target.files[0];
+            setProfilePicFile(file);
+            setProfilePicPreview(URL.createObjectURL(file));
+        }
+    };
+    
+    const handleDeleteProfilePic = async () => {
+        if (employee) {
+            await deleteEmployeeProfilePicture(employee);
+            await updateEmployee(employee.id, { photoURL: '' });
+            form.setValue('photoURL', '');
+            setProfilePicFile(null);
+            setProfilePicPreview(null);
+            toast({ title: "Success", description: "Profile picture removed."});
+        }
+    }
+
 
     const onSubmit = async (data: EmployeeFormValues) => {
         setIsSaving(true);
         try {
+            let finalData = { ...data };
+
+            if (profilePicFile) {
+                const employeeId = isEditMode ? id : `new_${data.employeeNumber}`;
+                const { downloadUrl } = await uploadEmployeeFile(employeeId, profilePicFile, 'profile');
+                finalData.photoURL = downloadUrl;
+            }
+
             const uploadPromises = data.idProofs.map(async (proof, index) => {
                 if (proof.file) {
                     const employeeId = isEditMode ? id : `new_${data.employeeNumber}`;
-                    const uploadResult = await uploadEmployeeIdProof(employeeId, proof.file, proof.id);
-                    return { ...proof, url: uploadResult.downloadUrl, fileName: proof.file.name, file: undefined };
+                    const { downloadUrl, fileName } = await uploadEmployeeFile(employeeId, proof.file, 'idProof', proof.id);
+                    return { ...proof, url: downloadUrl, fileName, file: undefined };
                 }
                 return { ...proof, file: undefined };
             });
-
             const updatedProofs = await Promise.all(uploadPromises);
 
             const employeeData = {
-                ...data,
+                ...finalData,
                 dateOfBirth: data.dateOfBirth.toISOString(),
                 dateOfJoining: data.dateOfJoining.toISOString(),
                 idProofs: updatedProofs,
@@ -226,8 +270,12 @@ export default function EmployeeFormPage() {
             
             Object.entries(details).forEach(([key, value]) => {
                 if (value) {
+                    let displayValue = String(value);
+                    if (key === 'Salary') {
+                        displayValue = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(Number(value));
+                    }
                     doc.text(`${key}:`, 16, y);
-                    doc.text(String(value), 60, y);
+                    doc.text(displayValue, 60, y);
                     y += 7;
                 }
             });
@@ -334,14 +382,32 @@ export default function EmployeeFormPage() {
                             <CardTitle>Personal Details</CardTitle>
                         </CardHeader>
                         <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                            <div className="lg:col-span-3 flex flex-col md:flex-row items-center gap-6">
+                                <Avatar className="h-24 w-24">
+                                    <AvatarImage src={profilePicPreview || form.getValues('photoURL')} />
+                                    <AvatarFallback>{form.getValues('firstName')?.charAt(0)}{form.getValues('lastName')?.charAt(0)}</AvatarFallback>
+                                </Avatar>
+                                <div className="space-y-2">
+                                     <Input type="file" ref={profilePicInputRef} className="hidden" accept="image/*" onChange={handleProfilePicChange} />
+                                     <Button type="button" onClick={() => profilePicInputRef.current?.click()}><Upload className="mr-2 h-4 w-4" />Change Picture</Button>
+                                     {form.getValues('photoURL') && <Button type="button" variant="destructive" size="sm" onClick={handleDeleteProfilePic}>Remove</Button>}
+                                     <p className="text-xs text-muted-foreground">Recommended: Square image, under 1MB.</p>
+                                </div>
+                            </div>
                             <FormField control={form.control} name="firstName" render={({ field }) => (
                                 <FormItem><FormLabel>First Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                             )} />
                             <FormField control={form.control} name="middleName" render={({ field }) => (
-                                <FormItem><FormLabel>Middle Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                                <FormItem><FormLabel>Middle Name (Optional)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                             )} />
                             <FormField control={form.control} name="lastName" render={({ field }) => (
                                 <FormItem><FormLabel>Last Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            )} />
+                             <FormField control={form.control} name="contactNumber" render={({ field }) => (
+                                <FormItem><FormLabel>Contact Number (Optional)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            )} />
+                             <FormField control={form.control} name="email" render={({ field }) => (
+                                <FormItem><FormLabel>Email Address (Optional)</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>
                             )} />
                             <FormField control={form.control} name="dateOfBirth" render={({ field }) => (
                                 <FormItem className="flex flex-col"><FormLabel>Date of Birth</FormLabel>
@@ -367,13 +433,13 @@ export default function EmployeeFormPage() {
                                 </Select><FormMessage /></FormItem>
                             )} />
                             <FormField control={form.control} name="fatherName" render={({ field }) => (
-                                <FormItem><FormLabel>Father's Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                                <FormItem><FormLabel>Father's Name (Optional)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                             )} />
                             <FormField control={form.control} name="motherName" render={({ field }) => (
-                                <FormItem><FormLabel>Mother's Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                                <FormItem><FormLabel>Mother's Name (Optional)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                             )} />
                             <FormField control={form.control} name="residentialAddress" render={({ field }) => (
-                                <FormItem className="lg:col-span-2"><FormLabel>Residential Address</FormLabel><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>
+                                <FormItem className="lg:col-span-3"><FormLabel>Residential Address (Optional)</FormLabel><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>
                             )} />
                         </CardContent>
                     </Card>
@@ -384,10 +450,19 @@ export default function EmployeeFormPage() {
                         </CardHeader>
                         <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                            <FormField control={form.control} name="employeeNumber" render={({ field }) => (
-                                <FormItem><FormLabel>Employee Number</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                                <FormItem><FormLabel>Employee Number</FormLabel><FormControl><Input {...field} readOnly className="text-muted-foreground" /></FormControl><FormMessage /></FormItem>
                             )} />
                              <FormField control={form.control} name="jobTitle" render={({ field }) => (
                                 <FormItem><FormLabel>Job Title</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            )} />
+                              <FormField control={form.control} name="employeeStatus" render={({ field }) => (
+                                <FormItem><FormLabel>Employee Status</FormLabel>
+                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                    <FormControl><SelectTrigger><SelectValue placeholder="Select status" /></SelectTrigger></FormControl>
+                                    <SelectContent>
+                                        {employeeStatuses.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                                    </SelectContent>
+                                </Select><FormMessage /></FormItem>
                             )} />
                              <FormField control={form.control} name="dateOfJoining" render={({ field }) => (
                                 <FormItem className="flex flex-col"><FormLabel>Date of Joining</FormLabel>
@@ -402,7 +477,7 @@ export default function EmployeeFormPage() {
                                 </FormItem>
                             )} />
                             <FormField control={form.control} name="referredBy" render={({ field }) => (
-                                <FormItem><FormLabel>Referred By</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                                <FormItem><FormLabel>Referred By (Optional)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                             )} />
                             <FormField
                                 control={form.control}
@@ -431,16 +506,16 @@ export default function EmployeeFormPage() {
                         </CardHeader>
                         <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
                            <FormField control={form.control} name="accountHolderName" render={({ field }) => (
-                                <FormItem><FormLabel>Name as per Bank Records</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                                <FormItem><FormLabel>Name as per Bank (Optional)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                             )} />
                             <FormField control={form.control} name="bankName" render={({ field }) => (
-                                <FormItem><FormLabel>Bank Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                                <FormItem><FormLabel>Bank Name (Optional)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                             )} />
                             <FormField control={form.control} name="ifscCode" render={({ field }) => (
-                                <FormItem><FormLabel>IFSC Code</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                                <FormItem><FormLabel>IFSC Code (Optional)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                             )} />
                             <FormField control={form.control} name="accountNumber" render={({ field }) => (
-                                <FormItem><FormLabel>Account Number</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                                <FormItem><FormLabel>Account Number (Optional)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                             )} />
                         </CardContent>
                     </Card>
@@ -484,11 +559,11 @@ export default function EmployeeFormPage() {
                                         <FormField
                                             control={form.control}
                                             name={`idProofs.${index}.file`}
-                                            render={({ field }) => (
+                                            render={({ field: { onChange, ...fieldProps} }) => (
                                                  <FormItem>
                                                     <FormLabel>Upload Document</FormLabel>
                                                     <FormControl>
-                                                        <Input type="file" onChange={(e) => field.onChange(e.target.files?.[0])} accept="image/*,.pdf" />
+                                                        <Input type="file" onChange={(e) => onChange(e.target.files?.[0])} accept="image/*,.pdf" {...fieldProps} />
                                                     </FormControl>
                                                     <FormMessage />
                                                 </FormItem>
