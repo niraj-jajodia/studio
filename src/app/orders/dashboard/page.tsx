@@ -1,5 +1,4 @@
 
-
 import { AreaChart, CalendarCheck2, Boxes, TrendingUp, PlusCircle } from "lucide-react";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { BreakdownChart } from "@/components/dashboard/breakdown-chart";
@@ -11,7 +10,8 @@ import { Order } from "@/lib/types";
 import { MainLayout } from "@/components/layout/main-layout";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { Card } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
+import { BoardTypeMonthlyChart } from "@/components/dashboard/board-type-monthly-chart";
 
 async function getStats() {
   const orders = await getOrdersFirebase();
@@ -84,9 +84,16 @@ export default async function DashboardPage() {
             link="/breakdown/completed-year"
           />
         </div>
-        <div className="grid grid-cols-1 gap-2">
-          <Card>
-            <BreakdownChart orders={orders} />
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
+          <Card className="lg:col-span-1">
+             <CardContent className="p-0">
+                <BreakdownChart orders={orders} />
+             </CardContent>
+          </Card>
+          <Card className="lg:col-span-1">
+             <CardContent className="p-0">
+                <BoardTypeMonthlyChart orders={orders} />
+             </CardContent>
           </Card>
         </div>
       </div>

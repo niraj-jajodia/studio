@@ -1,9 +1,8 @@
 
-
 "use client";
 
 import * as React from "react";
-import { Pie, PieChart, Cell, ResponsiveContainer, Tooltip } from "recharts";
+import { Pie, PieChart, Cell, ResponsiveContainer, Tooltip, Sector } from "recharts";
 import {
   Card,
   CardContent,
@@ -33,12 +32,59 @@ const filterTitles: Record<FilterType, string> = {
 
 const COLORS = ["#0088FE", "#00C49F", "#FFBB28", "#FF8042", "#AF19FF", "#FF4560", "#775DD0"];
 
+const renderActiveShape = (props: any) => {
+  const RADIAN = Math.PI / 180;
+  const { cx, cy, midAngle, innerRadius, outerRadius, startAngle, endAngle, fill, payload, percent, value } = props;
+  const sin = Math.sin(-RADIAN * midAngle);
+  const cos = Math.cos(-RADIAN * midAngle);
+  const sx = cx + (outerRadius + 10) * cos;
+  const sy = cy + (outerRadius + 10) * sin;
+  const mx = cx + (outerRadius + 30) * cos;
+  const my = cy + (outerRadius + 30) * sin;
+  const ex = mx + (cos >= 0 ? 1 : -1) * 22;
+  const ey = my;
+  const textAnchor = cos >= 0 ? 'start' : 'end';
+
+  return (
+    <g>
+      <text x={cx} y={cy} dy={8} textAnchor="middle" fill={fill} className="font-bold">
+        {payload.name}
+      </text>
+      <Sector
+        cx={cx}
+        cy={cy}
+        innerRadius={innerRadius}
+        outerRadius={outerRadius}
+        startAngle={startAngle}
+        endAngle={endAngle}
+        fill={fill}
+      />
+      <Sector
+        cx={cx}
+        cy={cy}
+        startAngle={startAngle}
+        endAngle={endAngle}
+        innerRadius={outerRadius + 6}
+        outerRadius={outerRadius + 10}
+        fill={fill}
+      />
+       <path d={`M${sx},${sy}L${mx},${my}L${ex},${ey}`} stroke={fill} fill="none" />
+      <circle cx={ex} cy={ey} r={2} fill={fill} stroke="none" />
+      <text x={ex + (cos >= 0 ? 1 : -1) * 12} y={ey} textAnchor={textAnchor} fill="#333" className="text-xs">{`${value.toLocaleString()} pcs`}</text>
+      <text x={ex + (cos >= 0 ? 1 : -1) * 12} y={ey} dy={18} textAnchor={textAnchor} fill="#999" className="text-xs">
+        {`(${(percent * 100).toFixed(2)}%)`}
+      </text>
+    </g>
+  );
+};
+
 
 export function BreakdownChart({ orders }: { orders: Order[] }) {
   const [activeFilter, setActiveFilter] = React.useState<FilterType>("active");
   const [drilldownPath, setDrilldownPath] = React.useState<DrilldownState[]>([
     { level: "boardType", filter: {} },
   ]);
+  const [activeIndex, setActiveIndex] = React.useState(0);
 
   React.useEffect(() => {
     // Reset drilldown when filter changes
@@ -102,7 +148,8 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
   }, [activeFilter, activeDrilldown, orders]);
 
 
-  const handleDrilldown = (data: any) => {
+  const handleDrilldown = (data: any, index: number) => {
+    setActiveIndex(index);
     const name = data.name;
     if (activeDrilldown.level === "size" || getChartData.length <= 1) return;
 
@@ -135,31 +182,10 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
     size: "by Size (ft)",
   }
 
-  const CustomTooltip = ({ active, payload }: any) => {
-    if (active && payload && payload.length) {
-      const data = payload[0].payload;
-      let label = data.name;
-       switch (activeDrilldown.level) {
-            case 'boardType':
-                label = data.name;
-                break;
-            case 'thickness':
-                label = `${data.name}mm`;
-                break;
-            case 'size':
-                label = `${data.name} ft`;
-                break;
-        }
-
-      return (
-        <div className="p-2 text-xs bg-background/80 backdrop-blur-sm rounded-lg border">
-            <p className="font-bold">{label}</p>
-            <p className="text-muted-foreground">Quantity: <span className="font-medium text-foreground">{data.value.toLocaleString()} pcs</span></p>
-        </div>
-      );
-    }
-    return null;
+  const onPieEnter = (_: any, index: number) => {
+    setActiveIndex(index);
   };
+
 
   return (
     <>
@@ -198,20 +224,21 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
            <div className="mx-auto aspect-square max-h-[300px]">
                 <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
-                        <Tooltip
-                            cursor={false}
-                            content={<CustomTooltip />}
-                        />
                         <Pie
+                            activeIndex={activeIndex}
+                            activeShape={renderActiveShape}
                             data={getChartData}
-                            dataKey="value"
-                            nameKey="name"
+                            cx="50%"
+                            cy="50%"
                             innerRadius={60}
-                            strokeWidth={2}
+                            outerRadius={80}
+                            fill="#8884d8"
+                            dataKey="value"
+                            onMouseEnter={onPieEnter}
                             onClick={handleDrilldown}
                             className={cn((activeDrilldown.level !== 'size' && getChartData.length > 1) && 'cursor-pointer')}
                         >
-                            {getChartData.map((entry, index) => (
+                             {getChartData.map((entry, index) => (
                                 <Cell 
                                     key={`cell-${index}`} 
                                     fill={COLORS[index % COLORS.length]}
@@ -228,16 +255,6 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
             </div>
         )}
       </CardContent>
-      {getChartData.length > 0 && (
-         <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 p-4 text-xs text-muted-foreground">
-            {getChartData.map((entry, index) => (
-                <div key={entry.name} className="flex items-center gap-2">
-                    <div className="h-2.5 w-2.5 rounded-full" style={{backgroundColor: COLORS[index % COLORS.length]}}/>
-                    <span>{entry.name}{activeDrilldown.level === 'thickness' ? 'mm' : activeDrilldown.level === 'size' ? ' ft' : ''}</span>
-                </div>
-            ))}
-         </div>
-      )}
     </>
   );
 }
