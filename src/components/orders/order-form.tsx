@@ -148,6 +148,7 @@ export function OrderForm({ order }: OrderFormProps) {
             expectedDispatchDate: order.expectedDispatchDate ? new Date(order.expectedDispatchDate) : new Date(),
             items: order.items.map(item => ({
                 ...item,
+                id: item.id || `item-${Math.random()}`,
                 laminateFinish: item.laminateFinish || "",
                 pvc: item.pvc || "",
                 side1Design: item.side1Design || "",
@@ -332,7 +333,7 @@ export function OrderForm({ order }: OrderFormProps) {
 
             // Update raw board stock for new items that are not on hold
             for (const item of savedOrder.items) {
-                 if (itemsToPutOnHold.includes(item.id)) continue;
+                 if (itemsToPutOnHold.includes(item.id!)) continue;
                  const thicknessString = String(item.thickness).replace(/\./g, '_');
                  const key = `${item.boardType}-${thicknessString}-${item.size}`;
                  try {
@@ -621,12 +622,10 @@ export function OrderForm({ order }: OrderFormProps) {
         <AlertDialogContent>
             <AlertDialogHeader>
                 <AlertDialogTitle>Insufficient Stock</AlertDialogTitle>
-                <AlertDialogDescription>
-                    The order quantity for the following item(s) is more than the available raw board stock.
-                    <div>
-                         If you proceed, the order will be created, but the item(s) listed below will be marked with an <Badge variant="outline" className="text-yellow-500 border-yellow-500">On Hold</Badge> status and will not be added to the production queue.
-                    </div>
-                </AlertDialogDescription>
+                 <div className="text-sm text-muted-foreground space-y-2">
+                    <p>The order quantity for the following item(s) is more than the available raw board stock.</p>
+                    <p>If you proceed, the order will be created, but the item(s) listed below will be marked with an <Badge variant="outline" className="text-yellow-500 border-yellow-500 -translate-y-px">On Hold</Badge> status and will not be added to the production queue.</p>
+                </div>
             </AlertDialogHeader>
              <div className="max-h-60 overflow-y-auto border rounded-md">
                 <Table>
