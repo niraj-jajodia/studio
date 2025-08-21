@@ -331,7 +331,7 @@ export function OrderForm({ order }: OrderFormProps) {
             });
 
         } else {
-            const placeholderOrderId = `pending_${orderData.customerName.replace(/ /g, '_')}`;
+            const placeholderOrderId = order?.id || `pending_${orderData.customerName.replace(/ /g, '_')}`;
             const newOrderData = {
                 ...orderData,
                 status,
@@ -498,8 +498,7 @@ export function OrderForm({ order }: OrderFormProps) {
   };
   
   const handleSuggestionModalClose = () => {
-        setIsSuggestionModalOpen(false);
-        // Do not auto-submit. Let the user review the changes on the form.
+    setIsSuggestionModalOpen(false);
   };
 
   const handleUpdateFromSuggestion = (orderItemIndex: number, fulfilledQuantity: number, stockItem: ReadyBoardStockItem) => {
@@ -657,7 +656,7 @@ export function OrderForm({ order }: OrderFormProps) {
 
   const handleDuplicateItem = (index: number) => {
     const item = watchedItems[index];
-    setEditingItemIndex(null);
+    setEditingItemIndex(null); // Ensure we are not in edit mode
     setItemToDuplicate({ ...item, id: `new-${Date.now()}` });
     setShowNewItemForm(true);
   };
@@ -964,7 +963,7 @@ export function OrderForm({ order }: OrderFormProps) {
 
           {(showNewItemForm || editingItemIndex !== null || itemToDuplicate !== null) && productConfig && (
               <OrderItemForm 
-                  key={editingItemIndex ?? itemToDuplicate?.id ?? 'new'}
+                  key={editingItemIndex !== null ? fields[editingItemIndex]?.id : (itemToDuplicate?.id ?? 'new')}
                   onSave={editingItemIndex !== null ? handleUpdateItem : handleAddNewItem}
                   onCancel={() => {
                       setShowNewItemForm(false);
