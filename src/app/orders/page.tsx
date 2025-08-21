@@ -6,14 +6,14 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/layout/page-header";
 import Link from "next/link";
-import { PlusCircle, Filter, Loader2, Upload } from "lucide-react";
+import { PlusCircle, Filter, Loader2, Upload, Download } from "lucide-react";
 import { OrdersList } from "@/components/orders/orders-list";
 import { MainLayout } from "@/components/layout/main-layout";
 import { getOrdersFirebase, addOrderFirebase, getProductConfig, addCustomerFirebase, getCustomersFirebase } from "@/data/firebase-data";
 import { Order, OrderStatus, ProductConfig, Customer, OrderItem } from "@/lib/types";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { OrderFilters } from "@/components/orders/order-filters";
-import { isSameDay, parse } from "date-fns";
+import { isSameDay, parse, format as formatDate } from "date-fns";
 import { useAuth } from "@/context/auth-context";
 import { FilterValues, SortOption } from "@/lib/types-ui";
 import { useToast } from "@/hooks/use-toast";
@@ -152,6 +152,50 @@ export default function OrdersPage() {
         } finally {
             setLoading(false);
         }
+    };
+    
+    const handleExport = () => {
+        if (loading) {
+            toast({ title: "Please wait", description: "Orders are still loading." });
+            return;
+        }
+        if (allOrders.length === 0) {
+            toast({ title: "No Orders", description: "There are no active orders to export." });
+            return;
+        }
+
+        const headers = ["Order Date", "Customer Name", "Contact Number", "Expected Dispatch Date", "Board Type", "Thickness", "Size", "Lamination", "Finish", "PVC", "Design 1", "Design 2", "Quantity", "Special Notes"];
+        
+        const rows = allOrders.flatMap(order => 
+            order.items.map(item => [
+                `"${formatDate(new Date(order.createdAt), 'dd-MM-yyyy')}"`,
+                `"${order.customerName}"`,
+                `"${order.contactNumber}"`,
+                `"${formatDate(new Date(order.expectedDispatchDate), 'dd-MM-yyyy')}"`,
+                `"${item.boardType}"`,
+                item.thickness,
+                `"${item.size}"`,
+                `"${item.lamination}"`,
+                `"${item.laminateFinish || ''}"`,
+                `"${item.pvc || ''}"`,
+                `"${item.side1Design || ''}"`,
+                `"${item.side2Design || ''}"`,
+                item.quantity,
+                `"${order.specialNotes || ''}"`
+            ])
+        );
+
+        const csvContent = "data:text/csv;charset=utf-8," + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+        
+        const encodedUri = encodeURI(csvContent);
+        const link = document.createElement("a");
+        link.setAttribute("href", encodedUri);
+        link.setAttribute("download", `active_orders_export_${formatDate(new Date(), 'yyyy-MM-dd')}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+        toast({ title: "Export Successful", description: `${allOrders.length} orders exported.` });
     };
 
     const parseAndCreateOrders = async (csvText: string, productConfig: ProductConfig, customers: Customer[]) => {
@@ -300,6 +344,10 @@ export default function OrdersPage() {
                          <Button variant="outline" onClick={() => importInputRef.current?.click()} disabled={loading}>
                             <Upload className="mr-2 h-4 w-4" />
                             Import
+                        </Button>
+                        <Button variant="outline" onClick={handleExport} disabled={loading}>
+                            <Download className="mr-2 h-4 w-4" />
+                            Export
                         </Button>
                         <Button asChild>
                             <Link href="/orders/new">
