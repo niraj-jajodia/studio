@@ -285,9 +285,9 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
-                                            {order.items.map(item => {
+                                            {order.items.map((item, index) => {
                                                 return (
-                                                    <TableRow key={item.id}>
+                                                    <TableRow key={`${item.id}-${index}`}>
                                                         <TableCell>
                                                             <div className="font-medium flex items-center gap-2 flex-wrap">
                                                                 <span>{item.boardType} {item.thickness}mm {item.size}ft</span>
