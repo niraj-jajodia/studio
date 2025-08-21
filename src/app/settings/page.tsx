@@ -6,8 +6,9 @@ import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ChevronRight, Palette, FileText, User as UserIcon, Wrench, Weight } from "lucide-react";
+import { ChevronRight, Palette, FileText, User as UserIcon, Wrench, Weight, DatabaseZap } from "lucide-react";
 import Link from "next/link";
+import { DataMigrationCard } from "@/components/settings/data-migration-card";
 
 export default function SettingsPage() {
     return (
@@ -135,6 +136,9 @@ export default function SettingsPage() {
                         </Link>
                     </CardContent>
                 </Card>
+
+                <DataMigrationCard />
+
             </div>
         </MainLayout>
     );

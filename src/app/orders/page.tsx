@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -387,9 +386,12 @@ export default function OrdersPage() {
                 const hasDispatchedItem = orderData.items.some((item: OrderItem) => item.orderItemStatus === 'Dispatched');
                 const nonCancelledItems = orderData.items.filter((item: OrderItem) => item.orderItemStatus !== 'Cancelled');
                 const allNonCancelledAreCompleted = nonCancelledItems.length > 0 && nonCancelledItems.every((item: OrderItem) => item.orderItemStatus === 'Completed');
+                const isSingleCancelledItem = orderData.items.length === 1 && orderData.items[0].orderItemStatus === 'Cancelled';
 
                 let orderStatus: OrderStatus;
-                if (hasDispatchedItem) {
+                if (isSingleCancelledItem) {
+                    orderStatus = 'cancelled';
+                } else if (hasDispatchedItem) {
                     orderStatus = 'dispatched';
                 } else if (allNonCancelledAreCompleted) {
                     orderStatus = 'completed';
@@ -514,5 +516,3 @@ export default function OrdersPage() {
         </MainLayout>
     );
 }
-
-
