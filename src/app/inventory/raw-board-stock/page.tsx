@@ -15,6 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
+import { useAuth } from "@/context/auth-context";
 
 
 type DisplayStockItem = RawBoardStockItem & {
@@ -25,6 +26,7 @@ type DisplayStockItem = RawBoardStockItem & {
 export default function RawBoardStockPage() {
     const { toast } = useToast();
     const router = useRouter();
+    const { setImportProgress } = useAuth();
     const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
     const [stockData, setStockData] = React.useState<Record<string, RawBoardStockItem>>({});
     const [loading, setLoading] = React.useState(true);
@@ -167,18 +169,26 @@ export default function RawBoardStockPage() {
 
     const handleImport = (event: React.ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files?.[0];
-        if (!file || !productConfig) return;
+        if (!file) return;
+
+        setImportProgress({ processed: 0, total: 1 }); // Indicate start
 
         const reader = new FileReader();
-        reader.onload = (e) => {
+        reader.onload = async (e) => {
             const text = e.target?.result as string;
             try {
+                if (!productConfig) throw new Error("Product configuration not loaded yet.");
+
                 const lines = text.split('\n').filter(line => line.trim() !== '');
+                if (lines.length < 2) throw new Error("CSV file is empty or has no data rows.");
+                
                 const headers = lines[0].trim().split(',').map(h => h.replace(/"/g, ''));
                 const expectedHeaders = ["Board Type", "Thickness (mm)", "Size (ft)", "Total Procured", "Total Order", "Total Ready", "Total B-Grade"];
                 if (headers.length !== expectedHeaders.length || !headers.every((h, i) => h === expectedHeaders[i])) {
                      throw new Error("Invalid CSV headers. Expected: " + expectedHeaders.join(', '));
                 }
+
+                setImportProgress({ processed: 0, total: lines.length - 1 });
 
                 const newStockData: Record<string, RawBoardStockItem> = {};
                  const validKeys = new Set(displayData.map(d => d.key));
@@ -210,6 +220,7 @@ export default function RawBoardStockPage() {
                         totalReady: Number(totalReady),
                         totalBGrade: Number(totalBGrade)
                     };
+                    setImportProgress(prev => prev ? { ...prev, processed: i } : prev);
                 }
                 
                 setStockData(newStockData);
@@ -221,6 +232,7 @@ export default function RawBoardStockPage() {
                  if (importInputRef.current) {
                     importInputRef.current.value = "";
                 }
+                setImportProgress(null);
             }
         }
         reader.readAsText(file);

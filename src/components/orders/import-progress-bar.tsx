@@ -11,17 +11,20 @@ export function ImportProgressBar() {
     if (!importProgress) return null;
 
     const percentage = importProgress.total > 0 ? (importProgress.processed / importProgress.total) * 100 : 0;
+    const isIndeterminate = importProgress.total === 1 && importProgress.processed === 0;
 
     return (
          <Card>
             <CardHeader className="p-4">
                 <CardTitle className="text-sm font-medium">Importing Orders...</CardTitle>
-                <CardDescription className="text-xs">
-                    Processing record {importProgress.processed.toLocaleString()} of {importProgress.total.toLocaleString()}
-                </CardDescription>
+                 {!isIndeterminate && (
+                    <CardDescription className="text-xs">
+                        Processing record {importProgress.processed.toLocaleString()} of {importProgress.total.toLocaleString()}
+                    </CardDescription>
+                )}
             </CardHeader>
             <CardContent className="p-4 pt-0">
-                <Progress value={percentage} />
+                 <Progress value={isIndeterminate ? undefined : percentage} />
             </CardContent>
         </Card>
     )

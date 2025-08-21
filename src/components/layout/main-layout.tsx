@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import React, { useEffect } from 'react';
@@ -10,7 +9,7 @@ import { BottomNav } from "./bottom-nav";
 import { Footer } from "./footer";
 import { Header } from "./header";
 import { usePathname } from 'next/navigation';
-import { ImportProgressBar } from '../orders/import-progress-bar';
+import { ImportProgressBar } from '../import-progress-bar';
 
 
 type Props = {
@@ -38,14 +37,16 @@ export function MainLayout({ children }: Props) {
 
   const isDashboard = pathname === '/' || pathname.endsWith('/dashboard');
   const mainPadding = isDashboard ? "py-2" : "py-8";
-  const isOrdersPage = pathname === '/orders';
+  
+  // Show progress bar on any page that handles imports
+  const showsImportProgress = pathname.startsWith('/orders') || pathname.startsWith('/inventory');
 
   return (
       <div className="relative flex min-h-screen w-full flex-col bg-header-background">
         <Header />
         <main className={`container flex-1 ${mainPadding} bg-background rounded-t-3xl`}>
-            {isOrdersPage && importProgress && <ImportProgressBar />}
-            <div className={isOrdersPage && importProgress ? 'mt-4' : ''}>
+            {showsImportProgress && importProgress && <ImportProgressBar />}
+            <div className={showsImportProgress && importProgress ? 'mt-4' : ''}>
                  {children}
             </div>
         </main>
