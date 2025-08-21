@@ -67,36 +67,38 @@ export default function PastOrdersPage() {
         const [sortBy, sortDir] = sort.split('_');
         
         filtered.sort((a, b) => {
-        let valA: any, valB: any;
+            let valA: any, valB: any;
 
-        switch(sortBy) {
-            case 'createdAt':
-            valA = new Date(a.createdAt).getTime();
-            valB = new Date(b.createdAt).getTime();
-            break;
-            case 'customerName':
-            valA = a.customerName.toLowerCase();
-            valB = b.customerName.toLowerCase();
-            break;
-            case 'status':
-            valA = a.status;
-            valB = b.status;
-            break;
-            case 'quantity':
-            valA = a.items.reduce((sum, item) => sum + item.quantity, 0);
-            valB = b.items.reduce((sum, item) => sum + item.quantity, 0);
-            break;
-            default:
-            return 0;
-        }
+            switch(sortBy) {
+                case 'createdAt':
+                valA = new Date(a.createdAt).getTime();
+                valB = new Date(b.createdAt).getTime();
+                break;
+                case 'customerName':
+                valA = a.customerName.toLowerCase();
+                valB = b.customerName.toLowerCase();
+                break;
+                case 'status':
+                valA = a.status;
+                valB = b.status;
+                break;
+                case 'quantity':
+                valA = a.items.reduce((sum, item) => sum + item.quantity, 0);
+                valB = b.items.reduce((sum, item) => sum + item.quantity, 0);
+                break;
+                default:
+                return 0;
+            }
 
-        if (valA < valB) {
-            return sortDir === 'asc' ? -1 : 1;
-        }
-        if (valA > valB) {
-            return sortDir === 'asc' ? 1 : -1;
-        }
-        return 0;
+            if (valA < valB) {
+                return sortDir === 'asc' ? -1 : 1;
+            }
+            if (valA > valB) {
+                return sortDir === 'asc' ? 1 : -1;
+            }
+            
+            // Secondary sort for stability
+            return a.id.localeCompare(b.id);
         });
 
         return filtered;
