@@ -2,7 +2,7 @@
 "use client";
 
 import * as React from "react";
-import { Pie, PieChart, Sector } from "recharts";
+import { Pie, PieChart, Sector, Cell } from "recharts";
 import {
   Card,
   CardContent,
@@ -187,14 +187,17 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
                 <PieChart>
                     <ChartTooltip
                         cursor={false}
-                        content={<ChartTooltipContent hideLabel />}
+                        content={<ChartTooltipContent 
+                            formatter={(value) => `${value.toLocaleString()} pcs`} 
+                            hideLabel 
+                        />}
                     />
                     <Pie
                         data={chartData}
                         dataKey="value"
                         nameKey="name"
                         innerRadius={60}
-                        strokeWidth={5}
+                        strokeWidth={2}
                         activeIndex={activeIndex}
                         activeShape={({ outerRadius = 0, ...props }) => (
                             <g>
@@ -204,7 +207,11 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
                         onMouseOver={(_, index) => setActiveIndex(index)}
                         onClick={(_, index) => handleDrilldown(chartData[index])}
                         className={cn((activeDrilldown.level !== 'size' && chartData.length > 1) && 'cursor-pointer')}
-                    />
+                    >
+                         {chartData.map((entry) => (
+                            <Cell key={`cell-${entry.name}`} fill={`var(--color-${entry.name})`} />
+                        ))}
+                    </Pie>
                 </PieChart>
            </ChartContainer>
         ) : (
