@@ -32,9 +32,9 @@ export function DataMigrationCard() {
             let updatedCount = 0;
 
             for (const order of allOrders) {
-                 const isSingleCancelledItem = order.items.length === 1 && order.items[0].orderItemStatus === 'Cancelled';
+                 const areAllItemsCancelled = order.items.length > 0 && order.items.every(item => item.orderItemStatus === 'Cancelled');
 
-                if (isSingleCancelledItem && order.status !== 'cancelled') {
+                if (areAllItemsCancelled && order.status !== 'cancelled') {
                     await updateOrderFirebase(order.id, { status: 'cancelled' });
                     updatedCount++;
                 }
@@ -64,7 +64,7 @@ export function DataMigrationCard() {
                     <AlertDialogHeader>
                         <AlertDialogTitle>Confirm Data Migration</AlertDialogTitle>
                         <AlertDialogDescription>
-                           This will scan all existing orders and update their status if they meet the new criteria (e.g., single cancelled item). This action cannot be undone.
+                           This will scan all existing orders and update their status if they meet the new criteria (e.g., all items are cancelled). This action cannot be undone.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -101,4 +101,5 @@ export function DataMigrationCard() {
         </>
     );
 }
+
 
