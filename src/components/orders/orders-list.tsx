@@ -191,7 +191,7 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
                                             <Badge variant="outline" className={cn("capitalize text-xs px-1.5 py-0", statusColors[order.status])}>
                                                 {order.status.replace('-', ' ')}
                                             </Badge>
-                                             {order.totalWeight && order.totalWeight > 0 && (
+                                             {typeof order.totalWeight === 'number' && (
                                                 <Badge variant="secondary">
                                                     <Weight className="mr-1 h-3 w-3" />
                                                     ~{order.totalWeight.toFixed(2)} kgs
@@ -291,7 +291,7 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
                                                         <TableCell>
                                                             <div className="font-medium flex items-center gap-2 flex-wrap">
                                                                 <span>{item.boardType} {item.thickness}mm {item.size}ft</span>
-                                                                {item.weight && item.weight > 0 && (
+                                                                {typeof item.weight === 'number' && (
                                                                     <Badge variant="outline">
                                                                         <Weight className="mr-1 h-3 w-3" />
                                                                         ~{item.weight.toFixed(2)} kgs

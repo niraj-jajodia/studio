@@ -893,7 +893,7 @@ export function OrderForm({ order }: OrderFormProps) {
                       </FormItem>
                       )}
                   />
-                  {totalOrderWeight > 0 && (
+                  {typeof totalOrderWeight === 'number' && (
                      <div className="flex items-center">
                         <Badge variant="secondary">
                             <Weight className="mr-2 h-4 w-4" />

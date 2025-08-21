@@ -29,7 +29,7 @@ export function OrderItemCard({ item, index, onEdit, onDelete }: OrderItemCardPr
                              x {item.boardType} {item.thickness}mm {item.size}ft
                         </p>
                         {item.orderItemStatus && <Badge variant="secondary">{item.orderItemStatus}</Badge>}
-                        {item.weight && item.weight > 0 && (
+                        {typeof item.weight === 'number' && (
                              <Badge variant="outline">
                                 <Weight className="mr-1 h-3 w-3" />
                                 ~{item.weight.toFixed(2)} kgs
