@@ -199,12 +199,32 @@ export default function OrdersPage() {
         toast({ title: "Export Successful", description: `${allOrders.length} orders exported.` });
     };
 
+    const parseCsvLine = (line: string): string[] => {
+        const result: string[] = [];
+        let current = '';
+        let inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+            const char = line[i];
+            if (char === '"' && (i === 0 || line[i-1] !== '\\')) {
+                inQuotes = !inQuotes;
+            } else if (char === ',' && !inQuotes) {
+                result.push(current.trim());
+                current = '';
+            } else {
+                current += char;
+            }
+        }
+        result.push(current.trim());
+        return result.map(v => v.replace(/^"|"$/g, '')); // Remove surrounding quotes
+    };
+
+
     const parseAndCreateOrders = async (csvText: string, productConfig: ProductConfig, customers: Customer[]) => {
         try {
             const lines = csvText.split('\n').filter(line => line.trim() !== '');
             if (lines.length < 2) throw new Error("CSV file is empty or has no data rows.");
             
-            const headers = lines[0].trim().split(',').map(h => h.trim());
+            const headers = parseCsvLine(lines[0]);
             const expectedHeaders = ["Order Date", "Customer Name", "Contact Number", "Expected Dispatch Date", "Board Type", "Thickness", "Size", "Lamination", "Finish", "PVC", "Design 1", "Design 2", "Quantity", "Special Notes", "Order Item Status"];
             if (!expectedHeaders.every(h => headers.includes(h))) {
                 throw new Error("CSV headers do not match the expected format.");
@@ -227,7 +247,7 @@ export default function OrdersPage() {
             }, {} as Record<string, number>);
 
             const itemsToGroup = lines.slice(1).map((line, lineIndex) => {
-                const values = line.split(',');
+                const values = parseCsvLine(line);
                 
                 const getItemValue = (header: string) => (values[headerIndexMap[header]] || '').trim();
                 const rowNum = lineIndex + 2;
@@ -458,4 +478,5 @@ export default function OrdersPage() {
     
 
     
+
 
