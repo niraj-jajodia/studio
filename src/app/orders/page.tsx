@@ -13,7 +13,7 @@ import { getOrdersFirebase, addOrderFirebase, getProductConfig, addCustomerFireb
 import { Order, OrderStatus, ProductConfig, Customer, OrderItem } from "@/lib/types";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { OrderFilters } from "@/components/orders/order-filters";
-import { isSameDay, parse, format as formatDate, addWeeks } from "date-fns";
+import { isSameDay, parse, format as formatDate, addWeeks, isBefore } from "date-fns";
 import { useAuth } from "@/context/auth-context";
 import { FilterValues, SortOption } from "@/lib/types-ui";
 import { useToast } from "@/hooks/use-toast";
@@ -205,7 +205,7 @@ export default function OrdersPage() {
             if (lines.length < 2) throw new Error("CSV file is empty or has no data rows.");
             
             const headers = lines[0].trim().split(',').map(h => h.trim());
-            const expectedHeaders = ["Order Date", "Customer Name", "Contact Number", "Board Type", "Thickness", "Size", "Lamination", "Finish", "PVC", "Design 1", "Design 2", "Quantity", "Special Notes", "Order Item Status"];
+            const expectedHeaders = ["Order Date", "Customer Name", "Contact Number", "Expected Dispatch Date", "Board Type", "Thickness", "Size", "Lamination", "Finish", "PVC", "Design 1", "Design 2", "Quantity", "Special Notes", "Order Item Status"];
             if (!expectedHeaders.every(h => headers.includes(h))) {
                 throw new Error("CSV headers do not match the expected format.");
             }
@@ -234,9 +234,10 @@ export default function OrdersPage() {
 
                 const item = {
                     line: rowNum,
-                    orderDate: getItemValue("Order Date"),
+                    orderDateStr: getItemValue("Order Date"),
                     customerName: getItemValue("Customer Name"),
                     contactNumber: getItemValue("Contact Number"),
+                    dispatchDateStr: getItemValue("Expected Dispatch Date"),
                     boardType: getItemValue("Board Type"),
                     thickness: parseFloat(getItemValue("Thickness")),
                     size: getItemValue("Size"),
@@ -251,9 +252,21 @@ export default function OrdersPage() {
                 };
                 
                 // --- Comprehensive Validation ---
-                if (!item.orderDate || !item.customerName || !item.boardType || isNaN(item.thickness) || !item.size || isNaN(item.quantity) || !item.lamination || !item.orderItemStatus) {
-                    throw new Error(`Row ${rowNum}: Missing or invalid required data. Check date, customer name, order item status, and board specifications.`);
+                if (!item.orderDateStr || !item.customerName || !item.boardType || isNaN(item.thickness) || !item.size || isNaN(item.quantity) || !item.lamination || !item.orderItemStatus || !item.dispatchDateStr) {
+                    throw new Error(`Row ${rowNum}: Missing or invalid required data. Check all dates, customer name, order item status, and board specifications.`);
                 }
+                
+                const orderDate = parse(item.orderDateStr, 'dd-MM-yyyy', new Date());
+                const dispatchDate = parse(item.dispatchDateStr, 'dd-MM-yyyy', new Date());
+
+                if (isNaN(orderDate.getTime()) || isNaN(dispatchDate.getTime())) {
+                    throw new Error(`Row ${rowNum}: Invalid date format. Please use DD-MM-YYYY.`);
+                }
+
+                if (isBefore(dispatchDate, orderDate)) {
+                    throw new Error(`Row ${rowNum}: Expected Dispatch Date cannot be before the Order Date.`);
+                }
+                
                 if (!allProductOptions.boardTypes.has(item.boardType)) throw new Error(`Row ${rowNum}: Board Type "${item.boardType}" is not a valid option.`);
                 
                 const boardConfig = allProductOptions.boardTypeConfigs.get(item.boardType);
@@ -280,13 +293,14 @@ export default function OrdersPage() {
             });
             
             const groupedOrders = itemsToGroup.reduce((acc, item) => {
-                const key = `${item.orderDate}-${item.customerName}`;
+                const key = `${item.orderDateStr}-${item.customerName}`;
                 if (!acc[key]) {
-                    const orderDate = parse(item.orderDate, 'dd-MM-yyyy', new Date());
+                    const orderDate = parse(item.orderDateStr, 'dd-MM-yyyy', new Date());
+                    const dispatchDate = parse(item.dispatchDateStr, 'dd-MM-yyyy', new Date());
                     acc[key] = {
                         customerName: item.customerName,
                         contactNumber: item.contactNumber,
-                        expectedDispatchDate: addWeeks(orderDate, 1),
+                        expectedDispatchDate: dispatchDate,
                         createdAt: orderDate,
                         updatedAt: new Date(),
                         items: [],
@@ -444,3 +458,4 @@ export default function OrdersPage() {
     
 
     
+
