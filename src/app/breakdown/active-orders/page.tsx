@@ -10,6 +10,8 @@ import { ArrowLeft } from "lucide-react";
 import { getOrdersFirebase } from "@/data/firebase-data";
 import { MainLayout } from "@/components/layout/main-layout";
 
+export const dynamic = 'force-dynamic';
+
 type BreakdownRow = {
     boardType: string;
     thickness: number;

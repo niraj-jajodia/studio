@@ -13,6 +13,8 @@ import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
 import { BoardTypeMonthlyChart } from "@/components/dashboard/board-type-monthly-chart";
 
+export const dynamic = 'force-dynamic';
+
 async function getStats() {
   const orders = await getOrdersFirebase();
   const now = new Date();
