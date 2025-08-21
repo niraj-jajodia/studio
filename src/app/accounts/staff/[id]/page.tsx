@@ -2,28 +2,14 @@
 "use client";
 
 import * as React from "react";
-import * as z from "zod";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useFieldArray } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
-import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, Save, Trash2, CalendarIcon, File, Download, PlusCircle, FileText, Upload, Send, CheckCircle } from "lucide-react";
-import Link from "next/link";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Calendar } from "@/components/ui/calendar";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Employee, IdProofDocument, IdProofType, EmployeeStatus } from "@/lib/types";
-import { useToast } from "@/hooks/use-toast";
-import { useRouter, useParams } from "next/navigation";
-import { addEmployee, updateEmployee, getEmployee, deleteEmployee, uploadEmployeeFile, deleteEmployeeIdProof, getNextEmployeeNumber, deleteEmployeeProfilePicture } from "@/data/employee-data";
-import { cn } from "@/lib/utils";
-import { format } from "date-fns";
+import { Loader2 } from "lucide-react";
 import jsPDF from "jspdf";
+import { format } from "date-fns";
+import { useRouter, useParams } from "next/navigation";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -34,45 +20,18 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
+import { Form } from "@/components/ui/form";
+import { Employee, EmployeeStatus } from "@/lib/types";
+import { EmployeeFormValues, employeeSchema } from "@/lib/employee-schema";
+import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/auth-context";
+import { addEmployee, updateEmployee, getEmployee, deleteEmployee, uploadEmployeeFile, deleteEmployeeIdProof, getNextEmployeeNumber, deleteEmployeeProfilePicture } from "@/data/employee-data";
 import { letterheadDataUri } from "@/lib/letterhead";
-
-const idProofSchema = z.object({
-    id: z.string(),
-    type: z.enum(['Aadhar Card', 'PAN Card', 'Passport', 'Driving License'], { required_error: "Document type is required." }),
-    url: z.string(),
-    fileName: z.string(),
-    file: z.instanceof(File).optional(),
-});
-
-const employeeSchema = z.object({
-    firstName: z.string().min(1, "First name is required"),
-    middleName: z.string().optional(),
-    lastName: z.string().min(1, "Last name is required"),
-    dateOfBirth: z.date({ required_error: "Date of birth is required." }),
-    gender: z.enum(['Male', 'Female', 'Other'], { required_error: "Gender is required." }),
-    fatherName: z.string().optional(),
-    motherName: z.string().optional(),
-    residentialAddress: z.string().optional(),
-    photoURL: z.string().optional(),
-    contactNumber: z.string().optional(),
-    email: z.string().email({ message: "Invalid email address." }).optional().or(z.literal('')),
-    employeeNumber: z.string().min(1, "Employee number is required"),
-    jobTitle: z.string().min(1, "Job title is required"),
-    dateOfJoining: z.date({ required_error: "Date of joining is required." }),
-    referredBy: z.string().optional(),
-    salary: z.coerce.number({ required_error: "Salary is required"}).min(0, "Salary cannot be negative").optional(),
-    employeeStatus: z.enum(['Active', 'On Leave', 'Resigned', 'Draft', 'Pending Approval to Join']),
-    accountHolderName: z.string().optional(),
-    bankName: z.string().optional(),
-    ifscCode: z.string().optional(),
-    accountNumber: z.string().optional(),
-    idProofs: z.array(idProofSchema),
-});
-
-type EmployeeFormValues = z.infer<typeof employeeSchema>;
-const employeeStatuses: EmployeeStatus[] = ['Active', 'On Leave', 'Resigned', 'Draft', 'Pending Approval to Join'];
+import { EmployeeFormActions } from "@/components/employees/employee-form-actions";
+import { EmployeeFormPersonalDetails } from "@/components/employees/employee-form-personal-details";
+import { EmployeeFormEmploymentDetails } from "@/components/employees/employee-form-employment-details";
+import { EmployeeFormBankDetails } from "@/components/employees/employee-form-bank-details";
+import { EmployeeFormIdProof } from "@/components/employees/employee-form-id-proof";
 
 
 export default function EmployeeFormPage() {
@@ -440,259 +399,41 @@ export default function EmployeeFormPage() {
                             title={isEditMode ? "Edit Employee" : "Add New Employee"}
                             description="Fill in the details below."
                         />
-                        <div className="flex gap-2">
-                             <Button asChild variant="outline">
-                                <Link href="/accounts/staff">
-                                    <ArrowLeft />
-                                    <span>Back</span>
-                                </Link>
-                            </Button>
-                            {isEditMode && (
-                                <>
-                                    <Button type="button" variant="destructive" onClick={() => setIsAlertOpen(true)} disabled={isDeleting}>
-                                        <Trash2/>
-                                        <span>Delete</span>
-                                    </Button>
-                                    <Button type="button" variant="secondary" onClick={handleGeneratePdf}>
-                                        <FileText />
-                                        <span>Generate Form</span>
-                                    </Button>
-                                </>
-                            )}
-                            {isEditMode && employee?.employeeStatus === 'Draft' && (
-                                <Button type="button" onClick={() => handleStatusUpdate('Pending Approval to Join')} disabled={isSaving}>
-                                    {isSaving ? <Loader2 className="animate-spin" /> : <Send />}
-                                    <span>Request for Approval</span>
-                                </Button>
-                            )}
-                             {isEditMode && employee?.employeeStatus === 'Pending Approval to Join' && userDetails?.role === 'Admin' && (
-                                <Button type="button" onClick={() => handleStatusUpdate('Active')} disabled={isSaving} className="bg-green-600 hover:bg-green-700">
-                                    {isSaving ? <Loader2 className="animate-spin" /> : <CheckCircle />}
-                                    <span>Approve</span>
-                                </Button>
-                            )}
-                             <Button type="submit" disabled={isSaving}>
-                                {isSaving ? <Loader2 className="animate-spin" /> : <Save />}
-                                <span>{isEditMode ? 'Save Changes' : 'Save as Draft'}</span>
-                            </Button>
-                        </div>
+                        <EmployeeFormActions
+                            isEditMode={isEditMode}
+                            isSaving={isSaving}
+                            isDeleting={isDeleting}
+                            employeeStatus={employee?.employeeStatus}
+                            userRole={userDetails?.role}
+                            onDelete={() => setIsAlertOpen(true)}
+                            onGeneratePdf={handleGeneratePdf}
+                            onStatusUpdate={handleStatusUpdate}
+                        />
                     </div>
 
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Personal Details</CardTitle>
-                        </CardHeader>
-                        <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                            <div className="lg:col-span-3 flex flex-col md:flex-row items-center gap-6">
-                                <Avatar className="h-24 w-24">
-                                    <AvatarImage src={profilePicPreview || form.getValues('photoURL')} />
-                                    <AvatarFallback>{form.getValues('firstName')?.charAt(0)}{form.getValues('lastName')?.charAt(0)}</AvatarFallback>
-                                </Avatar>
-                                <div className="space-y-2">
-                                     <Input type="file" ref={profilePicInputRef} className="hidden" accept="image/*" onChange={handleProfilePicChange} />
-                                     <Button type="button" onClick={() => profilePicInputRef.current?.click()}><Upload className="mr-2 h-4 w-4" />Change Picture</Button>
-                                     {form.getValues('photoURL') && <Button type="button" variant="destructive" size="sm" onClick={handleDeleteProfilePic}>Remove</Button>}
-                                     <p className="text-xs text-muted-foreground">Recommended: Square image, under 1MB.</p>
-                                </div>
-                            </div>
-                            <FormField control={form.control} name="firstName" render={({ field }) => (
-                                <FormItem><FormLabel>First Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-                            )} />
-                            <FormField control={form.control} name="middleName" render={({ field }) => (
-                                <FormItem><FormLabel>Middle Name (Optional)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-                            )} />
-                            <FormField control={form.control} name="lastName" render={({ field }) => (
-                                <FormItem><FormLabel>Last Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-                            )} />
-                             <FormField control={form.control} name="contactNumber" render={({ field }) => (
-                                <FormItem><FormLabel>Contact Number (Optional)</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
-                            )} />
-                             <FormField control={form.control} name="email" render={({ field }) => (
-                                <FormItem><FormLabel>Email Address (Optional)</FormLabel><FormControl><Input type="email" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
-                            )} />
-                            <FormField control={form.control} name="dateOfBirth" render={({ field }) => (
-                                <FormItem className="flex flex-col"><FormLabel>Date of Birth</FormLabel>
-                                <Popover><PopoverTrigger asChild><FormControl>
-                                    <Button variant="outline" className={cn("pl-3 text-left font-normal", !field.value && "text-muted-foreground")}>
-                                        {field.value ? format(field.value, "PPP") : <span>Pick a date</span>}
-                                        <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                                    </Button>
-                                </FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start">
-                                    <Calendar mode="single" selected={field.value} onSelect={field.onChange} disabled={(date) => date > new Date() || date < new Date("1900-01-01")} initialFocus />
-                                </PopoverContent></Popover><FormMessage />
-                                </FormItem>
-                            )} />
-                            <FormField control={form.control} name="gender" render={({ field }) => (
-                                <FormItem><FormLabel>Gender</FormLabel>
-                                <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                    <FormControl><SelectTrigger><SelectValue placeholder="Select gender" /></SelectTrigger></FormControl>
-                                    <SelectContent>
-                                        <SelectItem value="Male">Male</SelectItem>
-                                        <SelectItem value="Female">Female</SelectItem>
-                                        <SelectItem value="Other">Other</SelectItem>
-                                    </SelectContent>
-                                </Select><FormMessage /></FormItem>
-                            )} />
-                            <FormField control={form.control} name="fatherName" render={({ field }) => (
-                                <FormItem><FormLabel>Father's Name (Optional)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-                            )} />
-                            <FormField control={form.control} name="motherName" render={({ field }) => (
-                                <FormItem><FormLabel>Mother's Name (Optional)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-                            )} />
-                            <FormField control={form.control} name="residentialAddress" render={({ field }) => (
-                                <FormItem className="lg:col-span-3"><FormLabel>Residential Address (Optional)</FormLabel><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>
-                            )} />
-                        </CardContent>
-                    </Card>
+                    <EmployeeFormPersonalDetails
+                        form={form}
+                        profilePicPreview={profilePicPreview}
+                        profilePicInputRef={profilePicInputRef}
+                        onProfilePicChange={handleProfilePicChange}
+                        onDeleteProfilePic={handleDeleteProfilePic}
+                    />
 
-                     <Card>
-                        <CardHeader>
-                            <CardTitle>Employment Details</CardTitle>
-                        </CardHeader>
-                        <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                           <FormField control={form.control} name="employeeNumber" render={({ field }) => (
-                                <FormItem><FormLabel>Employee Number</FormLabel><FormControl><Input {...field} readOnly className="text-muted-foreground" /></FormControl><FormMessage /></FormItem>
-                            )} />
-                             <FormField control={form.control} name="jobTitle" render={({ field }) => (
-                                <FormItem><FormLabel>Job Title</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-                            )} />
-                            {isEditMode && (
-                                <FormField control={form.control} name="employeeStatus" render={({ field }) => (
-                                    <FormItem><FormLabel>Employee Status</FormLabel>
-                                    <Select onValueChange={field.onChange} value={field.value} disabled={field.value === 'Draft' || field.value === 'Pending Approval to Join'}>
-                                        <FormControl><SelectTrigger><SelectValue placeholder="Select status" /></SelectTrigger></FormControl>
-                                        <SelectContent>
-                                            {employeeStatuses.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-                                        </SelectContent>
-                                    </Select><FormMessage /></FormItem>
-                                )} />
-                            )}
-                             <FormField control={form.control} name="dateOfJoining" render={({ field }) => (
-                                <FormItem className="flex flex-col"><FormLabel>Date of Joining</FormLabel>
-                                <Popover><PopoverTrigger asChild><FormControl>
-                                    <Button variant="outline" className={cn("pl-3 text-left font-normal", !field.value && "text-muted-foreground")}>
-                                        {field.value ? format(field.value, "PPP") : <span>Pick a date</span>}
-                                        <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                                    </Button>
-                                </FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start">
-                                    <Calendar mode="single" selected={field.value} onSelect={field.onChange} disabled={(date) => date > new Date()} initialFocus />
-                                </PopoverContent></Popover><FormMessage />
-                                </FormItem>
-                            )} />
-                            <FormField control={form.control} name="referredBy" render={({ field }) => (
-                                <FormItem><FormLabel>Referred By (Optional)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-                            )} />
-                            <FormField
-                                control={form.control}
-                                name="salary"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Salary (Monthly)</FormLabel>
-                                        <FormControl>
-                                            <Input
-                                                type="number"
-                                                {...field}
-                                                value={field.value ?? ''}
-                                                onChange={(e) => field.onChange(e.target.value === '' ? undefined : Number(e.target.value))}
-                                            />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                        </CardContent>
-                    </Card>
+                    <EmployeeFormEmploymentDetails
+                        form={form}
+                        isEditMode={isEditMode}
+                    />
+                    
+                    <EmployeeFormBankDetails form={form} />
 
-                     <Card>
-                        <CardHeader>
-                            <CardTitle>Bank Details</CardTitle>
-                        </CardHeader>
-                        <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                           <FormField control={form.control} name="accountHolderName" render={({ field }) => (
-                                <FormItem><FormLabel>Name as per Bank (Optional)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-                            )} />
-                            <FormField control={form.control} name="bankName" render={({ field }) => (
-                                <FormItem><FormLabel>Bank Name (Optional)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-                            )} />
-                            <FormField control={form.control} name="ifscCode" render={({ field }) => (
-                                <FormItem><FormLabel>IFSC Code (Optional)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-                            )} />
-                            <FormField control={form.control} name="accountNumber" render={({ field }) => (
-                                <FormItem><FormLabel>Account Number (Optional)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-                            )} />
-                        </CardContent>
-                    </Card>
-
-                    <Card>
-                        <CardHeader className="flex flex-row items-center justify-between">
-                            <div>
-                                <CardTitle>Identification Proof</CardTitle>
-                                <CardDescription>Add one or more identification documents.</CardDescription>
-                            </div>
-                            <Button type="button" size="sm" onClick={() => appendIdProof({ id: `new_${Date.now()}`, type: 'Aadhar Card', url: '', fileName: '', file: undefined })}>
-                                <PlusCircle className="mr-2 h-4 w-4" /> Add Document
-                            </Button>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                            {idProofFields.length === 0 && (
-                                <div className="text-center text-muted-foreground p-4">No documents added.</div>
-                            )}
-                            {idProofFields.map((field, index) => (
-                                <div key={field.id} className="p-4 border rounded-lg space-y-4 relative">
-                                    <Button type="button" variant="ghost" size="icon" className="absolute top-1 right-1" onClick={() => handleRemoveIdProof(index)}>
-                                        <Trash2 className="h-4 w-4 text-destructive" />
-                                    </Button>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                        <FormField
-                                            control={form.control}
-                                            name={`idProofs.${index}.type`}
-                                            render={({ field }) => (
-                                                <FormItem>
-                                                    <FormLabel>Document Type</FormLabel>
-                                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                                        <FormControl><SelectTrigger><SelectValue placeholder="Select a document type" /></SelectTrigger></FormControl>
-                                                        <SelectContent>
-                                                            {['Aadhar Card', 'PAN Card', 'Passport', 'Driving License'].map(type => <SelectItem key={type} value={type}>{type}</SelectItem>)}
-                                                        </SelectContent>
-                                                    </Select>
-                                                    <FormMessage />
-                                                </FormItem>
-                                            )}
-                                        />
-                                        <FormField
-                                            control={form.control}
-                                            name={`idProofs.${index}.file`}
-                                            render={({ field: { onChange, ...fieldProps} }) => (
-                                                 <FormItem>
-                                                    <FormLabel>Upload Document</FormLabel>
-                                                    <FormControl>
-                                                        <Input type="file" onChange={(e) => onChange(e.target.files?.[0])} accept="image/*,.pdf" value={undefined} {...fieldProps} />
-                                                    </FormControl>
-                                                    <FormMessage />
-                                                </FormItem>
-                                            )}
-                                        />
-                                    </div>
-                                    {field.url && (
-                                        <div className="flex items-center gap-2">
-                                            <File className="h-4 w-4 text-muted-foreground" />
-                                            <span className="text-sm text-muted-foreground">Current:</span>
-                                            <Button asChild variant="link" size="sm" className="p-0 h-auto">
-                                                <Link href={field.url} target="_blank" rel="noopener noreferrer">
-                                                    {field.fileName} <Download className="ml-2 h-3 w-3" />
-                                                </Link>
-                                            </Button>
-                                        </div>
-                                    )}
-                                </div>
-                            ))}
-                        </CardContent>
-                    </Card>
+                    <EmployeeFormIdProof
+                        control={form.control}
+                        fields={idProofFields}
+                        onAppend={() => appendIdProof({ id: `new_${Date.now()}`, type: 'Aadhar Card', url: '', fileName: '', file: undefined })}
+                        onRemove={handleRemoveIdProof}
+                    />
                 </form>
             </Form>
         </MainLayout>
     );
 }
-
-
-    

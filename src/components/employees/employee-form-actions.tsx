@@ -1,0 +1,68 @@
+
+"use client";
+
+import { Button } from "@/components/ui/button";
+import { EmployeeStatus, UserRole } from "@/lib/types";
+import { ArrowLeft, CheckCircle, FileText, Loader2, Save, Send, Trash2 } from "lucide-react";
+import Link from "next/link";
+
+interface EmployeeFormActionsProps {
+    isEditMode: boolean;
+    isSaving: boolean;
+    isDeleting: boolean;
+    employeeStatus?: EmployeeStatus;
+    userRole?: UserRole;
+    onDelete: () => void;
+    onGeneratePdf: () => void;
+    onStatusUpdate: (status: EmployeeStatus) => void;
+}
+
+export function EmployeeFormActions({
+    isEditMode,
+    isSaving,
+    isDeleting,
+    employeeStatus,
+    userRole,
+    onDelete,
+    onGeneratePdf,
+    onStatusUpdate
+}: EmployeeFormActionsProps) {
+    return (
+        <div className="flex gap-2">
+            <Button asChild variant="outline">
+                <Link href="/accounts/staff">
+                    <ArrowLeft />
+                    <span>Back</span>
+                </Link>
+            </Button>
+            {isEditMode && (
+                <>
+                    <Button type="button" variant="destructive" onClick={onDelete} disabled={isDeleting}>
+                        <Trash2/>
+                        <span>Delete</span>
+                    </Button>
+                    <Button type="button" variant="secondary" onClick={onGeneratePdf}>
+                        <FileText />
+                        <span>Generate Form</span>
+                    </Button>
+                </>
+            )}
+            {isEditMode && employeeStatus === 'Draft' && (
+                <Button type="button" onClick={() => onStatusUpdate('Pending Approval to Join')} disabled={isSaving}>
+                    {isSaving ? <Loader2 className="animate-spin" /> : <Send />}
+                    <span>Request for Approval</span>
+                </Button>
+            )}
+            {isEditMode && employeeStatus === 'Pending Approval to Join' && userRole === 'Admin' && (
+                <Button type="button" onClick={() => onStatusUpdate('Active')} disabled={isSaving} className="bg-green-600 hover:bg-green-700">
+                    {isSaving ? <Loader2 className="animate-spin" /> : <CheckCircle />}
+                    <span>Approve</span>
+                </Button>
+            )}
+            <Button type="submit" disabled={isSaving}>
+                {isSaving ? <Loader2 className="animate-spin" /> : <Save />}
+                <span>{isEditMode ? 'Save Changes' : 'Save as Draft'}</span>
+            </Button>
+        </div>
+    );
+}
