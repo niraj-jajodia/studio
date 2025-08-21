@@ -158,7 +158,7 @@ export default function ReadyBoardStockPage() {
                     if (side2Design && !allProductOptions.design.has(side2Design)) throw new Error(`Invalid Design 2 on row ${i + 1}: "${side2Design}".`);
                     
                     const uniqueKey = orderId.toLowerCase() === 'stock'
-                        ? `stock-${boardType}-${thickness}-${size}-${lamination}-${side1Design}-${side2Design}-${finish}-${pvc}`
+                        ? `stock-${boardType}-${thickness}-${size}-${lamination}-${side1Design}-${side2Design}-${finish}-${pvc}`.replace(/\./g, '_')
                         : `${orderId}-${orderItemId}`;
 
                      if (uniqueKeys.has(uniqueKey)) {

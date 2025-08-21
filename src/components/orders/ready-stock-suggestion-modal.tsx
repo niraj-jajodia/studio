@@ -49,7 +49,7 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
   const [loadingItemId, setLoadingItemId] = React.useState<string | null>(null);
 
   const handleUpdate = async (groupedMatch: GroupedMatch, stockItemToUse: ReadyBoardStockItem, matchType: MatchType) => {
-    setLoadingItemId(stockItemToUse.id);
+    setLoadingItemId(stockItemToUse.id.replace(/\./g, '_'));
     try {
         const orderQty = groupedMatch.orderItem.remainingqty ?? groupedMatch.orderItem.quantity;
         const stockQty = stockItemToUse.readyQuantity;
@@ -58,7 +58,7 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
         // Always create a new item for the fulfilled portion.
         const newItemForFulfillment: OrderItem = {
             ...groupedMatch.orderItem, // Base it on the original item
-            id: `fulfilled-${Date.now()}`,
+            id: `fulfilled-${Date.now()}`.replace(/\./g, '_'),
             boardType: stockItemToUse.boardType,
             thickness: stockItemToUse.thickness,
             size: stockItemToUse.size,
