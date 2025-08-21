@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -312,6 +313,8 @@ export function OrderForm({ order }: OrderFormProps) {
             };
             await updateOrderFirebase(order.id, updatedData);
             savedOrder = { ...order, ...updatedData } as Order;
+            
+            await updateFulfilledStockOrderId(order.id, savedOrder.id);
 
             toast({
                 title: "Order Updated!",
@@ -328,6 +331,7 @@ export function OrderForm({ order }: OrderFormProps) {
             });
 
         } else {
+            const placeholderOrderId = `pending_${orderData.customerName.replace(/ /g, '_')}`;
             const newOrderData = {
                 ...orderData,
                 status,
@@ -336,9 +340,8 @@ export function OrderForm({ order }: OrderFormProps) {
                 contactNumber: orderData.contactNumber || '',
             } as Omit<Order, 'id'>;
             savedOrder = await addOrderFirebase(newOrderData);
-
-            // Update placeholder order IDs in ready stock
-            await updateFulfilledStockOrderId(order.id, savedOrder.id);
+            
+            await updateFulfilledStockOrderId(placeholderOrderId, savedOrder.id);
 
             // Update raw board stock for new items that are not on hold and not fulfilled from ready stock
             for (const item of savedOrder.items) {
@@ -484,7 +487,7 @@ export function OrderForm({ order }: OrderFormProps) {
         }
     });
 
-    if (allMatches.length > 0) {
+    if (allMatches.length > 0 && !isEditMode) {
         setSuggestedMatches(allMatches);
         setIsSuggestionModalOpen(true);
         setFormDataToSubmit(data); // Save form data to continue later
@@ -569,7 +572,7 @@ export function OrderForm({ order }: OrderFormProps) {
         item.orderItemStatus === itemData.orderItemStatus
     );
 
-    if (existingItemIndex !== -1) {
+    if (existingItemIndex !== -1 && !itemData.isFulfilledFromStock) {
         // If it exists, just update the quantity
         const existingItem = currentItems[existingItemIndex];
         const newQuantity = existingItem.quantity + itemData.quantity;
@@ -594,7 +597,6 @@ export function OrderForm({ order }: OrderFormProps) {
     if (editingItemIndex !== null) {
         const oldItem = watchedItems[editingItemIndex];
         
-        // If the item was fulfilled from stock, revert it first
         if (oldItem.isFulfilledFromStock && oldItem.id) {
             await revertStockAllocation(oldItem.id, oldItem.quantity);
             toast({ title: "Stock Reverted", description: "The previously allocated ready stock has been returned." });
@@ -604,10 +606,40 @@ export function OrderForm({ order }: OrderFormProps) {
         const updatedItem = {
             ...itemData,
             remainingqty: quantityChanged ? itemData.quantity : (itemData.remainingqty ?? itemData.quantity),
-            isFulfilledFromStock: false, // No longer fulfilled from stock after edit
-            orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || "Draft", // Reset status
+            isFulfilledFromStock: false, 
+            orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || "Draft",
         };
-        update(editingItemIndex, updatedItem);
+        
+        const currentItems = getValues('items').filter((_, idx) => idx !== editingItemIndex);
+        const existingItemIndex = currentItems.findIndex(item =>
+            item.boardType === updatedItem.boardType &&
+            item.thickness === updatedItem.thickness &&
+            item.size === updatedItem.size &&
+            item.lamination === updatedItem.lamination &&
+            item.laminateFinish === updatedItem.laminateFinish &&
+            item.pvc === updatedItem.pvc &&
+            item.side1Design === updatedItem.side1Design &&
+            item.side2Design === updatedItem.side2Design &&
+            item.orderItemStatus === updatedItem.orderItemStatus
+        );
+
+        if (existingItemIndex !== -1) {
+            const existingItem = currentItems[existingItemIndex];
+            const newQuantity = existingItem.quantity + updatedItem.quantity;
+            const newRemaining = (existingItem.remainingqty ?? existingItem.quantity) + (updatedItem.remainingqty ?? updatedItem.quantity);
+            const newWeight = (existingItem.weight ?? 0) + (updatedItem.weight ?? 0);
+            
+            // This is tricky because the indices shift after removal.
+            // A safer way is to find the original index of the item to merge into.
+            const originalMergeTargetIndex = getValues('items').findIndex(i => i.id === existingItem.id);
+
+            update(originalMergeTargetIndex, { ...existingItem, quantity: newQuantity, remainingqty: newRemaining, weight: newWeight });
+            remove(editingItemIndex);
+            toast({ title: "Items Merged", description: "Your edit matched an existing item, so they were combined." });
+        } else {
+             update(editingItemIndex, updatedItem);
+        }
+
         setEditingItemIndex(null);
         setShowNewItemForm(false);
     }
@@ -939,7 +971,7 @@ export function OrderForm({ order }: OrderFormProps) {
                       setEditingItemIndex(null);
                       setItemToDuplicate(null);
                   }}
-                  initialData={editingItemIndex !== null ? watchedItems[editingItemIndex] : itemToDuplicate || undefined}
+                  initialData={itemToDuplicate ? itemToDuplicate : (editingItemIndex !== null ? watchedItems[editingItemIndex] : undefined)}
                   productConfig={productConfig}
               />
           )}
