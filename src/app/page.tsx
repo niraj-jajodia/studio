@@ -48,7 +48,7 @@ export default function ModulesPage() {
       disabled: true,
     },
      {
-      title: "Employees",
+      title: "Staff",
       description: "Manage staff and user roles.",
       icon: Users,
       link: "#",
