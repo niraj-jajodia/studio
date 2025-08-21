@@ -41,6 +41,14 @@ export function SimpleListEditor({ configKey, label, config, onConfigChange }: S
         onConfigChange({ ...config, [configKey]: newItems });
     };
 
+    const handleUpdateItem = (id: string, newValue: string) => {
+        const newItems = items.map(item => 
+            item.id === id ? { ...item, value: newValue } : item
+        );
+        onConfigChange({ ...config, [configKey]: newItems });
+    };
+
+
     return (
         <Card>
             <CardHeader>
@@ -65,8 +73,14 @@ export function SimpleListEditor({ configKey, label, config, onConfigChange }: S
                             <TableBody>
                                 {items.length > 0 ? items.map(item => (
                                     <TableRow key={item.id}>
-                                        <TableCell>{item.value}</TableCell>
-                                        <TableCell className="text-right">
+                                        <TableCell>
+                                            <Input
+                                                value={item.value}
+                                                onChange={(e) => handleUpdateItem(item.id, e.target.value)}
+                                                className="h-8"
+                                            />
+                                        </TableCell>
+                                        <TableCell className="text-right w-[50px]">
                                             <Button variant="ghost" size="icon" onClick={() => handleDeleteItem(item.id)}>
                                                 <Trash2 className="h-4 w-4 text-destructive" />
                                             </Button>

@@ -43,6 +43,13 @@ export function BoardTypeEditor({ config, onConfigChange }: BoardTypeEditorProps
     const handleDeleteBoardType = (id: string) => {
         onConfigChange({ ...config, boardTypes: config.boardTypes.filter(bt => bt.id !== id) });
     };
+    
+    const handleUpdateBoardType = (id: string, newValue: string) => {
+        const newBoardTypes = config.boardTypes.map(bt => 
+            bt.id === id ? { ...bt, value: newValue } : bt
+        );
+        onConfigChange({ ...config, boardTypes: newBoardTypes });
+    };
 
     const handleAddThickness = (boardTypeId: string) => {
         const value = newThicknessValues[boardTypeId]?.trim();
@@ -65,6 +72,22 @@ export function BoardTypeEditor({ config, onConfigChange }: BoardTypeEditorProps
         const newBoardTypes = config.boardTypes.map(bt => {
             if (bt.id === boardTypeId) {
                 return { ...bt, thicknesses: bt.thicknesses.filter(t => t.id !== thicknessId) };
+            }
+            return bt;
+        });
+        onConfigChange({ ...config, boardTypes: newBoardTypes });
+    }
+
+    const handleUpdateThickness = (boardTypeId: string, thicknessId: string, newValue: string) => {
+        const numericValue = Number(newValue);
+        if (isNaN(numericValue)) return;
+        
+        const newBoardTypes = config.boardTypes.map(bt => {
+            if (bt.id === boardTypeId) {
+                const updatedThicknesses = bt.thicknesses.map(t => 
+                    t.id === thicknessId ? { ...t, value: numericValue } : t
+                );
+                return { ...bt, thicknesses: updatedThicknesses.sort((a,b) => a.value - b.value) };
             }
             return bt;
         });
@@ -111,6 +134,26 @@ export function BoardTypeEditor({ config, onConfigChange }: BoardTypeEditorProps
         onConfigChange({ ...config, boardTypes: newBoardTypes });
     };
 
+    const handleUpdateSize = (boardTypeId: string, thicknessId: string, sizeId: string, newValue: string) => {
+        const newBoardTypes = config.boardTypes.map(bt => {
+            if (bt.id === boardTypeId) {
+                const updatedThicknesses = bt.thicknesses.map(t => {
+                    if (t.id === thicknessId) {
+                        const updatedSizes = t.sizes.map(s => 
+                            s.id === sizeId ? { ...s, value: newValue } : s
+                        );
+                        return { ...t, sizes: updatedSizes };
+                    }
+                    return t;
+                });
+                return { ...bt, thicknesses: updatedThicknesses };
+            }
+            return bt;
+        });
+        onConfigChange({ ...config, boardTypes: newBoardTypes });
+    };
+
+
     return (
         <Card>
             <CardHeader>
@@ -135,9 +178,13 @@ export function BoardTypeEditor({ config, onConfigChange }: BoardTypeEditorProps
                 <Accordion type="multiple" className="w-full">
                     {config.boardTypes.map(boardType => (
                         <AccordionItem value={boardType.id} key={boardType.id}>
-                            <div className="flex items-center w-full">
-                                <AccordionTrigger className="flex-1">
-                                    {boardType.value}
+                            <div className="flex items-center w-full group">
+                                 <AccordionTrigger className="flex-1 hover:no-underline">
+                                    <Input 
+                                        value={boardType.value}
+                                        onChange={(e) => handleUpdateBoardType(boardType.id, e.target.value)}
+                                        className="border-none focus-visible:ring-1 focus-visible:ring-ring p-0 h-auto bg-transparent text-sm font-medium"
+                                    />
                                 </AccordionTrigger>
                                 <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); handleDeleteBoardType(boardType.id);}}>
                                     <Trash2 className="h-4 w-4 text-destructive" />
@@ -162,8 +209,14 @@ export function BoardTypeEditor({ config, onConfigChange }: BoardTypeEditorProps
                                     {boardType.thicknesses && boardType.thicknesses.map(thickness => (
                                         <AccordionItem value={thickness.id} key={thickness.id}>
                                             <div className="flex items-center w-full">
-                                                    <AccordionTrigger className="flex-1">
-                                                    {thickness.value}mm
+                                                    <AccordionTrigger className="flex-1 hover:no-underline">
+                                                        <Input 
+                                                            type="number"
+                                                            value={thickness.value}
+                                                            onChange={(e) => handleUpdateThickness(boardType.id, thickness.id, e.target.value)}
+                                                            className="border-none focus-visible:ring-1 focus-visible:ring-ring p-0 h-auto bg-transparent text-sm font-medium"
+                                                        />
+                                                        <span className="ml-1 text-sm font-medium">mm</span>
                                                 </AccordionTrigger>
                                                 <Button variant="ghost" size="icon" onClick={(e) => {e.stopPropagation(); handleDeleteThickness(boardType.id, thickness.id)}}>
                                                     <Trash2 className="h-4 w-4 text-destructive" />
@@ -188,8 +241,14 @@ export function BoardTypeEditor({ config, onConfigChange }: BoardTypeEditorProps
                                                                 <TableBody>
                                                                     {thickness.sizes && thickness.sizes.length > 0 ? thickness.sizes.map(s => (
                                                                         <TableRow key={s.id}>
-                                                                            <TableCell>{s.value} ft</TableCell>
-                                                                            <TableCell className="text-right">
+                                                                            <TableCell>
+                                                                                <Input 
+                                                                                    value={s.value}
+                                                                                    onChange={(e) => handleUpdateSize(boardType.id, thickness.id, s.id, e.target.value)}
+                                                                                    className="h-8"
+                                                                                />
+                                                                            </TableCell>
+                                                                            <TableCell className="text-right w-[50px]">
                                                                                 <Button variant="ghost" size="icon" onClick={() => handleDeleteSize(boardType.id, thickness.id, s.id)}>
                                                                                     <Trash2 className="h-4 w-4 text-destructive" />
                                                                                 </Button>
