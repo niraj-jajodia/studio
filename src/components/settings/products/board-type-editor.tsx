@@ -5,7 +5,7 @@ import * as React from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { PlusCircle, Trash2 } from "lucide-react";
+import { PlusCircle, Trash2, GripVertical } from "lucide-react";
 import { ProductConfig, BoardType, ThicknessOption, ProductVariable } from "@/lib/types";
 import {
   Table,
@@ -34,7 +34,7 @@ export function BoardTypeEditor({ config, onConfigChange }: BoardTypeEditorProps
     const handleAddBoardType = () => {
         const value = newBoardTypeValue.trim();
         if (!value) return;
-        const newId = value.toLowerCase().replace(/ /g, '-');
+        const newId = `${Date.now()}`;
         const newBoardType: BoardType = { id: newId, value, thicknesses: [] };
         onConfigChange({ ...config, boardTypes: [...config.boardTypes, newBoardType] });
         setNewBoardTypeValue('');
@@ -50,11 +50,27 @@ export function BoardTypeEditor({ config, onConfigChange }: BoardTypeEditorProps
         );
         onConfigChange({ ...config, boardTypes: newBoardTypes });
     };
+    
+    const handleBoardTypeDragStart = (e: React.DragEvent, index: number) => {
+        e.dataTransfer.setData("boardTypeIndex", String(index));
+    };
+    
+    const handleBoardTypeDrop = (e: React.DragEvent, dropIndex: number) => {
+        e.preventDefault();
+        const dragIndex = Number(e.dataTransfer.getData("boardTypeIndex"));
+        if (dragIndex === dropIndex) return;
+
+        const reorderedBoardTypes = [...config.boardTypes];
+        const [draggedItem] = reorderedBoardTypes.splice(dragIndex, 1);
+        reorderedBoardTypes.splice(dropIndex, 0, draggedItem);
+        onConfigChange({ ...config, boardTypes: reorderedBoardTypes });
+    };
+
 
     const handleAddThickness = (boardTypeId: string) => {
         const value = newThicknessValues[boardTypeId]?.trim();
         if (!value || isNaN(Number(value))) return;
-        const newId = value; 
+        const newId = `${Date.now()}`;
         const newThickness: ThicknessOption = { id: newId, value: Number(value), sizes: [] };
 
         const newBoardTypes = config.boardTypes.map(bt => {
@@ -93,12 +109,29 @@ export function BoardTypeEditor({ config, onConfigChange }: BoardTypeEditorProps
         });
         onConfigChange({ ...config, boardTypes: newBoardTypes });
     }
+    
+     const handleThicknessDrop = (e: React.DragEvent, boardTypeId: string, dropIndex: number) => {
+        e.preventDefault();
+        const dragIndex = Number(e.dataTransfer.getData("thicknessIndex"));
+        if (dragIndex === dropIndex) return;
+
+        const newBoardTypes = config.boardTypes.map(bt => {
+            if (bt.id === boardTypeId) {
+                const reorderedThicknesses = [...bt.thicknesses];
+                const [draggedItem] = reorderedThicknesses.splice(dragIndex, 1);
+                reorderedThicknesses.splice(dropIndex, 0, draggedItem);
+                return { ...bt, thicknesses: reorderedThicknesses };
+            }
+            return bt;
+        });
+        onConfigChange({ ...config, boardTypes: newBoardTypes });
+    };
 
     const handleAddSize = (boardTypeId: string, thicknessId: string) => {
         const key = `${boardTypeId}-${thicknessId}`;
         const value = newSizeValues[key]?.trim();
         if (!value) return;
-        const newId = value.toLowerCase().replace(/ /g, '-');
+        const newId = `${Date.now()}`;
         const newSize: ProductVariable = { id: newId, value };
 
         const newBoardTypes = config.boardTypes.map(bt => {
@@ -152,13 +185,35 @@ export function BoardTypeEditor({ config, onConfigChange }: BoardTypeEditorProps
         });
         onConfigChange({ ...config, boardTypes: newBoardTypes });
     };
+    
+    const handleSizeDrop = (e: React.DragEvent, boardTypeId: string, thicknessId: string, dropIndex: number) => {
+        e.preventDefault();
+        const dragIndex = Number(e.dataTransfer.getData("sizeIndex"));
+        if (dragIndex === dropIndex) return;
 
+        const newBoardTypes = config.boardTypes.map(bt => {
+            if (bt.id === boardTypeId) {
+                const newThicknesses = bt.thicknesses.map(t => {
+                    if (t.id === thicknessId) {
+                        const reorderedSizes = [...t.sizes];
+                        const [draggedItem] = reorderedSizes.splice(dragIndex, 1);
+                        reorderedSizes.splice(dropIndex, 0, draggedItem);
+                        return { ...t, sizes: reorderedSizes };
+                    }
+                    return t;
+                });
+                return { ...bt, thicknesses: newThicknesses };
+            }
+            return bt;
+        });
+        onConfigChange({ ...config, boardTypes: newBoardTypes });
+    };
 
     return (
         <Card>
             <CardHeader>
                 <CardTitle>Board Types, Thicknesses & Sizes</CardTitle>
-                <CardDescription>Manage board types and their specific thickness and size options.</CardDescription>
+                <CardDescription>Manage and reorder board types and their specific thickness and size options.</CardDescription>
             </CardHeader>
             <CardContent>
                 <div className="space-y-2 mb-4">
@@ -176,9 +231,18 @@ export function BoardTypeEditor({ config, onConfigChange }: BoardTypeEditorProps
                 </div>
 
                 <Accordion type="multiple" className="w-full">
-                    {config.boardTypes.map(boardType => (
-                        <AccordionItem value={boardType.id} key={boardType.id}>
+                    {config.boardTypes.map((boardType, index) => (
+                        <AccordionItem 
+                            value={boardType.id} 
+                            key={boardType.id} 
+                            draggable
+                            onDragStart={(e) => handleBoardTypeDragStart(e, index)}
+                            onDrop={(e) => handleBoardTypeDrop(e, index)}
+                            onDragOver={(e) => e.preventDefault()}
+                            className="group"
+                        >
                             <div className="flex items-center w-full group">
+                                 <GripVertical className="h-5 w-5 mr-2 text-muted-foreground cursor-grab group-hover:text-foreground" />
                                  <AccordionTrigger className="flex-1 hover:no-underline">
                                     <Input 
                                         value={boardType.value}
@@ -206,17 +270,26 @@ export function BoardTypeEditor({ config, onConfigChange }: BoardTypeEditorProps
                                         </Button>
                                 </div>
                                 <Accordion type="multiple" className="w-full bg-background rounded-md px-2">
-                                    {boardType.thicknesses && boardType.thicknesses.map(thickness => (
-                                        <AccordionItem value={thickness.id} key={thickness.id}>
+                                    {boardType.thicknesses && boardType.thicknesses.map((thickness, tIndex) => (
+                                        <AccordionItem 
+                                            value={thickness.id} 
+                                            key={thickness.id}
+                                            draggable
+                                            onDragStart={(e) => { e.stopPropagation(); e.dataTransfer.setData("thicknessIndex", String(tIndex)); }}
+                                            onDrop={(e) => { e.stopPropagation(); handleThicknessDrop(e, boardType.id, tIndex); }}
+                                            onDragOver={(e) => e.preventDefault()}
+                                            className="group/thickness"
+                                        >
                                             <div className="flex items-center w-full">
-                                                    <AccordionTrigger className="flex-1 hover:no-underline">
-                                                        <Input 
-                                                            type="number"
-                                                            value={thickness.value}
-                                                            onChange={(e) => handleUpdateThickness(boardType.id, thickness.id, e.target.value)}
-                                                            className="border-none focus-visible:ring-1 focus-visible:ring-ring p-0 h-auto bg-transparent text-sm font-medium"
-                                                        />
-                                                        <span className="ml-1 text-sm font-medium">mm</span>
+                                                <GripVertical className="h-5 w-5 mr-2 text-muted-foreground cursor-grab group-hover/thickness:text-foreground" />
+                                                <AccordionTrigger className="flex-1 hover:no-underline">
+                                                    <Input 
+                                                        type="number"
+                                                        value={thickness.value}
+                                                        onChange={(e) => handleUpdateThickness(boardType.id, thickness.id, e.target.value)}
+                                                        className="border-none focus-visible:ring-1 focus-visible:ring-ring p-0 h-auto bg-transparent text-sm font-medium"
+                                                    />
+                                                    <span className="ml-1 text-sm font-medium">mm</span>
                                                 </AccordionTrigger>
                                                 <Button variant="ghost" size="icon" onClick={(e) => {e.stopPropagation(); handleDeleteThickness(boardType.id, thickness.id)}}>
                                                     <Trash2 className="h-4 w-4 text-destructive" />
@@ -239,8 +312,18 @@ export function BoardTypeEditor({ config, onConfigChange }: BoardTypeEditorProps
                                                         <div className="max-h-48 overflow-y-auto border rounded-md bg-background">
                                                             <Table>
                                                                 <TableBody>
-                                                                    {thickness.sizes && thickness.sizes.length > 0 ? thickness.sizes.map(s => (
-                                                                        <TableRow key={s.id}>
+                                                                    {thickness.sizes && thickness.sizes.length > 0 ? thickness.sizes.map((s, sIndex) => (
+                                                                        <TableRow 
+                                                                            key={s.id}
+                                                                            draggable
+                                                                            onDragStart={(e) => { e.stopPropagation(); e.dataTransfer.setData("sizeIndex", String(sIndex)); }}
+                                                                            onDrop={(e) => { e.stopPropagation(); handleSizeDrop(e, boardType.id, thickness.id, sIndex); }}
+                                                                            onDragOver={(e) => e.preventDefault()}
+                                                                            className="group/size"
+                                                                        >
+                                                                            <TableCell className="w-8">
+                                                                                <GripVertical className="h-4 w-4 text-muted-foreground cursor-grab group-hover/size:text-foreground" />
+                                                                            </TableCell>
                                                                             <TableCell>
                                                                                 <Input 
                                                                                     value={s.value}
@@ -248,7 +331,7 @@ export function BoardTypeEditor({ config, onConfigChange }: BoardTypeEditorProps
                                                                                     className="h-8"
                                                                                 />
                                                                             </TableCell>
-                                                                            <TableCell className="text-right w-[50px]">
+                                                                            <TableCell className="text-right w-12">
                                                                                 <Button variant="ghost" size="icon" onClick={() => handleDeleteSize(boardType.id, thickness.id, s.id)}>
                                                                                     <Trash2 className="h-4 w-4 text-destructive" />
                                                                                 </Button>
@@ -256,7 +339,7 @@ export function BoardTypeEditor({ config, onConfigChange }: BoardTypeEditorProps
                                                                         </TableRow>
                                                                     )) : (
                                                                         <TableRow>
-                                                                            <TableCell className="text-center text-muted-foreground">No size options added.</TableCell>
+                                                                            <TableCell colSpan={3} className="text-center text-muted-foreground">No size options added.</TableCell>
                                                                         </TableRow>
                                                                     )}
                                                                 </TableBody>
