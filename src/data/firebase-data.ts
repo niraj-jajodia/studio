@@ -57,10 +57,11 @@ export async function addOrderFirebase(order: Omit<Order, 'id'>): Promise<Order>
     if (!newId) throw new Error("Failed to generate a new order ID.");
 
     const now = new Date();
+    // Use the provided createdAt if it exists (for imports), otherwise use the current date
     const newOrder: Order = {
         ...order,
         id: newId,
-        createdAt: now,
+        createdAt: order.createdAt || now,
         updatedAt: now,
     };
 
