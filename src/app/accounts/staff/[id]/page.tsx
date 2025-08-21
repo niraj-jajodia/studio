@@ -7,7 +7,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Loader2 } from "lucide-react";
-import jsPDF from "jspdf";
 import { format } from "date-fns";
 import { useRouter, useParams } from "next/navigation";
 import {
@@ -96,6 +95,7 @@ export default function EmployeeFormPage() {
                         dateOfBirth: new Date(data.dateOfBirth),
                         dateOfJoining: new Date(data.dateOfJoining),
                         idProofs: data.idProofs || [],
+                        email: data.email || '',
                     });
                 } else {
                     toast({ title: "Error", description: "Employee not found.", variant: "destructive" });
@@ -229,140 +229,83 @@ export default function EmployeeFormPage() {
             setIsAlertOpen(false);
         }
     };
-
-    const formatSalary = (salary: number | undefined | null) => {
-        if (salary === undefined || salary === null) return '';
-        const formatter = new Intl.NumberFormat('en-IN', {
-            style: 'currency',
-            currency: 'INR',
-            minimumFractionDigits: 0,
-        });
-        // Replace the symbol with "Rs."
-        return formatter.format(salary).replace(/₹/g, 'Rs.');
-    }
-
-    const handleGeneratePdf = () => {
-        const doc = new jsPDF({ compress: true });
+    
+    const handleGenerateIdCard = async () => {
         const data = form.getValues();
-        const pageHeight = doc.internal.pageSize.height;
-        const pageWidth = doc.internal.pageSize.width;
-        const margin = 14;
-        let y = 60; // Initial Y position after header
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+            toast({ title: "Error", description: "Canvas not supported.", variant: "destructive" });
+            return;
+        }
 
-        // Add the letterhead background
-        doc.addImage(letterheadDataUri, 'PNG', 0, 0, pageWidth, pageHeight);
-        doc.setTextColor(0, 0, 0);
+        const template = new Image();
+        template.crossOrigin = "anonymous";
+        template.src = 'https://firebasestorage.googleapis.com/v0/b/juordermanagement.firebasestorage.app/o/resources%2FEmployee_ID_Card.png?alt=media&token=e937d159-8c63-4b6d-a749-98501170966a';
 
-        // Subject
-        doc.setFontSize(12);
-        doc.setFont('helvetica', 'bold');
-        doc.text("Subject: Joining Confirmation Letter", margin, y);
-        y += 10;
+        template.onload = () => {
+            canvas.width = template.width;
+            canvas.height = template.height;
+            ctx.drawImage(template, 0, 0);
 
-        // Letter Body
-        const fullName = `${data.firstName} ${data.middleName || ''} ${data.lastName}`.replace(/ +/g, ' ');
-        const joiningDate = data.dateOfJoining ? format(data.dateOfJoining, 'PPP') : '[Joining Date]';
-        const jobTitle = data.jobTitle || '[Job Title]';
-        const salary = formatSalary(data.salary);
-
-        const letterBody = [
-            `Dear ${fullName},`,
-            `We are pleased to confirm your joining as a ${jobTitle} at our factory in Rani, Guwahati, effective from ${joiningDate}.`,
-            `Your starting monthly salary will be ${salary}, subject to deductions as per company policy and applicable laws. We look forward to your valuable contribution and wish you a successful career with us.`,
-            `Welcome to the team!`
-        ];
-
-        doc.setFontSize(10);
-        doc.setFont('helvetica', 'normal');
-        
-        const textLines = doc.splitTextToSize(letterBody.join('\n\n'), pageWidth - margin * 2);
-        doc.text(textLines, margin, y);
-        y += doc.getTextDimensions(textLines).h + 15;
-
-        // Details Section
-        const columnWidth = (pageWidth - 3 * margin) / 2;
-        const column1X = margin;
-        const column2X = margin + columnWidth + margin;
-
-        let y1 = y;
-        let y2 = y;
-
-        const addSection = (title: string, details: Record<string, any>, col: 'left' | 'right' | 'full' = 'full') => {
-            const startX = col === 'right' ? column2X : column1X;
-            let currentY = col === 'right' ? y2 : y1;
-            const endX = col === 'full' ? pageWidth - margin : startX + columnWidth;
-            const labelX = startX + 2;
-            const valueX = startX + 40;
+            // Draw Profile Picture
+            const profilePic = new Image();
+            profilePic.crossOrigin = "anonymous";
+            profilePic.src = data.photoURL ? `https://api.allorigins.win/raw?url=${encodeURIComponent(data.photoURL)}` : 'https://placehold.co/400x400.png';
             
-            doc.setFontSize(14);
-            doc.setFont('helvetica', 'bold');
-            doc.text(title, startX, currentY);
-            currentY += 2;
-            doc.setLineWidth(0.5);
-            doc.line(startX, currentY, endX, currentY);
-            currentY += 8;
-            
-            doc.setFontSize(10);
-            Object.entries(details).forEach(([key, value]) => {
-                if (value || value === 0) {
-                    let displayValue = String(value);
-                     if (key.toLowerCase().includes('salary')) {
-                        displayValue = formatSalary(Number(value));
-                    }
-                    doc.setFont('helvetica', 'bold');
-                    doc.text(`${key}:`, labelX, currentY);
-                    doc.setFont('helvetica', 'normal');
-                    doc.text(displayValue, valueX, currentY);
-                    currentY += 7;
-                }
-            });
-            currentY += 5;
+            profilePic.onload = () => {
+                // Coordinates and size for the profile picture placeholder
+                const picX = 265;
+                const picY = 460;
+                const picSize = 270;
+                ctx.drawImage(profilePic, picX, picY, picSize, picSize);
+                
+                // Draw Text
+                const fullName = `${data.firstName} ${data.middleName || ''} ${data.lastName}`.replace(/ +/g, ' ');
 
-            if (col === 'right') y2 = currentY;
-            else y1 = currentY;
+                ctx.textAlign = 'center';
+
+                // Employee Number
+                ctx.font = 'bold 36px Arial';
+                ctx.fillStyle = '#004A99';
+                ctx.fillText(data.employeeNumber, canvas.width / 2, 810);
+
+                // Name
+                ctx.font = 'bold 48px Arial';
+                ctx.fillStyle = '#000000';
+                ctx.fillText(fullName, canvas.width / 2, 875);
+
+                // Job Title
+                ctx.font = '36px Arial';
+                ctx.fillStyle = '#555555';
+                ctx.fillText(data.jobTitle, canvas.width / 2, 925);
+                
+                // Contact Number
+                ctx.font = '32px Arial';
+                ctx.fillStyle = '#555555';
+                ctx.fillText(data.contactNumber || 'N/A', canvas.width / 2, 970);
+                
+                // Email
+                ctx.font = '32px Arial';
+                ctx.fillStyle = '#555555';
+                ctx.fillText(data.email || 'N/A', canvas.width / 2, 1015);
+
+
+                // Trigger download
+                const link = document.createElement('a');
+                link.download = `${fullName}_ID_Card.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            };
+             profilePic.onerror = () => {
+                toast({ title: "Error", description: "Could not load profile picture for ID card.", variant: "destructive"});
+            };
         };
-
-        addSection("Personal Details", {
-            "First Name": data.firstName,
-            "Middle Name": data.middleName,
-            "Last Name": data.lastName,
-            "Date of Birth": data.dateOfBirth ? format(data.dateOfBirth, 'PPP') : '',
-            "Gender": data.gender,
-            "Father's Name": data.fatherName,
-            "Mother's Name": data.motherName,
-            "Residential Address": data.residentialAddress,
-        }, 'left');
-
-        addSection("Employment Details", {
-            "Employee Number": data.employeeNumber,
-            "Job Title": data.jobTitle,
-            "Date of Joining": data.dateOfJoining ? format(data.dateOfJoining, 'PPP') : '',
-            "Referred By": data.referredBy,
-            "Salary": data.salary,
-        }, 'right');
-
-        y = Math.max(y1, y2);
-        y1 = y;
-        
-        addSection("Bank Details", {
-            "Name as per Bank": data.accountHolderName,
-            "Bank Name": data.bankName,
-            "IFSC Code": data.ifscCode,
-            "Account Number": data.accountNumber,
-        }, 'full');
-        y = y1;
-
-
-        y = pageHeight - 30;
-        doc.setFont('helvetica', 'normal');
-        doc.text("Signature:", margin, y);
-        doc.line(35, y, 90, y);
-        doc.text("Date:", 120, y);
-        doc.line(130, y, 190, y);
-        
-        doc.save(`${data.firstName}_${data.lastName}_Joining_Form.pdf`);
+        template.onerror = () => {
+            toast({ title: "Error", description: "Could not load ID card template.", variant: "destructive"});
+        };
     };
-
+    
     if (loading) {
         return (
             <MainLayout>
@@ -406,7 +349,7 @@ export default function EmployeeFormPage() {
                             employeeStatus={employee?.employeeStatus}
                             userRole={userDetails?.role}
                             onDelete={() => setIsAlertOpen(true)}
-                            onGeneratePdf={handleGeneratePdf}
+                            onGenerateIdCard={handleGenerateIdCard}
                             onStatusUpdate={handleStatusUpdate}
                         />
                     </div>

@@ -3,7 +3,7 @@
 
 import { Button } from "@/components/ui/button";
 import { EmployeeStatus, UserRole } from "@/lib/types";
-import { ArrowLeft, CheckCircle, FileText, Loader2, Save, Send, Trash2 } from "lucide-react";
+import { ArrowLeft, CheckCircle, CreditCard, Loader2, Save, Send, Trash2 } from "lucide-react";
 import Link from "next/link";
 
 interface EmployeeFormActionsProps {
@@ -13,7 +13,7 @@ interface EmployeeFormActionsProps {
     employeeStatus?: EmployeeStatus;
     userRole?: UserRole;
     onDelete: () => void;
-    onGeneratePdf: () => void;
+    onGenerateIdCard: () => void;
     onStatusUpdate: (status: EmployeeStatus) => void;
 }
 
@@ -24,7 +24,7 @@ export function EmployeeFormActions({
     employeeStatus,
     userRole,
     onDelete,
-    onGeneratePdf,
+    onGenerateIdCard,
     onStatusUpdate
 }: EmployeeFormActionsProps) {
     return (
@@ -41,9 +41,9 @@ export function EmployeeFormActions({
                         <Trash2/>
                         <span>Delete</span>
                     </Button>
-                    <Button type="button" variant="secondary" onClick={onGeneratePdf}>
-                        <FileText />
-                        <span>Generate Form</span>
+                    <Button type="button" variant="secondary" onClick={onGenerateIdCard}>
+                        <CreditCard />
+                        <span>Generate ID Card</span>
                     </Button>
                 </>
             )}
