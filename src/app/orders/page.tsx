@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -208,6 +209,8 @@ export default function OrdersPage() {
             if (!expectedHeaders.every(h => headers.includes(h))) {
                 throw new Error("CSV headers do not match the expected format.");
             }
+            
+            const validDesignNames = new Set(productConfig.designOptions.map(d => d.value));
 
             const headerIndexMap = headers.reduce((acc, header, index) => {
                 acc[header] = index;
@@ -240,6 +243,15 @@ export default function OrdersPage() {
                 if (!item.orderDate || !item.customerName || !item.boardType || isNaN(item.thickness) || !item.size || isNaN(item.quantity) || !item.lamination) {
                     throw new Error(`Row ${item.line} has missing or invalid required data.`);
                 }
+                
+                if (item.side1Design && !validDesignNames.has(item.side1Design)) {
+                    throw new Error(`Invalid Design 1 in CSV on row ${item.line}: "${item.side1Design}". Please ensure it exists in the product configuration.`);
+                }
+                
+                if (item.side2Design && !validDesignNames.has(item.side2Design)) {
+                    throw new Error(`Invalid Design 2 in CSV on row ${item.line}: "${item.side2Design}". Please ensure it exists in the product configuration.`);
+                }
+
 
                 return item;
             });
