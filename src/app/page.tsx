@@ -47,6 +47,13 @@ export default function ModulesPage() {
       link: "/accounts/dashboard",
       disabled: false,
     },
+    {
+      title: "Employee",
+      description: "Manage employee information.",
+      icon: Users,
+      link: "#",
+      disabled: true,
+    }
   ]
 
   return (
