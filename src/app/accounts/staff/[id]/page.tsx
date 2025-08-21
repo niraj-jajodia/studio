@@ -25,12 +25,12 @@ import { EmployeeFormValues, employeeSchema } from "@/lib/employee-schema";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/auth-context";
 import { addEmployee, updateEmployee, getEmployee, deleteEmployee, uploadEmployeeFile, deleteEmployeeIdProof, getNextEmployeeNumber, deleteEmployeeProfilePicture } from "@/data/employee-data";
-import { letterheadDataUri } from "@/lib/letterhead";
 import { EmployeeFormActions } from "@/components/employees/employee-form-actions";
 import { EmployeeFormPersonalDetails } from "@/components/employees/employee-form-personal-details";
 import { EmployeeFormEmploymentDetails } from "@/components/employees/employee-form-employment-details";
 import { EmployeeFormBankDetails } from "@/components/employees/employee-form-bank-details";
 import { EmployeeFormIdProof } from "@/components/employees/employee-form-id-proof";
+import { idCardTemplateDataUri } from "@/lib/id-card-template";
 
 
 export default function EmployeeFormPage() {
@@ -241,7 +241,7 @@ export default function EmployeeFormPage() {
 
         const template = new Image();
         template.crossOrigin = "anonymous";
-        template.src = 'https://firebasestorage.googleapis.com/v0/b/juordermanagement.firebasestorage.app/o/resources%2FEmployee_ID_Card.png?alt=media&token=e937d159-8c63-4b6d-a749-98501170966a';
+        template.src = idCardTemplateDataUri;
 
         template.onload = () => {
             canvas.width = template.width;
