@@ -659,14 +659,10 @@ export function OrderForm({ order }: OrderFormProps) {
         <AlertDialogContent>
             <AlertDialogHeader>
                 <AlertDialogTitle>Insufficient Stock</AlertDialogTitle>
-                <AlertDialogDescription>
-                    <div>
-                        <p>The order quantity for the following item(s) is more than the available raw board stock.</p>
-                         <p className="py-2">
-                              If you proceed, the order will be created, but the item(s) listed below will be marked with an <Badge variant="outline" className="text-yellow-500 border-yellow-500">On Hold</Badge> status and will not be added to the production queue.
-                         </p>
-                    </div>
-                </AlertDialogDescription>
+                <div className="text-sm text-muted-foreground space-y-2">
+                    <p>The order quantity for the following item(s) is more than the available raw board stock.</p>
+                    <p>If you proceed, the order will be created, but the item(s) listed below will be marked with an <Badge variant="outline" className="text-yellow-500 border-yellow-500">On Hold</Badge> status and will not be added to the production queue.</p>
+                </div>
             </AlertDialogHeader>
              <div className="max-h-60 overflow-y-auto border rounded-md">
                 <Table>
