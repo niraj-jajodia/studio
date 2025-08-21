@@ -291,9 +291,15 @@ export default function OrdersPage() {
                 
                 const boardConfig = allProductOptions.boardTypeConfigs.get(item.boardType);
                 if (!boardConfig) throw new Error(`Row ${rowNum}: Invalid configuration for Board Type "${item.boardType}".`);
+                if (!boardConfig.thicknesses || boardConfig.thicknesses.length === 0) {
+                    throw new Error(`Row ${rowNum}: No thicknesses are configured for Board Type "${item.boardType}". Please check settings.`);
+                }
 
                 const thicknessConfig = boardConfig.thicknesses.find(t => t.value === item.thickness);
                 if (!thicknessConfig) throw new Error(`Row ${rowNum}: Thickness "${item.thickness}mm" is not valid for Board Type "${item.boardType}".`);
+                if (!thicknessConfig.sizes || thicknessConfig.sizes.length === 0) {
+                    throw new Error(`Row ${rowNum}: No sizes are configured for Thickness "${item.thickness}mm" in Board Type "${item.boardType}". Please check settings.`);
+                }
                 
                 const sizeConfig = thicknessConfig.sizes.find(s => s.value === item.size);
                 if (!sizeConfig) throw new Error(`Row ${rowNum}: Size "${item.size}ft" is not valid for Thickness "${item.thickness}mm".`);
@@ -389,7 +395,7 @@ export default function OrdersPage() {
                      const thicknessString = String(item.thickness).replace(/\./g, '_');
                      const stockKey = `${item.boardType}-${thicknessString}-${item.size}`;
                      try {
-                         await updateRawBoardStockItem(stockKey, { totalOrder: item.quantity });
+                         await updateRawBoardStockItem(key, { totalOrder: item.quantity });
                      } catch (stockError) {
                          console.error(`Failed to update stock for item ${stockKey}`, stockError);
                      }
@@ -478,5 +484,6 @@ export default function OrdersPage() {
     
 
     
+
 
 
