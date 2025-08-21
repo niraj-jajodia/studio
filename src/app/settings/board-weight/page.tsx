@@ -198,13 +198,13 @@ export default function BoardWeightPage() {
                     accept=".csv"
                     onChange={handleImport}
                 />
-                <Button variant="outline" onClick={() => importInputRef.current?.click()}>
-                    <Upload />
-                    <span>Import CSV</span>
+                <Button variant="outline" size="icon" onClick={() => importInputRef.current?.click()}>
+                    <Upload className="h-4 w-4" />
+                    <span className="sr-only">Import CSV</span>
                 </Button>
-                <Button variant="outline" onClick={handleExport}>
-                    <Download />
-                    <span>Export CSV</span>
+                <Button variant="outline" size="icon" onClick={handleExport}>
+                    <Download className="h-4 w-4" />
+                    <span className="sr-only">Export CSV</span>
                 </Button>
                 <Button onClick={handleSave} disabled={saving}>
                     {saving ? <Loader2 className="animate-spin" /> : <Save />}

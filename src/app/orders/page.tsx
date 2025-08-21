@@ -387,8 +387,8 @@ export default function OrdersPage() {
                 const hasDispatchedItem = orderData.items.some((item: OrderItem) => item.orderItemStatus === 'Dispatched');
 
                 let orderStatus: OrderStatus;
-
-                if (nonCancelledItems.length === 0) {
+                
+                if (orderData.items.every((item: OrderItem) => item.orderItemStatus === 'Cancelled')) {
                     orderStatus = 'cancelled';
                 } else if (hasDispatchedItem) {
                     orderStatus = 'dispatched';
@@ -457,9 +457,9 @@ export default function OrdersPage() {
                     <div className="flex items-center gap-2">
                          <Dialog open={isFilterModalOpen} onOpenChange={setIsFilterModalOpen}>
                             <DialogTrigger asChild>
-                                <Button variant="outline">
-                                    <Filter className="mr-2 h-4 w-4"/>
-                                    Filter / Sort
+                                <Button variant="outline" size="icon">
+                                    <Filter className="h-4 w-4"/>
+                                    <span className="sr-only">Filter / Sort</span>
                                 </Button>
                             </DialogTrigger>
                             <DialogContent>
@@ -483,13 +483,13 @@ export default function OrdersPage() {
                             accept=".csv"
                             onChange={handleImport}
                         />
-                         <Button variant="outline" onClick={() => importInputRef.current?.click()} disabled={loading || isImporting}>
-                            {isImporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
-                            Import
+                         <Button variant="outline" size="icon" onClick={() => importInputRef.current?.click()} disabled={loading || isImporting}>
+                            {isImporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                            <span className="sr-only">Import</span>
                         </Button>
-                        <Button variant="outline" onClick={handleExport} disabled={loading}>
-                            <Download className="mr-2 h-4 w-4" />
-                            Export
+                        <Button variant="outline" size="icon" onClick={handleExport} disabled={loading}>
+                            <Download className="h-4 w-4" />
+                            <span className="sr-only">Export</span>
                         </Button>
                         <Button asChild>
                             <Link href="/orders/new">
