@@ -1,12 +1,138 @@
 
 "use client";
 
+import * as React from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ChevronRight, Palette, FileText, User as UserIcon, Wrench, Weight } from "lucide-react";
+import { ChevronRight, Palette, FileText, User as UserIcon, Wrench, Weight, DatabaseZap, Loader2 } from "lucide-react";
 import Link from "next/link";
+import { getOrdersFirebase, updateOrderFirebase } from "@/data/firebase-data";
+import { Order, OrderItem, OrderStatus } from "@/lib/types";
+import { useToast } from "@/hooks/use-toast";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+
+
+function DataMigrationCard() {
+    const { toast } = useToast();
+    const [isLoading, setIsLoading] = React.useState(false);
+
+    const handleRunMigration = async () => {
+        setIsLoading(true);
+        try {
+            const allOrders = await getOrdersFirebase();
+            let updatedCount = 0;
+
+            for (const order of allOrders) {
+                let needsUpdate = false;
+                const updatedItems = order.items.map((item: OrderItem) => {
+                    let updatedItem = { ...item };
+                    const isEndState = ['Completed', 'Dispatched', 'Cancelled'].includes(item.orderItemStatus || '');
+                    
+                    if (isEndState && item.remainingqty !== 0) {
+                        updatedItem.remainingqty = 0;
+                        needsUpdate = true;
+                    } else if (item.remainingqty === undefined || item.remainingqty === null) {
+                        updatedItem.remainingqty = item.quantity;
+                        needsUpdate = true;
+                    }
+
+                    if (item.orderItemStatus === 'Cancelled' && item.weight !== 0) {
+                        updatedItem.weight = 0;
+                        needsUpdate = true;
+                    }
+
+                    return updatedItem;
+                });
+
+                const nonCancelledItems = updatedItems.filter(item => item.orderItemStatus !== 'Cancelled');
+                const hasDispatchedItem = updatedItems.some(item => item.orderItemStatus === 'Dispatched');
+                const allNonCancelledAreCompleted = nonCancelledItems.length > 0 && nonCancelledItems.every(item => item.orderItemStatus === 'Completed');
+                const allItemsCancelled = updatedItems.every(item => item.orderItemStatus === 'Cancelled');
+                
+                let newStatus: OrderStatus = order.status;
+
+                if (hasDispatchedItem) {
+                    newStatus = 'dispatched';
+                } else if (allNonCancelledAreCompleted) {
+                    newStatus = 'completed';
+                } else if (allItemsCancelled) {
+                    newStatus = 'cancelled';
+                }
+                
+                if (newStatus !== order.status) {
+                    needsUpdate = true;
+                }
+                
+                if (needsUpdate) {
+                    const totalWeight = updatedItems.reduce((sum, item) => sum + (item.weight || 0), 0);
+                    await updateOrderFirebase(order.id, { items: updatedItems, status: newStatus, totalWeight });
+                    updatedCount++;
+                }
+            }
+            
+            toast({
+                title: "Migration Complete",
+                description: `${updatedCount} order(s) were analyzed and updated successfully.`,
+            });
+
+        } catch (error) {
+            console.error("Data migration failed", error);
+            toast({
+                title: "Migration Failed",
+                description: "An error occurred during the data migration.",
+                variant: "destructive",
+            });
+        } finally {
+            setIsLoading(false);
+        }
+    };
+    
+    return (
+         <Card>
+            <CardHeader>
+                <CardTitle>Data Migration</CardTitle>
+                    <CardDescription>
+                    Run scripts to update existing data to the latest format.
+                </CardDescription>
+            </CardHeader>
+            <CardContent>
+                 <div className="flex items-center justify-between rounded-lg border p-4 transition-colors">
+                    <div className="flex items-center gap-4">
+                        <DatabaseZap className="h-6 w-6 text-primary" />
+                        <div>
+                            <p className="font-semibold">Run Order Data Migration</p>
+                            <p className="text-sm text-muted-foreground">Apply latest status logic to all existing orders.</p>
+                        </div>
+                    </div>
+                     <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                            <Button variant="destructive" disabled={isLoading}>
+                                {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <DatabaseZap className="mr-2 h-4 w-4" />}
+                                Run Migration
+                            </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                            <AlertDialogHeader>
+                                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                    This will run a one-time update on all existing orders to align them with the new business logic. It's safe to run multiple times, but may take a moment.
+                                </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                <AlertDialogAction onClick={handleRunMigration}>
+                                    Proceed
+                                </AlertDialogAction>
+                            </AlertDialogFooter>
+                        </AlertDialogContent>
+                    </AlertDialog>
+                </div>
+            </CardContent>
+        </Card>
+    )
+}
 
 export default function SettingsPage() {
     return (
@@ -134,6 +260,7 @@ export default function SettingsPage() {
                         </Link>
                     </CardContent>
                 </Card>
+                <DataMigrationCard />
             </div>
         </MainLayout>
     );
