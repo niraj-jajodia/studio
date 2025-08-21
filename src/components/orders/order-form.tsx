@@ -1,3 +1,4 @@
+
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -637,7 +638,7 @@ export function OrderForm({ order }: OrderFormProps) {
   const handleDuplicateItem = (index: number) => {
     const item = watchedItems[index];
     setItemToDuplicate({ ...item, id: `new-${Date.now()}` }); // Set as a new item
-    setEditingItemIndex(null);
+    setEditingItemIndex(null); // Ensure we are not in edit mode
     setShowNewItemForm(true);
   };
   

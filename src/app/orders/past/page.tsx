@@ -17,11 +17,14 @@ import { useAuth } from "@/context/auth-context";
 import { FilterValues, SortOption } from "@/lib/types-ui";
 
 const relevantStatuses: OrderStatus[] = ['dispatched', 'cancelled'];
+const PAGE_SIZE = 10;
 
 export default function PastOrdersPage() {
     const { userDetails, updateUser } = useAuth();
     const [allOrders, setAllOrders] = React.useState<Order[]>([]);
     const [loading, setLoading] = React.useState(true);
+    const [visibleOrders, setVisibleOrders] = React.useState<Order[]>([]);
+    const [hasMore, setHasMore] = React.useState(true);
 
     const [filters, setFilters] = React.useState<FilterValues>(() => userDetails?.pastOrdersFilters || {
         status: 'all',
@@ -104,6 +107,18 @@ export default function PastOrdersPage() {
         return filtered;
 
     }, [allOrders, filters, sort]);
+    
+    React.useEffect(() => {
+        setVisibleOrders(filteredAndSortedOrders.slice(0, PAGE_SIZE));
+        setHasMore(filteredAndSortedOrders.length > PAGE_SIZE);
+    }, [filteredAndSortedOrders]);
+
+    const loadMore = () => {
+        const currentLength = visibleOrders.length;
+        const nextOrders = filteredAndSortedOrders.slice(currentLength, currentLength + PAGE_SIZE);
+        setVisibleOrders(prev => [...prev, ...nextOrders]);
+        setHasMore(currentLength + PAGE_SIZE < filteredAndSortedOrders.length);
+    };
 
      const handleApplyFilters = (newFilters: FilterValues, newSort: SortOption) => {
         const serializableFilters = {
@@ -125,7 +140,7 @@ export default function PastOrdersPage() {
         setIsFilterModalOpen(false);
     };
 
-    const description = loading ? "Loading orders..." : `You have ${allOrders.length} past orders.`;
+    const description = loading ? "Loading orders..." : `You have ${filteredAndSortedOrders.length} past orders.`;
 
 
     return (
@@ -135,9 +150,9 @@ export default function PastOrdersPage() {
                     <PageHeader title="Past Orders" description={description} />
                      <Dialog open={isFilterModalOpen} onOpenChange={setIsFilterModalOpen}>
                         <DialogTrigger asChild>
-                            <Button variant="outline">
-                                <Filter className="mr-2 h-4 w-4"/>
-                                Filter / Sort
+                            <Button variant="outline" size="icon">
+                                <Filter className="h-4 w-4"/>
+                                <span className="sr-only">Filter / Sort</span>
                             </Button>
                         </DialogTrigger>
                         <DialogContent>
@@ -160,11 +175,18 @@ export default function PastOrdersPage() {
                         <Loader2 className="h-8 w-8 animate-spin text-primary" />
                     </div>
                 ) : (
-                    <OrdersList 
-                        orders={filteredAndSortedOrders}
-                        onOrdersChange={handleOrdersChange} 
-                        isPastOrders={true}
-                    />
+                    <>
+                        <OrdersList 
+                            orders={visibleOrders}
+                            onOrdersChange={handleOrdersChange} 
+                            isPastOrders={true}
+                        />
+                         {hasMore && (
+                            <div className="flex justify-center">
+                                <Button onClick={loadMore} variant="outline">Load More</Button>
+                            </div>
+                        )}
+                    </>
                 )}
             </div>
         </MainLayout>
