@@ -11,19 +11,18 @@ import { OrdersList } from "@/components/orders/orders-list";
 import { MainLayout } from "@/components/layout/main-layout";
 import { getOrdersFirebase, addOrderFirebase, getProductConfig, addCustomerFirebase, getCustomersFirebase, updateCustomerFirebase } from "@/data/firebase-data";
 import { Order, OrderStatus, ProductConfig, Customer, OrderItem } from "@/lib/types";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose, DialogDescription } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
 import { OrderFilters } from "@/components/orders/order-filters";
 import { isSameDay, parse, format as formatDate, addWeeks, isBefore } from "date-fns";
 import { useAuth } from "@/context/auth-context";
 import { FilterValues, SortOption } from "@/lib/types-ui";
 import { useToast } from "@/hooks/use-toast";
 import { updateRawBoardStockItem } from "@/data/inventory-data";
-import { ImportProgressBar } from "@/components/import-progress-bar";
 
 const relevantStatuses: OrderStatus[] = ['active', 'completed', 'on-hold', 'draft'];
 
 export default function OrdersPage() {
-    const { userDetails, updateUser, setImportProgress } = useAuth();
+    const { userDetails, updateUser, importProgress, setImportProgress } = useAuth();
     const { toast } = useToast();
     const [allOrders, setAllOrders] = React.useState<Order[]>([]);
     const [loading, setLoading] = React.useState(true);
@@ -385,17 +384,13 @@ export default function OrdersPage() {
                 }
 
                 const hasDispatchedItem = orderData.items.some((item: OrderItem) => item.orderItemStatus === 'Dispatched');
-                const nonCancelledItems = orderData.items.filter((item: OrderItem) => item.orderItemStatus !== 'Cancelled');
-                const allNonCancelledAreCompleted = nonCancelledItems.length > 0 && nonCancelledItems.every((item: OrderItem) => item.orderItemStatus === 'Completed');
-                const allItemsCancelled = orderData.items.every((item: OrderItem) => item.orderItemStatus === 'Cancelled');
-                
+                const allNonCancelledAreCompleted = orderData.items.filter((item: OrderItem) => item.orderItemStatus !== 'Cancelled').every((item: OrderItem) => item.orderItemStatus === 'Completed');
+
                 let orderStatus: OrderStatus;
                 if (hasDispatchedItem) {
                     orderStatus = 'dispatched';
                 } else if (allNonCancelledAreCompleted) {
                     orderStatus = 'completed';
-                } else if (allItemsCancelled) {
-                    orderStatus = 'cancelled';
                 } else {
                     orderStatus = 'active';
                 }
@@ -416,7 +411,7 @@ export default function OrdersPage() {
                      const thicknessString = String(item.thickness).replace(/\./g, '_');
                      const stockKey = `${item.boardType}-${thicknessString}-${item.size}`;
                      try {
-                         await updateRawBoardStockItem(key, { totalOrder: item.quantity });
+                         await updateRawBoardStockItem(stockKey, { totalOrder: item.quantity });
                      } catch (stockError) {
                          console.error(`Failed to update stock for item ${stockKey}`, stockError);
                      }
@@ -448,7 +443,7 @@ export default function OrdersPage() {
                         </DialogDescription>
                     </DialogHeader>
                     <div className="py-4">
-                        <ImportProgressBar />
+                        {importProgress && <ImportProgressBar />}
                     </div>
                 </DialogContent>
             </Dialog>
@@ -517,3 +512,4 @@ export default function OrdersPage() {
         </MainLayout>
     );
 }
+
