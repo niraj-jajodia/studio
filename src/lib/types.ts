@@ -187,6 +187,13 @@ export type PvcStockItem = {
 
 export type IdProofType = 'Aadhar Card' | 'PAN Card' | 'Passport' | 'Driving License';
 
+export type IdProofDocument = {
+  id: string;
+  type: IdProofType;
+  url: string;
+  fileName: string;
+};
+
 export type Employee = {
     id: string;
     // Personal Details
@@ -210,9 +217,7 @@ export type Employee = {
     ifscCode?: string;
     accountNumber?: string;
     // Identification Proof
-    idProofType?: IdProofType;
-    idProofUrl?: string;
-    idProofFileName?: string;
+    idProofs: IdProofDocument[];
     // System fields
     createdAt: string;
     updatedAt: string;

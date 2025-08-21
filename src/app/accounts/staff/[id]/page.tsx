@@ -5,23 +5,23 @@
 import * as React from "react";
 import * as z from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
+import { useForm, useFieldArray } from "react-hook-form";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, Save, Trash2, CalendarIcon, File, Download } from "lucide-react";
+import { ArrowLeft, Loader2, Save, Trash2, CalendarIcon, File, Download, PlusCircle } from "lucide-react";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Employee, IdProofType } from "@/lib/types";
+import { Employee, IdProofDocument, IdProofType } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter, useParams } from "next/navigation";
-import { addEmployee, updateEmployee, getEmployee, deleteEmployee, uploadEmployeeIdProof } from "@/data/employee-data";
+import { addEmployee, updateEmployee, getEmployee, deleteEmployee, uploadEmployeeIdProof, deleteEmployeeIdProof } from "@/data/employee-data";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import {
@@ -34,8 +34,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
 
+const idProofSchema = z.object({
+    id: z.string(),
+    type: z.enum(['Aadhar Card', 'PAN Card', 'Passport', 'Driving License'], { required_error: "Document type is required." }),
+    url: z.string(),
+    fileName: z.string(),
+    file: z.instanceof(File).optional(),
+});
 
 const employeeSchema = z.object({
     firstName: z.string().min(1, "First name is required"),
@@ -55,9 +61,7 @@ const employeeSchema = z.object({
     bankName: z.string().optional(),
     ifscCode: z.string().optional(),
     accountNumber: z.string().optional(),
-    idProofType: z.enum(['Aadhar Card', 'PAN Card', 'Passport', 'Driving License']).optional(),
-    idProofUrl: z.string().optional(),
-    idProofFileName: z.string().optional(),
+    idProofs: z.array(idProofSchema),
 });
 
 type EmployeeFormValues = z.infer<typeof employeeSchema>;
@@ -76,9 +80,7 @@ export default function EmployeeFormPage() {
     const [isSaving, setIsSaving] = React.useState(false);
     const [isDeleting, setIsDeleting] = React.useState(false);
     const [isAlertOpen, setIsAlertOpen] = React.useState(false);
-    const [idProofFile, setIdProofFile] = React.useState<File | null>(null);
-
-
+    
     const form = useForm<EmployeeFormValues>({
         resolver: zodResolver(employeeSchema),
         defaultValues: {
@@ -99,10 +101,13 @@ export default function EmployeeFormPage() {
             bankName: '',
             ifscCode: '',
             accountNumber: '',
-            idProofType: undefined,
-            idProofUrl: '',
-            idProofFileName: '',
+            idProofs: [],
         }
+    });
+
+    const { fields: idProofFields, append: appendIdProof, remove: removeIdProof } = useFieldArray({
+        control: form.control,
+        name: "idProofs"
     });
 
     React.useEffect(() => {
@@ -114,7 +119,8 @@ export default function EmployeeFormPage() {
                     form.reset({
                         ...data,
                         dateOfBirth: new Date(data.dateOfBirth),
-                        dateOfJoining: new Date(data.dateOfJoining)
+                        dateOfJoining: new Date(data.dateOfJoining),
+                        idProofs: data.idProofs || [],
                     });
                 } else {
                     toast({ title: "Error", description: "Employee not found.", variant: "destructive" });
@@ -126,31 +132,25 @@ export default function EmployeeFormPage() {
         }
     }, [id, isEditMode, router, toast, form]);
 
-    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        if (e.target.files && e.target.files.length > 0) {
-            setIdProofFile(e.target.files[0]);
-        }
-    };
-
     const onSubmit = async (data: EmployeeFormValues) => {
         setIsSaving(true);
         try {
-            let idProofUrl = employee?.idProofUrl || '';
-            let idProofFileName = employee?.idProofFileName || '';
+            const uploadPromises = data.idProofs.map(async (proof, index) => {
+                if (proof.file) {
+                    const employeeId = isEditMode ? id : `new_${data.employeeNumber}`;
+                    const uploadResult = await uploadEmployeeIdProof(employeeId, proof.file, proof.id);
+                    return { ...proof, url: uploadResult.downloadUrl, fileName: proof.file.name, file: undefined };
+                }
+                return { ...proof, file: undefined };
+            });
 
-            if (idProofFile) {
-                const employeeId = isEditMode ? id : `new_${data.employeeNumber}`;
-                const uploadResult = await uploadEmployeeIdProof(employeeId, idProofFile);
-                idProofUrl = uploadResult.downloadUrl;
-                idProofFileName = uploadResult.fileName;
-            }
+            const updatedProofs = await Promise.all(uploadPromises);
 
             const employeeData = {
                 ...data,
                 dateOfBirth: data.dateOfBirth.toISOString(),
                 dateOfJoining: data.dateOfJoining.toISOString(),
-                idProofUrl,
-                idProofFileName,
+                idProofs: updatedProofs,
             };
 
             if (isEditMode) {
@@ -169,6 +169,24 @@ export default function EmployeeFormPage() {
             setIsSaving(false);
         }
     };
+    
+    const handleRemoveIdProof = async (index: number) => {
+        if (!isEditMode) {
+            removeIdProof(index);
+            return;
+        }
+        const proofToRemove = idProofFields[index];
+        if (proofToRemove.url) {
+            try {
+                await deleteEmployeeIdProof(id, proofToRemove);
+            } catch(e) {
+                console.error("Failed to delete proof from storage", e);
+                toast({ title: "Error", description: "Failed to delete old file from storage, but removing from record.", variant: "destructive" });
+            }
+        }
+        removeIdProof(index);
+    };
+
 
     const handleDelete = async () => {
         if (!isEditMode) return;
@@ -360,44 +378,68 @@ export default function EmployeeFormPage() {
                     </Card>
 
                     <Card>
-                        <CardHeader>
-                            <CardTitle>Identification Proof</CardTitle>
+                        <CardHeader className="flex flex-row items-center justify-between">
+                            <div>
+                                <CardTitle>Identification Proof</CardTitle>
+                                <CardDescription>Add one or more identification documents.</CardDescription>
+                            </div>
+                            <Button type="button" size="sm" onClick={() => appendIdProof({ id: `new_${Date.now()}`, type: 'Aadhar Card', url: '', fileName: '', file: undefined })}>
+                                <PlusCircle className="mr-2 h-4 w-4" /> Add Document
+                            </Button>
                         </CardHeader>
-                        <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <FormField control={form.control} name="idProofType" render={({ field }) => (
-                                <FormItem><FormLabel>Document Type</FormLabel>
-                                <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                    <FormControl><SelectTrigger><SelectValue placeholder="Select a document type" /></SelectTrigger></FormControl>
-                                    <SelectContent>
-                                        {idProofTypes.map(type => (
-                                            <SelectItem key={type} value={type}>{type}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select><FormMessage /></FormItem>
-                            )} />
-                            <FormItem>
-                                <FormLabel>Upload Document</FormLabel>
-                                <FormControl>
-                                    <Input type="file" onChange={handleFileChange} accept="image/*,.pdf" />
-                                </FormControl>
-                                 <FormDescription>
-                                    {idProofFile ? `Selected: ${idProofFile.name}` : 'Upload PDF or image.'}
-                                </FormDescription>
-                            </FormItem>
-                            {employee?.idProofUrl && (
-                                <div className="md:col-span-2">
-                                     <Badge>
-                                        <File className="mr-2 h-4 w-4" />
-                                        Current Document: {employee.idProofFileName}
-                                     </Badge>
-                                    <Button asChild variant="link">
-                                        <Link href={employee.idProofUrl} target="_blank" rel="noopener noreferrer">
-                                            <Download className="mr-2 h-4 w-4" />
-                                            View / Download
-                                        </Link>
-                                    </Button>
-                                </div>
+                        <CardContent className="space-y-4">
+                            {idProofFields.length === 0 && (
+                                <div className="text-center text-muted-foreground p-4">No documents added.</div>
                             )}
+                            {idProofFields.map((field, index) => (
+                                <div key={field.id} className="p-4 border rounded-lg space-y-4 relative">
+                                    <Button type="button" variant="ghost" size="icon" className="absolute top-1 right-1" onClick={() => handleRemoveIdProof(index)}>
+                                        <Trash2 className="h-4 w-4 text-destructive" />
+                                    </Button>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <FormField
+                                            control={form.control}
+                                            name={`idProofs.${index}.type`}
+                                            render={({ field }) => (
+                                                <FormItem>
+                                                    <FormLabel>Document Type</FormLabel>
+                                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                                        <FormControl><SelectTrigger><SelectValue placeholder="Select a document type" /></SelectTrigger></FormControl>
+                                                        <SelectContent>
+                                                            {idProofTypes.map(type => <SelectItem key={type} value={type}>{type}</SelectItem>)}
+                                                        </SelectContent>
+                                                    </Select>
+                                                    <FormMessage />
+                                                </FormItem>
+                                            )}
+                                        />
+                                        <FormField
+                                            control={form.control}
+                                            name={`idProofs.${index}.file`}
+                                            render={({ field }) => (
+                                                 <FormItem>
+                                                    <FormLabel>Upload Document</FormLabel>
+                                                    <FormControl>
+                                                        <Input type="file" onChange={(e) => field.onChange(e.target.files?.[0])} accept="image/*,.pdf" />
+                                                    </FormControl>
+                                                    <FormMessage />
+                                                </FormItem>
+                                            )}
+                                        />
+                                    </div>
+                                    {field.url && (
+                                        <div className="flex items-center gap-2">
+                                            <File className="h-4 w-4 text-muted-foreground" />
+                                            <span className="text-sm text-muted-foreground">Current:</span>
+                                            <Button asChild variant="link" size="sm" className="p-0 h-auto">
+                                                <Link href={field.url} target="_blank" rel="noopener noreferrer">
+                                                    {field.fileName} <Download className="ml-2 h-3 w-3" />
+                                                </Link>
+                                            </Button>
+                                        </div>
+                                    )}
+                                </div>
+                            ))}
                         </CardContent>
                     </Card>
                 </form>
