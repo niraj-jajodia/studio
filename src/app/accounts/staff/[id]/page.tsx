@@ -272,6 +272,17 @@ export default function EmployeeFormPage() {
         }
     };
 
+    const formatSalary = (salary: number | undefined) => {
+        if (salary === undefined || salary === null) return '';
+        const formatter = new Intl.NumberFormat('en-IN', {
+            style: 'currency',
+            currency: 'INR',
+            minimumFractionDigits: 0,
+        });
+        // Replace the symbol with "Rs."
+        return formatter.format(salary).replace(/₹/g, 'Rs.');
+    }
+
     const handleGeneratePdf = () => {
         const doc = new jsPDF();
         const data = form.getValues();
@@ -294,7 +305,7 @@ export default function EmployeeFormPage() {
         const fullName = `${data.firstName} ${data.middleName || ''} ${data.lastName}`.replace(/ +/g, ' ');
         const joiningDate = data.dateOfJoining ? format(data.dateOfJoining, 'PPP') : '[Joining Date]';
         const jobTitle = data.jobTitle || '[Job Title]';
-        const salary = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(data.salary || 0);
+        const salary = formatSalary(data.salary);
 
         const letterBody = [
             `Dear ${fullName},`,
@@ -337,8 +348,8 @@ export default function EmployeeFormPage() {
             Object.entries(details).forEach(([key, value]) => {
                 if (value || value === 0) {
                     let displayValue = String(value);
-                    if (key.toLowerCase().includes('salary')) {
-                        displayValue = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(Number(value));
+                     if (key.toLowerCase().includes('salary')) {
+                        displayValue = formatSalary(Number(value));
                     }
                     doc.setFont('helvetica', 'bold');
                     doc.text(`${key}:`, labelX, currentY);
