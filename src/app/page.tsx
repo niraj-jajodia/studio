@@ -42,17 +42,10 @@ export default function ModulesPage() {
     },
      {
       title: "Accounts",
-      description: "Handle billing and payments.",
+      description: "Handle billing, expenses, and staff.",
       icon: Receipt,
-      link: "#",
-      disabled: true,
-    },
-     {
-      title: "Employees",
-      description: "Manage employees and user roles.",
-      icon: Users,
-      link: "#",
-      disabled: true,
+      link: "/accounts/dashboard",
+      disabled: false,
     },
   ]
 
