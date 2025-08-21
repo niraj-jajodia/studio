@@ -463,7 +463,8 @@ export function OrderForm({ order }: OrderFormProps) {
                 stockItem.orderId.toLowerCase() === 'stock' &&
                 stockItem.boardType === item.boardType &&
                 stockItem.thickness === item.thickness &&
-                stockItem.size === item.size
+                stockItem.size === item.size &&
+                (stockItem.side1Design !== item.side1Design || stockItem.side2Design !== item.side2Design)
             );
             if (similarMatches.length > 0) {
                 allMatches.push({
@@ -659,10 +660,12 @@ export function OrderForm({ order }: OrderFormProps) {
         <AlertDialogContent>
             <AlertDialogHeader>
                 <AlertDialogTitle>Insufficient Stock</AlertDialogTitle>
-                <div className="text-sm text-muted-foreground space-y-2">
-                    <p>The order quantity for the following item(s) is more than the available raw board stock.</p>
-                    <p>If you proceed, the order will be created, but the item(s) listed below will be marked with an <Badge variant="outline" className="text-yellow-500 border-yellow-500">On Hold</Badge> status and will not be added to the production queue.</p>
-                </div>
+                <AlertDialogDescription>
+                    <p className="pb-2">The order quantity for the following item(s) is more than the available raw board stock.</p>
+                     <p>
+                        If you proceed, the order will be created, but the item(s) listed below will be marked with an <Badge variant="outline" className="text-yellow-500 border-yellow-500">On Hold</Badge> status and will not be added to the production queue.
+                     </p>
+                </AlertDialogDescription>
             </AlertDialogHeader>
              <div className="max-h-60 overflow-y-auto border rounded-md">
                 <Table>
