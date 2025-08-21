@@ -383,17 +383,16 @@ export default function OrdersPage() {
                     customerId = newCustomer.id;
                 }
 
-                const hasDispatchedItem = orderData.items.some((item: OrderItem) => item.orderItemStatus === 'Dispatched');
                 const nonCancelledItems = orderData.items.filter((item: OrderItem) => item.orderItemStatus !== 'Cancelled');
-                const allNonCancelledAreCompleted = nonCancelledItems.length > 0 && nonCancelledItems.every((item: OrderItem) => item.orderItemStatus === 'Completed');
-                const isSingleCancelledItem = orderData.items.length === 1 && orderData.items[0].orderItemStatus === 'Cancelled';
+                const hasDispatchedItem = orderData.items.some((item: OrderItem) => item.orderItemStatus === 'Dispatched');
 
                 let orderStatus: OrderStatus;
-                if (isSingleCancelledItem) {
+
+                if (nonCancelledItems.length === 0) {
                     orderStatus = 'cancelled';
                 } else if (hasDispatchedItem) {
                     orderStatus = 'dispatched';
-                } else if (allNonCancelledAreCompleted) {
+                } else if (nonCancelledItems.every((item: OrderItem) => item.orderItemStatus === 'Completed')) {
                     orderStatus = 'completed';
                 } else {
                     orderStatus = 'active';
