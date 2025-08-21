@@ -11,10 +11,10 @@ export type ThemeName = 'default' | 'ocean' | 'forest' | 'sunset' | 'amethyst' |
 
 const createChartColors = (primary: string, secondary: string) => ({
     'chart-1': `hsl(from ${primary} h s l)`,
-    'chart-2': `hsl(from ${primary} h s calc(l - 15%))`,
-    'chart-3': `hsl(from ${primary} h calc(s - 20%) l)`,
-    'chart-4': `hsl(from ${primary} h s calc(l + 15%))`,
-    'chart-5': `hsl(from ${primary} h calc(s + 20%) l)`,
+    'chart-2': `hsl(from ${secondary} h s l)`,
+    'chart-3': `hsl(from ${primary} h s calc(l - 10%))`,
+    'chart-4': `hsl(from ${secondary} h s calc(l + 10%))`,
+    'chart-5': `hsl(from ${primary} h s calc(l + 10%))`,
 });
 
 const baseLight = {
