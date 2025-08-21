@@ -432,13 +432,13 @@ export function OrderForm({ order }: OrderFormProps) {
 
 
   const onSubmit = (status: OrderStatus) => async (data: OrderFormValues) => {
-    const matches: SuggestedMatch[] = [];
+    const allMatches: SuggestedMatch[] = [];
     const currentOrderData = { ...data };
+
     currentOrderData.items.forEach((item, index) => {
-        // Skip items that are already fulfilled
         if (item.remainingqty !== undefined && item.remainingqty <= 0) return;
-        
-        const found = readyStock.find(stockItem => 
+
+        const exactMatch = readyStock.find(stockItem =>
             stockItem.orderId.toLowerCase() === 'stock' &&
             stockItem.boardType === item.boardType &&
             stockItem.thickness === item.thickness &&
@@ -449,20 +449,43 @@ export function OrderForm({ order }: OrderFormProps) {
             stockItem.side1Design === item.side1Design &&
             stockItem.side2Design === item.side2Design
         );
-        if (found) {
-            matches.push({ order: data as Order, orderItem: item, readyStockItem: found, orderItemIndex: index });
+
+        if (exactMatch) {
+            allMatches.push({
+                order: data as Order,
+                orderItem: item,
+                readyStockItems: [exactMatch],
+                orderItemIndex: index,
+                type: 'exact'
+            });
+        } else {
+             const similarMatches = readyStock.filter(stockItem =>
+                stockItem.orderId.toLowerCase() === 'stock' &&
+                stockItem.boardType === item.boardType &&
+                stockItem.thickness === item.thickness &&
+                stockItem.size === item.size
+            );
+            if (similarMatches.length > 0) {
+                allMatches.push({
+                    order: data as Order,
+                    orderItem: item,
+                    readyStockItems: similarMatches,
+                    orderItemIndex: index,
+                    type: 'similar'
+                });
+            }
         }
     });
 
-    if (matches.length > 0) {
-        setSuggestedMatches(matches);
+    if (allMatches.length > 0) {
+        setSuggestedMatches(allMatches);
         setIsSuggestionModalOpen(true);
         setFormDataToSubmit(data); // Save form data to continue later
         setStatusToSubmit(status);
     } else {
         await continueSubmissionAfterSuggestions(data, status);
     }
-  }
+  };
   
   const handleSuggestionModalClose = () => {
         setIsSuggestionModalOpen(false);
@@ -473,15 +496,17 @@ export function OrderForm({ order }: OrderFormProps) {
         }
   };
 
-  const handleUpdateFromSuggestion = (orderItemIndex: number, fulfilledQuantity: number) => {
+  const handleUpdateFromSuggestion = (orderItemIndex: number, fulfilledQuantity: number, newSpecs?: Partial<OrderItem>) => {
         const currentItem = watchedItems[orderItemIndex];
         const newRemainingQty = (currentItem.remainingqty ?? currentItem.quantity) - fulfilledQuantity;
         
-        update(orderItemIndex, {
+        const updatedItem = {
             ...currentItem,
+            ...newSpecs, // Apply new specifications if it was a similar match
             remainingqty: newRemainingQty,
             orderItemStatus: newRemainingQty <= 0 ? "Fulfilled from Ready Stock" : "Partially Fulfilled from Stock"
-        });
+        };
+        update(orderItemIndex, updatedItem);
 
         // Remove the matched item from the suggestion list if it's fully fulfilled
         setSuggestedMatches(prev => prev.filter(match => {
@@ -634,13 +659,13 @@ export function OrderForm({ order }: OrderFormProps) {
         <AlertDialogContent>
             <AlertDialogHeader>
                 <AlertDialogTitle>Insufficient Stock</AlertDialogTitle>
-                <AlertDialogDescription asChild>
-                  <div>
-                    <p>The order quantity for the following item(s) is more than the available raw board stock.</p>
-                     <div className="py-2">
-                          If you proceed, the order will be created, but the item(s) listed below will be marked with an <Badge variant="outline" className="text-yellow-500 border-yellow-500">On Hold</Badge> status and will not be added to the production queue.
-                     </div>
-                  </div>
+                <AlertDialogDescription>
+                    <div>
+                        <p>The order quantity for the following item(s) is more than the available raw board stock.</p>
+                         <p className="py-2">
+                              If you proceed, the order will be created, but the item(s) listed below will be marked with an <Badge variant="outline" className="text-yellow-500 border-yellow-500">On Hold</Badge> status and will not be added to the production queue.
+                         </p>
+                    </div>
                 </AlertDialogDescription>
             </AlertDialogHeader>
              <div className="max-h-60 overflow-y-auto border rounded-md">
