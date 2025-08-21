@@ -1,8 +1,8 @@
 
 
 import { db } from "@/lib/firebase";
-import { AcRoomPaperStockItem, ChemicalStockItem, PaperRollStockItem, PvcStockItem, RawBoardStockItem, ReadyBoardStockItem } from "@/lib/types";
-import { get, ref, update, push, set, increment } from "firebase/database";
+import { AcRoomPaperStockItem, ChemicalStockItem, Order, OrderItem, PaperRollStockItem, PvcStockItem, RawBoardStockItem, ReadyBoardStockItem } from "@/lib/types";
+import { get, ref, update, push, set, increment, remove } from "firebase/database";
 
 const inventoryRef = ref(db, 'inventory');
 const rawBoardStockRef = ref(db, 'inventory/rawBoardStock');
@@ -94,6 +94,43 @@ export async function setReadyBoardStock(items: ReadyBoardStockItem[]): Promise<
 
     return set(readyBoardStockRef, dataToSave);
 }
+
+type FulfillFromStockParams = {
+    order: Order;
+    orderItem: OrderItem;
+    readyStockItem: ReadyBoardStockItem;
+    fulfilledQuantity: number;
+}
+
+export async function fulfillFromReadyStock(params: FulfillFromStockParams): Promise<void> {
+    const { order, orderItem, readyStockItem, fulfilledQuantity } = params;
+
+    // 1. Create a new ready stock item linked to the order
+    const newOrderStockItem: Omit<ReadyBoardStockItem, 'id' | 'createdAt'> = {
+        ...readyStockItem,
+        orderId: order.id,
+        orderItemId: orderItem.id,
+        customerName: order.customerName,
+        readyQuantity: fulfilledQuantity,
+        orderQuantity: orderItem.quantity,
+    };
+    await addReadyBoardStock(newOrderStockItem);
+
+    // 2. Decrement the generic stock item
+    const genericStockItemRef = ref(db, `inventory/readyBoardStock/${readyStockItem.id}`);
+    const newQuantity = readyStockItem.readyQuantity - fulfilledQuantity;
+
+    if (newQuantity <= 0) {
+        // Delete the generic stock item if quantity is zero or less
+        await remove(genericStockItemRef);
+    } else {
+        // Update the quantity of the generic stock item
+        await update(genericStockItemRef, {
+            readyQuantity: newQuantity
+        });
+    }
+}
+
 
 export async function getAcRoomPaperStock(): Promise<Record<string, AcRoomPaperStockItem>> {
     try {

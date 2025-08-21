@@ -331,9 +331,9 @@ export function OrderForm({ order }: OrderFormProps) {
             } as Omit<Order, 'id'>;
             savedOrder = await addOrderFirebase(newOrderData);
 
-            // Update raw board stock for new items that are not on hold
+            // Update raw board stock for new items that are not on hold and not fulfilled from ready stock
             for (const item of savedOrder.items) {
-                 if (itemsToPutOnHold.includes(item.id!)) continue;
+                 if (itemsToPutOnHold.includes(item.id!) || item.orderItemStatus === 'Fulfilled from Ready Stock') continue;
                  const thicknessString = String(item.thickness).replace(/\./g, '_');
                  const key = `${item.boardType}-${thicknessString}-${item.size}`;
                  try {
@@ -384,6 +384,8 @@ export function OrderForm({ order }: OrderFormProps) {
     const itemsFailingStockCheck: FailingItemInfo[] = [];
     
     for (const item of data.items) {
+        if(item.orderItemStatus === 'Fulfilled from Ready Stock') continue; // Skip stock check for fulfilled items
+
         const thicknessString = String(item.thickness).replace(/\./g, '_');
         const key = `${item.boardType}-${thicknessString}-${item.size}`;
         const stockItem = rawBoardStock[key];
@@ -427,9 +429,13 @@ export function OrderForm({ order }: OrderFormProps) {
 
   const onSubmit = (status: OrderStatus) => async (data: OrderFormValues) => {
     const matches: SuggestedMatch[] = [];
-    data.items.forEach((item, index) => {
+    const currentOrderData = { ...data };
+    currentOrderData.items.forEach((item, index) => {
+        // Skip items that are already fulfilled
+        if (item.remainingqty !== undefined && item.remainingqty <= 0) return;
+        
         const found = readyStock.find(stockItem => 
-            stockItem.orderId === 'Stock' &&
+            stockItem.orderId.toLowerCase() === 'stock' &&
             stockItem.boardType === item.boardType &&
             stockItem.thickness === item.thickness &&
             stockItem.size === item.size &&
@@ -438,7 +444,7 @@ export function OrderForm({ order }: OrderFormProps) {
             stockItem.side2Design === item.side2Design
         );
         if (found) {
-            matches.push({ orderItem: item, readyStockItem: found, orderItemIndex: index });
+            matches.push({ order: data as Order, orderItem: item, readyStockItem: found, orderItemIndex: index });
         }
     });
 
@@ -461,25 +467,25 @@ export function OrderForm({ order }: OrderFormProps) {
         }
   };
 
-  const handleUpdateFromSuggestion = (orderItemIndex: number, readyStockItem: ReadyBoardStockItem) => {
-        // Update the form with the new item details from ready stock
+  const handleUpdateFromSuggestion = (orderItemIndex: number, fulfilledQuantity: number) => {
+        const currentItem = watchedItems[orderItemIndex];
+        const newRemainingQty = (currentItem.remainingqty ?? currentItem.quantity) - fulfilledQuantity;
+        
         update(orderItemIndex, {
-            ...watchedItems[orderItemIndex], // keep id and other unchanged fields
-            boardType: readyStockItem.boardType,
-            thickness: readyStockItem.thickness,
-            size: readyStockItem.size,
-            lamination: readyStockItem.lamination,
-            side1Design: readyStockItem.side1Design,
-            side2Design: readyStockItem.side2Design,
-            laminateFinish: readyStockItem.laminateFinish,
-            pvc: readyStockItem.pvc,
-            orderItemStatus: "Fulfilled from Ready Stock",
+            ...currentItem,
+            remainingqty: newRemainingQty,
+            orderItemStatus: newRemainingQty <= 0 ? "Fulfilled from Ready Stock" : "Partially Fulfilled from Stock"
         });
 
-        // Remove the matched item from the suggestion list
-        setSuggestedMatches(prev => prev.filter(match => match.orderItemIndex !== orderItemIndex));
-
-        toast({ title: "Item Updated", description: "Order item has been updated with ready stock specifications." });
+        // Remove the matched item from the suggestion list if it's fully fulfilled
+        setSuggestedMatches(prev => prev.filter(match => {
+            if (match.orderItemIndex === orderItemIndex) {
+                 const remainingToFulfill = (match.orderItem.remainingqty ?? match.orderItem.quantity) - fulfilledQuantity;
+                 // Keep it if there's still quantity to fulfill and stock might exist
+                 return remainingToFulfill > 0;
+            }
+            return true;
+        }));
   };
 
 
@@ -622,10 +628,12 @@ export function OrderForm({ order }: OrderFormProps) {
         <AlertDialogContent>
             <AlertDialogHeader>
                 <AlertDialogTitle>Insufficient Stock</AlertDialogTitle>
-                 <div className="text-sm text-muted-foreground space-y-2">
+                <AlertDialogDescription asChild>
+                  <div className="space-y-2">
                     <p>The order quantity for the following item(s) is more than the available raw board stock.</p>
-                    <p>If you proceed, the order will be created, but the item(s) listed below will be marked with an <Badge variant="outline" className="text-yellow-500 border-yellow-500 -translate-y-px">On Hold</Badge> status and will not be added to the production queue.</p>
-                </div>
+                    <p>If you proceed, the order will be created, but the item(s) listed below will be marked with an <Badge variant="outline" className="text-yellow-500 border-yellow-500">On Hold</Badge> status and will not be added to the production queue.</p>
+                  </div>
+                </AlertDialogDescription>
             </AlertDialogHeader>
              <div className="max-h-60 overflow-y-auto border rounded-md">
                 <Table>

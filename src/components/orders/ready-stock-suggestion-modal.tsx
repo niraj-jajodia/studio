@@ -11,12 +11,15 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { OrderItem, ReadyBoardStockItem } from "@/lib/types";
+import { Order, OrderItem, ReadyBoardStockItem } from "@/lib/types";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
-import { ArrowDown } from "lucide-react";
+import { ArrowDown, Loader2 } from "lucide-react";
 import { ScrollArea } from "../ui/scroll-area";
+import { fulfillFromReadyStock } from "@/data/inventory-data";
+import { useToast } from "@/hooks/use-toast";
 
 export type SuggestedMatch = {
+  order: Order;
   orderItem: OrderItem;
   readyStockItem: ReadyBoardStockItem;
   orderItemIndex: number;
@@ -26,13 +29,36 @@ interface ReadyStockSuggestionModalProps {
   isOpen: boolean;
   onClose: () => void;
   matches: SuggestedMatch[];
-  onUpdateItem: (orderItemIndex: number, readyStockItem: ReadyBoardStockItem) => void;
+  onUpdateItem: (orderItemIndex: number, fulfilledQuantity: number) => void;
 }
 
 export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateItem }: ReadyStockSuggestionModalProps) {
+  const { toast } = useToast();
+  const [loadingItemId, setLoadingItemId] = React.useState<string | null>(null);
 
-  const handleUpdate = (match: SuggestedMatch) => {
-    onUpdateItem(match.orderItemIndex, match.readyStockItem);
+  const handleUpdate = async (match: SuggestedMatch) => {
+    setLoadingItemId(match.readyStockItem.id);
+    try {
+        const orderQty = match.orderItem.quantity;
+        const stockQty = match.readyStockItem.readyQuantity;
+        const fulfilledQuantity = Math.min(orderQty, stockQty);
+
+        await fulfillFromReadyStock({
+            order: match.order,
+            orderItem: match.orderItem,
+            readyStockItem: match.readyStockItem,
+            fulfilledQuantity: fulfilledQuantity
+        });
+
+        onUpdateItem(match.orderItemIndex, fulfilledQuantity);
+        
+        toast({ title: "Stock Allocated", description: `${fulfilledQuantity} pcs of ${match.orderItem.boardType} allocated from ready stock.`});
+    } catch(e) {
+        console.error("Failed to allocate from ready stock", e);
+        toast({ title: "Error", description: "Could not allocate stock. Please try again.", variant: "destructive" });
+    } finally {
+        setLoadingItemId(null);
+    }
   };
   
   // Close the modal if there are no more matches left to show.
@@ -51,7 +77,7 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
         <DialogHeader>
           <DialogTitle>Suggestion: Fulfill from Ready Stock</DialogTitle>
           <DialogDescription>
-            The following items in your order are similar to items already available in your ready board stock. You can update the order item to use the ready stock instead.
+            The following items in your order are available in your ready board stock. You can fulfill the order directly from this stock.
           </DialogDescription>
         </DialogHeader>
         <ScrollArea className="max-h-[60vh] pr-4">
@@ -65,14 +91,14 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
                       <TableRow>
                         <TableHead>Board</TableHead>
                         <TableHead>Details</TableHead>
-                        <TableHead className="text-right">Qty</TableHead>
+                        <TableHead className="text-right">Order Qty</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       <TableRow>
                         <TableCell>{match.orderItem.boardType} {match.orderItem.thickness}mm {match.orderItem.size}ft</TableCell>
                         <TableCell>{match.orderItem.lamination}, {match.orderItem.side1Design}{match.orderItem.side2Design && ` / ${match.orderItem.side2Design}`}</TableCell>
-                        <TableCell className="text-right">{match.orderItem.quantity}</TableCell>
+                        <TableCell className="text-right font-bold">{match.orderItem.quantity}</TableCell>
                       </TableRow>
                     </TableBody>
                   </Table>
@@ -96,20 +122,23 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
                       <TableRow>
                         <TableCell>{match.readyStockItem.boardType} {match.readyStockItem.thickness}mm {match.readyStockItem.size}ft</TableCell>
                         <TableCell>{match.readyStockItem.lamination}, {match.readyStockItem.side1Design}{match.readyStockItem.side2Design && ` / ${match.readyStockItem.side2Design}`}</TableCell>
-                        <TableCell className="text-right">{match.readyStockItem.readyQuantity}</TableCell>
+                        <TableCell className="text-right font-bold text-green-600">{match.readyStockItem.readyQuantity}</TableCell>
                       </TableRow>
                     </TableBody>
                   </Table>
                 </div>
                  <div className="flex justify-end">
-                    <Button onClick={() => handleUpdate(match)}>Update Order Item to Match Stock</Button>
+                    <Button onClick={() => handleUpdate(match)} disabled={loadingItemId === match.readyStockItem.id}>
+                        {loadingItemId === match.readyStockItem.id && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                        Fulfill From Stock
+                    </Button>
                 </div>
               </div>
             ))}
           </div>
         </ScrollArea>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Close & Continue with Original Order</Button>
+          <Button variant="outline" onClick={onClose}>Close & Continue Order</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
