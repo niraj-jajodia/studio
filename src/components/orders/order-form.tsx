@@ -49,7 +49,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
-import { getRawBoardStock, updateFulfilledStockOrderId, updateRawBoardStockItem, revertReadyStockAllocation, addReadyBoardStock } from "@/data/inventory-data";
+import { getRawBoardStock, updateFulfilledStockOrderId, updateRawBoardStockItem, revertReadyStockAllocation, addReadyBoardStock, getReadyBoardStock } from "@/data/inventory-data";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { ReadyStockSuggestionModal, SuggestedMatch, MatchType } from "./ready-stock-suggestion-modal";
 
@@ -218,6 +218,12 @@ export function OrderForm({ order }: OrderFormProps) {
         name: "items",
     });
 
+    React.useEffect(() => {
+        if (!isEditMode) {
+            setShowNewItemForm(true);
+        }
+    }, [isEditMode]);
+
     const [stickerState, setStickerState] = React.useState<Record<StickerType, boolean>>({
         colorStar: false,
         eastLam: false,
@@ -262,14 +268,6 @@ export function OrderForm({ order }: OrderFormProps) {
     }, [stickerState, form, specialNotes]);
 
   
-  React.useEffect(() => {
-    if (fields.length === 0 && !isEditMode) {
-      setShowNewItemForm(true);
-    } else {
-      setShowNewItemForm(false);
-    }
-  }, [fields.length, isEditMode]);
-
   const proceedWithSubmit = async (data: OrderFormValues, status: OrderStatus, itemsToPutOnHold: string[] = []) => {
     try {
         let customerId = data.customerId;
@@ -589,7 +587,14 @@ export function OrderForm({ order }: OrderFormProps) {
         remainingqty: itemData.quantity,
     };
     append(newItem);
-    setShowNewItemForm(false);
+    if (!isEditMode) {
+      // Don't hide the form, just clear it for the next item
+      if (typeof (form.register as any)("items").reset === 'function') {
+        (form.register as any)("items").reset(createEmptyItem());
+      }
+    } else {
+       setShowNewItemForm(false);
+    }
   };
   
   const handleUpdateItem = (itemData: z.infer<typeof orderItemSchema>) => {
@@ -927,7 +932,7 @@ export function OrderForm({ order }: OrderFormProps) {
                       setShowNewItemForm(false);
                       setEditingItemIndex(null);
                   }}
-                  initialData={editingItemIndex !== null ? watchedItems[editingItemIndex] : createEmptyItem()}
+                  initialData={editingItemIndex !== null ? watchedItems[editingItemIndex] : undefined}
                   productConfig={productConfig}
               />
           )}
