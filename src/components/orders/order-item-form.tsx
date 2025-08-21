@@ -196,11 +196,13 @@ export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: 
         });
     }
     
+    const isEditing = initialData && initialData.boardType;
+
     if (!productConfig) {
         return (
             <Card>
                 <CardHeader>
-                    <CardTitle>{initialData ? 'Edit Board Item' : 'Add Board Item'}</CardTitle>
+                    <CardTitle>{isEditing ? 'Edit Board Item' : 'Add Board Item'}</CardTitle>
                 </CardHeader>
                 <CardContent className="flex items-center justify-center p-8">
                      <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -241,7 +243,7 @@ export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: 
 
         <Card>
             <CardHeader>
-                 <CardTitle>{initialData ? 'Edit Board Item' : 'Add Board Item'}</CardTitle>
+                 <CardTitle>{isEditing ? 'Edit Board Item' : 'Add Board Item'}</CardTitle>
             </CardHeader>
             <Form {...form}>
                 <div>
@@ -649,7 +651,7 @@ export function OrderItemForm({ onSave, onCancel, initialData, productConfig }: 
                         <Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button>
                         <Button type="button" variant="outline" onClick={handleClear}>Clear Form</Button>
                         <Button type="button" onClick={handleSave}>
-                            {initialData ? 'Update Item' : 'Add Item'}
+                            {isEditing ? 'Update Item' : 'Add Item'}
                         </Button>
                     </CardFooter>
                 </div>
