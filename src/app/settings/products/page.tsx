@@ -19,7 +19,6 @@ const SIMPLE_CONFIG_LABELS: Record<SimpleConfigKey, string> = {
   finishOptions: "Finish Options",
   pvcOptions: "PVC Options",
   designOptions: "Design Options",
-  orderItemStatusOptions: "Order Item Status Options",
 };
 
 export default function ProductSettingsPage() {
@@ -116,6 +115,17 @@ export default function ProductSettingsPage() {
                     />
                 </AccordionContent>
             </AccordionItem>
+            <AccordionItem value="orderItemStatusOptions">
+                 <AccordionTrigger>Order Item Status Options</AccordionTrigger>
+                 <AccordionContent>
+                     <SimpleListEditor
+                         configKey="orderItemStatusOptions"
+                         label="Order Item Status Options"
+                         config={config}
+                         onConfigChange={handleConfigChange}
+                     />
+                 </AccordionContent>
+             </AccordionItem>
             {(Object.keys(SIMPLE_CONFIG_LABELS) as SimpleConfigKey[]).map((key) => (
                 <AccordionItem value={key} key={key}>
                     <AccordionTrigger>{SIMPLE_CONFIG_LABELS[key]}</AccordionTrigger>

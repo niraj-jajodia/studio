@@ -313,7 +313,8 @@ export default function OrdersPage() {
                     ...orderData,
                     customerId,
                     status: orderStatus,
-                    totalWeight
+                    totalWeight,
+                    createdAt: orderData.createdAt
                 };
                 const savedOrder = await addOrderFirebase(orderToSave);
                 createdCount++;
@@ -406,4 +407,3 @@ export default function OrdersPage() {
         </MainLayout>
     );
 }
-
