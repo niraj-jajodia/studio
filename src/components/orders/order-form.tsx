@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -28,7 +29,7 @@ import { cn, generateWhatsAppMessage, sendWhatsAppMessage } from "@/lib/utils";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
-import type { Order, Customer, OrderStatus, ProductConfig, RawBoardStockItem } from "@/lib/types";
+import type { Order, Customer, OrderStatus, ProductConfig, RawBoardStockItem, OrderItem } from "@/lib/types";
 import React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { OrderItemForm } from "./order-item-form";
@@ -82,7 +83,7 @@ export const orderFormSchema = z.object({
 
 export type OrderFormValues = z.infer<typeof orderFormSchema>;
 
-const createEmptyItem = () => ({
+const createEmptyItem = (): OrderItem => ({
     id: `new-${Date.now()}`,
     boardType: "",
     thickness: undefined as any,
@@ -822,3 +823,4 @@ export function OrderForm({ order }: OrderFormProps) {
     </>
   );
 }
+

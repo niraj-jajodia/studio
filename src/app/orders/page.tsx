@@ -9,11 +9,11 @@ import Link from "next/link";
 import { PlusCircle, Filter, Loader2, Upload, Download } from "lucide-react";
 import { OrdersList } from "@/components/orders/orders-list";
 import { MainLayout } from "@/components/layout/main-layout";
-import { getOrdersFirebase, addOrderFirebase, getProductConfig, addCustomerFirebase, getCustomersFirebase } from "@/data/firebase-data";
+import { getOrdersFirebase, addOrderFirebase, getProductConfig, addCustomerFirebase, getCustomersFirebase, updateCustomerFirebase } from "@/data/firebase-data";
 import { Order, OrderStatus, ProductConfig, Customer, OrderItem } from "@/lib/types";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { OrderFilters } from "@/components/orders/order-filters";
-import { isSameDay, parse, format as formatDate } from "date-fns";
+import { isSameDay, parse, format as formatDate, addWeeks } from "date-fns";
 import { useAuth } from "@/context/auth-context";
 import { FilterValues, SortOption } from "@/lib/types-ui";
 import { useToast } from "@/hooks/use-toast";
@@ -164,7 +164,7 @@ export default function OrdersPage() {
             return;
         }
 
-        const headers = ["Order Date", "Customer Name", "Contact Number", "Expected Dispatch Date", "Board Type", "Thickness", "Size", "Lamination", "Finish", "PVC", "Design 1", "Design 2", "Quantity", "Special Notes"];
+        const headers = ["Order Date", "Customer Name", "Contact Number", "Expected Dispatch Date", "Board Type", "Thickness", "Size", "Lamination", "Finish", "PVC", "Design 1", "Design 2", "Quantity", "Special Notes", "Order Item Status"];
         
         const rows = allOrders.flatMap(order => 
             order.items.map(item => [
@@ -181,7 +181,8 @@ export default function OrdersPage() {
                 `"${item.side1Design || ''}"`,
                 `"${item.side2Design || ''}"`,
                 item.quantity,
-                `"${order.specialNotes || ''}"`
+                `"${order.specialNotes || ''}"`,
+                `"${item.orderItemStatus || ''}"`
             ])
         );
 
@@ -204,7 +205,7 @@ export default function OrdersPage() {
             if (lines.length < 2) throw new Error("CSV file is empty or has no data rows.");
             
             const headers = lines[0].trim().split(',').map(h => h.trim());
-            const expectedHeaders = ["Order Date", "Customer Name", "Contact Number", "Expected Dispatch Date", "Board Type", "Thickness", "Size", "Lamination", "Finish", "PVC", "Design 1", "Design 2", "Quantity", "Special Notes"];
+            const expectedHeaders = ["Order Date", "Customer Name", "Contact Number", "Board Type", "Thickness", "Size", "Lamination", "Finish", "PVC", "Design 1", "Design 2", "Quantity", "Special Notes", "Order Item Status"];
             if (!expectedHeaders.every(h => headers.includes(h))) {
                 throw new Error("CSV headers do not match the expected format.");
             }
@@ -213,7 +214,6 @@ export default function OrdersPage() {
                 acc[header] = index;
                 return acc;
             }, {} as Record<string, number>);
-
 
             const itemsToGroup = lines.slice(1).map((line, lineIndex) => {
                 const values = line.split(',');
@@ -225,7 +225,6 @@ export default function OrdersPage() {
                     orderDate: getItemValue("Order Date"),
                     customerName: getItemValue("Customer Name"),
                     contactNumber: getItemValue("Contact Number"),
-                    expectedDispatchDate: getItemValue("Expected Dispatch Date"),
                     boardType: getItemValue("Board Type"),
                     thickness: parseFloat(getItemValue("Thickness")),
                     size: getItemValue("Size"),
@@ -236,9 +235,9 @@ export default function OrdersPage() {
                     side2Design: getItemValue("Design 2"),
                     quantity: parseInt(getItemValue("Quantity"), 10),
                     specialNotes: getItemValue("Special Notes"),
+                    orderItemStatus: getItemValue("Order Item Status"),
                 };
                 
-                // Basic validation
                 if (!item.orderDate || !item.customerName || !item.boardType || isNaN(item.thickness) || !item.size || isNaN(item.quantity) || !item.lamination) {
                     throw new Error(`Row ${item.line} has missing or invalid required data.`);
                 }
@@ -249,15 +248,24 @@ export default function OrdersPage() {
             const groupedOrders = itemsToGroup.reduce((acc, item) => {
                 const key = `${item.orderDate}-${item.customerName}`;
                 if (!acc[key]) {
+                    const orderDate = parse(item.orderDate, 'dd-MM-yyyy', new Date());
                     acc[key] = {
                         customerName: item.customerName,
                         contactNumber: item.contactNumber,
-                        expectedDispatchDate: parse(item.expectedDispatchDate, 'dd-MM-yyyy', new Date()),
-                        createdAt: parse(item.orderDate, 'dd-MM-yyyy', new Date()),
+                        expectedDispatchDate: addWeeks(orderDate, 1),
+                        createdAt: new Date(),
+                        updatedAt: new Date(),
                         items: [],
                         specialNotes: item.specialNotes
                     };
                 }
+                
+                const weightConfig = productConfig.rawBoardWeightConfig;
+                const thicknessString = String(item.thickness).replace('.', '_');
+                const weightKey = `${item.boardType}-${thicknessString}-${item.size}`;
+                const weightPerBoard = weightConfig?.[weightKey] || 0;
+                const calculatedWeight = weightPerBoard * item.quantity;
+                
                 acc[key].items.push({
                     id: '', // Will be generated
                     boardType: item.boardType,
@@ -270,6 +278,8 @@ export default function OrdersPage() {
                     side1Design: item.side1Design,
                     side2Design: item.side2Design,
                     remainingqty: item.quantity,
+                    orderItemStatus: item.orderItemStatus,
+                    weight: calculatedWeight,
                 });
                 return acc;
             }, {} as Record<string, any>);
@@ -277,9 +287,33 @@ export default function OrdersPage() {
             let createdCount = 0;
             for (const key in groupedOrders) {
                 const orderData = groupedOrders[key];
+                
+                let customerId = '';
+                const existingCustomer = customers.find(c => c.name.toLowerCase() === orderData.customerName.toLowerCase());
+                if(existingCustomer) {
+                    customerId = existingCustomer.id;
+                } else {
+                    const newCustomer = await addCustomerFirebase({ name: orderData.customerName, contactNumber: orderData.contactNumber });
+                    customerId = newCustomer.id;
+                }
+
+                const allItemsDispatched = orderData.items.every((item: OrderItem) => item.orderItemStatus === 'Dispatched');
+                const allItemsCancelled = orderData.items.every((item: OrderItem) => item.orderItemStatus === 'Cancelled');
+                
+                let orderStatus: OrderStatus = 'active';
+                if (allItemsDispatched) {
+                    orderStatus = 'completed';
+                } else if (allItemsCancelled) {
+                    orderStatus = 'cancelled';
+                }
+
+                const totalWeight = orderData.items.reduce((sum: number, item: OrderItem) => sum + (item.weight || 0), 0);
+
                  const orderToSave: Omit<Order, 'id' | 'updatedAt'> = {
                     ...orderData,
-                    status: 'active',
+                    customerId,
+                    status: orderStatus,
+                    totalWeight
                 };
                 const savedOrder = await addOrderFirebase(orderToSave);
                 createdCount++;
@@ -372,3 +406,4 @@ export default function OrdersPage() {
         </MainLayout>
     );
 }
+
