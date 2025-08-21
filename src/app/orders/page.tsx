@@ -6,23 +6,27 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/layout/page-header";
 import Link from "next/link";
-import { PlusCircle, Filter, Loader2 } from "lucide-react";
+import { PlusCircle, Filter, Loader2, Upload } from "lucide-react";
 import { OrdersList } from "@/components/orders/orders-list";
 import { MainLayout } from "@/components/layout/main-layout";
-import { getOrdersFirebase } from "@/data/firebase-data";
-import { Order, OrderStatus } from "@/lib/types";
+import { getOrdersFirebase, addOrderFirebase, getProductConfig, addCustomerFirebase, getCustomersFirebase } from "@/data/firebase-data";
+import { Order, OrderStatus, ProductConfig, Customer, OrderItem } from "@/lib/types";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { OrderFilters } from "@/components/orders/order-filters";
-import { isSameDay } from "date-fns";
+import { isSameDay, parse } from "date-fns";
 import { useAuth } from "@/context/auth-context";
 import { FilterValues, SortOption } from "@/lib/types-ui";
+import { useToast } from "@/hooks/use-toast";
+import { updateRawBoardStockItem } from "@/data/inventory-data";
 
 const relevantStatuses: OrderStatus[] = ['active', 'on-hold', 'draft'];
 
 export default function OrdersPage() {
     const { userDetails, updateUser } = useAuth();
+    const { toast } = useToast();
     const [allOrders, setAllOrders] = React.useState<Order[]>([]);
     const [loading, setLoading] = React.useState(true);
+    const importInputRef = React.useRef<HTMLInputElement>(null);
     
     const [filters, setFilters] = React.useState<FilterValues>(() => userDetails?.activeOrdersFilters || {
         status: 'all',
@@ -126,6 +130,137 @@ export default function OrdersPage() {
         setIsFilterModalOpen(false);
     };
 
+    const handleImport = async (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+
+        setLoading(true);
+        try {
+            const productConfig = await getProductConfig();
+            const customers = await getCustomersFirebase();
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                const text = e.target?.result as string;
+                await parseAndCreateOrders(text, productConfig, customers);
+                 if (importInputRef.current) {
+                    importInputRef.current.value = "";
+                }
+            };
+            reader.readAsText(file);
+        } catch (error: any) {
+            toast({ title: "Import Failed", description: error.message, variant: "destructive" });
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const parseAndCreateOrders = async (csvText: string, productConfig: ProductConfig, customers: Customer[]) => {
+        try {
+            const lines = csvText.split('\n').filter(line => line.trim() !== '');
+            if (lines.length < 2) throw new Error("CSV file is empty or has no data rows.");
+            
+            const headers = lines[0].trim().split(',').map(h => h.trim());
+            const expectedHeaders = ["Order Date", "Customer Name", "Contact Number", "Expected Dispatch Date", "Board Type", "Thickness", "Size", "Lamination", "Finish", "PVC", "Design 1", "Design 2", "Quantity", "Special Notes"];
+            if (!expectedHeaders.every(h => headers.includes(h))) {
+                throw new Error("CSV headers do not match the expected format.");
+            }
+
+            const headerIndexMap = headers.reduce((acc, header, index) => {
+                acc[header] = index;
+                return acc;
+            }, {} as Record<string, number>);
+
+
+            const itemsToGroup = lines.slice(1).map((line, lineIndex) => {
+                const values = line.split(',');
+                
+                const getItemValue = (header: string) => (values[headerIndexMap[header]] || '').trim();
+
+                const item = {
+                    line: lineIndex + 2,
+                    orderDate: getItemValue("Order Date"),
+                    customerName: getItemValue("Customer Name"),
+                    contactNumber: getItemValue("Contact Number"),
+                    expectedDispatchDate: getItemValue("Expected Dispatch Date"),
+                    boardType: getItemValue("Board Type"),
+                    thickness: parseFloat(getItemValue("Thickness")),
+                    size: getItemValue("Size"),
+                    lamination: getItemValue("Lamination"),
+                    laminateFinish: getItemValue("Finish"),
+                    pvc: getItemValue("PVC"),
+                    side1Design: getItemValue("Design 1"),
+                    side2Design: getItemValue("Design 2"),
+                    quantity: parseInt(getItemValue("Quantity"), 10),
+                    specialNotes: getItemValue("Special Notes"),
+                };
+                
+                // Basic validation
+                if (!item.orderDate || !item.customerName || !item.boardType || isNaN(item.thickness) || !item.size || isNaN(item.quantity) || !item.lamination) {
+                    throw new Error(`Row ${item.line} has missing or invalid required data.`);
+                }
+
+                return item;
+            });
+            
+            const groupedOrders = itemsToGroup.reduce((acc, item) => {
+                const key = `${item.orderDate}-${item.customerName}`;
+                if (!acc[key]) {
+                    acc[key] = {
+                        customerName: item.customerName,
+                        contactNumber: item.contactNumber,
+                        expectedDispatchDate: parse(item.expectedDispatchDate, 'dd-MM-yyyy', new Date()),
+                        createdAt: parse(item.orderDate, 'dd-MM-yyyy', new Date()),
+                        items: [],
+                        specialNotes: item.specialNotes
+                    };
+                }
+                acc[key].items.push({
+                    id: '', // Will be generated
+                    boardType: item.boardType,
+                    thickness: item.thickness,
+                    size: item.size,
+                    quantity: item.quantity,
+                    lamination: item.lamination,
+                    laminateFinish: item.laminateFinish,
+                    pvc: item.pvc,
+                    side1Design: item.side1Design,
+                    side2Design: item.side2Design,
+                    remainingqty: item.quantity,
+                });
+                return acc;
+            }, {} as Record<string, any>);
+
+            let createdCount = 0;
+            for (const key in groupedOrders) {
+                const orderData = groupedOrders[key];
+                 const orderToSave: Omit<Order, 'id' | 'updatedAt'> = {
+                    ...orderData,
+                    status: 'active',
+                };
+                const savedOrder = await addOrderFirebase(orderToSave);
+                createdCount++;
+                for (const item of savedOrder.items) {
+                     const thicknessString = String(item.thickness).replace(/\./g, '_');
+                     const stockKey = `${item.boardType}-${thicknessString}-${item.size}`;
+                     try {
+                         await updateRawBoardStockItem(stockKey, { totalOrder: item.quantity });
+                     } catch (stockError) {
+                         console.error(`Failed to update stock for item ${stockKey}`, stockError);
+                     }
+                }
+            }
+
+            toast({ title: "Import Successful", description: `${createdCount} order(s) created.` });
+            handleOrdersChange();
+
+        } catch (error: any) {
+             toast({ title: "Import Failed", description: error.message, variant: "destructive" });
+        } finally {
+            setLoading(false);
+        }
+    };
+
+
     const description = loading ? "Loading orders..." : `You have ${allOrders.length} active orders.`;
 
     return (
@@ -155,6 +290,17 @@ export default function OrdersPage() {
                                 />
                             </DialogContent>
                         </Dialog>
+                        <input
+                            type="file"
+                            ref={importInputRef}
+                            className="hidden"
+                            accept=".csv"
+                            onChange={handleImport}
+                        />
+                         <Button variant="outline" onClick={() => importInputRef.current?.click()} disabled={loading}>
+                            <Upload className="mr-2 h-4 w-4" />
+                            Import
+                        </Button>
                         <Button asChild>
                             <Link href="/orders/new">
                                 <PlusCircle />
