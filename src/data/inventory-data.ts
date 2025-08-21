@@ -108,7 +108,7 @@ export async function fulfillFromReadyStock(params: FulfillFromStockParams): Pro
     // 1. Create a new ready stock item linked to the order
     const newOrderStockItem: Omit<ReadyBoardStockItem, 'id' | 'createdAt'> = {
         ...readyStockItem,
-        orderId: order.id,
+        orderId: order.id || `pending_${order.customerName.replace(/ /g, '_')}`, // Use placeholder if order ID doesn't exist yet
         orderItemId: orderItem.id,
         customerName: order.customerName,
         readyQuantity: fulfilledQuantity,
