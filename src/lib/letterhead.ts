@@ -1,2 +1,3 @@
 
-export const letterheadDataUri = "https://firebasestorage.googleapis.com/v0/b/juordermanagement.firebasestorage.app/o/resources%2FJUPolymer%20Letterhead.png?alt=media";
+export const letterheadDataUri = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/Pj2IeAAAAABJRU5ErkJggg==";
+
