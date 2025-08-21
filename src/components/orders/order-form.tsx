@@ -1,4 +1,3 @@
-
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -144,6 +143,12 @@ export function OrderForm({ order }: OrderFormProps) {
     const [suggestedMatches, setSuggestedMatches] = React.useState<SuggestedMatch[]>([]);
     const [isSuggestionModalOpen, setIsSuggestionModalOpen] = React.useState(false);
     const [sessionFulfilledStock, setSessionFulfilledStock] = React.useState<SessionFulfilledStock[]>([]);
+    const [itemToDuplicate, setItemToDuplicate] = React.useState<OrderItem | null>(null);
+
+    // Refs for autofocus
+    const contactNumberRef = React.useRef<HTMLInputElement>(null);
+    const dispatchDateRef = React.useRef<HTMLButtonElement>(null);
+    const specialNotesRef = React.useRef<HTMLTextAreaElement>(null);
 
 
     const isEditMode = !!order;
@@ -613,6 +618,7 @@ export function OrderForm({ order }: OrderFormProps) {
 
   const handleEditItem = (index: number) => {
     setEditingItemIndex(index);
+    setItemToDuplicate(null);
     setShowNewItemForm(true);
   }
 
@@ -627,6 +633,13 @@ export function OrderForm({ order }: OrderFormProps) {
     }
     remove(index);
   }
+
+  const handleDuplicateItem = (index: number) => {
+    const item = watchedItems[index];
+    setItemToDuplicate({ ...item, id: `new-${Date.now()}` }); // Set as a new item
+    setEditingItemIndex(null);
+    setShowNewItemForm(true);
+  };
   
   const addDummyItems = () => {
     if (!productConfig || !productConfig.boardTypes.length) {
@@ -823,6 +836,7 @@ export function OrderForm({ order }: OrderFormProps) {
                                                           form.setValue("contactNumber", customer.contactNumber);
                                                           form.setValue("customerId", customer.id);
                                                           setIsCustomerPopoverOpen(false);
+                                                          contactNumberRef.current?.focus();
                                                       }}
                                                   >
                                                       <Check className={cn("mr-2 h-4 w-4", customer.name === field.value ? "opacity-100" : "opacity-0")} />
@@ -845,7 +859,7 @@ export function OrderForm({ order }: OrderFormProps) {
                       <FormItem>
                           <FormLabel className="text-xs">Contact Number (Optional)</FormLabel>
                           <FormControl>
-                          <Input placeholder="e.g. 919876543210" {...field} />
+                          <Input ref={contactNumberRef} placeholder="e.g. 919876543210" {...field} onBlur={() => dispatchDateRef.current?.focus()} />
                           </FormControl>
                           <FormMessage />
                       </FormItem>
@@ -861,6 +875,7 @@ export function OrderForm({ order }: OrderFormProps) {
                           <PopoverTrigger asChild>
                               <FormControl>
                               <Button
+                                  ref={dispatchDateRef}
                                   variant={"outline"}
                                   className={cn(
                                   "w-full pl-3 text-left font-normal",
@@ -883,6 +898,7 @@ export function OrderForm({ order }: OrderFormProps) {
                               onSelect={(date) => {
                                   field.onChange(date)
                                   setIsDatePickerOpen(false)
+                                  specialNotesRef.current?.focus()
                               }}
                               disabled={(date) => date < new Date(new Date().setHours(0,0,0,0))}
                               initialFocus
@@ -918,21 +934,23 @@ export function OrderForm({ order }: OrderFormProps) {
                           index={index}
                           onEdit={handleEditItem}
                           onDelete={handleDeleteItem}
+                          onDuplicate={handleDuplicateItem}
                       />
                    ))}
                 </CardContent>
              </Card>
           )}
 
-          {(showNewItemForm || editingItemIndex !== null) && productConfig && (
+          {(showNewItemForm || editingItemIndex !== null || itemToDuplicate !== null) && productConfig && (
               <OrderItemForm 
-                  key={editingItemIndex ?? 'new'}
+                  key={editingItemIndex ?? itemToDuplicate?.id ?? 'new'}
                   onSave={editingItemIndex !== null ? handleUpdateItem : handleAddNewItem}
                   onCancel={() => {
                       setShowNewItemForm(false);
                       setEditingItemIndex(null);
+                      setItemToDuplicate(null);
                   }}
-                  initialData={editingItemIndex !== null ? watchedItems[editingItemIndex] : undefined}
+                  initialData={editingItemIndex !== null ? watchedItems[editingItemIndex] : itemToDuplicate || undefined}
                   productConfig={productConfig}
               />
           )}
@@ -942,7 +960,10 @@ export function OrderForm({ order }: OrderFormProps) {
               type="button"
               variant="outline"
               className="w-full"
-              onClick={() => setShowNewItemForm(true)}
+              onClick={() => {
+                setItemToDuplicate(null); // Ensure duplicate data is cleared
+                setShowNewItemForm(true);
+              }}
             >
               <PlusCircle className="mr-2 h-4 w-4" />
               Add Board Item
@@ -961,6 +982,7 @@ export function OrderForm({ order }: OrderFormProps) {
                           <FormItem>
                           <FormControl>
                               <Textarea
+                              ref={specialNotesRef}
                               placeholder="Any special instructions for this order..."
                               className="resize-y"
                               {...field}

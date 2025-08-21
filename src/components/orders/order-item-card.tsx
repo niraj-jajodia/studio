@@ -3,7 +3,7 @@
 
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Pencil, Trash2, Weight } from "lucide-react";
+import { Pencil, Trash2, Weight, Copy } from "lucide-react";
 import { OrderItem } from "@/lib/types";
 import { Badge } from "../ui/badge";
 
@@ -12,9 +12,10 @@ interface OrderItemCardProps {
     index: number;
     onEdit: (index: number) => void;
     onDelete: (index: number) => void;
+    onDuplicate: (index: number) => void;
 }
 
-export function OrderItemCard({ item, index, onEdit, onDelete }: OrderItemCardProps) {
+export function OrderItemCard({ item, index, onEdit, onDelete, onDuplicate }: OrderItemCardProps) {
     const shouldShowSide2 = item.side2Design && !(item.lamination === 'BSL' && item.side1Design === item.side2Design);
     const showsRemaining = item.remainingqty !== undefined && item.remainingqty < item.quantity;
 
@@ -46,6 +47,10 @@ export function OrderItemCard({ item, index, onEdit, onDelete }: OrderItemCardPr
                     )}
                 </div>
                 <div className="flex gap-2">
+                    <Button type="button" variant="outline" size="icon" onClick={() => onDuplicate(index)}>
+                        <Copy className="h-4 w-4" />
+                        <span className="sr-only">Duplicate Item</span>
+                    </Button>
                     <Button type="button" variant="outline" size="icon" onClick={() => onEdit(index)}>
                         <Pencil className="h-4 w-4" />
                         <span className="sr-only">Edit Item</span>

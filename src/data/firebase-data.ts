@@ -3,7 +3,7 @@
 import { db, storage } from "@/lib/firebase";
 import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, RawBoardWeightConfig } from "@/lib/types";
 import { get, ref, remove, set, update, push } from "firebase/database";
-import { uploadBytes, ref as storageRef, getDownloadURL } from "firebase/storage";
+import { uploadBytes, ref as storageRef, getDownloadURL, listAll, deleteObject } from "firebase/storage";
 import { designOptions as defaultDesignOptions } from "./design-options";
 
 const ordersRef = ref(db, 'orders');
@@ -363,9 +363,17 @@ export async function updateProductConfig(config: ProductConfig): Promise<void> 
     }
 }
 
+async function deleteFolderContents(path: string) {
+    const folderRef = storageRef(storage, path);
+    const res = await listAll(folderRef);
+    const deletePromises = res.items.map((itemRef) => deleteObject(itemRef));
+    await Promise.all(deletePromises);
+}
+
+
 // --- Data Reset ---
 export async function resetAllData(): Promise<void> {
-    const updates: Record<string, null> = {
+    const dbUpdates: Record<string, null> = {
         '/orders': null,
         '/customers': null,
         '/production-reports': null,
@@ -375,8 +383,18 @@ export async function resetAllData(): Promise<void> {
     };
 
     try {
-        // This performs a multi-path update, setting all specified paths to null (deleting them)
-        await update(ref(db), updates);
+        // Clear database
+        await update(ref(db), dbUpdates);
+
+        // Clear storage folders
+        await Promise.all([
+            deleteFolderContents('orders'),
+            deleteFolderContents('production-plan-attachments'),
+            deleteFolderContents('production-reports'),
+            deleteFolderContents('shared'),
+            deleteFolderContents('users'), // Note: this will delete user profile pictures
+        ]);
+        
     } catch (error) {
         console.error("Firebase data reset failed:", error);
         throw error;

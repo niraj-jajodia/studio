@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -20,6 +21,7 @@ import { updateRawBoardStockItem } from "@/data/inventory-data";
 import { ImportProgressBar } from "@/components/orders/import-progress-bar";
 
 const relevantStatuses: OrderStatus[] = ['active', 'completed', 'on-hold', 'draft'];
+const PAGE_SIZE = 10;
 
 export default function OrdersPage() {
     const { userDetails, updateUser, importProgress, setImportProgress } = useAuth();
@@ -27,6 +29,8 @@ export default function OrdersPage() {
     const [allOrders, setAllOrders] = React.useState<Order[]>([]);
     const [loading, setLoading] = React.useState(true);
     const [isImporting, setIsImporting] = React.useState(false);
+    const [visibleOrders, setVisibleOrders] = React.useState<Order[]>([]);
+    const [hasMore, setHasMore] = React.useState(true);
 
     const importInputRef = React.useRef<HTMLInputElement>(null);
     
@@ -111,6 +115,18 @@ export default function OrdersPage() {
         return filtered;
 
     }, [allOrders, filters, sort]);
+
+    React.useEffect(() => {
+        setVisibleOrders(filteredAndSortedOrders.slice(0, PAGE_SIZE));
+        setHasMore(filteredAndSortedOrders.length > PAGE_SIZE);
+    }, [filteredAndSortedOrders]);
+
+    const loadMore = () => {
+        const currentLength = visibleOrders.length;
+        const nextOrders = filteredAndSortedOrders.slice(currentLength, currentLength + PAGE_SIZE);
+        setVisibleOrders(prev => [...prev, ...nextOrders]);
+        setHasMore(currentLength + PAGE_SIZE < filteredAndSortedOrders.length);
+    };
 
     const handleApplyFilters = (newFilters: FilterValues, newSort: SortOption) => {
         const serializableFilters = {
@@ -414,7 +430,7 @@ export default function OrdersPage() {
                      const thicknessString = String(item.thickness).replace(/\./g, '_');
                      const stockKey = `${item.boardType}-${thicknessString}-${item.size}`;
                      try {
-                         await updateRawBoardStockItem(stockKey, { totalOrder: item.quantity });
+                         await updateRawBoardStockItem(key, { totalOrder: item.quantity });
                      } catch (stockError) {
                          console.error(`Failed to update stock for item ${stockKey}`, stockError);
                      }
@@ -505,11 +521,18 @@ export default function OrdersPage() {
                         <Loader2 className="h-8 w-8 animate-spin text-primary" />
                     </div>
                 ) : (
-                    <OrdersList 
-                        orders={filteredAndSortedOrders}
-                        onOrdersChange={handleOrdersChange} 
-                        isPastOrders={false} 
-                    />
+                    <>
+                        <OrdersList 
+                            orders={visibleOrders}
+                            onOrdersChange={handleOrdersChange} 
+                            isPastOrders={false} 
+                        />
+                         {hasMore && (
+                            <div className="flex justify-center">
+                                <Button onClick={loadMore} variant="outline">Load More</Button>
+                            </div>
+                        )}
+                    </>
                 )}
             </div>
         </MainLayout>
