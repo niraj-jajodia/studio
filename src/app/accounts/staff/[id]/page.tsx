@@ -6,7 +6,7 @@ import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
-import { Loader2, FileText } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useRouter, useParams } from "next/navigation";
 import {
   AlertDialog,
@@ -19,7 +19,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Form } from "@/components/ui/form";
-import { Employee, EmployeeStatus, IdProofDocument } from "@/lib/types";
+import { Employee, EmployeeStatus, IdProofDocument, UserRole } from "@/lib/types";
 import { EmployeeFormValues, employeeSchema } from "@/lib/employee-schema";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/auth-context";
@@ -108,6 +108,7 @@ export default function EmployeeFormPage() {
             } else {
                 const nextNumber = await getNextEmployeeNumber();
                 form.setValue('employeeNumber', nextNumber);
+                form.setValue('employeeStatus', 'Draft');
             }
             setLoading(false);
         }, [id, isEditMode, router, toast, form]);
@@ -187,9 +188,13 @@ export default function EmployeeFormPage() {
         if (!isEditMode) return;
         setIsSaving(true);
         try {
+            // First, ensure the latest form data is saved before changing status
+            await form.handleSubmit(onSubmit)();
+
+            // Then, update the status
             await updateEmployee(id, { employeeStatus: newStatus });
             toast({ title: "Status Updated", description: `Employee status changed to ${newStatus}.` });
-            fetchEmployeeData();
+            fetchEmployeeData(); // Refresh data to show new status
         } catch (error) {
             console.error("Failed to update status", error);
             toast({ title: "Error", description: "Could not update status.", variant: "destructive" });
@@ -404,7 +409,7 @@ export default function EmployeeFormPage() {
 
             const cardWidth = 600;
             const cardHeight = 1050;
-            const headerHeight = 220; // Increased header height
+            const headerHeight = 220; 
             canvas.width = cardWidth;
             canvas.height = cardHeight;
 
@@ -431,7 +436,7 @@ export default function EmployeeFormPage() {
             // Profile picture
             const picSize = 200;
             const picX = (cardWidth - picSize) / 2;
-            const picY = headerHeight - (picSize / 2) + 40; 
+            const picY = headerHeight - (picSize / 2); 
             ctx.save();
             ctx.beginPath();
             ctx.arc(picX + picSize / 2, picY + picSize / 2, picSize / 2, 0, Math.PI * 2, true);
@@ -517,6 +522,8 @@ export default function EmployeeFormPage() {
         );
     }
     
+    const isLocked = form.watch('employeeStatus') === 'Pending Approval to Join' && userDetails?.role !== 'Admin';
+
     return (
         <MainLayout>
             <AlertDialog open={isAlertOpen} onOpenChange={setIsAlertOpen}>
@@ -547,6 +554,7 @@ export default function EmployeeFormPage() {
                             isEditMode={isEditMode}
                             isSaving={isSaving}
                             isDeleting={isDeleting}
+                            isLocked={isLocked}
                             isGeneratingCard={isGeneratingCard}
                             isGeneratingForm={isGeneratingForm}
                             employeeStatus={form.watch('employeeStatus')}
@@ -564,20 +572,23 @@ export default function EmployeeFormPage() {
                         profilePicInputRef={profilePicInputRef}
                         onProfilePicChange={handleProfilePicChange}
                         onDeleteProfilePic={handleDeleteProfilePic}
+                        isDisabled={isLocked}
                     />
 
                     <EmployeeFormEmploymentDetails
                         form={form}
                         isEditMode={isEditMode}
+                        isDisabled={isLocked}
                     />
                     
-                    <EmployeeFormBankDetails form={form} />
+                    <EmployeeFormBankDetails form={form} isDisabled={isLocked} />
 
                     <EmployeeFormIdProof
                         control={form.control}
                         fields={idProofFields}
                         onAppend={() => appendIdProof({ id: `new_${Date.now()}`, type: 'Aadhar Card', url: '', fileName: '', file: undefined })}
                         onRemove={handleRemoveIdProof}
+                        isDisabled={isLocked}
                     />
                 </form>
             </Form>

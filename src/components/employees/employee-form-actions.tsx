@@ -10,6 +10,7 @@ interface EmployeeFormActionsProps {
     isEditMode: boolean;
     isSaving: boolean;
     isDeleting: boolean;
+    isLocked: boolean;
     isGeneratingCard: boolean;
     isGeneratingForm: boolean;
     employeeStatus?: EmployeeStatus;
@@ -24,6 +25,7 @@ export function EmployeeFormActions({
     isEditMode,
     isSaving,
     isDeleting,
+    isLocked,
     isGeneratingCard,
     isGeneratingForm,
     employeeStatus,
@@ -43,35 +45,35 @@ export function EmployeeFormActions({
             </Button>
             {isEditMode && (
                 <>
-                    <Button type="button" variant="destructive" onClick={onDelete} disabled={isDeleting}>
+                    <Button type="button" variant="destructive" onClick={onDelete} disabled={isDeleting || isLocked}>
                         <Trash2/>
                         <span>Delete</span>
                     </Button>
-                    <Button type="button" variant="secondary" onClick={onGenerateJoiningForm} disabled={isGeneratingForm}>
+                    <Button type="button" variant="secondary" onClick={onGenerateJoiningForm} disabled={isGeneratingForm || isLocked}>
                         {isGeneratingForm ? <Loader2 className="animate-spin"/> : <FileText />}
                         <span>Joining Form</span>
                     </Button>
-                    <Button type="button" variant="secondary" onClick={onGenerateIdCard} disabled={isGeneratingCard}>
+                    <Button type="button" variant="secondary" onClick={onGenerateIdCard} disabled={isGeneratingCard || isLocked}>
                         {isGeneratingCard ? <Loader2 className="animate-spin"/> : <CreditCard />}
                         <span>ID Card</span>
                     </Button>
                 </>
             )}
             {employeeStatus === 'Draft' && (
-                <Button type="button" onClick={() => onStatusUpdate('Pending Approval to Join')} disabled={isSaving}>
+                <Button type="button" onClick={() => onStatusUpdate('Pending Approval to Join')} disabled={isSaving || isLocked}>
                     {isSaving ? <Loader2 className="animate-spin" /> : <Send />}
-                    <span>Request for Approval</span>
+                    <span>Submit for Approval</span>
                 </Button>
             )}
-            {isEditMode && employeeStatus === 'Pending Approval to Join' && userRole === 'Admin' && (
+            {employeeStatus === 'Pending Approval to Join' && userRole === 'Admin' && (
                 <Button type="button" onClick={() => onStatusUpdate('Active')} disabled={isSaving} className="bg-green-600 hover:bg-green-700">
                     {isSaving ? <Loader2 className="animate-spin" /> : <CheckCircle />}
                     <span>Approve</span>
                 </Button>
             )}
-            <Button type="submit" disabled={isSaving}>
+            <Button type="submit" disabled={isSaving || isLocked}>
                 {isSaving ? <Loader2 className="animate-spin" /> : <Save />}
-                <span>{isEditMode ? 'Save Changes' : 'Save as Draft'}</span>
+                <span>Save Changes</span>
             </Button>
         </div>
     );

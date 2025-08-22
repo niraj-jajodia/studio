@@ -18,74 +18,77 @@ interface IdProofProps {
     fields: IdProofField[];
     onAppend: () => void;
     onRemove: (index: number) => void;
+    isDisabled: boolean;
 }
 
-export function EmployeeFormIdProof({ control, fields, onAppend, onRemove }: IdProofProps) {
+export function EmployeeFormIdProof({ control, fields, onAppend, onRemove, isDisabled }: IdProofProps) {
     return (
-        <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-                <div>
-                    <CardTitle>Identification Proof</CardTitle>
-                    <CardDescription>Add one or more identification documents.</CardDescription>
-                </div>
-                <Button type="button" size="sm" onClick={onAppend}>
-                    <PlusCircle className="mr-2 h-4 w-4" /> Add Document
-                </Button>
-            </CardHeader>
-            <CardContent className="space-y-4">
-                {fields.length === 0 && (
-                    <div className="text-center text-muted-foreground p-4">No documents added.</div>
-                )}
-                {fields.map((field, index) => (
-                    <div key={field.id} className="p-4 border rounded-lg space-y-4 relative">
-                        <Button type="button" variant="ghost" size="icon" className="absolute top-1 right-1" onClick={() => onRemove(index)}>
-                            <Trash2 className="h-4 w-4 text-destructive" />
-                        </Button>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <FormField
-                                control={control}
-                                name={`idProofs.${index}.type`}
-                                render={({ field: { onChange, value } }) => (
-                                    <FormItem>
-                                        <FormLabel>Document Type</FormLabel>
-                                        <Select onValueChange={onChange} defaultValue={value}>
-                                            <FormControl><SelectTrigger><SelectValue placeholder="Select a document type" /></SelectTrigger></FormControl>
-                                            <SelectContent>
-                                                {['Aadhar Card', 'PAN Card', 'Passport', 'Driving License'].map(type => <SelectItem key={type} value={type}>{type}</SelectItem>)}
-                                            </SelectContent>
-                                        </Select>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                            <FormField
-                                control={control}
-                                name={`idProofs.${index}.file`}
-                                render={({ field: { onChange, value, ...fieldProps} }) => (
-                                    <FormItem>
-                                        <FormLabel>Upload Document</FormLabel>
-                                        <FormControl>
-                                            <Input type="file" onChange={(e) => onChange(e.target.files?.[0])} accept="image/*,.pdf" {...fieldProps} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                        </div>
-                        {fields[index].url && (
-                            <div className="flex items-center gap-2">
-                                <File className="h-4 w-4 text-muted-foreground" />
-                                <span className="text-sm text-muted-foreground">Current:</span>
-                                <Button asChild variant="link" size="sm" className="p-0 h-auto">
-                                    <Link href={fields[index].url} target="_blank" rel="noopener noreferrer">
-                                        {fields[index].fileName} <Download className="ml-2 h-3 w-3" />
-                                    </Link>
-                                </Button>
-                            </div>
-                        )}
+        <fieldset disabled={isDisabled} className="group">
+            <Card className="group-disabled:opacity-50 group-disabled:cursor-not-allowed">
+                <CardHeader className="flex flex-row items-center justify-between">
+                    <div>
+                        <CardTitle>Identification Proof</CardTitle>
+                        <CardDescription>Add one or more identification documents.</CardDescription>
                     </div>
-                ))}
-            </CardContent>
-        </Card>
+                    <Button type="button" size="sm" onClick={onAppend}>
+                        <PlusCircle className="mr-2 h-4 w-4" /> Add Document
+                    </Button>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    {fields.length === 0 && (
+                        <div className="text-center text-muted-foreground p-4">No documents added.</div>
+                    )}
+                    {fields.map((field, index) => (
+                        <div key={field.id} className="p-4 border rounded-lg space-y-4 relative">
+                            <Button type="button" variant="ghost" size="icon" className="absolute top-1 right-1" onClick={() => onRemove(index)}>
+                                <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <FormField
+                                    control={control}
+                                    name={`idProofs.${index}.type`}
+                                    render={({ field: { onChange, value } }) => (
+                                        <FormItem>
+                                            <FormLabel>Document Type</FormLabel>
+                                            <Select onValueChange={onChange} defaultValue={value}>
+                                                <FormControl><SelectTrigger><SelectValue placeholder="Select a document type" /></SelectTrigger></FormControl>
+                                                <SelectContent>
+                                                    {['Aadhar Card', 'PAN Card', 'Passport', 'Driving License'].map(type => <SelectItem key={type} value={type}>{type}</SelectItem>)}
+                                                </SelectContent>
+                                            </Select>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={control}
+                                    name={`idProofs.${index}.file`}
+                                    render={({ field: { onChange, value, ...fieldProps} }) => (
+                                        <FormItem>
+                                            <FormLabel>Upload Document</FormLabel>
+                                            <FormControl>
+                                                <Input type="file" onChange={(e) => onChange(e.target.files?.[0])} accept="image/*,.pdf" {...fieldProps} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                            </div>
+                            {fields[index].url && (
+                                <div className="flex items-center gap-2">
+                                    <File className="h-4 w-4 text-muted-foreground" />
+                                    <span className="text-sm text-muted-foreground">Current:</span>
+                                    <Button asChild variant="link" size="sm" className="p-0 h-auto">
+                                        <Link href={fields[index].url} target="_blank" rel="noopener noreferrer">
+                                            {fields[index].fileName} <Download className="ml-2 h-3 w-3" />
+                                        </Link>
+                                    </Button>
+                                </div>
+                            )}
+                        </div>
+                    ))}
+                </CardContent>
+            </Card>
+        </fieldset>
     );
 }
