@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -5,7 +6,7 @@ import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
-import { Loader2 } from "lucide-react";
+import { Loader2, FileText } from "lucide-react";
 import { useRouter, useParams } from "next/navigation";
 import {
   AlertDialog,
@@ -30,6 +31,10 @@ import { EmployeeFormBankDetails } from "@/components/employees/employee-form-ba
 import { EmployeeFormIdProof } from "@/components/employees/employee-form-id-proof";
 import { Button } from "@/components/ui/button";
 import { Copy } from "lucide-react";
+import { jsPDF } from "jspdf";
+import "jspdf/dist/polyfills.es.js";
+import { letterheadDataUri } from "@/lib/letterhead";
+import { format } from "date-fns";
 
 
 export default function EmployeeFormPage() {
@@ -49,6 +54,7 @@ export default function EmployeeFormPage() {
     const [profilePicPreview, setProfilePicPreview] = React.useState<string | null>(null);
     const profilePicInputRef = React.useRef<HTMLInputElement>(null);
     const [isGeneratingCard, setIsGeneratingCard] = React.useState(false);
+    const [isGeneratingForm, setIsGeneratingForm] = React.useState(false);
     
     const form = useForm<EmployeeFormValues>({
         resolver: zodResolver(employeeSchema),
@@ -230,6 +236,108 @@ export default function EmployeeFormPage() {
         }
     };
     
+    const handleGenerateJoiningForm = async () => {
+        setIsGeneratingForm(true);
+        const data = form.getValues();
+        const doc = new jsPDF();
+
+        const loadImage = (src: string) => new Promise<HTMLImageElement>((resolve, reject) => {
+            const img = new Image();
+            img.crossOrigin = "anonymous";
+            img.onload = () => resolve(img);
+            img.onerror = (e) => reject(new Error(`Failed to load image from ${src}`));
+            img.src = src;
+        });
+
+        try {
+            // Letterhead
+            doc.addImage(letterheadDataUri, 'PNG', 0, 0, 210, 297);
+
+            // Title
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(16);
+            doc.text("EMPLOYEE JOINING FORM", 105, 70, { align: 'center' });
+
+            // Profile Picture and Basic Info
+            if (data.photoURL) {
+                const photoImg = await loadImage(data.photoURL);
+                doc.addImage(photoImg, 'PNG', 15, 80, 40, 40);
+            }
+            doc.setFontSize(12);
+            doc.text(`Employee No: ${data.employeeNumber}`, 65, 85);
+            doc.text(`Date of Joining: ${format(data.dateOfJoining, 'PPP')}`, 65, 92);
+            doc.text(`Job Title: ${data.jobTitle}`, 65, 99);
+            
+            let y = 130;
+            const lineHeight = 7;
+            const leftMargin = 15;
+            const rightMargin = 115;
+            doc.setFontSize(11);
+
+            const addField = (label: string, value: string | undefined) => {
+                if (!value) return;
+                doc.setFont('helvetica', 'bold');
+                doc.text(`${label}:`, leftMargin, y);
+                doc.setFont('helvetica', 'normal');
+                doc.text(value, leftMargin + 50, y);
+                y += lineHeight;
+            };
+
+            const addSection = (title: string) => {
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(12);
+                doc.text(title, leftMargin, y);
+                doc.line(leftMargin, y + 1, 195, y + 1);
+                y += lineHeight * 1.5;
+                doc.setFontSize(11);
+            }
+            
+            addSection("Personal Details");
+            addField("Full Name", `${data.firstName} ${data.middleName || ''} ${data.lastName}`.trim());
+            addField("Date of Birth", format(data.dateOfBirth, 'PPP'));
+            addField("Gender", data.gender);
+            addField("Contact Number", data.contactNumber);
+            addField("Email Address", data.email);
+            addField("Father's Name", data.fatherName);
+            addField("Mother's Name", data.motherName);
+            addField("Residential Address", data.residentialAddress);
+            
+            y += lineHeight;
+            addSection("Employment Details");
+            addField("Referred By", data.referredBy);
+            if(data.salary) addField("Salary", `Rs. ${data.salary.toLocaleString()}/- per month`);
+
+            if (data.bankName || data.accountNumber) {
+                y += lineHeight;
+                addSection("Bank Details");
+                addField("Account Holder Name", data.accountHolderName);
+                addField("Bank Name", data.bankName);
+                addField("Account Number", data.accountNumber);
+                addField("IFSC Code", data.ifscCode);
+            }
+            
+            y += lineHeight * 2;
+            doc.setFontSize(10);
+            doc.text("Declaration: I hereby declare that the information provided above is true and correct to the best of my knowledge.", leftMargin, y);
+            y += 25;
+            doc.line(leftMargin, y, leftMargin + 60, y);
+            doc.line(rightMargin, y, rightMargin + 60, y);
+            y += 5;
+            doc.setFont('helvetica', 'bold');
+            doc.text("Employee's Signature", leftMargin, y);
+            doc.text("For JU POLYMERS", rightMargin, y);
+
+            doc.save(`JoiningForm-${data.employeeNumber}-${data.firstName}.pdf`);
+
+        } catch (error) {
+            console.error("PDF generation failed", error);
+            toast({ title: "Error", description: "Could not generate PDF. An image may have failed to load.", variant: "destructive"});
+        } finally {
+            setIsGeneratingForm(false);
+        }
+    };
+
+
     const handleGenerateIdCard = async () => {
         setIsGeneratingCard(true);
         const data = form.getValues();
@@ -407,10 +515,12 @@ export default function EmployeeFormPage() {
                             isSaving={isSaving}
                             isDeleting={isDeleting}
                             isGeneratingCard={isGeneratingCard}
-                            employeeStatus={form.getValues('employeeStatus')}
+                            isGeneratingForm={isGeneratingForm}
+                            employeeStatus={form.watch('employeeStatus')}
                             userRole={userDetails?.role}
                             onDelete={() => setIsAlertOpen(true)}
                             onGenerateIdCard={handleGenerateIdCard}
+                            onGenerateJoiningForm={handleGenerateJoiningForm}
                             onStatusUpdate={handleStatusUpdate}
                         />
                     </div>

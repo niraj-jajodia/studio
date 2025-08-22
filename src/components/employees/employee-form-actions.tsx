@@ -3,7 +3,7 @@
 
 import { Button } from "@/components/ui/button";
 import { EmployeeStatus, UserRole } from "@/lib/types";
-import { ArrowLeft, CheckCircle, CreditCard, Loader2, Save, Send, Trash2 } from "lucide-react";
+import { ArrowLeft, CheckCircle, CreditCard, Loader2, Save, Send, Trash2, FileText } from "lucide-react";
 import Link from "next/link";
 
 interface EmployeeFormActionsProps {
@@ -11,10 +11,12 @@ interface EmployeeFormActionsProps {
     isSaving: boolean;
     isDeleting: boolean;
     isGeneratingCard: boolean;
+    isGeneratingForm: boolean;
     employeeStatus?: EmployeeStatus;
     userRole?: UserRole;
     onDelete: () => void;
     onGenerateIdCard: () => void;
+    onGenerateJoiningForm: () => void;
     onStatusUpdate: (status: EmployeeStatus) => void;
 }
 
@@ -23,10 +25,12 @@ export function EmployeeFormActions({
     isSaving,
     isDeleting,
     isGeneratingCard,
+    isGeneratingForm,
     employeeStatus,
     userRole,
     onDelete,
     onGenerateIdCard,
+    onGenerateJoiningForm,
     onStatusUpdate
 }: EmployeeFormActionsProps) {
     return (
@@ -43,13 +47,17 @@ export function EmployeeFormActions({
                         <Trash2/>
                         <span>Delete</span>
                     </Button>
+                    <Button type="button" variant="secondary" onClick={onGenerateJoiningForm} disabled={isGeneratingForm}>
+                        {isGeneratingForm ? <Loader2 className="animate-spin"/> : <FileText />}
+                        <span>Joining Form</span>
+                    </Button>
                     <Button type="button" variant="secondary" onClick={onGenerateIdCard} disabled={isGeneratingCard}>
                         {isGeneratingCard ? <Loader2 className="animate-spin"/> : <CreditCard />}
                         <span>ID Card</span>
                     </Button>
                 </>
             )}
-            {isEditMode && employeeStatus === 'Draft' && (
+            {employeeStatus === 'Draft' && (
                 <Button type="button" onClick={() => onStatusUpdate('Pending Approval to Join')} disabled={isSaving}>
                     {isSaving ? <Loader2 className="animate-spin" /> : <Send />}
                     <span>Request for Approval</span>
