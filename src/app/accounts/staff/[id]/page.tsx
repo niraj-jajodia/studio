@@ -256,8 +256,8 @@ export default function EmployeeFormPage() {
             const photoUrl = data.photoURL || 'https://placehold.co/400x400.png';
 
             const [templateImg, profilePicImg] = await Promise.all([
-                loadImage(`https://api.allorigins.win/raw?url=${encodeURIComponent(templateUrl)}`),
-                loadImage(`https://api.allorigins.win/raw?url=${encodeURIComponent(photoUrl)}`),
+                loadImage(templateUrl),
+                loadImage(photoUrl),
             ]);
 
             canvas.width = templateImg.width;
