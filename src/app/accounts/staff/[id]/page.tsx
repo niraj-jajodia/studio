@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -313,42 +312,36 @@ export default function EmployeeFormPage() {
         const data = form.getValues();
         const doc = new jsPDF();
         
-        try {
-            const fullName = `${data.firstName} ${data.middleName || ''} ${data.lastName}`.replace(/ +/g, ' ');
+        const fullName = `${data.firstName} ${data.middleName || ''} ${data.lastName}`.replace(/ +/g, ' ');
 
-            doc.addImage(letterheadDataUri, 'PNG', 0, 0, 210, 297);
-            doc.setFontSize(11);
-            doc.setFont('times');
+        doc.addImage(letterheadDataUri, 'PNG', 0, 0, 210, 297);
+        doc.setFontSize(11);
+        doc.setFont('times');
 
-            doc.text(`Date: ${format(new Date(), 'dd-MM-yyyy')}`, 160, 45);
-            doc.text('To,', 20, 60);
-            doc.text(fullName, 20, 65);
-            doc.text(data.residentialAddress || 'Address not provided', 20, 70);
+        doc.text(`Date: ${format(new Date(), 'dd-MM-yyyy')}`, 160, 45);
+        doc.text('To,', 20, 60);
+        doc.text(fullName, 20, 65);
+        doc.text(data.residentialAddress || 'Address not provided', 20, 70);
 
-            doc.setFont('times', 'bold');
-            doc.text('Subject: Joining Letter', 20, 85);
-            doc.setDrawColor(0);
-            doc.line(20, 86, 60, 86);
+        doc.setFont('times', 'bold');
+        doc.text('Subject: Joining Letter', 20, 85);
+        doc.setDrawColor(0);
+        doc.line(20, 86, 60, 86);
 
-            doc.setFont('times', 'normal');
-            doc.text(`Dear ${fullName},`, 20, 95);
-            
-            const body = `With reference to your application and subsequent interview, we are pleased to offer you the position of ${data.jobTitle} with M/s. JU Polymers. Your date of joining will be ${format(new Date(data.dateOfJoining), 'dd-MM-yyyy')}.`;
-            const splitBody = doc.splitTextToSize(body, 170);
-            doc.text(splitBody, 20, 105);
+        doc.setFont('times', 'normal');
+        doc.text(`Dear ${fullName},`, 20, 95);
+        
+        const body = `With reference to your application and subsequent interview, we are pleased to offer you the position of ${data.jobTitle} with M/s. JU Polymers. Your date of joining will be ${format(new Date(data.dateOfJoining), 'dd-MM-yyyy')}.`;
+        const splitBody = doc.splitTextToSize(body, 170);
+        doc.text(splitBody, 20, 105);
 
-            doc.text('Your salary has been fixed at Rs. ' + (data.salary ? `${data.salary.toLocaleString()}/- per month.` : '[Not Specified]'), 20, 125);
-            doc.text('You will be on probation for a period of one year.', 20, 135);
-            doc.text('We welcome you to our organization and look forward to a long and successful association.', 20, 145);
+        doc.text('Your salary has been fixed at Rs. ' + (data.salary ? `${data.salary.toLocaleString()}/- per month.` : '[Not Specified]'), 20, 125);
+        doc.text('You will be on probation for a period of one year.', 20, 135);
+        doc.text('We welcome you to our organization and look forward to a long and successful association.', 20, 145);
 
-            doc.text('Thanking you,', 20, 165);
-            doc.text('For, JU Polymers', 20, 175);
-            doc.save(`${fullName}_Joining_Form.pdf`);
-                
-        } catch (error) {
-            console.error("Error generating PDF: ", error);
-            toast({ title: "Error", description: "Could not generate PDF. The letterhead image data may be corrupt.", variant: "destructive"});
-        }
+        doc.text('Thanking you,', 20, 165);
+        doc.text('For, JU Polymers', 20, 175);
+        doc.save(`${fullName}_Joining_Form.pdf`);
     };
     
     if (loading) {
