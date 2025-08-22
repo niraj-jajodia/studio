@@ -31,7 +31,6 @@ import { EmployeeFormPersonalDetails } from "@/components/employees/employee-for
 import { EmployeeFormEmploymentDetails } from "@/components/employees/employee-form-employment-details";
 import { EmployeeFormBankDetails } from "@/components/employees/employee-form-bank-details";
 import { EmployeeFormIdProof } from "@/components/employees/employee-form-id-proof";
-import { idCardTemplateDataUri } from "@/lib/id-card-template";
 import { letterheadDataUri } from "@/lib/letterhead";
 
 
@@ -241,75 +240,71 @@ export default function EmployeeFormPage() {
             return;
         }
 
-        const template = new Image();
-        template.onload = () => {
-            canvas.width = template.width;
-            canvas.height = template.height;
-            ctx.drawImage(template, 0, 0);
-
-            // Draw Profile Picture
-            const profilePic = new Image();
-            profilePic.crossOrigin = "anonymous";
-            
-            profilePic.onload = () => {
-                // Coordinates and size for the profile picture placeholder
-                const picX = 265;
-                const picY = 460;
-                const picSize = 270;
-                ctx.drawImage(profilePic, picX, picY, picSize, picSize);
-                
-                // Draw Text
-                const fullName = `${data.firstName} ${data.middleName || ''} ${data.lastName}`.replace(/ +/g, ' ');
-
-                ctx.textAlign = 'center';
-
-                // Employee Number
-                ctx.font = 'bold 36px Arial';
-                ctx.fillStyle = '#004A99';
-                ctx.fillText(data.employeeNumber, canvas.width / 2, 810);
-
-                // Name
-                ctx.font = 'bold 48px Arial';
-                ctx.fillStyle = '#000000';
-                ctx.fillText(fullName, canvas.width / 2, 875);
-
-                // Job Title
-                ctx.font = '36px Arial';
-                ctx.fillStyle = '#555555';
-                ctx.fillText(data.jobTitle, canvas.width / 2, 925);
-                
-                // Contact Number
-                ctx.font = '32px Arial';
-                ctx.fillStyle = '#555555';
-                ctx.fillText(data.contactNumber || 'N/A', canvas.width / 2, 970);
-                
-                // Email
-                ctx.font = '32px Arial';
-                ctx.fillStyle = '#555555';
-                ctx.fillText(data.email || 'N/A', canvas.width / 2, 1015);
-
-
-                // Trigger download
-                const link = document.createElement('a');
-                link.download = `${fullName}_ID_Card.png`;
-                link.href = canvas.toDataURL('image/png');
-                link.click();
+        const loadImage = (src: string) => new Promise<HTMLImageElement>((resolve, reject) => {
+            const img = new Image();
+            img.crossOrigin = "anonymous";
+            img.onload = () => resolve(img);
+            img.onerror = (e) => {
+                console.error("Image failed to load:", src, e);
+                reject(new Error(`Failed to load image from ${src}`));
             };
-            profilePic.onerror = () => {
-                toast({ title: "Error", description: "Could not load profile picture for ID card.", variant: "destructive"});
-            };
+            img.src = src;
+        });
+
+        try {
+            const templateUrl = "https://firebasestorage.googleapis.com/v0/b/juordermanagement.firebasestorage.app/o/resources%2FID%20Card_Template.png?alt=media";
+            const photoUrl = data.photoURL || 'https://placehold.co/400x400.png';
+
+            const [templateImg, profilePicImg] = await Promise.all([
+                loadImage(`https://api.allorigins.win/raw?url=${encodeURIComponent(templateUrl)}`),
+                loadImage(`https://api.allorigins.win/raw?url=${encodeURIComponent(photoUrl)}`),
+            ]);
+
+            canvas.width = templateImg.width;
+            canvas.height = templateImg.height;
+
+            // Draw template first
+            ctx.drawImage(templateImg, 0, 0);
+
+            // Then draw profile picture
+            const picX = 265;
+            const picY = 460;
+            const picSize = 270;
+            ctx.drawImage(profilePicImg, picX, picY, picSize, picSize);
             
-            const photoSrc = data.photoURL 
-                ? `https://api.allorigins.win/raw?url=${encodeURIComponent(data.photoURL)}`
-                : 'https://placehold.co/400x400.png';
-            profilePic.src = photoSrc;
-        };
-        template.onerror = () => {
-            toast({ title: "Error", description: "Could not load ID card template.", variant: "destructive"});
-        };
-        
-        template.src = idCardTemplateDataUri;
+            // Then draw text
+            const fullName = `${data.firstName} ${data.middleName || ''} ${data.lastName}`.replace(/ +/g, ' ');
+            ctx.textAlign = 'center';
+            ctx.font = 'bold 36px Arial';
+            ctx.fillStyle = '#004A99';
+            ctx.fillText(data.employeeNumber, canvas.width / 2, 810);
+
+            ctx.font = 'bold 48px Arial';
+            ctx.fillStyle = '#000000';
+            ctx.fillText(fullName, canvas.width / 2, 875);
+
+            ctx.font = '36px Arial';
+            ctx.fillStyle = '#555555';
+            ctx.fillText(data.jobTitle, canvas.width / 2, 925);
+            
+            ctx.font = '32px Arial';
+            ctx.fillStyle = '#555555';
+            ctx.fillText(data.contactNumber || 'N/A', canvas.width / 2, 970);
+            
+            ctx.font = '32px Arial';
+            ctx.fillStyle = '#555555';
+            ctx.fillText(data.email || 'N/A', canvas.width / 2, 1015);
+
+            const link = document.createElement('a');
+            link.download = `${fullName}_ID_Card.png`;
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+
+        } catch (error) {
+             toast({ title: "Error", description: "Could not load images for ID card. Check console for details.", variant: "destructive"});
+        }
     };
+
 
     const handleGenerateJoiningForm = async () => {
         const data = form.getValues();
