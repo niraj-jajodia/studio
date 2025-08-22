@@ -310,7 +310,7 @@ export default function EmployeeFormPage() {
 
     const handleGenerateJoiningForm = async () => {
         const data = form.getValues();
-        const doc = new jsPDF();
+        const doc = new jsPDF({ compress: true });
         
         const fullName = `${data.firstName} ${data.middleName || ''} ${data.lastName}`.replace(/ +/g, ' ');
 
@@ -338,11 +338,8 @@ export default function EmployeeFormPage() {
         doc.text('You will be on probation for a period of one year.', 20, 135);
         doc.text('We welcome you to our organization and look forward to a long and successful association.', 20, 145);
 
-        doc.text('Thanking you,', 20, 165);
-        doc.text('For, JU Polymers', 20, 175);
-
-        // -- New Details Sections --
-        let yPos = 185;
+        // -- Details Sections --
+        let yPos = 165;
 
         // --- Column Layout ---
         const col1X = 20;
@@ -350,7 +347,6 @@ export default function EmployeeFormPage() {
         const colWidth = 80;
         const labelOffset = 40;
         
-        // Personal & Employment Details Title
         doc.setFontSize(12);
         doc.setFont('helvetica', 'bold');
         doc.text('Employee Details', 20, yPos);
@@ -360,65 +356,67 @@ export default function EmployeeFormPage() {
         doc.setFontSize(10);
         
         // Personal Details (Column 1)
+        let yPosCol1 = yPos;
         doc.setFont('helvetica', 'bold');
-        doc.text('Personal Details', col1X, yPos);
-        yPos += 5;
+        doc.text('Personal Details', col1X, yPosCol1);
+        yPosCol1 += 5;
         doc.setFont('helvetica', 'normal');
-        doc.text('Date of Birth:', col1X, yPos);
-        doc.text(data.dateOfBirth ? format(new Date(data.dateOfBirth), 'dd-MM-yyyy') : 'N/A', col1X + labelOffset, yPos);
-        yPos += 5;
-        doc.text('Gender:', col1X, yPos);
-        doc.text(data.gender || 'N/A', col1X + labelOffset, yPos);
-        yPos += 5;
-        doc.text("Father's Name:", col1X, yPos);
-        doc.text(data.fatherName || 'N/A', col1X + labelOffset, yPos);
-        yPos += 5;
-        doc.text("Mother's Name:", col1X, yPos);
-        doc.text(data.motherName || 'N/A', col1X + labelOffset, yPos);
-        yPos += 5;
-        doc.text('Contact Number:', col1X, yPos);
-        doc.text(data.contactNumber || 'N/A', col1X + labelOffset, yPos);
-        yPos += 5;
-        doc.text('Email:', col1X, yPos);
-        doc.text(data.email || 'N/A', col1X + labelOffset, yPos, { maxWidth: colWidth - labelOffset });
+        doc.text('Date of Birth:', col1X, yPosCol1);
+        doc.text(data.dateOfBirth ? format(new Date(data.dateOfBirth), 'dd-MM-yyyy') : 'N/A', col1X + labelOffset, yPosCol1);
+        yPosCol1 += 5;
+        doc.text('Gender:', col1X, yPosCol1);
+        doc.text(data.gender || 'N/A', col1X + labelOffset, yPosCol1);
+        yPosCol1 += 5;
+        doc.text("Father's Name:", col1X, yPosCol1);
+        doc.text(data.fatherName || 'N/A', col1X + labelOffset, yPosCol1);
+        yPosCol1 += 5;
+        doc.text("Mother's Name:", col1X, yPosCol1);
+        doc.text(data.motherName || 'N/A', col1X + labelOffset, yPosCol1);
+        yPosCol1 += 5;
+        doc.text('Contact Number:', col1X, yPosCol1);
+        doc.text(data.contactNumber || 'N/A', col1X + labelOffset, yPosCol1);
+        yPosCol1 += 5;
+        doc.text('Email:', col1X, yPosCol1);
+        doc.text(data.email || 'N/A', col1X + labelOffset, yPosCol1, { maxWidth: colWidth - labelOffset });
 
-
-        // Employment Details (Column 2)
-        let yPos2 = 192;
+        // Employment & Bank Details (Column 2)
+        let yPosCol2 = yPos;
         doc.setFont('helvetica', 'bold');
-        doc.text('Employment Details', col2X, yPos2);
-        yPos2 += 5;
+        doc.text('Employment Details', col2X, yPosCol2);
+        yPosCol2 += 5;
         doc.setFont('helvetica', 'normal');
-        doc.text('Employee Number:', col2X, yPos2);
-        doc.text(data.employeeNumber || 'N/A', col2X + labelOffset, yPos2);
-        yPos2 += 5;
-        doc.text('Referred By:', col2X, yPos2);
-        doc.text(data.referredBy || 'N/A', col2X + labelOffset, yPos2);
+        doc.text('Employee Number:', col2X, yPosCol2);
+        doc.text(data.employeeNumber || 'N/A', col2X + labelOffset, yPosCol2);
+        yPosCol2 += 5;
+        doc.text('Referred By:', col2X, yPosCol2);
+        doc.text(data.referredBy || 'N/A', col2X + labelOffset, yPosCol2);
+        yPosCol2 += 10;
         
-
-        yPos = Math.max(yPos, yPos2) + 10; // Move yPos to below the longest column
-
-        // --- Bank Details ---
-        doc.setFontSize(12);
         doc.setFont('helvetica', 'bold');
-        doc.text('Bank Details', 20, yPos);
-        doc.line(20, yPos + 1, 190, yPos + 1);
-        yPos += 7;
-
-        doc.setFontSize(10);
+        doc.text('Bank Details', col2X, yPosCol2);
+        yPosCol2 += 5;
         doc.setFont('helvetica', 'normal');
-        
-        doc.text('Account Holder:', col1X, yPos);
-        doc.text(data.accountHolderName || 'N/A', col1X + labelOffset, yPos);
-        yPos += 5;
-        doc.text('Bank Name:', col1X, yPos);
-        doc.text(data.bankName || 'N/A', col1X + labelOffset, yPos);
-        yPos += 5;
-        doc.text('Account Number:', col1X, yPos);
-        doc.text(data.accountNumber || 'N/A', col1X + labelOffset, yPos);
-        yPos += 5;
-        doc.text('IFSC Code:', col1X, yPos);
-        doc.text(data.ifscCode || 'N/A', col1X + labelOffset, yPos);
+        doc.text('Account Holder:', col2X, yPosCol2);
+        doc.text(data.accountHolderName || 'N/A', col2X + labelOffset, yPosCol2, { maxWidth: colWidth - labelOffset });
+        yPosCol2 += 5;
+        doc.text('Bank Name:', col2X, yPosCol2);
+        doc.text(data.bankName || 'N/A', col2X + labelOffset, yPosCol2, { maxWidth: colWidth - labelOffset });
+        yPosCol2 += 5;
+        doc.text('Account Number:', col2X, yPosCol2);
+        doc.text(data.accountNumber || 'N/A', col2X + labelOffset, yPosCol2);
+        yPosCol2 += 5;
+        doc.text('IFSC Code:', col2X, yPosCol2);
+        doc.text(data.ifscCode || 'N/A', col2X + labelOffset, yPosCol2);
+
+        // Find the bottom-most point of the two columns
+        yPos = Math.max(yPosCol1, yPosCol2) + 15;
+
+        // --- Thanking You Section ---
+        doc.setFontSize(11);
+        doc.setFont('times', 'normal');
+        doc.text('Thanking you,', 20, yPos);
+        yPos += 10;
+        doc.text('For, JU Polymers', 20, yPos);
 
         doc.save(`${fullName}_Joining_Form.pdf`);
     };
