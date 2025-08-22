@@ -242,9 +242,6 @@ export default function EmployeeFormPage() {
         }
 
         const template = new Image();
-        template.crossOrigin = "anonymous";
-        template.src = idCardTemplateDataUri;
-
         template.onload = () => {
             canvas.width = template.width;
             canvas.height = template.height;
@@ -253,11 +250,6 @@ export default function EmployeeFormPage() {
             // Draw Profile Picture
             const profilePic = new Image();
             profilePic.crossOrigin = "anonymous";
-            // Use CORS proxy to prevent tainted canvas error for external images
-            const photoSrc = data.photoURL 
-                ? `https://api.allorigins.win/raw?url=${encodeURIComponent(data.photoURL)}`
-                : 'https://placehold.co/400x400.png';
-            profilePic.src = photoSrc;
             
             profilePic.onload = () => {
                 // Coordinates and size for the profile picture placeholder
@@ -303,13 +295,21 @@ export default function EmployeeFormPage() {
                 link.href = canvas.toDataURL('image/png');
                 link.click();
             };
-             profilePic.onerror = () => {
+            profilePic.onerror = () => {
                 toast({ title: "Error", description: "Could not load profile picture for ID card.", variant: "destructive"});
             };
+            
+            // Use CORS proxy to prevent tainted canvas error for external images
+            const photoSrc = data.photoURL 
+                ? `https://api.allorigins.win/raw?url=${encodeURIComponent(data.photoURL)}`
+                : 'https://placehold.co/400x400.png';
+            profilePic.src = photoSrc;
         };
         template.onerror = () => {
             toast({ title: "Error", description: "Could not load ID card template.", variant: "destructive"});
         };
+        
+        template.src = idCardTemplateDataUri;
     };
 
     const handleGenerateJoiningForm = async () => {
