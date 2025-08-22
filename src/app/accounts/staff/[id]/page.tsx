@@ -1,4 +1,3 @@
-
 "use client";
 
 import * as React from "react";
@@ -408,7 +407,7 @@ export default function EmployeeFormPage() {
                             isSaving={isSaving}
                             isDeleting={isDeleting}
                             isGeneratingCard={isGeneratingCard}
-                            employeeStatus={employee?.employeeStatus}
+                            employeeStatus={form.getValues('employeeStatus')}
                             userRole={userDetails?.role}
                             onDelete={() => setIsAlertOpen(true)}
                             onGenerateIdCard={handleGenerateIdCard}
