@@ -242,7 +242,7 @@ export default function EmployeeFormPage() {
 
         const loadImage = (src: string) => new Promise<HTMLImageElement>((resolve, reject) => {
             const img = new Image();
-            img.crossOrigin = "anonymous";
+            img.crossOrigin = "anonymous"; // Important for loading images from other domains
             img.onload = () => resolve(img);
             img.onerror = (e) => {
                 console.error("Image failed to load:", src, e);
@@ -252,51 +252,87 @@ export default function EmployeeFormPage() {
         });
 
         try {
-            const templateUrl = "https://firebasestorage.googleapis.com/v0/b/juordermanagement.firebasestorage.app/o/resources%2FID%20Card_Template.png?alt=media";
+            const logoUrl = "https://firebasestorage.googleapis.com/v0/b/juordermanagement.firebasestorage.app/o/JU%20Logo.png?alt=media";
             const photoUrl = data.photoURL || 'https://placehold.co/400x400.png';
 
-            const [templateImg, profilePicImg] = await Promise.all([
-                loadImage(templateUrl),
+            const [logoImg, profilePicImg] = await Promise.all([
+                loadImage(logoUrl),
                 loadImage(photoUrl),
             ]);
 
-            canvas.width = templateImg.width;
-            canvas.height = templateImg.height;
+            const cardWidth = 540;
+            const cardHeight = 856;
+            canvas.width = cardWidth;
+            canvas.height = cardHeight;
 
-            // Draw template first
-            ctx.drawImage(templateImg, 0, 0);
-
-            // Then draw profile picture
-            const picX = 265;
-            const picY = 460;
-            const picSize = 270;
-            ctx.drawImage(profilePicImg, picX, picY, picSize, picSize);
+            // --- Drawing Logic ---
+            // Background with rounded corners and shadow
+            ctx.shadowColor = 'rgba(0,0,0,0.2)';
+            ctx.shadowBlur = 12;
+            ctx.shadowOffsetX = 0;
+            ctx.shadowOffsetY = 4;
             
-            // Then draw text
-            const fullName = `${data.firstName} ${data.middleName || ''} ${data.lastName}`.replace(/ +/g, ' ');
-            ctx.textAlign = 'center';
-            ctx.font = 'bold 36px Arial';
-            ctx.fillStyle = '#004A99';
-            ctx.fillText(data.employeeNumber, canvas.width / 2, 810);
+            ctx.fillStyle = '#FFFFFF';
+            ctx.beginPath();
+            ctx.moveTo(10, 0);
+            ctx.lineTo(cardWidth - 10, 0);
+            ctx.quadraticCurveTo(cardWidth, 0, cardWidth, 10);
+            ctx.lineTo(cardWidth, cardHeight - 10);
+            ctx.quadraticCurveTo(cardWidth, cardHeight, cardWidth - 10, cardHeight);
+            ctx.lineTo(10, cardHeight);
+            ctx.quadraticCurveTo(0, cardHeight, 0, cardHeight - 10);
+            ctx.lineTo(0, 10);
+            ctx.quadraticCurveTo(0, 0, 10, 0);
+            ctx.closePath();
+            ctx.fill();
+            
+            // Reset shadow for subsequent drawings
+            ctx.shadowColor = 'transparent';
 
+            // Header bar
+            ctx.fillStyle = '#E8EFFF'; // A light blue accent
+            ctx.fillRect(0, 0, cardWidth, 150);
+
+            // Company Logo
+            ctx.drawImage(logoImg, (cardWidth - 200) / 2, 40, 200, 55);
+
+            // Profile picture
+            const picSize = 200;
+            const picX = (cardWidth - picSize) / 2;
+            const picY = 150 - (picSize / 2); // Center on the header bar line
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(picX + picSize / 2, picY + picSize / 2, picSize / 2, 0, Math.PI * 2, true);
+            ctx.closePath();
+            ctx.clip();
+            ctx.drawImage(profilePicImg, picX, picY, picSize, picSize);
+            ctx.beginPath();
+            ctx.arc(picX + picSize / 2, picY + picSize / 2, picSize / 2, 0, Math.PI * 2, true);
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = 8;
+            ctx.stroke();
+            ctx.restore();
+
+            // Text content
+            const textYStart = picY + picSize + 60;
+            ctx.textAlign = 'center';
+            
+            const fullName = `${data.firstName} ${data.middleName || ''} ${data.lastName}`.replace(/ +/g, ' ');
             ctx.font = 'bold 48px Arial';
             ctx.fillStyle = '#000000';
-            ctx.fillText(fullName, canvas.width / 2, 875);
+            ctx.fillText(fullName, cardWidth / 2, textYStart);
 
             ctx.font = '36px Arial';
             ctx.fillStyle = '#555555';
-            ctx.fillText(data.jobTitle, canvas.width / 2, 925);
+            ctx.fillText(data.jobTitle, cardWidth / 2, textYStart + 60);
             
-            ctx.font = '32px Arial';
-            ctx.fillStyle = '#555555';
-            ctx.fillText(data.contactNumber || 'N/A', canvas.width / 2, 970);
-            
-            ctx.font = '32px Arial';
-            ctx.fillStyle = '#555555';
-            ctx.fillText(data.email || 'N/A', canvas.width / 2, 1015);
+            ctx.font = 'bold 36px Arial';
+            ctx.fillStyle = '#004A99'; // Primary color
+            ctx.fillText(data.employeeNumber, cardWidth / 2, textYStart + 120);
 
+            const fullNameFile = fullName.replace(/ /g, '_');
             const link = document.createElement('a');
-            link.download = `${fullName}_ID_Card.png`;
+            link.download = `${fullNameFile}_ID_Card.png`;
             link.href = canvas.toDataURL('image/png');
             link.click();
 
