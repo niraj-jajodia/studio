@@ -242,7 +242,7 @@ export default function EmployeeFormPage() {
 
         const loadImage = (src: string) => new Promise<HTMLImageElement>((resolve, reject) => {
             const img = new Image();
-            img.crossOrigin = "anonymous"; // Important for loading images from other domains
+            img.crossOrigin = "anonymous";
             img.onload = () => resolve(img);
             img.onerror = (e) => {
                 console.error("Image failed to load:", src, e);
@@ -252,13 +252,9 @@ export default function EmployeeFormPage() {
         });
 
         try {
-            const logoUrl = "https://firebasestorage.googleapis.com/v0/b/juordermanagement.firebasestorage.app/o/JU%20Logo.png?alt=media";
             const photoUrl = data.photoURL || 'https://placehold.co/400x400.png';
 
-            const [logoImg, profilePicImg] = await Promise.all([
-                loadImage(logoUrl),
-                loadImage(photoUrl),
-            ]);
+            const profilePicImg = await loadImage(photoUrl);
 
             const cardWidth = 540;
             const cardHeight = 856;
@@ -293,8 +289,12 @@ export default function EmployeeFormPage() {
             ctx.fillStyle = '#E8EFFF'; // A light blue accent
             ctx.fillRect(0, 0, cardWidth, 150);
 
-            // Company Logo
-            ctx.drawImage(logoImg, (cardWidth - 200) / 2, 40, 200, 55);
+            // Company Logo as text
+            ctx.font = 'bold 55px Arial';
+            ctx.fillStyle = '#004A99'; // Primary color
+            ctx.textAlign = 'center';
+            ctx.fillText("JU POLYMERS", cardWidth / 2, 95);
+
 
             // Profile picture
             const picSize = 200;
