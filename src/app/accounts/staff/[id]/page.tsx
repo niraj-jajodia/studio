@@ -25,13 +25,15 @@ import { Employee, EmployeeStatus } from "@/lib/types";
 import { EmployeeFormValues, employeeSchema } from "@/lib/employee-schema";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/auth-context";
-import { addEmployee, updateEmployee, getEmployee, deleteEmployee, uploadEmployeeFile, deleteEmployeeIdProof, getNextEmployeeNumber, deleteEmployeeProfilePicture } from "@/data/employee-data";
+import { addEmployee, updateEmployee, getEmployee, deleteEmployee, uploadEmployeeFile, deleteEmployeeIdProof, getNextEmployeeNumber, deleteEmployeeProfilePicture, uploadIdCard } from "@/data/employee-data";
 import { EmployeeFormActions } from "@/components/employees/employee-form-actions";
 import { EmployeeFormPersonalDetails } from "@/components/employees/employee-form-personal-details";
 import { EmployeeFormEmploymentDetails } from "@/components/employees/employee-form-employment-details";
 import { EmployeeFormBankDetails } from "@/components/employees/employee-form-bank-details";
 import { EmployeeFormIdProof } from "@/components/employees/employee-form-id-proof";
 import { letterheadDataUri } from "@/lib/letterhead";
+import { Button } from "@/components/ui/button";
+import { Copy } from "lucide-react";
 
 
 export default function EmployeeFormPage() {
@@ -50,6 +52,7 @@ export default function EmployeeFormPage() {
     const [profilePicFile, setProfilePicFile] = React.useState<File | null>(null);
     const [profilePicPreview, setProfilePicPreview] = React.useState<string | null>(null);
     const profilePicInputRef = React.useRef<HTMLInputElement>(null);
+    const [isGeneratingCard, setIsGeneratingCard] = React.useState(false);
     
     const form = useForm<EmployeeFormValues>({
         resolver: zodResolver(employeeSchema),
@@ -232,11 +235,13 @@ export default function EmployeeFormPage() {
     };
     
     const handleGenerateIdCard = async () => {
+        setIsGeneratingCard(true);
         const data = form.getValues();
         const canvas = document.createElement('canvas');
         const ctx = canvas.getContext('2d');
         if (!ctx) {
             toast({ title: "Error", description: "Canvas not supported.", variant: "destructive" });
+            setIsGeneratingCard(false);
             return;
         }
 
@@ -252,54 +257,44 @@ export default function EmployeeFormPage() {
         });
 
         try {
+            const logoUrl = "https://img1.wsimg.com/isteam/ip/e9d35c00-7097-44c7-b6ce-a35f0a588585/Logo-9619b9d.png";
             const photoUrl = data.photoURL || 'https://placehold.co/400x400.png';
 
-            const profilePicImg = await loadImage(photoUrl);
+            const [logoImg, profilePicImg] = await Promise.all([
+                loadImage(logoUrl),
+                loadImage(photoUrl)
+            ]);
 
             const cardWidth = 540;
             const cardHeight = 856;
+            const headerHeight = 220; // Increased header height
             canvas.width = cardWidth;
             canvas.height = cardHeight;
 
             // --- Drawing Logic ---
-            // Background with rounded corners and shadow
-            ctx.shadowColor = 'rgba(0,0,0,0.2)';
-            ctx.shadowBlur = 12;
-            ctx.shadowOffsetX = 0;
-            ctx.shadowOffsetY = 4;
-            
             ctx.fillStyle = '#FFFFFF';
-            ctx.beginPath();
-            ctx.moveTo(10, 0);
-            ctx.lineTo(cardWidth - 10, 0);
-            ctx.quadraticCurveTo(cardWidth, 0, cardWidth, 10);
-            ctx.lineTo(cardWidth, cardHeight - 10);
-            ctx.quadraticCurveTo(cardWidth, cardHeight, cardWidth - 10, cardHeight);
-            ctx.lineTo(10, cardHeight);
-            ctx.quadraticCurveTo(0, cardHeight, 0, cardHeight - 10);
-            ctx.lineTo(0, 10);
-            ctx.quadraticCurveTo(0, 0, 10, 0);
-            ctx.closePath();
-            ctx.fill();
+            ctx.fillRect(0, 0, cardWidth, cardHeight);
             
-            // Reset shadow for subsequent drawings
-            ctx.shadowColor = 'transparent';
-
             // Header bar
-            ctx.fillStyle = '#E8EFFF'; // A light blue accent
-            ctx.fillRect(0, 0, cardWidth, 150);
+            ctx.fillStyle = '#E8EFFF';
+            ctx.fillRect(0, 0, cardWidth, headerHeight);
 
-            // Company Logo as text
-            ctx.font = 'bold 55px Arial';
-            ctx.fillStyle = '#004A99'; // Primary color
+            // Company Logo
+            const logoAspectRatio = logoImg.width / logoImg.height;
+            const logoHeight = 80;
+            const logoWidth = logoHeight * logoAspectRatio;
+            ctx.drawImage(logoImg, (cardWidth - logoWidth) / 2, 20, logoWidth, logoHeight);
+
+            // "EMPLOYEE ID" text
+            ctx.font = 'bold 30px Arial';
+            ctx.fillStyle = '#004A99';
             ctx.textAlign = 'center';
-            ctx.fillText("JU POLYMERS", cardWidth / 2, 95);
-
+            ctx.fillText("EMPLOYEE ID", cardWidth / 2, 145);
 
             // Profile picture
             const picSize = 200;
             const picX = (cardWidth - picSize) / 2;
-            const picY = 150 - (picSize / 2); // Center on the header bar line
+            const picY = headerHeight - (picSize / 2); 
             ctx.save();
             ctx.beginPath();
             ctx.arc(picX + picSize / 2, picY + picSize / 2, picSize / 2, 0, Math.PI * 2, true);
@@ -314,30 +309,64 @@ export default function EmployeeFormPage() {
             ctx.restore();
 
             // Text content
-            const textYStart = picY + picSize + 60;
+            let textYStart = picY + picSize + 60;
             ctx.textAlign = 'center';
             
             const fullName = `${data.firstName} ${data.middleName || ''} ${data.lastName}`.replace(/ +/g, ' ');
             ctx.font = 'bold 48px Arial';
             ctx.fillStyle = '#000000';
             ctx.fillText(fullName, cardWidth / 2, textYStart);
-
+            textYStart += 60;
+            
             ctx.font = '36px Arial';
             ctx.fillStyle = '#555555';
-            ctx.fillText(data.jobTitle, cardWidth / 2, textYStart + 60);
+            ctx.fillText(data.jobTitle, cardWidth / 2, textYStart);
+            textYStart += 60;
             
             ctx.font = 'bold 36px Arial';
-            ctx.fillStyle = '#004A99'; // Primary color
-            ctx.fillText(data.employeeNumber, cardWidth / 2, textYStart + 120);
+            ctx.fillStyle = '#004A99';
+            ctx.fillText(data.employeeNumber, cardWidth / 2, textYStart);
+            textYStart += 80;
 
-            const fullNameFile = fullName.replace(/ /g, '_');
-            const link = document.createElement('a');
-            link.download = `${fullNameFile}_ID_Card.png`;
-            link.href = canvas.toDataURL('image/png');
-            link.click();
+            // Contact Info
+            ctx.font = '24px Arial';
+            ctx.fillStyle = '#333333';
+            if(data.contactNumber) {
+                 ctx.fillText(data.contactNumber, cardWidth / 2, textYStart);
+                 textYStart += 35;
+            }
+            if(data.email) {
+                 ctx.fillText(data.email, cardWidth / 2, textYStart);
+                 textYStart += 35;
+            }
+
+            const dataUri = canvas.toDataURL('image/png');
+            const { downloadUrl } = await uploadIdCard(id, dataUri);
+
+            window.open(downloadUrl, '_blank');
+            toast({ 
+                title: "ID Card Generated", 
+                description: "The card has been generated and opened in a new tab.",
+                action: (
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                            navigator.clipboard.writeText(downloadUrl);
+                            toast({ description: "URL copied to clipboard!" });
+                        }}
+                    >
+                        <Copy className="mr-2 h-4 w-4" />
+                        Copy URL
+                    </Button>
+                ),
+            });
 
         } catch (error) {
-             toast({ title: "Error", description: "Could not load images for ID card. Check console for details.", variant: "destructive"});
+             console.error("ID card generation failed", error);
+             toast({ title: "Error", description: "Could not generate ID card. An image failed to load.", variant: "destructive"});
+        } finally {
+            setIsGeneratingCard(false);
         }
     };
 
@@ -495,6 +524,7 @@ export default function EmployeeFormPage() {
                             isEditMode={isEditMode}
                             isSaving={isSaving}
                             isDeleting={isDeleting}
+                            isGeneratingCard={isGeneratingCard}
                             employeeStatus={employee?.employeeStatus}
                             userRole={userDetails?.role}
                             onDelete={() => setIsAlertOpen(true)}

@@ -10,6 +10,7 @@ interface EmployeeFormActionsProps {
     isEditMode: boolean;
     isSaving: boolean;
     isDeleting: boolean;
+    isGeneratingCard: boolean;
     employeeStatus?: EmployeeStatus;
     userRole?: UserRole;
     onDelete: () => void;
@@ -22,6 +23,7 @@ export function EmployeeFormActions({
     isEditMode,
     isSaving,
     isDeleting,
+    isGeneratingCard,
     employeeStatus,
     userRole,
     onDelete,
@@ -43,8 +45,8 @@ export function EmployeeFormActions({
                         <Trash2/>
                         <span>Delete</span>
                     </Button>
-                    <Button type="button" variant="secondary" onClick={onGenerateIdCard}>
-                        <CreditCard />
+                    <Button type="button" variant="secondary" onClick={onGenerateIdCard} disabled={isGeneratingCard}>
+                        {isGeneratingCard ? <Loader2 className="animate-spin"/> : <CreditCard />}
                         <span>ID Card</span>
                     </Button>
                      <Button type="button" variant="secondary" onClick={onGenerateJoiningForm}>
