@@ -1,5 +1,4 @@
 
-
 import type { ThemeName } from "./themes";
 import { SortOption, FilterValues } from "./types-ui";
 
@@ -192,6 +191,7 @@ export type IdProofDocument = {
   type: IdProofType;
   url: string;
   fileName: string;
+  file?: File;
 };
 
 export type EmployeeStatus = 'Active' | 'On Leave' | 'Resigned' | 'Draft' | 'Pending Approval to Join';
@@ -215,7 +215,7 @@ export type Employee = {
     jobTitle: string;
     dateOfJoining: string; // ISO string
     referredBy?: string;
-    salary: number;
+    salary?: number;
     employeeStatus: EmployeeStatus;
     // Bank Details
     accountHolderName?: string;

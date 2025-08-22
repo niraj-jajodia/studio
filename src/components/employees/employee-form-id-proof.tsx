@@ -8,10 +8,10 @@ import { Button } from "@/components/ui/button";
 import { PlusCircle, Trash2, File, Download } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import Link from "next/link";
-import type { UseFormReturn, Control, useFieldArray } from "react-hook-form";
+import type { Control, useFieldArray } from "react-hook-form";
 import type { EmployeeFormValues } from "@/lib/employee-schema";
 
-type IdProofField = ReturnType<typeof useFieldArray<EmployeeFormValues>>['fields'][number];
+type IdProofField = ReturnType<typeof useFieldArray<EmployeeFormValues, "idProofs", "id">>['fields'][number];
 
 interface IdProofProps {
     control: Control<EmployeeFormValues>;
@@ -45,10 +45,10 @@ export function EmployeeFormIdProof({ control, fields, onAppend, onRemove }: IdP
                             <FormField
                                 control={control}
                                 name={`idProofs.${index}.type`}
-                                render={({ field }) => (
+                                render={({ field: { onChange, value } }) => (
                                     <FormItem>
                                         <FormLabel>Document Type</FormLabel>
-                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                        <Select onValueChange={onChange} defaultValue={value}>
                                             <FormControl><SelectTrigger><SelectValue placeholder="Select a document type" /></SelectTrigger></FormControl>
                                             <SelectContent>
                                                 {['Aadhar Card', 'PAN Card', 'Passport', 'Driving License'].map(type => <SelectItem key={type} value={type}>{type}</SelectItem>)}
@@ -61,24 +61,24 @@ export function EmployeeFormIdProof({ control, fields, onAppend, onRemove }: IdP
                             <FormField
                                 control={control}
                                 name={`idProofs.${index}.file`}
-                                render={({ field: { onChange, ...fieldProps} }) => (
+                                render={({ field: { onChange, value, ...fieldProps} }) => (
                                     <FormItem>
                                         <FormLabel>Upload Document</FormLabel>
                                         <FormControl>
-                                            <Input type="file" onChange={(e) => onChange(e.target.files?.[0])} accept="image/*,.pdf" value={undefined} {...fieldProps} />
+                                            <Input type="file" onChange={(e) => onChange(e.target.files?.[0])} accept="image/*,.pdf" {...fieldProps} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
                                 )}
                             />
                         </div>
-                        {field.url && (
+                        {fields[index].url && (
                             <div className="flex items-center gap-2">
                                 <File className="h-4 w-4 text-muted-foreground" />
                                 <span className="text-sm text-muted-foreground">Current:</span>
                                 <Button asChild variant="link" size="sm" className="p-0 h-auto">
-                                    <Link href={field.url} target="_blank" rel="noopener noreferrer">
-                                        {field.fileName} <Download className="ml-2 h-3 w-3" />
+                                    <Link href={fields[index].url} target="_blank" rel="noopener noreferrer">
+                                        {fields[index].fileName} <Download className="ml-2 h-3 w-3" />
                                     </Link>
                                 </Button>
                             </div>

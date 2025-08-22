@@ -1,5 +1,4 @@
 
-
 import { db, storage } from "@/lib/firebase";
 import { Employee, IdProofDocument } from "@/lib/types";
 import { get, ref, remove, set, push, update } from "firebase/database";
@@ -48,14 +47,13 @@ export async function addEmployee(employee: Omit<Employee, 'id' | 'createdAt' | 
     const now = new Date().toISOString();
     const newEmployeeData = {
         ...employee,
-        id: newId, // Store id inside the object as well
+        id: newId,
         createdAt: now,
         updatedAt: now,
     };
     
     await set(newEmployeeRef, newEmployeeData);
     
-    // Return the full employee object including the generated ID
     const savedEmployee: Employee = {
         ...employee,
         id: newId,
@@ -86,7 +84,6 @@ export async function deleteEmployee(id: string): Promise<void> {
     
     const deletePromises: Promise<any>[] = [];
 
-    // Delete profile picture
     if (employeeData.photoURL) {
         try {
             const photoStorageRef = storageRef(storage, employeeData.photoURL);
@@ -96,14 +93,14 @@ export async function deleteEmployee(id: string): Promise<void> {
         }
     }
     
-    // Delete ID proofs
     if (employeeData.idProofs && employeeData.idProofs.length > 0) {
         employeeData.idProofs.forEach(proof => {
-            deletePromises.push(deleteEmployeeIdProof(id, proof));
+            if(proof.url) {
+                 deletePromises.push(deleteEmployeeIdProof(id, proof));
+            }
         });
     }
 
-    // Delete database record
     deletePromises.push(remove(employeeRef));
     
     await Promise.all(deletePromises);
@@ -127,12 +124,12 @@ export async function uploadEmployeeFile(employeeId: string, file: File, fileTyp
 
 
 export async function deleteEmployeeIdProof(employeeId: string, proof: IdProofDocument): Promise<void> {
+    if(!proof.fileName) return; // Nothing to delete
     const filePath = `employees/${employeeId}/idProofs/${proof.id}/${proof.fileName}`;
     const fileStorageRef = storageRef(storage, filePath);
     try {
         await deleteObject(fileStorageRef);
     } catch (error: any) {
-        // If file doesn't exist in storage, we can still proceed to remove the DB record.
         if (error.code !== 'storage/object-not-found') {
             console.error("Failed to delete proof from Storage:", error);
             throw error;
@@ -175,7 +172,6 @@ export async function uploadIdCard(employeeId: string, dataUri: string): Promise
     const filePath = `employees/${employeeId}/id-card/id_card.png`;
     const fileStorageRef = storageRef(storage, filePath);
 
-    // Convert data URI to blob
     const response = await fetch(dataUri);
     const blob = await response.blob();
 

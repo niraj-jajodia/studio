@@ -9,7 +9,6 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Loader2 } from "lucide-react";
 import { format } from "date-fns";
 import { useRouter, useParams } from "next/navigation";
-import jsPDF from "jspdf";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,7 +20,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Form } from "@/components/ui/form";
-import { Employee, EmployeeStatus } from "@/lib/types";
+import { Employee, EmployeeStatus, IdProofDocument } from "@/lib/types";
 import { EmployeeFormValues, employeeSchema } from "@/lib/employee-schema";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/auth-context";
@@ -34,6 +33,7 @@ import { EmployeeFormIdProof } from "@/components/employees/employee-form-id-pro
 import { letterheadDataUri } from "@/lib/letterhead";
 import { Button } from "@/components/ui/button";
 import { Copy } from "lucide-react";
+import jsPDF from "jspdf";
 
 
 export default function EmployeeFormPage() {
@@ -204,7 +204,7 @@ export default function EmployeeFormPage() {
             removeIdProof(index);
             return;
         }
-        const proofToRemove = idProofFields[index];
+        const proofToRemove = idProofFields[index] as IdProofDocument;
         if (proofToRemove.url) {
             try {
                 await deleteEmployeeIdProof(id, proofToRemove);
@@ -418,7 +418,6 @@ export default function EmployeeFormPage() {
 
         doc.setFontSize(10);
         
-        // Personal Details (Column 1)
         let yPosCol1 = yPos;
         doc.setFont('helvetica', 'bold');
         doc.text('Personal Details', col1X, yPosCol1);
@@ -442,7 +441,6 @@ export default function EmployeeFormPage() {
         doc.text('Email:', col1X, yPosCol1);
         doc.text(data.email || 'N/A', col1X + labelOffset, yPosCol1, { maxWidth: colWidth - labelOffset });
 
-        // Employment & Bank Details (Column 2)
         let yPosCol2 = yPos;
         doc.setFont('helvetica', 'bold');
         doc.text('Employment Details', col2X, yPosCol2);
@@ -471,11 +469,8 @@ export default function EmployeeFormPage() {
         doc.text('IFSC Code:', col2X, yPosCol2);
         doc.text(data.ifscCode || 'N/A', col2X + labelOffset, yPosCol2);
 
-        // Find the bottom-most point of the two columns
         yPos = Math.max(yPosCol1, yPosCol2) + 15;
 
-        // --- Thanking You Section ---
-        doc.setFontSize(11);
         doc.setFont('times', 'normal');
         doc.text('Thanking you,', 20, yPos);
         yPos += 10;

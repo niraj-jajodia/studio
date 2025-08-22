@@ -27,7 +27,7 @@ export const employeeSchema = z.object({
     jobTitle: z.string().min(1, "Job title is required"),
     dateOfJoining: z.date({ required_error: "Date of joining is required." }),
     referredBy: z.string().optional(),
-    salary: z.coerce.number({ required_error: "Salary is required"}).min(0, "Salary cannot be negative").optional(),
+    salary: z.coerce.number().min(0, "Salary cannot be negative").optional(),
     employeeStatus: z.enum(['Active', 'On Leave', 'Resigned', 'Draft', 'Pending Approval to Join']),
     accountHolderName: z.string().optional(),
     bankName: z.string().optional(),
