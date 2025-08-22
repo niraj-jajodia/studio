@@ -299,7 +299,6 @@ export default function EmployeeFormPage() {
                 toast({ title: "Error", description: "Could not load profile picture for ID card.", variant: "destructive"});
             };
             
-            // Use CORS proxy to prevent tainted canvas error for external images
             const photoSrc = data.photoURL 
                 ? `https://api.allorigins.win/raw?url=${encodeURIComponent(data.photoURL)}`
                 : 'https://placehold.co/400x400.png';
