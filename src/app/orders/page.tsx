@@ -13,7 +13,7 @@ import { getOrdersFirebase, addOrderFirebase, getProductConfig, addCustomerFireb
 import { Order, OrderStatus, ProductConfig, Customer, OrderItem } from "@/lib/types";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 import { OrderFilters } from "@/components/orders/order-filters";
-import { isSameDay, parse, format as formatDate, addWeeks, isBefore } from "date-fns";
+import { isSameDay, parse, format as formatDate, isBefore } from "date-fns";
 import { useAuth } from "@/context/auth-context";
 import { FilterValues, SortOption } from "@/lib/types-ui";
 import { useToast } from "@/hooks/use-toast";
@@ -430,7 +430,7 @@ export default function OrdersPage() {
                      const thicknessString = String(item.thickness).replace(/\./g, '_');
                      const stockKey = `${item.boardType}-${thicknessString}-${item.size}`;
                      try {
-                         await updateRawBoardStockItem(key, { totalOrder: item.quantity });
+                         await updateRawBoardStockItem(stockKey, { totalOrder: item.quantity });
                      } catch (stockError) {
                          console.error(`Failed to update stock for item ${stockKey}`, stockError);
                      }
