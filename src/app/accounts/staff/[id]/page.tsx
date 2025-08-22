@@ -31,8 +31,6 @@ import { EmployeeFormBankDetails } from "@/components/employees/employee-form-ba
 import { EmployeeFormIdProof } from "@/components/employees/employee-form-id-proof";
 import { Button } from "@/components/ui/button";
 import { Copy } from "lucide-react";
-import { jsPDF } from "jspdf";
-import "jspdf/dist/polyfills.es.js";
 import { letterheadDataUri } from "@/lib/letterhead";
 import { format } from "date-fns";
 
@@ -238,10 +236,14 @@ export default function EmployeeFormPage() {
     
     const handleGenerateJoiningForm = async () => {
         setIsGeneratingForm(true);
-        const data = form.getValues();
-        const doc = new jsPDF();
-    
+        
         try {
+            const { jsPDF } = await import('jspdf');
+            await import('jspdf/dist/polyfills.es.js');
+
+            const data = form.getValues();
+            const doc = new jsPDF();
+
             // Letterhead
             doc.addImage(letterheadDataUri, 'PNG', 0, 0, 210, 297);
     
