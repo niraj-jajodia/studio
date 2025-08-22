@@ -7,7 +7,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Loader2 } from "lucide-react";
-import { format } from "date-fns";
 import { useRouter, useParams } from "next/navigation";
 import {
   AlertDialog,
@@ -30,10 +29,8 @@ import { EmployeeFormPersonalDetails } from "@/components/employees/employee-for
 import { EmployeeFormEmploymentDetails } from "@/components/employees/employee-form-employment-details";
 import { EmployeeFormBankDetails } from "@/components/employees/employee-form-bank-details";
 import { EmployeeFormIdProof } from "@/components/employees/employee-form-id-proof";
-import { letterheadDataUri } from "@/lib/letterhead";
 import { Button } from "@/components/ui/button";
 import { Copy } from "lucide-react";
-import jsPDF from "jspdf";
 
 
 export default function EmployeeFormPage() {
@@ -265,8 +262,8 @@ export default function EmployeeFormPage() {
                 loadImage(photoUrl)
             ]);
 
-            const cardWidth = 540;
-            const cardHeight = 856;
+            const cardWidth = 600;
+            const cardHeight = 1050;
             const headerHeight = 220; // Increased header height
             canvas.width = cardWidth;
             canvas.height = cardHeight;
@@ -294,7 +291,7 @@ export default function EmployeeFormPage() {
             // Profile picture
             const picSize = 200;
             const picX = (cardWidth - picSize) / 2;
-            const picY = headerHeight - (picSize / 2); 
+            const picY = headerHeight - (picSize / 2) + 40; 
             ctx.save();
             ctx.beginPath();
             ctx.arc(picX + picSize / 2, picY + picSize / 2, picSize / 2, 0, Math.PI * 2, true);
@@ -369,115 +366,6 @@ export default function EmployeeFormPage() {
             setIsGeneratingCard(false);
         }
     };
-
-
-    const handleGenerateJoiningForm = async () => {
-        const data = form.getValues();
-        const doc = new jsPDF({ compress: true });
-        
-        const fullName = `${data.firstName} ${data.middleName || ''} ${data.lastName}`.replace(/ +/g, ' ');
-
-        doc.addImage(letterheadDataUri, 'PNG', 0, 0, 210, 297);
-        doc.setFontSize(11);
-        doc.setFont('times');
-
-        doc.text(`Date: ${format(new Date(), 'dd-MM-yyyy')}`, 160, 45);
-        doc.text('To,', 20, 60);
-        doc.text(fullName, 20, 65);
-        doc.text(data.residentialAddress || 'Address not provided', 20, 70);
-
-        doc.setFont('times', 'bold');
-        doc.text('Subject: Joining Letter', 20, 85);
-        doc.line(20, 86, 60, 86);
-
-        doc.setFont('times', 'normal');
-        doc.text(`Dear ${fullName},`, 20, 95);
-        
-        const body = `With reference to your application and subsequent interview, we are pleased to offer you the position of ${data.jobTitle} with M/s. JU Polymers. Your date of joining will be ${format(new Date(data.dateOfJoining), 'dd-MM-yyyy')}.`;
-        const splitBody = doc.splitTextToSize(body, 170);
-        doc.text(splitBody, 20, 105);
-
-        doc.text('Your salary has been fixed at Rs. ' + (data.salary ? `${data.salary.toLocaleString()}/- per month.` : '[Not Specified]'), 20, 125);
-        doc.text('You will be on probation for a period of one year.', 20, 135);
-        doc.text('We welcome you to our organization and look forward to a long and successful association.', 20, 145);
-
-        // -- Details Sections --
-        let yPos = 165;
-
-        // --- Column Layout ---
-        const col1X = 20;
-        const col2X = 110;
-        const colWidth = 80;
-        const labelOffset = 40;
-        
-        doc.setFontSize(12);
-        doc.setFont('helvetica', 'bold');
-        doc.text('Employee Details', 20, yPos);
-        doc.line(20, yPos + 1, 190, yPos + 1);
-        yPos += 7;
-
-        doc.setFontSize(10);
-        
-        let yPosCol1 = yPos;
-        doc.setFont('helvetica', 'bold');
-        doc.text('Personal Details', col1X, yPosCol1);
-        yPosCol1 += 5;
-        doc.setFont('helvetica', 'normal');
-        doc.text('Date of Birth:', col1X, yPosCol1);
-        doc.text(data.dateOfBirth ? format(new Date(data.dateOfBirth), 'dd-MM-yyyy') : 'N/A', col1X + labelOffset, yPosCol1);
-        yPosCol1 += 5;
-        doc.text('Gender:', col1X, yPosCol1);
-        doc.text(data.gender || 'N/A', col1X + labelOffset, yPosCol1);
-        yPosCol1 += 5;
-        doc.text("Father's Name:", col1X, yPosCol1);
-        doc.text(data.fatherName || 'N/A', col1X + labelOffset, yPosCol1);
-        yPosCol1 += 5;
-        doc.text("Mother's Name:", col1X, yPosCol1);
-        doc.text(data.motherName || 'N/A', col1X + labelOffset, yPosCol1);
-        yPosCol1 += 5;
-        doc.text('Contact Number:', col1X, yPosCol1);
-        doc.text(data.contactNumber || 'N/A', col1X + labelOffset, yPosCol1);
-        yPosCol1 += 5;
-        doc.text('Email:', col1X, yPosCol1);
-        doc.text(data.email || 'N/A', col1X + labelOffset, yPosCol1, { maxWidth: colWidth - labelOffset });
-
-        let yPosCol2 = yPos;
-        doc.setFont('helvetica', 'bold');
-        doc.text('Employment Details', col2X, yPosCol2);
-        yPosCol2 += 5;
-        doc.setFont('helvetica', 'normal');
-        doc.text('Employee Number:', col2X, yPosCol2);
-        doc.text(data.employeeNumber || 'N/A', col2X + labelOffset, yPosCol2);
-        yPosCol2 += 5;
-        doc.text('Referred By:', col2X, yPosCol2);
-        doc.text(data.referredBy || 'N/A', col2X + labelOffset, yPosCol2);
-        yPosCol2 += 10;
-        
-        doc.setFont('helvetica', 'bold');
-        doc.text('Bank Details', col2X, yPosCol2);
-        yPosCol2 += 5;
-        doc.setFont('helvetica', 'normal');
-        doc.text('Account Holder:', col2X, yPosCol2);
-        doc.text(data.accountHolderName || 'N/A', col2X + labelOffset, yPosCol2, { maxWidth: colWidth - labelOffset });
-        yPosCol2 += 5;
-        doc.text('Bank Name:', col2X, yPosCol2);
-        doc.text(data.bankName || 'N/A', col2X + labelOffset, yPosCol2, { maxWidth: colWidth - labelOffset });
-        yPosCol2 += 5;
-        doc.text('Account Number:', col2X, yPosCol2);
-        doc.text(data.accountNumber || 'N/A', col2X + labelOffset, yPosCol2);
-        yPosCol2 += 5;
-        doc.text('IFSC Code:', col2X, yPosCol2);
-        doc.text(data.ifscCode || 'N/A', col2X + labelOffset, yPosCol2);
-
-        yPos = Math.max(yPosCol1, yPosCol2) + 15;
-
-        doc.setFont('times', 'normal');
-        doc.text('Thanking you,', 20, yPos);
-        yPos += 10;
-        doc.text('For, JU Polymers', 20, yPos);
-
-        doc.save(`${fullName}_Joining_Form.pdf`);
-    };
     
     if (loading) {
         return (
@@ -524,7 +412,6 @@ export default function EmployeeFormPage() {
                             userRole={userDetails?.role}
                             onDelete={() => setIsAlertOpen(true)}
                             onGenerateIdCard={handleGenerateIdCard}
-                            onGenerateJoiningForm={handleGenerateJoiningForm}
                             onStatusUpdate={handleStatusUpdate}
                         />
                     </div>
