@@ -240,98 +240,130 @@ export default function EmployeeFormPage() {
         setIsGeneratingForm(true);
         const data = form.getValues();
         const doc = new jsPDF();
-
-        const loadImage = (src: string) => new Promise<HTMLImageElement>((resolve, reject) => {
-            const img = new Image();
-            img.crossOrigin = "anonymous";
-            img.onload = () => resolve(img);
-            img.onerror = (e) => reject(new Error(`Failed to load image from ${src}`));
-            img.src = src;
-        });
-
+    
         try {
             // Letterhead
             doc.addImage(letterheadDataUri, 'PNG', 0, 0, 210, 297);
-
-            // Title
-            doc.setFont('helvetica', 'bold');
-            doc.setFontSize(16);
-            doc.text("EMPLOYEE JOINING FORM", 105, 70, { align: 'center' });
-
-            // Profile Picture and Basic Info
-            if (data.photoURL) {
-                const photoImg = await loadImage(data.photoURL);
-                doc.addImage(photoImg, 'PNG', 15, 80, 40, 40);
-            }
-            doc.setFontSize(12);
-            doc.text(`Employee No: ${data.employeeNumber}`, 65, 85);
-            doc.text(`Date of Joining: ${format(data.dateOfJoining, 'PPP')}`, 65, 92);
-            doc.text(`Job Title: ${data.jobTitle}`, 65, 99);
-            
-            let y = 130;
-            const lineHeight = 7;
+    
+            // ----- Introduction Section -----
+            let y = 65;
             const leftMargin = 15;
             const rightMargin = 115;
+            const pageRightMargin = 210 - leftMargin;
+            const lineHeight = 6;
+            
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(12);
+            doc.text("Subject: Joining Confirmation Letter", leftMargin, y);
+            y += lineHeight * 2;
+    
+            doc.setFont('helvetica', 'normal');
             doc.setFontSize(11);
+            const fullName = `${data.firstName} ${data.middleName || ''} ${data.lastName}`.trim();
+            doc.text(`Dear ${fullName},`, leftMargin, y);
+            y += lineHeight * 2;
+    
+            const introParagraph1 = `We are pleased to confirm your joining as a ${data.jobTitle} at our factory in Rani, Guwahati, effective from ${format(data.dateOfJoining, 'PPP')}.`;
+            const introLines1 = doc.splitTextToSize(introParagraph1, pageRightMargin - leftMargin);
+            doc.text(introLines1, leftMargin, y);
+            y += introLines1.length * lineHeight;
+            y += lineHeight;
 
-            const addField = (label: string, value: string | undefined) => {
-                if (!value) return;
+            if (data.salary) {
+                const introParagraph2 = `Your starting monthly salary will be Rs. ${data.salary.toLocaleString()}/-, subject to deductions as per company policy and applicable laws. We look forward to your valuable contribution and wish you a successful career with us.`;
+                const introLines2 = doc.splitTextToSize(introParagraph2, pageRightMargin - leftMargin);
+                doc.text(introLines2, leftMargin, y);
+                y += introLines2.length * lineHeight;
+            }
+            y += lineHeight * 2;
+
+            // ----- Details Section -----
+            doc.setFontSize(10);
+            let yCol1 = y;
+            let yCol2 = y;
+    
+            const addSection = (title: string, column: 'left' | 'right') => {
                 doc.setFont('helvetica', 'bold');
-                doc.text(`${label}:`, leftMargin, y);
-                doc.setFont('helvetica', 'normal');
-                doc.text(value, leftMargin + 50, y);
-                y += lineHeight;
+                doc.setFontSize(11);
+                const x = column === 'left' ? leftMargin : rightMargin;
+                let currentY = column === 'left' ? yCol1 : yCol2;
+                doc.text(title, x, currentY);
+                doc.line(x, currentY + 1, x + 80, currentY + 1);
+                currentY += lineHeight * 1.5;
+                doc.setFontSize(10);
+                 if (column === 'left') yCol1 = currentY; else yCol2 = currentY;
             };
 
-            const addSection = (title: string) => {
+            const addField = (label: string, value: string | undefined, column: 'left' | 'right') => {
+                if (!value) return;
+                const xLabel = column === 'left' ? leftMargin : rightMargin;
+                const xValue = xLabel + 35;
+                let currentY = column === 'left' ? yCol1 : yCol2;
+
                 doc.setFont('helvetica', 'bold');
-                doc.setFontSize(12);
-                doc.text(title, leftMargin, y);
-                doc.line(leftMargin, y + 1, 195, y + 1);
-                y += lineHeight * 1.5;
-                doc.setFontSize(11);
+                doc.text(`${label}:`, xLabel, currentY);
+                doc.setFont('helvetica', 'normal');
+                doc.text(value, xValue, currentY);
+                currentY += lineHeight;
+                 if (column === 'left') yCol1 = currentY; else yCol2 = currentY;
+            };
+
+            // Column 1: Personal Details
+            addSection("Personal Details", 'left');
+            addField("Full Name", fullName, 'left');
+            addField("Date of Birth", format(data.dateOfBirth, 'PPP'), 'left');
+            addField("Gender", data.gender, 'left');
+            addField("Contact", data.contactNumber, 'left');
+            addField("Email", data.email, 'left');
+            addField("Father's Name", data.fatherName, 'left');
+            addField("Mother's Name", data.motherName, 'left');
+            
+            const addressLines = doc.splitTextToSize(data.residentialAddress || '', 55);
+            if (data.residentialAddress) {
+                doc.setFont('helvetica', 'bold');
+                doc.text("Address:", leftMargin, yCol1);
+                doc.setFont('helvetica', 'normal');
+                doc.text(addressLines, leftMargin + 35, yCol1);
+                yCol1 += addressLines.length * lineHeight;
             }
             
-            addSection("Personal Details");
-            addField("Full Name", `${data.firstName} ${data.middleName || ''} ${data.lastName}`.trim());
-            addField("Date of Birth", format(data.dateOfBirth, 'PPP'));
-            addField("Gender", data.gender);
-            addField("Contact Number", data.contactNumber);
-            addField("Email Address", data.email);
-            addField("Father's Name", data.fatherName);
-            addField("Mother's Name", data.motherName);
-            addField("Residential Address", data.residentialAddress);
-            
-            y += lineHeight;
-            addSection("Employment Details");
-            addField("Referred By", data.referredBy);
-            if(data.salary) addField("Salary", `Rs. ${data.salary.toLocaleString()}/- per month`);
+
+            // Column 2: Employment & Bank Details
+            addSection("Employment Details", 'right');
+            addField("Employee No", data.employeeNumber, 'right');
+            addField("Referred By", data.referredBy, 'right');
+            yCol2 += lineHeight; 
 
             if (data.bankName || data.accountNumber) {
-                y += lineHeight;
-                addSection("Bank Details");
-                addField("Account Holder Name", data.accountHolderName);
-                addField("Bank Name", data.bankName);
-                addField("Account Number", data.accountNumber);
-                addField("IFSC Code", data.ifscCode);
+                addSection("Bank Details", 'right');
+                addField("Acc. Holder", data.accountHolderName, 'right');
+                addField("Bank Name", data.bankName, 'right');
+                addField("Acc. Number", data.accountNumber, 'right');
+                addField("IFSC Code", data.ifscCode, 'right');
             }
+
+            // Move final Y position to the bottom of the longest column
+            y = Math.max(yCol1, yCol2) + lineHeight * 3;
             
-            y += lineHeight * 2;
+            // ----- Closing -----
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(11);
+            doc.text("Welcome to the team!", leftMargin, y);
+            y += lineHeight * 4;
+
             doc.setFontSize(10);
-            doc.text("Declaration: I hereby declare that the information provided above is true and correct to the best of my knowledge.", leftMargin, y);
-            y += 25;
             doc.line(leftMargin, y, leftMargin + 60, y);
             doc.line(rightMargin, y, rightMargin + 60, y);
             y += 5;
             doc.setFont('helvetica', 'bold');
             doc.text("Employee's Signature", leftMargin, y);
             doc.text("For JU POLYMERS", rightMargin, y);
-
+    
             doc.save(`JoiningForm-${data.employeeNumber}-${data.firstName}.pdf`);
-
+    
         } catch (error) {
             console.error("PDF generation failed", error);
-            toast({ title: "Error", description: "Could not generate PDF. An image may have failed to load.", variant: "destructive"});
+            toast({ title: "Error", description: "Could not generate PDF.", variant: "destructive"});
         } finally {
             setIsGeneratingForm(false);
         }
