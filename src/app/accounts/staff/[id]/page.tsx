@@ -238,11 +238,10 @@ export default function EmployeeFormPage() {
         setIsGeneratingForm(true);
         
         try {
-            const { jsPDF } = await import('jspdf');
-            await import('jspdf/dist/polyfills.es.js');
-
+            const { default: jsPDF } = await import('jspdf');
+            
             const data = form.getValues();
-            const doc = new jsPDF();
+            const doc = new jsPDF({ compress: true });
 
             // Letterhead
             doc.addImage(letterheadDataUri, 'PNG', 0, 0, 210, 297);
