@@ -253,7 +253,11 @@ export default function EmployeeFormPage() {
             // Draw Profile Picture
             const profilePic = new Image();
             profilePic.crossOrigin = "anonymous";
-            profilePic.src = data.photoURL ? `https://api.allorigins.win/raw?url=${encodeURIComponent(data.photoURL)}` : 'https://placehold.co/400x400.png';
+            // Use CORS proxy to prevent tainted canvas error for external images
+            const photoSrc = data.photoURL 
+                ? `https://api.allorigins.win/raw?url=${encodeURIComponent(data.photoURL)}`
+                : 'https://placehold.co/400x400.png';
+            profilePic.src = photoSrc;
             
             profilePic.onload = () => {
                 // Coordinates and size for the profile picture placeholder
