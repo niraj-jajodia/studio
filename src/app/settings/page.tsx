@@ -6,7 +6,7 @@ import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ChevronRight, Palette, FileText, User as UserIcon, Wrench, Weight, DatabaseZap } from "lucide-react";
+import { ChevronRight, Palette, FileText, User as UserIcon, Wrench, Weight, DatabaseZap, Landmark } from "lucide-react";
 import Link from "next/link";
 import { DataMigrationCard } from "@/components/settings/data-migration-card";
 
@@ -103,6 +103,30 @@ export default function SettingsPage() {
                                     <div>
                                         <p className="font-semibold">Configure Weights</p>
                                         <p className="text-sm text-muted-foreground">Set weight (kgs) for each board type</p>
+                                    </div>
+                                </div>
+                                <Button variant="ghost" size="icon">
+                                    <ChevronRight className="h-5 w-5" />
+                                </Button>
+                            </div>
+                        </Link>
+                    </CardContent>
+                </Card>
+                 <Card>
+                    <CardHeader>
+                        <CardTitle>Salary Advance</CardTitle>
+                         <CardDescription>
+                            Set the maximum amount a manager can approve.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                         <Link href="/settings/advance-limit" className="block">
+                             <div className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-muted/50 h-full">
+                                <div className="flex items-center gap-4">
+                                    <Landmark className="h-6 w-6 text-primary" />
+                                    <div>
+                                        <p className="font-semibold">Manager Approval Limit</p>
+                                        <p className="text-sm text-muted-foreground">Define salary advance limit</p>
                                     </div>
                                 </div>
                                 <Button variant="ghost" size="icon">

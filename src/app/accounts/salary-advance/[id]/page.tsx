@@ -25,8 +25,8 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/auth-context";
 import { getEmployee, requestSalaryAdvance, updateSalaryAdvanceStatus } from "@/data/employee-data";
-import { getAttendanceForDate } from "@/data/attendance-data";
-import { Employee, SalaryAdvanceRequest, SalaryAdvanceStatus, AttendanceRecord } from "@/lib/types";
+import { getAttendanceForDate, getProductConfig } from "@/data/attendance-data";
+import { Employee, SalaryAdvanceRequest, SalaryAdvanceStatus, AttendanceRecord, ProductConfig } from "@/lib/types";
 import { format, getDaysInMonth, startOfMonth, eachDayOfInterval, endOfMonth } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
@@ -54,6 +54,7 @@ export default function SalaryAdvanceDetailPage() {
     const id = params.id as string;
 
     const [employee, setEmployee] = React.useState<Employee | null>(null);
+    const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
     const [attendance, setAttendance] = React.useState<Record<string, AttendanceRecord>>({});
     const [loading, setLoading] = React.useState(true);
     const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -69,31 +70,38 @@ export default function SalaryAdvanceDetailPage() {
     const fetchEmployeeData = React.useCallback(async () => {
         setLoading(true);
         try {
-            const data = await getEmployee(id);
+            const [data, pConfig] = await Promise.all([
+                getEmployee(id),
+                getProductConfig()
+            ]);
+
             if (!data) {
                 toast({ title: "Error", description: "Employee not found.", variant: "destructive" });
                 router.push("/accounts/salary-advance");
-            } else {
-                setEmployee(data);
-                
-                // Fetch attendance for the current month
-                const today = new Date();
-                const monthStart = startOfMonth(today);
-                const monthEnd = endOfMonth(today);
-                const days = eachDayOfInterval({ start: monthStart, end: monthEnd });
-                
-                const attendancePromises = days.map(day => getAttendanceForDate(format(day, 'yyyy-MM-dd')));
-                const monthlyAttendanceData = await Promise.all(attendancePromises);
+                return;
+            } 
 
-                const employeeAttendance: Record<string, AttendanceRecord> = {};
-                monthlyAttendanceData.forEach((dailyData, i) => {
-                    if (dailyData && dailyData[id]) {
-                        const dateKey = format(days[i], 'yyyy-MM-dd');
-                        employeeAttendance[dateKey] = dailyData[id];
-                    }
-                });
-                setAttendance(employeeAttendance);
-            }
+            setEmployee(data);
+            setProductConfig(pConfig);
+            
+            // Fetch attendance for the current month
+            const today = new Date();
+            const monthStart = startOfMonth(today);
+            const monthEnd = endOfMonth(today);
+            const days = eachDayOfInterval({ start: monthStart, end: monthEnd });
+            
+            const attendancePromises = days.map(day => getAttendanceForDate(format(day, 'yyyy-MM-dd')));
+            const monthlyAttendanceData = await Promise.all(attendancePromises);
+
+            const employeeAttendance: Record<string, AttendanceRecord> = {};
+            monthlyAttendanceData.forEach((dailyData, i) => {
+                if (dailyData && dailyData[id]) {
+                    const dateKey = format(days[i], 'yyyy-MM-dd');
+                    employeeAttendance[dateKey] = dailyData[id];
+                }
+            });
+            setAttendance(employeeAttendance);
+            
         } catch (error) {
             toast({ title: "Error", description: "Could not fetch employee details.", variant: "destructive" });
         } finally {
@@ -164,6 +172,8 @@ export default function SalaryAdvanceDetailPage() {
         return baseProRata + overtimePay;
 
     }, [employee, attendance]);
+    
+    const managerApprovalLimit = productConfig?.managerAdvanceApprovalLimit || 0;
 
 
     if (loading || !employee) {
@@ -238,34 +248,39 @@ export default function SalaryAdvanceDetailPage() {
                                     {advanceRequests.length === 0 ? (
                                         <TableRow><TableCell colSpan={4} className="text-center h-24">No advance requests this month.</TableCell></TableRow>
                                     ) : (
-                                        advanceRequests.map(req => (
-                                            <TableRow key={req.id}>
-                                                <TableCell>{format(new Date(req.date), 'PPP')}</TableCell>
-                                                <TableCell>₹{req.amount.toLocaleString()}</TableCell>
-                                                <TableCell>
-                                                    <span className={cn("capitalize text-xs font-semibold px-2 py-1 rounded-full border", statusColors[req.status])}>
-                                                        {req.status}
-                                                    </span>
-                                                </TableCell>
-                                                <TableCell className="text-right space-x-2">
-                                                    {req.status === 'Pending Approval' && userDetails?.role === 'Admin' && (
-                                                        <Button size="sm" variant="outline" onClick={() => handleStatusUpdate(req.id, 'Approved')}>
-                                                            <CheckCircle className="h-4 w-4 text-green-600"/>
-                                                        </Button>
-                                                    )}
-                                                    {req.status === 'Approved' && (userDetails?.role === 'Admin' || userDetails?.role === 'Manager') && (
-                                                        <Button size="sm" variant="outline" onClick={() => handleStatusUpdate(req.id, 'Dispatched')}>
-                                                            <BadgeEuro className="h-4 w-4 text-blue-600"/>
-                                                        </Button>
-                                                    )}
-                                                    {(req.status === 'Pending Approval' || req.status === 'Approved') && userDetails?.role === 'Admin' && (
-                                                        <Button size="sm" variant="destructive" onClick={() => handleStatusUpdate(req.id, 'Rejected')}>
-                                                            <XCircle className="h-4 w-4"/>
-                                                        </Button>
-                                                    )}
-                                                </TableCell>
-                                            </TableRow>
-                                        ))
+                                        advanceRequests.map(req => {
+                                            const canManagerApprove = userDetails?.role === 'Manager' && req.amount <= managerApprovalLimit;
+                                            const canAdminApprove = userDetails?.role === 'Admin';
+                                            
+                                            return (
+                                                <TableRow key={req.id}>
+                                                    <TableCell>{format(new Date(req.date), 'PPP')}</TableCell>
+                                                    <TableCell>₹{req.amount.toLocaleString()}</TableCell>
+                                                    <TableCell>
+                                                        <span className={cn("capitalize text-xs font-semibold px-2 py-1 rounded-full border", statusColors[req.status])}>
+                                                            {req.status}
+                                                        </span>
+                                                    </TableCell>
+                                                    <TableCell className="text-right space-x-2">
+                                                        {req.status === 'Pending Approval' && (canAdminApprove || canManagerApprove) && (
+                                                            <Button size="sm" variant="outline" onClick={() => handleStatusUpdate(req.id, 'Approved')}>
+                                                                <CheckCircle className="h-4 w-4 text-green-600"/>
+                                                            </Button>
+                                                        )}
+                                                        {req.status === 'Approved' && (userDetails?.role === 'Admin' || userDetails?.role === 'Manager') && (
+                                                            <Button size="sm" variant="outline" onClick={() => handleStatusUpdate(req.id, 'Dispatched')}>
+                                                                <BadgeEuro className="h-4 w-4 text-blue-600"/>
+                                                            </Button>
+                                                        )}
+                                                        {(req.status === 'Pending Approval' || req.status === 'Approved') && userDetails?.role === 'Admin' && (
+                                                            <Button size="sm" variant="destructive" onClick={() => handleStatusUpdate(req.id, 'Rejected')}>
+                                                                <XCircle className="h-4 w-4"/>
+                                                            </Button>
+                                                        )}
+                                                    </TableCell>
+                                                </TableRow>
+                                            )
+                                        })
                                     )}
                                 </TableBody>
                             </Table>

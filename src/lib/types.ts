@@ -89,9 +89,10 @@ export type ProductConfig = {
   chemicalNames: ProductVariable[];
   pvcTypeOptions: ProductVariable[];
   rawBoardWeightConfig?: RawBoardWeightConfig;
+  managerAdvanceApprovalLimit?: number;
 };
 
-export type SimpleConfigKey = keyof Omit<ProductConfig, 'boardTypes' | 'rawBoardWeightConfig'>;
+export type SimpleConfigKey = keyof Omit<ProductConfig, 'boardTypes' | 'rawBoardWeightConfig' | 'managerAdvanceApprovalLimit'>;
 
 export type DryerPlanEntry = {
     id: string;

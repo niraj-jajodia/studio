@@ -14,7 +14,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-type SimpleConfigKey = keyof Omit<ProductConfig, 'boardTypes' | 'rawBoardWeightConfig'>;
+type SimpleConfigKey = keyof Omit<ProductConfig, 'boardTypes' | 'rawBoardWeightConfig' | 'managerAdvanceApprovalLimit'>;
 
 interface SimpleListEditorProps {
     configKey: SimpleConfigKey;
