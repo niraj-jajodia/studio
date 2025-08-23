@@ -73,7 +73,7 @@ export default function AttendancePage() {
     const handleAttendanceChange = (employeeId: string, status: 'Present' | 'Absent') => {
         setAttendance(prev => ({
             ...prev,
-            [employeeId]: { ...prev[employeeId], status }
+            [employeeId]: { ...prev[employeeId], status, overtimeHours: status === 'Absent' ? 0 : prev[employeeId].overtimeHours }
         }));
     };
 
@@ -181,6 +181,16 @@ export default function AttendancePage() {
                                                     <span className="font-medium text-sm">{employee.firstName} {employee.lastName}</span>
                                                 </div>
                                                 <div className="flex items-center gap-4">
+                                                     <div className="flex items-center space-x-2">
+                                                        <Label htmlFor={`status-${employee.id}`} className={attendance[employee.id]?.status === 'Present' ? 'text-green-600' : 'text-red-600'}>
+                                                            {attendance[employee.id]?.status}
+                                                        </Label>
+                                                        <Switch
+                                                            id={`status-${employee.id}`}
+                                                            checked={attendance[employee.id]?.status === 'Present'}
+                                                            onCheckedChange={(checked) => handleAttendanceChange(employee.id, checked ? 'Present' : 'Absent')}
+                                                        />
+                                                    </div>
                                                     <div className="grid gap-1.5 w-24">
                                                         <Label htmlFor={`overtime-${employee.id}`} className="text-xs">OT (hrs)</Label>
                                                         <Input
@@ -191,16 +201,7 @@ export default function AttendancePage() {
                                                             value={attendance[employee.id]?.overtimeHours || ''}
                                                             onChange={(e) => handleOvertimeChange(employee.id, e.target.value)}
                                                             className="h-8"
-                                                        />
-                                                    </div>
-                                                    <div className="flex items-center space-x-2">
-                                                        <Label htmlFor={`status-${employee.id}`} className={attendance[employee.id]?.status === 'Present' ? 'text-green-600' : 'text-red-600'}>
-                                                            {attendance[employee.id]?.status}
-                                                        </Label>
-                                                        <Switch
-                                                            id={`status-${employee.id}`}
-                                                            checked={attendance[employee.id]?.status === 'Present'}
-                                                            onCheckedChange={(checked) => handleAttendanceChange(employee.id, checked ? 'Present' : 'Absent')}
+                                                            disabled={attendance[employee.id]?.status === 'Absent'}
                                                         />
                                                     </div>
                                                 </div>
