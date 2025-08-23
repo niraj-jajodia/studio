@@ -18,8 +18,6 @@ import { cn } from '@/lib/utils';
 const formSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email.' }),
   password: z.string().min(6, { message: 'Password must be at least 6 characters.' }),
-  firstName: z.string().optional(),
-  lastName: z.string().optional(),
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -33,7 +31,7 @@ const LoginPage = () => {
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
-    defaultValues: { email: '', password: '', firstName: '', lastName: '' },
+    defaultValues: { email: '', password: '' },
   });
 
   React.useEffect(() => {
@@ -46,12 +44,7 @@ const LoginPage = () => {
     setIsSubmitting(true);
     try {
         if (isSignUp) {
-            if (!data.firstName || !data.lastName) {
-                toast({ title: "Missing Fields", description: "Please enter your first and last name.", variant: "destructive" });
-                setIsSubmitting(false);
-                return;
-            }
-            await signup(data.email, data.password, data.firstName, data.lastName);
+            await signup(data.email, data.password);
         } else {
             await login(data.email, data.password);
         }
@@ -81,21 +74,11 @@ const LoginPage = () => {
     <div className="flex min-h-screen flex-col bg-background">
         <div className="flex flex-col items-center justify-center gap-6 bg-primary p-12 text-primary-foreground">
             <Logo />
-            <h1 className="text-3xl font-bold">{isSignUp ? "Sign Up" : "Sign In"}</h1>
+            <h1 className="text-3xl font-bold">{isSignUp ? "Create Account" : "Sign In"}</h1>
         </div>
         <div className="flex-1 rounded-t-3xl bg-card p-8 -mt-6">
             <Form {...form}>
                 <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
-                    {isSignUp && (
-                        <div className="grid grid-cols-2 gap-4">
-                            <FormField control={form.control} name="firstName" render={({ field }) => (
-                                <FormItem><FormLabel>First Name</FormLabel><FormControl><Input placeholder="John" {...field} className="border-0 border-b-2 rounded-none px-1 focus-visible:ring-0 focus-visible:ring-offset-0" /></FormControl><FormMessage /></FormItem>
-                            )} />
-                             <FormField control={form.control} name="lastName" render={({ field }) => (
-                                <FormItem><FormLabel>Last Name</FormLabel><FormControl><Input placeholder="Doe" {...field} className="border-0 border-b-2 rounded-none px-1 focus-visible:ring-0 focus-visible:ring-offset-0" /></FormControl><FormMessage /></FormItem>
-                            )} />
-                        </div>
-                    )}
                     <FormField control={form.control} name="email" render={({ field }) => (
                         <FormItem>
                             <FormLabel>Email</FormLabel>

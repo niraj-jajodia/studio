@@ -24,7 +24,7 @@ interface AuthContextType {
   userDetails: UserDetails | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  signup: (email: string, password: string, firstName: string, lastName: string) => Promise<void>;
+  signup: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   updateUser: (updates: Partial<UserDetails>) => Promise<void>;
   uploadProfilePicture: (uid: string, file: File) => Promise<string>;
@@ -107,45 +107,35 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     router.push('/');
   };
   
- const signup = async (email: string, password: string, firstName: string, lastName: string) => {
-    const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-    const user = userCredential.user;
-    const displayName = `${firstName} ${lastName}`.trim();
-
-    // Update Firebase Auth profile
-    await updateProfile(user, { displayName });
-
-    // Find the pre-existing employee record using email as a key
+ const signup = async (email: string, password: string) => {
+    // Check for a pre-existing employee record using email as a key
     const emailKey = email.replace(/\./g, ',');
     const tempUserRef = ref(db, `users/${emailKey}`);
     const snapshot = await get(tempUserRef);
 
-    if (snapshot.exists()) {
-        const existingDetails = snapshot.val() as UserDetails;
-        // Update the record with the new UID and other details
-        const finalDetails: UserDetails = {
-            ...existingDetails,
-            uid: user.uid,
-            email: user.email!,
-            firstName,
-            lastName,
-            displayName,
-        };
-        await setUserDetails(user.uid, finalDetails);
-        await remove(tempUserRef); // Clean up the temp record
-    } else {
-        // If no pre-existing record, create a new one (e.g., self-signup)
-        const newUserDetails: UserDetails = {
-            uid: user.uid,
-            email: user.email!,
-            firstName,
-            lastName,
-            displayName,
-            role: 'Employee', // Default role for self-signup
-            theme: 'default',
-        };
-        await setUserDetails(user.uid, newUserDetails);
+    if (!snapshot.exists()) {
+        throw new Error("Email not registered. Please contact an administrator to create an employee record for you.");
     }
+    
+    const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+    const user = userCredential.user;
+    
+    const existingDetails = snapshot.val() as UserDetails;
+    const displayName = `${existingDetails.firstName} ${existingDetails.lastName}`.trim();
+
+    // Update Firebase Auth profile
+    await updateProfile(user, { displayName });
+
+    // Update the record with the new UID and other details from Auth
+    const finalDetails: UserDetails = {
+        ...existingDetails,
+        uid: user.uid,
+        email: user.email!,
+        displayName,
+    };
+    await setUserDetails(user.uid, finalDetails);
+    await remove(tempUserRef); // Clean up the temp record
+    
     router.push('/');
   };
 
