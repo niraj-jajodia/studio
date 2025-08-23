@@ -25,8 +25,9 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/auth-context";
 import { getEmployee, requestSalaryAdvance, updateSalaryAdvanceStatus } from "@/data/employee-data";
-import { Employee, SalaryAdvanceRequest, SalaryAdvanceStatus } from "@/lib/types";
-import { format, getDaysInMonth, startOfMonth } from "date-fns";
+import { getAttendanceForDate } from "@/data/attendance-data";
+import { Employee, SalaryAdvanceRequest, SalaryAdvanceStatus, AttendanceRecord } from "@/lib/types";
+import { format, getDaysInMonth, startOfMonth, eachDayOfInterval, endOfMonth } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
@@ -53,6 +54,7 @@ export default function SalaryAdvanceDetailPage() {
     const id = params.id as string;
 
     const [employee, setEmployee] = React.useState<Employee | null>(null);
+    const [attendance, setAttendance] = React.useState<Record<string, AttendanceRecord>>({});
     const [loading, setLoading] = React.useState(true);
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const [isRequestModalOpen, setIsRequestModalOpen] = React.useState(false);
@@ -71,8 +73,27 @@ export default function SalaryAdvanceDetailPage() {
             if (!data) {
                 toast({ title: "Error", description: "Employee not found.", variant: "destructive" });
                 router.push("/accounts/salary-advance");
+            } else {
+                setEmployee(data);
+                
+                // Fetch attendance for the current month
+                const today = new Date();
+                const monthStart = startOfMonth(today);
+                const monthEnd = endOfMonth(today);
+                const days = eachDayOfInterval({ start: monthStart, end: monthEnd });
+                
+                const attendancePromises = days.map(day => getAttendanceForDate(format(day, 'yyyy-MM-dd')));
+                const monthlyAttendanceData = await Promise.all(attendancePromises);
+
+                const employeeAttendance: Record<string, AttendanceRecord> = {};
+                monthlyAttendanceData.forEach((dailyData, i) => {
+                    if (dailyData && dailyData[id]) {
+                        const dateKey = format(days[i], 'yyyy-MM-dd');
+                        employeeAttendance[dateKey] = dailyData[id];
+                    }
+                });
+                setAttendance(employeeAttendance);
             }
-            setEmployee(data);
         } catch (error) {
             toast({ title: "Error", description: "Could not fetch employee details.", variant: "destructive" });
         } finally {
@@ -127,8 +148,22 @@ export default function SalaryAdvanceDetailPage() {
         const today = new Date();
         const daysInMonth = getDaysInMonth(today);
         const currentDay = today.getDate();
-        return (employee.salary / daysInMonth) * currentDay;
-    }, [employee]);
+
+        // Base pro-rata salary
+        const dailySalary = employee.salary / daysInMonth;
+        const baseProRata = dailySalary * currentDay;
+
+        // Overtime calculation
+        const hourlyRate = dailySalary / 12; // Assuming 12 hours/day
+        const totalOvertimeHours = Object.values(attendance)
+            .filter(record => record.status === 'Present' && record.overtimeHours)
+            .reduce((sum, record) => sum + record.overtimeHours, 0);
+        
+        const overtimePay = totalOvertimeHours * hourlyRate;
+
+        return baseProRata + overtimePay;
+
+    }, [employee, attendance]);
 
 
     if (loading || !employee) {
@@ -274,5 +309,3 @@ export default function SalaryAdvanceDetailPage() {
         </MainLayout>
     )
 }
-
-    
