@@ -68,6 +68,7 @@ export default function EmployeeFormPage() {
             photoURL: '',
             contactNumber: '',
             email: '',
+            password: '',
             employeeNumber: '',
             jobTitle: '',
             dateOfJoining: undefined,
@@ -171,14 +172,17 @@ export default function EmployeeFormPage() {
                 toast({ title: "Success", description: "Employee details updated." });
                 fetchEmployeeData();
             } else {
-                const savedEmployee = await addEmployee(employeeData);
+                const savedEmployee = await addEmployee(employeeData, data.email, data.password);
                 toast({ title: "Success", description: "New employee draft saved." });
                 router.push(`/accounts/staff/${savedEmployee.id}`);
             }
             router.refresh();
-        } catch (error) {
+        } catch (error: any) {
             console.error("Failed to save employee", error);
-            toast({ title: "Error", description: "Could not save employee details.", variant: "destructive" });
+            const errorMessage = error.code === 'auth/email-already-in-use'
+                ? "This email address is already in use by another account."
+                : "Could not save employee details.";
+            toast({ title: "Error", description: errorMessage, variant: "destructive" });
         } finally {
             setIsSaving(false);
         }
@@ -196,7 +200,7 @@ export default function EmployeeFormPage() {
                  return;
             }
             
-            await onSubmit(form.getValues());
+            await form.handleSubmit(onSubmit)();
 
             // Then, update the status
             await updateEmployee(id, { employeeStatus: newStatus });
@@ -323,11 +327,9 @@ export default function EmployeeFormPage() {
 
             // Column 1: Personal Details
             addSection("Personal Details", 'left');
-            addField("Full Name", fullName, 'left');
             addField("Date of Birth", format(data.dateOfBirth, 'PPP'), 'left');
             addField("Gender", data.gender, 'left');
             addField("Contact", data.contactNumber, 'left');
-            addField("Email", data.email, 'left');
             addField("Father's Name", data.fatherName, 'left');
             addField("Mother's Name", data.motherName, 'left');
             
@@ -581,6 +583,7 @@ export default function EmployeeFormPage() {
                         onProfilePicChange={handleProfilePicChange}
                         onDeleteProfilePic={handleDeleteProfilePic}
                         isDisabled={isLocked}
+                        isEditMode={isEditMode}
                     />
 
                     <EmployeeFormEmploymentDetails

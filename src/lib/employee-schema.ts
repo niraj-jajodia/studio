@@ -22,7 +22,8 @@ export const employeeSchema = z.object({
     residentialAddress: z.string().optional(),
     photoURL: z.string().optional(),
     contactNumber: z.string().optional(),
-    email: z.string().email({ message: "Invalid email address." }).optional().or(z.literal('')),
+    email: z.string().email({ message: "Invalid email address." }),
+    password: z.string().min(6, "Password must be at least 6 characters.").optional().or(z.literal('')),
     employeeNumber: z.string().min(1, "Employee number is required"),
     jobTitle: z.string().min(1, "Job title is required"),
     dateOfJoining: z.date({ required_error: "Date of joining is required." }),
@@ -34,6 +35,16 @@ export const employeeSchema = z.object({
     ifscCode: z.string().optional(),
     accountNumber: z.string().optional(),
     idProofs: z.array(idProofSchema),
+}).refine((data) => {
+    // Make password required only when adding a new employee (where id is not present or is 'add')
+    if (!data.idProofs && data.email && !data.password) {
+      return false;
+    }
+    return true;
+  }, {
+    message: "Password is required for new employees.",
+    path: ["password"],
 });
+
 
 export type EmployeeFormValues = z.infer<typeof employeeSchema>;

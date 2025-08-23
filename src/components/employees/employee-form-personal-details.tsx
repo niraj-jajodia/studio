@@ -23,6 +23,7 @@ interface PersonalDetailsProps {
     onProfilePicChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
     onDeleteProfilePic: () => void;
     isDisabled: boolean;
+    isEditMode: boolean;
 }
 
 export function EmployeeFormPersonalDetails({
@@ -32,6 +33,7 @@ export function EmployeeFormPersonalDetails({
     onProfilePicChange,
     onDeleteProfilePic,
     isDisabled,
+    isEditMode,
 }: PersonalDetailsProps) {
     const hasPhoto = !!profilePicPreview || !!form.getValues('photoURL');
     return (
@@ -75,9 +77,44 @@ export function EmployeeFormPersonalDetails({
                     <FormField control={form.control} name="contactNumber" render={({ field }) => (
                         <FormItem><FormLabel>Contact Number (Optional)</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
                     )} />
-                    <FormField control={form.control} name="email" render={({ field }) => (
-                        <FormItem><FormLabel>Email Address (Optional)</FormLabel><FormControl><Input type="email" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
-                    )} />
+                    <FormField
+                        control={form.control}
+                        name="email"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Email Address (for login)</FormLabel>
+                                <FormControl>
+                                    <Input
+                                        type="email"
+                                        {...field}
+                                        value={field.value ?? ''}
+                                        readOnly={isEditMode}
+                                        className={isEditMode ? "text-muted-foreground" : ""}
+                                    />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                    {!isEditMode && (
+                         <FormField
+                            control={form.control}
+                            name="password"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Password</FormLabel>
+                                    <FormControl>
+                                        <Input
+                                            type="password"
+                                            {...field}
+                                            value={field.value ?? ''}
+                                        />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                    )}
                     <FormField control={form.control} name="dateOfBirth" render={({ field }) => (
                         <FormItem className="flex flex-col"><FormLabel>Date of Birth</FormLabel>
                         <Popover><PopoverTrigger asChild><FormControl>

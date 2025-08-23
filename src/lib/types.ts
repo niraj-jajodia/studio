@@ -43,7 +43,7 @@ export type Order = {
   totalWeight?: number;
 };
 
-export type UserRole = 'Admin' | 'Sales' | 'Accounts' | 'Manager' | 'Employee';
+export type UserRole = 'Admin' | 'Sales' | 'Accounts' | 'Manager' | 'Employee' | string;
 
 export interface UserDetails {
   uid: string;
@@ -212,6 +212,7 @@ export type MonthlySalaryAdvance = {
 
 export type Employee = {
     id: string;
+    uid?: string; // Firebase Auth User ID
     // Personal Details
     firstName: string;
     middleName?: string;

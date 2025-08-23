@@ -1,9 +1,10 @@
 
-import { db, storage } from "@/lib/firebase";
-import { Employee, IdProofDocument, SalaryAdvanceRequest, SalaryAdvanceStatus } from "@/lib/types";
+import { db, storage, auth as firebaseAuth } from "@/lib/firebase";
+import { Employee, IdProofDocument, SalaryAdvanceRequest, SalaryAdvanceStatus, UserDetails } from "@/lib/types";
 import { get, ref, remove, set, push, update } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
 import { format } from "date-fns";
+import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
 
 
 const employeesRef = ref(db, 'employees');
@@ -40,7 +41,16 @@ export async function getEmployee(id: string): Promise<Employee | null> {
     }
 }
 
-export async function addEmployee(employee: Omit<Employee, 'id' | 'createdAt' | 'updatedAt'>): Promise<Employee> {
+export async function addEmployee(employee: Omit<Employee, 'id' | 'createdAt' | 'updatedAt'>, email?: string, password?: string): Promise<Employee> {
+    if (!email || !password) {
+        throw new Error("Email and password are required to create a user.");
+    }
+    
+    // 1. Create user in Firebase Authentication
+    const userCredential = await createUserWithEmailAndPassword(firebaseAuth, email, password);
+    const user = userCredential.user;
+    
+    // 2. Create the employee record in Realtime Database
     const newEmployeeRef = push(employeesRef);
     const newId = newEmployeeRef.key;
     if (!newId) throw new Error("Failed to generate a new employee ID.");
@@ -49,15 +59,33 @@ export async function addEmployee(employee: Omit<Employee, 'id' | 'createdAt' | 
     const newEmployeeData = {
         ...employee,
         id: newId,
+        uid: user.uid, // Link employee to auth user
         createdAt: now,
         updatedAt: now,
     };
-    
     await set(newEmployeeRef, newEmployeeData);
+    
+    // 3. Create the user details record in /users node
+    const displayName = `${employee.firstName} ${employee.middleName || ''} ${employee.lastName}`.trim();
+    
+    const userDetails: Omit<UserDetails, 'activeOrdersFilters' | 'pastOrdersFilters' | 'activeOrdersSort' | 'pastOrdersSort' | 'theme'> = {
+        uid: user.uid,
+        email: employee.email || '',
+        firstName: employee.firstName,
+        lastName: employee.lastName,
+        displayName: displayName,
+        contactNumber: employee.contactNumber,
+        photoURL: employee.photoURL,
+        role: employee.jobTitle as UserDetails['role'], // Map job title to role
+    };
+
+    await set(ref(db, `users/${user.uid}`), userDetails);
+    await updateProfile(user, { displayName, photoURL: employee.photoURL });
     
     const savedEmployee: Employee = {
         ...employee,
         id: newId,
+        uid: user.uid,
         createdAt: now,
         updatedAt: now,
     };
@@ -85,6 +113,13 @@ export async function deleteEmployee(id: string): Promise<void> {
     
     const deletePromises: Promise<any>[] = [];
 
+    // Note: Deleting from Firebase Auth is a sensitive operation and should be handled with care,
+    // possibly via a backend function, so it's omitted here. We'll just delete the data.
+
+    if (employeeData.uid) {
+        deletePromises.push(remove(ref(db, `users/${employeeData.uid}`)));
+    }
+    
     if (employeeData.photoURL) {
         try {
             const photoStorageRef = storageRef(storage, employeeData.photoURL);
