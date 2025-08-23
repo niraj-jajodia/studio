@@ -26,12 +26,13 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/auth-context";
 import { getEmployee, requestSalaryAdvance, updateSalaryAdvanceStatus } from "@/data/employee-data";
 import { getAttendanceForDate, getProductConfig } from "@/data/attendance-data";
-import { Employee, SalaryAdvanceRequest, SalaryAdvanceStatus, AttendanceRecord, ProductConfig } from "@/lib/types";
-import { format, getDaysInMonth, startOfMonth, eachDayOfInterval, endOfMonth } from "date-fns";
+import { Employee, SalaryAdvanceRequest, SalaryAdvanceStatus, AttendanceRecord, ProductConfig, MonthlySalaryAdvance } from "@/lib/types";
+import { format, getDaysInMonth, startOfMonth, eachDayOfInterval, endOfMonth, parse } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious, type CarouselApi } from "@/components/ui/carousel";
 
 const advanceFormSchema = z.object({
   amount: z.coerce.number().min(1, "Amount must be greater than zero."),
@@ -59,7 +60,11 @@ export default function SalaryAdvanceDetailPage() {
     const [loading, setLoading] = React.useState(true);
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const [isRequestModalOpen, setIsRequestModalOpen] = React.useState(false);
-
+    
+    const [carouselApi, setCarouselApi] = React.useState<CarouselApi>();
+    const [currentMonthIndex, setCurrentMonthIndex] = React.useState(0);
+    const [advanceMonths, setAdvanceMonths] = React.useState<string[]>([]);
+    
     const form = useForm<AdvanceFormValues>({
         resolver: zodResolver(advanceFormSchema),
         defaultValues: { amount: undefined },
@@ -80,11 +85,22 @@ export default function SalaryAdvanceDetailPage() {
                 router.push("/accounts/salary-advance");
                 return;
             } 
-
-            setEmployee(data);
-            setProductConfig(pConfig);
             
-            // Fetch attendance for the current month
+            const salaryAdvanceData = data.salaryAdvance || {};
+            if (!salaryAdvanceData[currentMonthKey]) {
+                salaryAdvanceData[currentMonthKey] = {
+                    advanceTakenThisMonth: {},
+                    previousAdvanceBalance: 0,
+                }
+            }
+
+            setEmployee({ ...data, salaryAdvance: salaryAdvanceData });
+            setProductConfig(pConfig);
+
+            const sortedMonths = Object.keys(salaryAdvanceData).sort((a,b) => b.localeCompare(a));
+            setAdvanceMonths(sortedMonths);
+            
+            // Fetch attendance for the current month for pro-rata calculation
             const today = new Date();
             const monthStart = startOfMonth(today);
             const monthEnd = endOfMonth(today);
@@ -107,11 +123,26 @@ export default function SalaryAdvanceDetailPage() {
         } finally {
             setLoading(false);
         }
-    }, [id, toast, router]);
+    }, [id, toast, router, currentMonthKey]);
 
     React.useEffect(() => {
         fetchEmployeeData();
     }, [fetchEmployeeData]);
+
+     React.useEffect(() => {
+        if (!carouselApi) return;
+        
+        const onSelect = (api: CarouselApi) => {
+            setCurrentMonthIndex(api.selectedScrollSnap());
+        };
+
+        onSelect(carouselApi);
+        carouselApi.on("select", onSelect);
+
+        return () => {
+            carouselApi.off("select", onSelect);
+        };
+    }, [carouselApi]);
 
     const handleRequestSubmit = async (data: AdvanceFormValues) => {
         if (!employee) return;
@@ -141,16 +172,7 @@ export default function SalaryAdvanceDetailPage() {
              toast({ title: "Error", description: "Failed to update status.", variant: "destructive" });
         }
     }
-
-    const monthlyAdvances = employee?.salaryAdvance?.[currentMonthKey]?.advanceTakenThisMonth || {};
-    const advanceRequests = Object.entries(monthlyAdvances)
-        .map(([id, req]) => ({ id, ...req }))
-        .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
         
-    const totalDispatchedThisMonth = advanceRequests
-        .filter(r => r.status === 'Dispatched')
-        .reduce((sum, r) => sum + r.amount, 0);
-
     const proRataSalary = React.useMemo(() => {
         if (!employee?.salary) return 0;
         const today = new Date();
@@ -174,6 +196,14 @@ export default function SalaryAdvanceDetailPage() {
     }, [employee, attendance]);
     
     const managerApprovalLimit = productConfig?.managerAdvanceApprovalLimit || 0;
+
+    const selectedMonthKey = advanceMonths[currentMonthIndex];
+    const totalDisbursedThisMonth = React.useMemo(() => {
+        const monthlyAdvances = employee?.salaryAdvance?.[selectedMonthKey]?.advanceTakenThisMonth || {};
+        return Object.values(monthlyAdvances)
+            .filter(r => r.status === 'Dispatched')
+            .reduce((sum, r) => sum + r.amount, 0);
+    }, [employee, selectedMonthKey]);
 
 
     if (loading || !employee) {
@@ -215,79 +245,100 @@ export default function SalaryAdvanceDetailPage() {
                     <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                          <div><span className="font-semibold">Salary:</span> ₹{employee.salary?.toLocaleString() || 'N/A'}</div>
                          <div><span className="font-semibold">Pro-Rata:</span> ₹{proRataSalary.toLocaleString('en-IN', {maximumFractionDigits: 0})}</div>
-                         <div><span className="font-semibold">Disbursed:</span> ₹{totalDispatchedThisMonth.toLocaleString()}</div>
+                         <div><span className="font-semibold">Disbursed (This month):</span> ₹{totalDisbursedThisMonth.toLocaleString()}</div>
                     </CardContent>
                 </Card>
 
                 <Dialog open={isRequestModalOpen} onOpenChange={setIsRequestModalOpen}>
-                    <Card>
-                        <CardHeader className="flex flex-row items-center justify-between">
-                            <div>
-                                <CardTitle>Advance History for {format(new Date(), 'MMMM yyyy')}</CardTitle>
-                                <CardDescription>Track all advance requests made in the current month.</CardDescription>
-                            </div>
-                            <DialogTrigger asChild>
-                                <Button>
-                                    <PlusCircle className="mr-2 h-4 w-4"/>
-                                    Request Advance
-                                </Button>
-                            </DialogTrigger>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="border rounded-md">
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Date</TableHead>
-                                        <TableHead>Amount</TableHead>
-                                        <TableHead>Status</TableHead>
-                                        <TableHead className="text-right">Actions</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {advanceRequests.length === 0 ? (
-                                        <TableRow><TableCell colSpan={4} className="text-center h-24">No advance requests this month.</TableCell></TableRow>
-                                    ) : (
-                                        advanceRequests.map(req => {
-                                            const canManagerApprove = userDetails?.role === 'Manager' && req.amount <= managerApprovalLimit;
-                                            const canAdminApprove = userDetails?.role === 'Admin';
-                                            
-                                            return (
-                                                <TableRow key={req.id}>
-                                                    <TableCell>{format(new Date(req.date), 'PPP')}</TableCell>
-                                                    <TableCell>₹{req.amount.toLocaleString()}</TableCell>
-                                                    <TableCell>
-                                                        <span className={cn("capitalize text-xs font-semibold px-2 py-1 rounded-full border", statusColors[req.status])}>
-                                                            {req.status}
-                                                        </span>
-                                                    </TableCell>
-                                                    <TableCell className="text-right space-x-2">
-                                                        {req.status === 'Pending Approval' && (canAdminApprove || canManagerApprove) && (
-                                                            <Button size="sm" variant="outline" onClick={() => handleStatusUpdate(req.id, 'Approved')}>
-                                                                <CheckCircle className="h-4 w-4 text-green-600"/>
-                                                            </Button>
-                                                        )}
-                                                        {req.status === 'Approved' && (userDetails?.role === 'Admin' || userDetails?.role === 'Manager') && (
-                                                            <Button size="sm" variant="outline" onClick={() => handleStatusUpdate(req.id, 'Dispatched')}>
-                                                                <BadgeEuro className="h-4 w-4 text-blue-600"/>
-                                                            </Button>
-                                                        )}
-                                                        {(req.status === 'Pending Approval' || req.status === 'Approved') && userDetails?.role === 'Admin' && (
-                                                            <Button size="sm" variant="destructive" onClick={() => handleStatusUpdate(req.id, 'Rejected')}>
-                                                                <XCircle className="h-4 w-4"/>
-                                                            </Button>
-                                                        )}
-                                                    </TableCell>
-                                                </TableRow>
-                                            )
-                                        })
-                                    )}
-                                </TableBody>
-                            </Table>
-                            </div>
-                        </CardContent>
-                    </Card>
-                     <DialogContent>
+                     <Carousel setApi={setCarouselApi} className="w-full">
+                        <CarouselContent>
+                             {advanceMonths.map((monthKey) => {
+                                const monthlyData = employee.salaryAdvance?.[monthKey];
+                                const advanceRequests = monthlyData?.advanceTakenThisMonth 
+                                    ? Object.entries(monthlyData.advanceTakenThisMonth)
+                                        .map(([id, req]) => ({ id, ...req }))
+                                        .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+                                    : [];
+                                
+                                return (
+                                <CarouselItem key={monthKey}>
+                                    <Card>
+                                        <CardHeader className="flex flex-row items-center justify-between">
+                                            <div>
+                                                <CardTitle>Advance History for {format(parse(monthKey, 'yyyy-MM', new Date()), 'MMMM yyyy')}</CardTitle>
+                                                <CardDescription>Track all advance requests made in this month.</CardDescription>
+                                            </div>
+                                            {monthKey === currentMonthKey && (
+                                                <DialogTrigger asChild>
+                                                    <Button>
+                                                        <PlusCircle className="mr-2 h-4 w-4"/>
+                                                        Request Advance
+                                                    </Button>
+                                                </DialogTrigger>
+                                            )}
+                                        </CardHeader>
+                                        <CardContent>
+                                            <div className="border rounded-md">
+                                            <Table>
+                                                <TableHeader>
+                                                    <TableRow>
+                                                        <TableHead>Date</TableHead>
+                                                        <TableHead>Amount</TableHead>
+                                                        <TableHead>Status</TableHead>
+                                                        <TableHead className="text-right">Actions</TableHead>
+                                                    </TableRow>
+                                                </TableHeader>
+                                                <TableBody>
+                                                    {advanceRequests.length === 0 ? (
+                                                        <TableRow><TableCell colSpan={4} className="text-center h-24">No advance requests this month.</TableCell></TableRow>
+                                                    ) : (
+                                                        advanceRequests.map(req => {
+                                                            const canManagerApprove = userDetails?.role === 'Manager' && req.amount <= managerApprovalLimit;
+                                                            const canAdminApprove = userDetails?.role === 'Admin';
+                                                            
+                                                            return (
+                                                                <TableRow key={req.id}>
+                                                                    <TableCell>{format(new Date(req.date), 'PPP')}</TableCell>
+                                                                    <TableCell>₹{req.amount.toLocaleString()}</TableCell>
+                                                                    <TableCell>
+                                                                        <span className={cn("capitalize text-xs font-semibold px-2 py-1 rounded-full border", statusColors[req.status])}>
+                                                                            {req.status}
+                                                                        </span>
+                                                                    </TableCell>
+                                                                    <TableCell className="text-right space-x-2">
+                                                                        {req.status === 'Pending Approval' && (canAdminApprove || canManagerApprove) && (
+                                                                            <Button size="sm" variant="outline" onClick={() => handleStatusUpdate(req.id, 'Approved')}>
+                                                                                <CheckCircle className="h-4 w-4 text-green-600"/>
+                                                                            </Button>
+                                                                        )}
+                                                                        {req.status === 'Approved' && (userDetails?.role === 'Admin' || userDetails?.role === 'Manager') && (
+                                                                            <Button size="sm" variant="outline" onClick={() => handleStatusUpdate(req.id, 'Dispatched')}>
+                                                                                <BadgeEuro className="h-4 w-4 text-blue-600"/>
+                                                                            </Button>
+                                                                        )}
+                                                                        {(req.status === 'Pending Approval' || req.status === 'Approved') && userDetails?.role === 'Admin' && (
+                                                                            <Button size="sm" variant="destructive" onClick={() => handleStatusUpdate(req.id, 'Rejected')}>
+                                                                                <XCircle className="h-4 w-4"/>
+                                                                            </Button>
+                                                                        )}
+                                                                    </TableCell>
+                                                                </TableRow>
+                                                            )
+                                                        })
+                                                    )}
+                                                </TableBody>
+                                            </Table>
+                                            </div>
+                                        </CardContent>
+                                    </Card>
+                                </CarouselItem>
+                                )
+                            })}
+                        </CarouselContent>
+                        <CarouselPrevious className="ml-8" />
+                        <CarouselNext className="mr-8" />
+                    </Carousel>
+                    <DialogContent>
                         <DialogHeader>
                             <DialogTitle>Request Salary Advance</DialogTitle>
                             <DialogDescription>
