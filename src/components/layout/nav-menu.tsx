@@ -27,6 +27,9 @@ const inventoryLinks = [
 
 const accountsLinks = [
     { href: "/accounts/dashboard", label: "Accounts Dashboard" },
+    { href: "/accounts/staff", label: "Staff" },
+    { href: "/accounts/attendance", label: "Attendance" },
+    { href: "/accounts/salary-advance", label: "Salary Advance" },
 ];
 
 export function NavMenu() {

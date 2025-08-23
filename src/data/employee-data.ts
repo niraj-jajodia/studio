@@ -1,8 +1,9 @@
 
 import { db, storage } from "@/lib/firebase";
-import { Employee, IdProofDocument } from "@/lib/types";
+import { Employee, IdProofDocument, SalaryAdvanceRequest, SalaryAdvanceStatus } from "@/lib/types";
 import { get, ref, remove, set, push, update } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
+import { format } from "date-fns";
 
 
 const employeesRef = ref(db, 'employees');
@@ -178,4 +179,28 @@ export async function uploadIdCard(employeeId: string, dataUri: string): Promise
     await uploadBytes(fileStorageRef, blob);
     const downloadUrl = await getDownloadURL(fileStorageRef);
     return { downloadUrl };
+}
+
+
+// --- Salary Advance ---
+
+export async function requestSalaryAdvance(employeeId: string, amount: number): Promise<void> {
+    const monthKey = format(new Date(), 'yyyy-MM');
+    const advanceRef = ref(db, `employees/${employeeId}/salaryAdvance/${monthKey}/advanceTakenThisMonth`);
+    const newAdvanceRef = push(advanceRef);
+    
+    const newRequest: SalaryAdvanceRequest = {
+        id: newAdvanceRef.key!,
+        date: new Date().toISOString(),
+        amount,
+        status: 'Pending Approval',
+    };
+
+    await set(newAdvanceRef, newRequest);
+}
+
+export async function updateSalaryAdvanceStatus(employeeId: string, advanceId: string, status: SalaryAdvanceStatus): Promise<void> {
+    const monthKey = format(new Date(), 'yyyy-MM');
+    const advanceStatusRef = ref(db, `employees/${employeeId}/salaryAdvance/${monthKey}/advanceTakenThisMonth/${advanceId}/status`);
+    await set(advanceStatusRef, status);
 }

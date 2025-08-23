@@ -1,0 +1,278 @@
+
+"use client";
+
+import * as React from "react";
+import * as z from "zod";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { MainLayout } from "@/components/layout/main-layout";
+import { PageHeader } from "@/components/layout/page-header";
+import { Button } from "@/components/ui/button";
+import { Loader2, ArrowLeft, PlusCircle, CheckCircle, Send, BadgeEuro } from "lucide-react";
+import { useRouter, useParams } from "next/navigation";
+import Link from "next/link";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/context/auth-context";
+import { getEmployee, requestSalaryAdvance, updateSalaryAdvanceStatus } from "@/data/employee-data";
+import { Employee, SalaryAdvanceRequest, SalaryAdvanceStatus } from "@/lib/types";
+import { format, getDaysInMonth, startOfMonth } from "date-fns";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
+import { cn } from "@/lib/utils";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+
+const advanceFormSchema = z.object({
+  amount: z.coerce.number().min(1, "Amount must be greater than zero."),
+});
+
+type AdvanceFormValues = z.infer<typeof advanceFormSchema>;
+
+const statusColors: Record<SalaryAdvanceStatus, string> = {
+  'Pending Approval': "border-yellow-500 text-yellow-500",
+  'Approved': "border-blue-500 text-blue-500",
+  'Dispatched': "border-green-500 text-green-500",
+  'Rejected': "border-red-500 text-red-500",
+};
+
+export default function SalaryAdvanceDetailPage() {
+    const router = useRouter();
+    const params = useParams();
+    const { userDetails } = useAuth();
+    const { toast } = useToast();
+    const id = params.id as string;
+
+    const [employee, setEmployee] = React.useState<Employee | null>(null);
+    const [loading, setLoading] = React.useState(true);
+    const [isSubmitting, setIsSubmitting] = React.useState(false);
+    const [isRequestModalOpen, setIsRequestModalOpen] = React.useState(false);
+
+    const form = useForm<AdvanceFormValues>({
+        resolver: zodResolver(advanceFormSchema),
+        defaultValues: { amount: undefined },
+    });
+
+    const currentMonthKey = format(new Date(), 'yyyy-MM');
+    
+    const fetchEmployeeData = React.useCallback(async () => {
+        setLoading(true);
+        try {
+            const data = await getEmployee(id);
+            if (!data) {
+                toast({ title: "Error", description: "Employee not found.", variant: "destructive" });
+                router.push("/accounts/salary-advance");
+            }
+            setEmployee(data);
+        } catch (error) {
+            toast({ title: "Error", description: "Could not fetch employee details.", variant: "destructive" });
+        } finally {
+            setLoading(false);
+        }
+    }, [id, toast, router]);
+
+    React.useEffect(() => {
+        fetchEmployeeData();
+    }, [fetchEmployeeData]);
+
+    const handleRequestSubmit = async (data: AdvanceFormValues) => {
+        if (!employee) return;
+        setIsSubmitting(true);
+        try {
+            await requestSalaryAdvance(employee.id, data.amount);
+            toast({ title: "Success", description: "Salary advance request submitted." });
+            fetchEmployeeData(); // Refresh data
+            setIsRequestModalOpen(false);
+            form.reset();
+        } catch (error) {
+            console.error(error);
+            toast({ title: "Error", description: "Failed to submit request.", variant: "destructive" });
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+    
+    const handleStatusUpdate = async (advanceId: string, newStatus: SalaryAdvanceStatus) => {
+        if (!employee) return;
+        try {
+            await updateSalaryAdvanceStatus(employee.id, advanceId, newStatus);
+            toast({ title: "Success", description: `Advance status updated to ${newStatus}.` });
+            fetchEmployeeData(); // Refresh data
+        } catch (error) {
+             console.error(error);
+             toast({ title: "Error", description: "Failed to update status.", variant: "destructive" });
+        }
+    }
+
+    const monthlyAdvances = employee?.salaryAdvance?.[currentMonthKey]?.advanceTakenThisMonth || {};
+    const advanceRequests = Object.entries(monthlyAdvances)
+        .map(([id, req]) => ({ id, ...req }))
+        .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+        
+    const totalDispatchedThisMonth = advanceRequests
+        .filter(r => r.status === 'Dispatched')
+        .reduce((sum, r) => sum + r.amount, 0);
+
+    const proRataSalary = React.useMemo(() => {
+        if (!employee?.salary) return 0;
+        const today = new Date();
+        const daysInMonth = getDaysInMonth(today);
+        const currentDay = today.getDate();
+        return (employee.salary / daysInMonth) * currentDay;
+    }, [employee]);
+
+
+    if (loading || !employee) {
+        return (
+            <MainLayout>
+                <div className="flex justify-center items-center h-full">
+                    <Loader2 className="h-8 w-8 animate-spin" />
+                </div>
+            </MainLayout>
+        );
+    }
+    
+    return (
+        <MainLayout>
+             <Dialog open={isRequestModalOpen} onOpenChange={setIsRequestModalOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Request Salary Advance</DialogTitle>
+                        <DialogDescription>
+                            Enter the amount you want to request for {employee.firstName}. The request will be sent for approval.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <Form {...form}>
+                        <form onSubmit={form.handleSubmit(handleRequestSubmit)} className="space-y-4">
+                            <FormField
+                                control={form.control}
+                                name="amount"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Amount</FormLabel>
+                                        <FormControl>
+                                            <Input type="number" placeholder="Enter amount" {...field} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            <DialogFooter>
+                                <Button type="button" variant="outline" onClick={() => setIsRequestModalOpen(false)}>Cancel</Button>
+                                <Button type="submit" disabled={isSubmitting}>
+                                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                    Request
+                                </Button>
+                            </DialogFooter>
+                        </form>
+                    </Form>
+                </DialogContent>
+            </Dialog>
+
+            <div className="flex flex-col gap-4">
+                <div className="flex items-start justify-between flex-wrap gap-4">
+                    <PageHeader
+                        title="Salary Advance Details"
+                        description={`${employee.firstName} ${employee.lastName}`}
+                    />
+                    <Button asChild variant="outline" size="sm">
+                        <Link href="/accounts/salary-advance">
+                            <ArrowLeft className="mr-2 h-4 w-4" />
+                            Back to List
+                        </Link>
+                    </Button>
+                </div>
+                 <Card>
+                    <CardHeader className="flex flex-row items-center gap-4 space-y-0">
+                         <Avatar className="h-16 w-16">
+                            <AvatarImage src={employee.photoURL} alt={employee.firstName}/>
+                            <AvatarFallback>{employee.firstName?.[0]}{employee.lastName?.[0]}</AvatarFallback>
+                        </Avatar>
+                        <div className="grid gap-1">
+                            <CardTitle>{employee.firstName} {employee.lastName}</CardTitle>
+                            <CardDescription>Joined on {format(new Date(employee.dateOfJoining), 'PPP')}</CardDescription>
+                        </div>
+                    </CardHeader>
+                    <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                         <div><span className="font-semibold">Salary:</span> ₹{employee.salary?.toLocaleString() || 'N/A'}</div>
+                         <div><span className="font-semibold">Pro-Rata:</span> ₹{proRataSalary.toLocaleString('en-IN', {maximumFractionDigits: 0})}</div>
+                         <div><span className="font-semibold">Disbursed:</span> ₹{totalDispatchedThisMonth.toLocaleString()}</div>
+                    </CardContent>
+                </Card>
+
+                <Card>
+                    <CardHeader className="flex flex-row items-center justify-between">
+                         <div>
+                            <CardTitle>Advance History for {format(new Date(), 'MMMM yyyy')}</CardTitle>
+                            <CardDescription>Track all advance requests made in the current month.</CardDescription>
+                         </div>
+                        <DialogTrigger asChild>
+                             <Button onClick={() => setIsRequestModalOpen(true)}>
+                                <PlusCircle className="mr-2 h-4 w-4"/>
+                                Request Advance
+                            </Button>
+                        </DialogTrigger>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="border rounded-md">
+                        <Table>
+                             <TableHeader>
+                                <TableRow>
+                                    <TableHead>Date</TableHead>
+                                    <TableHead>Amount</TableHead>
+                                    <TableHead>Status</TableHead>
+                                    <TableHead className="text-right">Actions</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {advanceRequests.length === 0 ? (
+                                    <TableRow><TableCell colSpan={4} className="text-center h-24">No advance requests this month.</TableCell></TableRow>
+                                ) : (
+                                    advanceRequests.map(req => (
+                                        <TableRow key={req.id}>
+                                            <TableCell>{format(new Date(req.date), 'PPP')}</TableCell>
+                                            <TableCell>₹{req.amount.toLocaleString()}</TableCell>
+                                            <TableCell>
+                                                 <span className={cn("capitalize text-xs font-semibold px-2 py-1 rounded-full border", statusColors[req.status])}>
+                                                    {req.status}
+                                                 </span>
+                                            </TableCell>
+                                            <TableCell className="text-right space-x-2">
+                                                 {req.status === 'Pending Approval' && userDetails?.role === 'Admin' && (
+                                                     <Button size="sm" variant="outline" onClick={() => handleStatusUpdate(req.id, 'Approved')}>
+                                                        <CheckCircle className="h-4 w-4 text-green-600"/>
+                                                    </Button>
+                                                 )}
+                                                 {req.status === 'Approved' && userDetails?.role === 'Manager' && (
+                                                     <Button size="sm" variant="outline" onClick={() => handleStatusUpdate(req.id, 'Dispatched')}>
+                                                        <BadgeEuro className="h-4 w-4 text-blue-600"/>
+                                                    </Button>
+                                                 )}
+                                                 {(req.status === 'Pending Approval' || req.status === 'Approved') && userDetails?.role === 'Admin' && (
+                                                     <Button size="sm" variant="destructive" onClick={() => handleStatusUpdate(req.id, 'Rejected')}>
+                                                        <XCircle className="h-4 w-4"/>
+                                                    </Button>
+                                                 )}
+                                            </TableCell>
+                                        </TableRow>
+                                    ))
+                                )}
+                            </TableBody>
+                        </Table>
+                        </div>
+                    </CardContent>
+                </Card>
+            </div>
+        </MainLayout>
+    )
+
+}

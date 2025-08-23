@@ -26,8 +26,8 @@ export default function AccountsDashboardPage() {
             title: "Salary Advance",
             description: "Handle employee salary advance requests.",
             icon: HandCoins,
-            link: "#",
-            disabled: true,
+            link: "/accounts/salary-advance",
+            disabled: false,
         },
         {
             title: "Salary Sheet",

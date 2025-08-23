@@ -196,6 +196,20 @@ export type IdProofDocument = {
 
 export type EmployeeStatus = 'Active' | 'On Leave' | 'Resigned' | 'Draft' | 'Pending Approval to Join';
 
+export type SalaryAdvanceStatus = 'Pending Approval' | 'Approved' | 'Dispatched' | 'Rejected';
+
+export type SalaryAdvanceRequest = {
+  id: string;
+  date: string;
+  amount: number;
+  status: SalaryAdvanceStatus;
+};
+
+export type MonthlySalaryAdvance = {
+  previousAdvanceBalance: number;
+  advanceTakenThisMonth: Record<string, SalaryAdvanceRequest>;
+};
+
 export type Employee = {
     id: string;
     // Personal Details
@@ -224,6 +238,8 @@ export type Employee = {
     accountNumber?: string;
     // Identification Proof
     idProofs: IdProofDocument[];
+    // Salary Advance
+    salaryAdvance?: Record<string, MonthlySalaryAdvance>;
     // System fields
     createdAt: string;
     updatedAt: string;
