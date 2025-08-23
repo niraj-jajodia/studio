@@ -25,11 +25,17 @@ const inventoryLinks = [
     { href: "/inventory", label: "Inventory Dashboard" },
 ];
 
+const accountsLinks = [
+    { href: "/accounts/dashboard", label: "Accounts Dashboard" },
+];
+
 export function NavMenu() {
   const pathname = usePathname();
   const inOrdersModule = pathname.startsWith('/orders');
   const inProductionModule = pathname.startsWith('/production');
   const inInventoryModule = pathname.startsWith('/inventory');
+  const inAccountsModule = pathname.startsWith('/accounts');
+
 
   let navLinks = mainLinks;
   if (inOrdersModule) {
@@ -38,6 +44,8 @@ export function NavMenu() {
     navLinks = [...mainLinks, ...productionLinks];
   } else if (inInventoryModule) {
     navLinks = [...mainLinks, ...inventoryLinks];
+  } else if (inAccountsModule) {
+    navLinks = [...mainLinks, ...accountsLinks];
   }
 
 

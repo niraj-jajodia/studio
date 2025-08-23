@@ -5,7 +5,7 @@ import * as React from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { PlusCircle, Loader2, User, ArrowLeft } from "lucide-react";
+import { PlusCircle, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
 import { Employee, EmployeeStatus } from "@/lib/types";
@@ -56,12 +56,6 @@ export default function StaffListPage() {
                         description={`You have ${employees.length} employees.`}
                     />
                     <div className="flex items-center gap-2">
-                        <Button asChild variant="outline">
-                            <Link href="/accounts/dashboard">
-                                <ArrowLeft />
-                                <span>Back to Dashboard</span>
-                            </Link>
-                        </Button>
                         <Button asChild>
                             <Link href="/accounts/staff/add">
                                 <PlusCircle />
