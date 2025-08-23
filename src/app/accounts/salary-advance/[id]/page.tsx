@@ -218,7 +218,7 @@ export default function SalaryAdvanceDetailPage() {
                                                             <CheckCircle className="h-4 w-4 text-green-600"/>
                                                         </Button>
                                                     )}
-                                                    {req.status === 'Approved' && userDetails?.role === 'Manager' && (
+                                                    {req.status === 'Approved' && (userDetails?.role === 'Admin' || userDetails?.role === 'Manager') && (
                                                         <Button size="sm" variant="outline" onClick={() => handleStatusUpdate(req.id, 'Dispatched')}>
                                                             <BadgeEuro className="h-4 w-4 text-blue-600"/>
                                                         </Button>
