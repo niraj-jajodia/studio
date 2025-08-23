@@ -21,9 +21,11 @@ interface EmploymentDetailsProps {
     form: UseFormReturn<EmployeeFormValues>;
     isEditMode: boolean;
     isDisabled: boolean;
+    isDojPickerOpen: boolean;
+    setIsDojPickerOpen: (isOpen: boolean) => void;
 }
 
-export function EmployeeFormEmploymentDetails({ form, isEditMode, isDisabled }: EmploymentDetailsProps) {
+export function EmployeeFormEmploymentDetails({ form, isEditMode, isDisabled, isDojPickerOpen, setIsDojPickerOpen }: EmploymentDetailsProps) {
     return (
         <fieldset disabled={isDisabled} className="group">
             <Card className="group-disabled:opacity-50 group-disabled:cursor-not-allowed">
@@ -50,13 +52,13 @@ export function EmployeeFormEmploymentDetails({ form, isEditMode, isDisabled }: 
                     )}
                     <FormField control={form.control} name="dateOfJoining" render={({ field }) => (
                         <FormItem className="flex flex-col"><FormLabel>Date of Joining</FormLabel>
-                        <Popover><PopoverTrigger asChild><FormControl>
+                        <Popover open={isDojPickerOpen} onOpenChange={setIsDojPickerOpen}><PopoverTrigger asChild><FormControl>
                             <Button variant="outline" className={cn("pl-3 text-left font-normal", !field.value && "text-muted-foreground")}>
                                 {field.value ? format(field.value, "PPP") : <span>Pick a date</span>}
                                 <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
                             </Button>
                         </FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start">
-                            <Calendar mode="single" selected={field.value} onSelect={field.onChange} disabled={(date) => date > new Date()} initialFocus />
+                            <Calendar mode="single" selected={field.value} onSelect={(date) => { field.onChange(date); setIsDojPickerOpen(false); }} disabled={(date) => date > new Date()} initialFocus captionLayout="dropdown-nav" fromYear={2010} toYear={new Date().getFullYear()} />
                         </PopoverContent></Popover><FormMessage />
                         </FormItem>
                     )} />

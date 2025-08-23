@@ -53,6 +53,8 @@ export default function EmployeeFormPage() {
     const profilePicInputRef = React.useRef<HTMLInputElement>(null);
     const [isGeneratingCard, setIsGeneratingCard] = React.useState(false);
     const [isGeneratingForm, setIsGeneratingForm] = React.useState(false);
+    const [isDobPickerOpen, setIsDobPickerOpen] = React.useState(false);
+    const [isDojPickerOpen, setIsDojPickerOpen] = React.useState(false);
     
     const form = useForm<EmployeeFormValues>({
         resolver: zodResolver(employeeSchema),
@@ -96,8 +98,8 @@ export default function EmployeeFormPage() {
                     form.reset({
                         ...data,
                         salary: data.salary ?? undefined,
-                        dateOfBirth: new Date(data.dateOfBirth),
-                        dateOfJoining: new Date(data.dateOfJoining),
+                        dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth) : undefined,
+                        dateOfJoining: data.dateOfJoining ? new Date(data.dateOfJoining) : undefined,
                         idProofs: data.idProofs || [],
                         email: data.email || '',
                     });
@@ -584,12 +586,16 @@ export default function EmployeeFormPage() {
                             onDeleteProfilePic={handleDeleteProfilePic}
                             isDisabled={isLocked}
                             isEditMode={isEditMode}
+                            isDobPickerOpen={isDobPickerOpen}
+                            setIsDobPickerOpen={setIsDobPickerOpen}
                         />
 
                         <EmployeeFormEmploymentDetails
                             form={form}
                             isEditMode={isEditMode}
                             isDisabled={isLocked}
+                            isDojPickerOpen={isDojPickerOpen}
+                            setIsDojPickerOpen={setIsDojPickerOpen}
                         />
                         
                         <EmployeeFormBankDetails form={form} isDisabled={isLocked} />

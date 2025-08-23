@@ -24,6 +24,8 @@ interface PersonalDetailsProps {
     onDeleteProfilePic: () => void;
     isDisabled: boolean;
     isEditMode: boolean;
+    isDobPickerOpen: boolean;
+    setIsDobPickerOpen: (isOpen: boolean) => void;
 }
 
 export function EmployeeFormPersonalDetails({
@@ -34,6 +36,8 @@ export function EmployeeFormPersonalDetails({
     onDeleteProfilePic,
     isDisabled,
     isEditMode,
+    isDobPickerOpen,
+    setIsDobPickerOpen
 }: PersonalDetailsProps) {
     const hasPhoto = !!profilePicPreview || !!form.getValues('photoURL');
     return (
@@ -97,13 +101,13 @@ export function EmployeeFormPersonalDetails({
                     />
                     <FormField control={form.control} name="dateOfBirth" render={({ field }) => (
                         <FormItem className="flex flex-col"><FormLabel>Date of Birth</FormLabel>
-                        <Popover><PopoverTrigger asChild><FormControl>
+                        <Popover open={isDobPickerOpen} onOpenChange={setIsDobPickerOpen}><PopoverTrigger asChild><FormControl>
                             <Button variant="outline" className={cn("pl-3 text-left font-normal", !field.value && "text-muted-foreground")}>
                                 {field.value ? format(field.value, "PPP") : <span>Pick a date</span>}
                                 <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
                             </Button>
                         </FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start">
-                            <Calendar mode="single" selected={field.value} onSelect={field.onChange} disabled={(date) => date > new Date() || date < new Date("1900-01-01")} initialFocus />
+                            <Calendar mode="single" selected={field.value} onSelect={(date) => { field.onChange(date); setIsDobPickerOpen(false); }} disabled={(date) => date > new Date() || date < new Date("1900-01-01")} initialFocus captionLayout="dropdown-nav" fromYear={1950} toYear={new Date().getFullYear()} />
                         </PopoverContent></Popover><FormMessage />
                         </FormItem>
                     )} />
