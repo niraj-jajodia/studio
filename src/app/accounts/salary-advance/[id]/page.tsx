@@ -8,7 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { Loader2, ArrowLeft, PlusCircle, CheckCircle, Send, BadgeEuro } from "lucide-react";
+import { Loader2, ArrowLeft, PlusCircle, CheckCircle, XCircle, BadgeEuro } from "lucide-react";
 import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
 import {
@@ -143,41 +143,6 @@ export default function SalaryAdvanceDetailPage() {
     
     return (
         <MainLayout>
-             <Dialog open={isRequestModalOpen} onOpenChange={setIsRequestModalOpen}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Request Salary Advance</DialogTitle>
-                        <DialogDescription>
-                            Enter the amount you want to request for {employee.firstName}. The request will be sent for approval.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <Form {...form}>
-                        <form onSubmit={form.handleSubmit(handleRequestSubmit)} className="space-y-4">
-                            <FormField
-                                control={form.control}
-                                name="amount"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Amount</FormLabel>
-                                        <FormControl>
-                                            <Input type="number" placeholder="Enter amount" {...field} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                            <DialogFooter>
-                                <Button type="button" variant="outline" onClick={() => setIsRequestModalOpen(false)}>Cancel</Button>
-                                <Button type="submit" disabled={isSubmitting}>
-                                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                    Request
-                                </Button>
-                            </DialogFooter>
-                        </form>
-                    </Form>
-                </DialogContent>
-            </Dialog>
-
             <div className="flex flex-col gap-4">
                 <div className="flex items-start justify-between flex-wrap gap-4">
                     <PageHeader
@@ -209,70 +174,103 @@ export default function SalaryAdvanceDetailPage() {
                     </CardContent>
                 </Card>
 
-                <Card>
-                    <CardHeader className="flex flex-row items-center justify-between">
-                         <div>
-                            <CardTitle>Advance History for {format(new Date(), 'MMMM yyyy')}</CardTitle>
-                            <CardDescription>Track all advance requests made in the current month.</CardDescription>
-                         </div>
-                        <DialogTrigger asChild>
-                             <Button onClick={() => setIsRequestModalOpen(true)}>
-                                <PlusCircle className="mr-2 h-4 w-4"/>
-                                Request Advance
-                            </Button>
-                        </DialogTrigger>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="border rounded-md">
-                        <Table>
-                             <TableHeader>
-                                <TableRow>
-                                    <TableHead>Date</TableHead>
-                                    <TableHead>Amount</TableHead>
-                                    <TableHead>Status</TableHead>
-                                    <TableHead className="text-right">Actions</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {advanceRequests.length === 0 ? (
-                                    <TableRow><TableCell colSpan={4} className="text-center h-24">No advance requests this month.</TableCell></TableRow>
-                                ) : (
-                                    advanceRequests.map(req => (
-                                        <TableRow key={req.id}>
-                                            <TableCell>{format(new Date(req.date), 'PPP')}</TableCell>
-                                            <TableCell>₹{req.amount.toLocaleString()}</TableCell>
-                                            <TableCell>
-                                                 <span className={cn("capitalize text-xs font-semibold px-2 py-1 rounded-full border", statusColors[req.status])}>
-                                                    {req.status}
-                                                 </span>
-                                            </TableCell>
-                                            <TableCell className="text-right space-x-2">
-                                                 {req.status === 'Pending Approval' && userDetails?.role === 'Admin' && (
-                                                     <Button size="sm" variant="outline" onClick={() => handleStatusUpdate(req.id, 'Approved')}>
-                                                        <CheckCircle className="h-4 w-4 text-green-600"/>
-                                                    </Button>
-                                                 )}
-                                                 {req.status === 'Approved' && userDetails?.role === 'Manager' && (
-                                                     <Button size="sm" variant="outline" onClick={() => handleStatusUpdate(req.id, 'Dispatched')}>
-                                                        <BadgeEuro className="h-4 w-4 text-blue-600"/>
-                                                    </Button>
-                                                 )}
-                                                 {(req.status === 'Pending Approval' || req.status === 'Approved') && userDetails?.role === 'Admin' && (
-                                                     <Button size="sm" variant="destructive" onClick={() => handleStatusUpdate(req.id, 'Rejected')}>
-                                                        <XCircle className="h-4 w-4"/>
-                                                    </Button>
-                                                 )}
-                                            </TableCell>
-                                        </TableRow>
-                                    ))
-                                )}
-                            </TableBody>
-                        </Table>
-                        </div>
-                    </CardContent>
-                </Card>
+                <Dialog open={isRequestModalOpen} onOpenChange={setIsRequestModalOpen}>
+                    <Card>
+                        <CardHeader className="flex flex-row items-center justify-between">
+                            <div>
+                                <CardTitle>Advance History for {format(new Date(), 'MMMM yyyy')}</CardTitle>
+                                <CardDescription>Track all advance requests made in the current month.</CardDescription>
+                            </div>
+                            <DialogTrigger asChild>
+                                <Button>
+                                    <PlusCircle className="mr-2 h-4 w-4"/>
+                                    Request Advance
+                                </Button>
+                            </DialogTrigger>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="border rounded-md">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Date</TableHead>
+                                        <TableHead>Amount</TableHead>
+                                        <TableHead>Status</TableHead>
+                                        <TableHead className="text-right">Actions</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {advanceRequests.length === 0 ? (
+                                        <TableRow><TableCell colSpan={4} className="text-center h-24">No advance requests this month.</TableCell></TableRow>
+                                    ) : (
+                                        advanceRequests.map(req => (
+                                            <TableRow key={req.id}>
+                                                <TableCell>{format(new Date(req.date), 'PPP')}</TableCell>
+                                                <TableCell>₹{req.amount.toLocaleString()}</TableCell>
+                                                <TableCell>
+                                                    <span className={cn("capitalize text-xs font-semibold px-2 py-1 rounded-full border", statusColors[req.status])}>
+                                                        {req.status}
+                                                    </span>
+                                                </TableCell>
+                                                <TableCell className="text-right space-x-2">
+                                                    {req.status === 'Pending Approval' && userDetails?.role === 'Admin' && (
+                                                        <Button size="sm" variant="outline" onClick={() => handleStatusUpdate(req.id, 'Approved')}>
+                                                            <CheckCircle className="h-4 w-4 text-green-600"/>
+                                                        </Button>
+                                                    )}
+                                                    {req.status === 'Approved' && userDetails?.role === 'Manager' && (
+                                                        <Button size="sm" variant="outline" onClick={() => handleStatusUpdate(req.id, 'Dispatched')}>
+                                                            <BadgeEuro className="h-4 w-4 text-blue-600"/>
+                                                        </Button>
+                                                    )}
+                                                    {(req.status === 'Pending Approval' || req.status === 'Approved') && userDetails?.role === 'Admin' && (
+                                                        <Button size="sm" variant="destructive" onClick={() => handleStatusUpdate(req.id, 'Rejected')}>
+                                                            <XCircle className="h-4 w-4"/>
+                                                        </Button>
+                                                    )}
+                                                </TableCell>
+                                            </TableRow>
+                                        ))
+                                    )}
+                                </TableBody>
+                            </Table>
+                            </div>
+                        </CardContent>
+                    </Card>
+                     <DialogContent>
+                        <DialogHeader>
+                            <DialogTitle>Request Salary Advance</DialogTitle>
+                            <DialogDescription>
+                                Enter the amount you want to request for {employee.firstName}. The request will be sent for approval.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <Form {...form}>
+                            <form onSubmit={form.handleSubmit(handleRequestSubmit)} className="space-y-4">
+                                <FormField
+                                    control={form.control}
+                                    name="amount"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Amount</FormLabel>
+                                            <FormControl>
+                                                <Input type="number" placeholder="Enter amount" {...field} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                                <DialogFooter>
+                                    <Button type="button" variant="outline" onClick={() => setIsRequestModalOpen(false)}>Cancel</Button>
+                                    <Button type="submit" disabled={isSubmitting}>
+                                        {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                        Request
+                                    </Button>
+                                </DialogFooter>
+                            </form>
+                        </Form>
+                    </DialogContent>
+                </Dialog>
             </div>
         </MainLayout>
     )
-
 }
