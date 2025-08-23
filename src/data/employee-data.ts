@@ -3,7 +3,6 @@ import { db, storage, auth as firebaseAuth } from "@/lib/firebase";
 import { Employee, IdProofDocument, SalaryAdvanceRequest, SalaryAdvanceStatus, UserDetails } from "@/lib/types";
 import { get, ref, remove, set, push, update } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
-import { format } from "date-fns";
 
 const employeesRef = ref(db, 'employees');
 
@@ -225,8 +224,7 @@ export async function requestSalaryAdvance(employeeId: string, amount: number): 
     await set(newAdvanceRef, newRequest);
 }
 
-export async function updateSalaryAdvanceStatus(employeeId: string, advanceId: string, status: SalaryAdvanceStatus): Promise<void> {
-    const monthKey = format(new Date(), 'yyyy-MM');
+export async function updateSalaryAdvanceStatus(employeeId: string, advanceId: string, monthKey: string, status: SalaryAdvanceStatus): Promise<void> {
     const advanceStatusRef = ref(db, `employees/${employeeId}/salaryAdvance/${monthKey}/advanceTakenThisMonth/${advanceId}/status`);
     await set(advanceStatusRef, status);
 }

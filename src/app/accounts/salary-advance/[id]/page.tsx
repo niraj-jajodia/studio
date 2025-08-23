@@ -26,7 +26,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/auth-context";
 import { getEmployee, requestSalaryAdvance, updateSalaryAdvanceStatus } from "@/data/employee-data";
 import { getAttendanceForDate, getProductConfig } from "@/data/attendance-data";
-import { Employee, SalaryAdvanceRequest, SalaryAdvanceStatus, AttendanceRecord, ProductConfig, MonthlySalaryAdvance } from "@/lib/types";
+import { Employee, SalaryAdvanceRequest, SalaryAdvanceStatus, AttendanceRecord, ProductConfig } from "@/lib/types";
 import { format, getDaysInMonth, startOfMonth, eachDayOfInterval, endOfMonth, parse } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
@@ -87,12 +87,13 @@ export default function SalaryAdvanceDetailPage() {
             } 
             
             const salaryAdvanceData = data.salaryAdvance || {};
-            if (!salaryAdvanceData[currentMonthKey]) {
-                salaryAdvanceData[currentMonthKey] = {
+            if (Object.keys(salaryAdvanceData).length === 0) {
+                 salaryAdvanceData[currentMonthKey] = {
                     advanceTakenThisMonth: {},
                     previousAdvanceBalance: 0,
                 }
             }
+
 
             setEmployee({ ...data, salaryAdvance: salaryAdvanceData });
             setProductConfig(pConfig);
@@ -100,7 +101,6 @@ export default function SalaryAdvanceDetailPage() {
             const sortedMonths = Object.keys(salaryAdvanceData).sort((a,b) => b.localeCompare(a));
             setAdvanceMonths(sortedMonths);
             
-            // Fetch attendance for the current month for pro-rata calculation
             const today = new Date();
             const monthStart = startOfMonth(today);
             const monthEnd = endOfMonth(today);
@@ -150,7 +150,7 @@ export default function SalaryAdvanceDetailPage() {
         try {
             await requestSalaryAdvance(employee.id, data.amount);
             toast({ title: "Success", description: "Salary advance request submitted." });
-            fetchEmployeeData(); // Refresh data
+            fetchEmployeeData();
             setIsRequestModalOpen(false);
             form.reset();
         } catch (error) {
@@ -161,12 +161,12 @@ export default function SalaryAdvanceDetailPage() {
         }
     };
     
-    const handleStatusUpdate = async (advanceId: string, newStatus: SalaryAdvanceStatus) => {
+    const handleStatusUpdate = async (advanceId: string, monthKey: string, newStatus: SalaryAdvanceStatus) => {
         if (!employee) return;
         try {
-            await updateSalaryAdvanceStatus(employee.id, advanceId, newStatus);
+            await updateSalaryAdvanceStatus(employee.id, advanceId, monthKey, newStatus);
             toast({ title: "Success", description: `Advance status updated to ${newStatus}.` });
-            fetchEmployeeData(); // Refresh data
+            fetchEmployeeData();
         } catch (error) {
              console.error(error);
              toast({ title: "Error", description: "Failed to update status.", variant: "destructive" });
@@ -179,12 +179,10 @@ export default function SalaryAdvanceDetailPage() {
         const daysInMonth = getDaysInMonth(today);
         const currentDay = today.getDate();
 
-        // Base pro-rata salary
         const dailySalary = employee.salary / daysInMonth;
         const baseProRata = dailySalary * currentDay;
 
-        // Overtime calculation
-        const hourlyRate = dailySalary / 12; // Assuming 12 hours/day
+        const hourlyRate = dailySalary / 12;
         const totalOvertimeHours = Object.values(attendance)
             .filter(record => record.status === 'Present' && record.overtimeHours)
             .reduce((sum, record) => sum + record.overtimeHours, 0);
@@ -198,12 +196,20 @@ export default function SalaryAdvanceDetailPage() {
     const managerApprovalLimit = productConfig?.managerAdvanceApprovalLimit || 0;
 
     const selectedMonthKey = advanceMonths[currentMonthIndex];
+    const selectedMonthData = employee?.salaryAdvance?.[selectedMonthKey];
+
     const totalDisbursedThisMonth = React.useMemo(() => {
         const monthlyAdvances = employee?.salaryAdvance?.[selectedMonthKey]?.advanceTakenThisMonth || {};
         return Object.values(monthlyAdvances)
             .filter(r => r.status === 'Dispatched')
             .reduce((sum, r) => sum + r.amount, 0);
     }, [employee, selectedMonthKey]);
+    
+    const advanceRequests = selectedMonthData?.advanceTakenThisMonth 
+        ? Object.entries(selectedMonthData.advanceTakenThisMonth)
+            .map(([id, req]) => ({ id, ...req }))
+            .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+        : [];
 
 
     if (loading || !employee) {
@@ -249,95 +255,90 @@ export default function SalaryAdvanceDetailPage() {
                     </CardContent>
                 </Card>
 
-                <Dialog open={isRequestModalOpen} onOpenChange={setIsRequestModalOpen}>
-                     <Carousel setApi={setCarouselApi} className="w-full">
-                        <CarouselContent>
-                             {advanceMonths.map((monthKey) => {
-                                const monthlyData = employee.salaryAdvance?.[monthKey];
-                                const advanceRequests = monthlyData?.advanceTakenThisMonth 
-                                    ? Object.entries(monthlyData.advanceTakenThisMonth)
-                                        .map(([id, req]) => ({ id, ...req }))
-                                        .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-                                    : [];
-                                
-                                return (
-                                <CarouselItem key={monthKey}>
-                                    <Card>
-                                        <CardHeader className="flex flex-row items-center justify-between">
-                                            <div>
+                <Card>
+                    <CardHeader>
+                        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                             <Carousel setApi={setCarouselApi} className="w-full sm:w-auto order-2 sm:order-1">
+                                <CarouselContent>
+                                    {advanceMonths.map((monthKey) => (
+                                        <CarouselItem key={monthKey}>
+                                            <div className="p-1 text-center">
                                                 <CardTitle>Advance History for {format(parse(monthKey, 'yyyy-MM', new Date()), 'MMMM yyyy')}</CardTitle>
                                                 <CardDescription>Track all advance requests made in this month.</CardDescription>
                                             </div>
-                                            {monthKey === currentMonthKey && (
-                                                <DialogTrigger asChild>
-                                                    <Button>
-                                                        <PlusCircle className="mr-2 h-4 w-4"/>
-                                                        Request Advance
-                                                    </Button>
-                                                </DialogTrigger>
-                                            )}
-                                        </CardHeader>
-                                        <CardContent>
-                                            <div className="border rounded-md">
-                                            <Table>
-                                                <TableHeader>
-                                                    <TableRow>
-                                                        <TableHead>Date</TableHead>
-                                                        <TableHead>Amount</TableHead>
-                                                        <TableHead>Status</TableHead>
-                                                        <TableHead className="text-right">Actions</TableHead>
-                                                    </TableRow>
-                                                </TableHeader>
-                                                <TableBody>
-                                                    {advanceRequests.length === 0 ? (
-                                                        <TableRow><TableCell colSpan={4} className="text-center h-24">No advance requests this month.</TableCell></TableRow>
-                                                    ) : (
-                                                        advanceRequests.map(req => {
-                                                            const canManagerApprove = userDetails?.role === 'Manager' && req.amount <= managerApprovalLimit;
-                                                            const canAdminApprove = userDetails?.role === 'Admin';
-                                                            
-                                                            return (
-                                                                <TableRow key={req.id}>
-                                                                    <TableCell>{format(new Date(req.date), 'PPP')}</TableCell>
-                                                                    <TableCell>₹{req.amount.toLocaleString()}</TableCell>
-                                                                    <TableCell>
-                                                                        <span className={cn("capitalize text-xs font-semibold px-2 py-1 rounded-full border", statusColors[req.status])}>
-                                                                            {req.status}
-                                                                        </span>
-                                                                    </TableCell>
-                                                                    <TableCell className="text-right space-x-2">
-                                                                        {req.status === 'Pending Approval' && (canAdminApprove || canManagerApprove) && (
-                                                                            <Button size="sm" variant="outline" onClick={() => handleStatusUpdate(req.id, 'Approved')}>
-                                                                                <CheckCircle className="h-4 w-4 text-green-600"/>
-                                                                            </Button>
-                                                                        )}
-                                                                        {req.status === 'Approved' && (userDetails?.role === 'Admin' || userDetails?.role === 'Manager') && (
-                                                                            <Button size="sm" variant="outline" onClick={() => handleStatusUpdate(req.id, 'Dispatched')}>
-                                                                                <BadgeEuro className="h-4 w-4 text-blue-600"/>
-                                                                            </Button>
-                                                                        )}
-                                                                        {(req.status === 'Pending Approval' || req.status === 'Approved') && userDetails?.role === 'Admin' && (
-                                                                            <Button size="sm" variant="destructive" onClick={() => handleStatusUpdate(req.id, 'Rejected')}>
-                                                                                <XCircle className="h-4 w-4"/>
-                                                                            </Button>
-                                                                        )}
-                                                                    </TableCell>
-                                                                </TableRow>
-                                                            )
-                                                        })
+                                        </CarouselItem>
+                                    ))}
+                                </CarouselContent>
+                                <CarouselPrevious className="ml-2 sm:-ml-12" />
+                                <CarouselNext className="mr-2 sm:-mr-12" />
+                            </Carousel>
+                            
+                            {selectedMonthKey === currentMonthKey && (
+                                <DialogTrigger asChild>
+                                    <Button className="w-full sm:w-auto order-1 sm:order-2">
+                                        <PlusCircle className="mr-2 h-4 w-4"/>
+                                        Request Advance
+                                    </Button>
+                                </DialogTrigger>
+                            )}
+                        </div>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="border rounded-md">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Date</TableHead>
+                                    <TableHead>Amount</TableHead>
+                                    <TableHead>Status</TableHead>
+                                    <TableHead className="text-right">Actions</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {advanceRequests.length === 0 ? (
+                                    <TableRow><TableCell colSpan={4} className="text-center h-24">No advance requests this month.</TableCell></TableRow>
+                                ) : (
+                                    advanceRequests.map(req => {
+                                        const canManagerApprove = userDetails?.role === 'Manager' && req.amount <= managerApprovalLimit;
+                                        const canAdminApprove = userDetails?.role === 'Admin';
+                                        
+                                        return (
+                                            <TableRow key={req.id}>
+                                                <TableCell>{format(new Date(req.date), 'PPP')}</TableCell>
+                                                <TableCell>₹{req.amount.toLocaleString()}</TableCell>
+                                                <TableCell>
+                                                    <span className={cn("capitalize text-xs font-semibold px-2 py-1 rounded-full border", statusColors[req.status])}>
+                                                        {req.status}
+                                                    </span>
+                                                </TableCell>
+                                                <TableCell className="text-right space-x-2">
+                                                    {req.status === 'Pending Approval' && (canAdminApprove || canManagerApprove) && (
+                                                        <Button size="sm" variant="outline" onClick={() => handleStatusUpdate(req.id, selectedMonthKey, 'Approved')}>
+                                                            <CheckCircle className="h-4 w-4 text-green-600"/>
+                                                        </Button>
                                                     )}
-                                                </TableBody>
-                                            </Table>
-                                            </div>
-                                        </CardContent>
-                                    </Card>
-                                </CarouselItem>
-                                )
-                            })}
-                        </CarouselContent>
-                        <CarouselPrevious className="ml-8" />
-                        <CarouselNext className="mr-8" />
-                    </Carousel>
+                                                    {req.status === 'Approved' && (userDetails?.role === 'Admin' || userDetails?.role === 'Manager') && (
+                                                        <Button size="sm" variant="outline" onClick={() => handleStatusUpdate(req.id, selectedMonthKey, 'Dispatched')}>
+                                                            <BadgeEuro className="h-4 w-4 text-blue-600"/>
+                                                        </Button>
+                                                    )}
+                                                    {(req.status === 'Pending Approval' || req.status === 'Approved') && userDetails?.role === 'Admin' && (
+                                                        <Button size="sm" variant="destructive" onClick={() => handleStatusUpdate(req.id, selectedMonthKey, 'Rejected')}>
+                                                            <XCircle className="h-4 w-4"/>
+                                                        </Button>
+                                                    )}
+                                                </TableCell>
+                                            </TableRow>
+                                        )
+                                    })
+                                )}
+                            </TableBody>
+                        </Table>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                <Dialog open={isRequestModalOpen} onOpenChange={setIsRequestModalOpen}>
                     <DialogContent>
                         <DialogHeader>
                             <DialogTitle>Request Salary Advance</DialogTitle>
