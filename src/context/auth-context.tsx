@@ -11,11 +11,12 @@ import {
     signInWithEmailAndPassword,
     updateProfile,
 } from 'firebase/auth';
-import { auth } from '@/lib/firebase';
+import { auth, db } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
 import { UserDetails } from '@/lib/types';
 import { getUserDetails, setUserDetails, updateUserDetails as updateUserDetailsFirebase, uploadProfilePicture as uploadProfilePictureFirebase } from '@/data/firebase-data';
 import { ThemeName } from '@/lib/themes';
+import { get, ref, remove, set } from 'firebase/database';
 
 type ImportProgress = { processed: number, total: number } | null;
 
@@ -24,7 +25,7 @@ interface AuthContextType {
   userDetails: UserDetails | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  signup: (email: string, password: string) => Promise<void>;
+  signup: (email: string, password: string, firstName: string, lastName: string) => Promise<void>;
   logout: () => Promise<void>;
   updateUser: (updates: Partial<UserDetails>) => Promise<void>;
   uploadProfilePicture: (uid: string, file: File) => Promise<string>;
@@ -53,21 +54,37 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const router = useRouter();
 
   const fetchUserDetails = useCallback(async (firebaseUser: User) => {
-    const details = await getUserDetails(firebaseUser.uid);
+    let details = await getUserDetails(firebaseUser.uid);
     if (details) {
         setUserDetailsState(details);
     } else {
-        // If no details in DB, create a basic record
-        const newUserDetails: UserDetails = {
-            uid: firebaseUser.uid,
-            email: firebaseUser.email!,
-            displayName: firebaseUser.displayName,
-            photoURL: firebaseUser.photoURL,
-            role: 'Sales', // Default role
-            theme: 'default',
-        };
-        await setUserDetails(firebaseUser.uid, newUserDetails);
-        setUserDetailsState(newUserDetails);
+        // If user details are not found by UID, check for a pre-existing record by email
+        // This handles the first login after an admin creates the employee record
+        const emailKey = firebaseUser.email!.replace(/\./g, ',');
+        const tempUserRef = ref(db, `users/${emailKey}`);
+        const snapshot = await get(tempUserRef);
+
+        if (snapshot.exists()) {
+            details = snapshot.val() as UserDetails;
+            // Now that we have the UID, migrate the details to the UID-keyed path
+            details.uid = firebaseUser.uid;
+            await setUserDetails(firebaseUser.uid, details);
+            // Clean up the temporary record
+            await remove(tempUserRef);
+            setUserDetailsState(details);
+        } else {
+             // If no details in DB, create a basic record
+            const newUserDetails: UserDetails = {
+                uid: firebaseUser.uid,
+                email: firebaseUser.email!,
+                displayName: firebaseUser.displayName || `${firebaseUser.email}`,
+                photoURL: firebaseUser.photoURL || '',
+                role: 'Employee', // Default role
+                theme: 'default',
+            };
+            await setUserDetails(firebaseUser.uid, newUserDetails);
+            setUserDetailsState(newUserDetails);
+        }
     }
   }, []);
 
@@ -91,10 +108,45 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     router.push('/');
   };
   
-  const signup = async (email: string, password: string) => {
+ const signup = async (email: string, password: string, firstName: string, lastName: string) => {
     const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-    // You might want to ask for first/last name on signup and set displayName here
-    await setUserDetails(userCredential.user.uid, { email, role: 'Sales', theme: 'default' });
+    const user = userCredential.user;
+    const displayName = `${firstName} ${lastName}`.trim();
+
+    // Update Firebase Auth profile
+    await updateProfile(user, { displayName });
+
+    // Find the pre-existing employee record using email as a key
+    const emailKey = email.replace(/\./g, ',');
+    const tempUserRef = ref(db, `users/${emailKey}`);
+    const snapshot = await get(tempUserRef);
+
+    if (snapshot.exists()) {
+        const existingDetails = snapshot.val() as UserDetails;
+        // Update the record with the new UID and other details
+        const finalDetails: UserDetails = {
+            ...existingDetails,
+            uid: user.uid,
+            email: user.email!,
+            firstName,
+            lastName,
+            displayName,
+        };
+        await setUserDetails(user.uid, finalDetails);
+        await remove(tempUserRef); // Clean up the temp record
+    } else {
+        // If no pre-existing record, create a new one (e.g., self-signup)
+        const newUserDetails: UserDetails = {
+            uid: user.uid,
+            email: user.email!,
+            firstName,
+            lastName,
+            displayName,
+            role: 'Employee', // Default role for self-signup
+            theme: 'default',
+        };
+        await setUserDetails(user.uid, newUserDetails);
+    }
     router.push('/');
   };
 

@@ -13,23 +13,27 @@ import * as z from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
 
 const formSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email.' }),
   password: z.string().min(6, { message: 'Password must be at least 6 characters.' }),
+  firstName: z.string().optional(),
+  lastName: z.string().optional(),
 });
 
 type FormValues = z.infer<typeof formSchema>;
 
 const LoginPage = () => {
-  const { user, loading, login } = useAuth();
+  const { user, loading, login, signup } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [isSignUp, setIsSignUp] = React.useState(false);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
-    defaultValues: { email: '', password: '' },
+    defaultValues: { email: '', password: '', firstName: '', lastName: '' },
   });
 
   React.useEffect(() => {
@@ -38,15 +42,24 @@ const LoginPage = () => {
     }
   }, [user, loading, router]);
 
-  const handleLogin = async (data: FormValues) => {
+  const handleSubmit = async (data: FormValues) => {
     setIsSubmitting(true);
     try {
-        await login(data.email, data.password);
+        if (isSignUp) {
+            if (!data.firstName || !data.lastName) {
+                toast({ title: "Missing Fields", description: "Please enter your first and last name.", variant: "destructive" });
+                setIsSubmitting(false);
+                return;
+            }
+            await signup(data.email, data.password, data.firstName, data.lastName);
+        } else {
+            await login(data.email, data.password);
+        }
         // Redirect is handled by the auth context effect
     } catch (error: any) {
-        console.error(`Login failed`, error);
+        console.error(`${isSignUp ? 'Signup' : 'Login'} failed`, error);
         toast({
-            title: `Error during login`,
+            title: `Error during ${isSignUp ? 'signup' : 'login'}`,
             description: error.message || 'An unexpected error occurred.',
             variant: 'destructive',
         });
@@ -68,11 +81,21 @@ const LoginPage = () => {
     <div className="flex min-h-screen flex-col bg-background">
         <div className="flex flex-col items-center justify-center gap-6 bg-primary p-12 text-primary-foreground">
             <Logo />
-            <h1 className="text-3xl font-bold">Sign In</h1>
+            <h1 className="text-3xl font-bold">{isSignUp ? "Sign Up" : "Sign In"}</h1>
         </div>
         <div className="flex-1 rounded-t-3xl bg-card p-8 -mt-6">
             <Form {...form}>
-                <form onSubmit={form.handleSubmit(handleLogin)} className="space-y-6">
+                <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
+                    {isSignUp && (
+                        <div className="grid grid-cols-2 gap-4">
+                            <FormField control={form.control} name="firstName" render={({ field }) => (
+                                <FormItem><FormLabel>First Name</FormLabel><FormControl><Input placeholder="John" {...field} className="border-0 border-b-2 rounded-none px-1 focus-visible:ring-0 focus-visible:ring-offset-0" /></FormControl><FormMessage /></FormItem>
+                            )} />
+                             <FormField control={form.control} name="lastName" render={({ field }) => (
+                                <FormItem><FormLabel>Last Name</FormLabel><FormControl><Input placeholder="Doe" {...field} className="border-0 border-b-2 rounded-none px-1 focus-visible:ring-0 focus-visible:ring-offset-0" /></FormControl><FormMessage /></FormItem>
+                            )} />
+                        </div>
+                    )}
                     <FormField control={form.control} name="email" render={({ field }) => (
                         <FormItem>
                             <FormLabel>Email</FormLabel>
@@ -80,7 +103,7 @@ const LoginPage = () => {
                             <FormMessage />
                         </FormItem>
                     )} />
-                        <FormField control={form.control} name="password" render={({ field }) => (
+                    <FormField control={form.control} name="password" render={({ field }) => (
                         <FormItem>
                             <FormLabel>Password</FormLabel>
                             <FormControl><Input type="password" placeholder="••••••••" {...field} className="border-0 border-b-2 rounded-none px-1 focus-visible:ring-0 focus-visible:ring-offset-0" /></FormControl>
@@ -90,10 +113,10 @@ const LoginPage = () => {
                     <div className="pt-4 flex flex-col items-center gap-4">
                         <Button type="submit" className="w-full bg-accent text-accent-foreground hover:bg-accent/90 rounded-full" disabled={isSubmitting}>
                             {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            Sign In
+                            {isSignUp ? "Create Account" : "Sign In"}
                         </Button>
-                        <Button variant="link" size="sm" className="text-accent" type="button">
-                            Forgot Password
+                        <Button variant="link" size="sm" className="text-accent" type="button" onClick={() => setIsSignUp(!isSignUp)}>
+                            {isSignUp ? "Already have an account? Sign In" : "Don't have an account? Sign Up"}
                         </Button>
                     </div>
                 </form>
