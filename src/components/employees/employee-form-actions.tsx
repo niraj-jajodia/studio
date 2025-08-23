@@ -19,6 +19,7 @@ interface EmployeeFormActionsProps {
     onGenerateIdCard: () => void;
     onGenerateJoiningForm: () => void;
     onStatusUpdate: (status: EmployeeStatus) => void;
+    onSaveChanges: () => void;
 }
 
 export function EmployeeFormActions({
@@ -33,7 +34,8 @@ export function EmployeeFormActions({
     onDelete,
     onGenerateIdCard,
     onGenerateJoiningForm,
-    onStatusUpdate
+    onStatusUpdate,
+    onSaveChanges
 }: EmployeeFormActionsProps) {
     return (
         <div className="flex gap-2 flex-wrap justify-end">
@@ -60,7 +62,7 @@ export function EmployeeFormActions({
                 </>
             )}
             {employeeStatus === 'Draft' && (
-                <Button type="button" onClick={() => onStatusUpdate('Pending Approval to Join')} disabled={isSaving || isLocked}>
+                 <Button type="button" onClick={() => onStatusUpdate('Pending Approval to Join')} disabled={isSaving || isLocked || !isEditMode}>
                     {isSaving ? <Loader2 className="animate-spin" /> : <Send />}
                     <span>Submit for Approval</span>
                 </Button>
@@ -71,7 +73,7 @@ export function EmployeeFormActions({
                     <span>Approve</span>
                 </Button>
             )}
-            <Button type="submit" disabled={isSaving || isLocked}>
+            <Button type="button" onClick={onSaveChanges} disabled={isSaving || isLocked}>
                 {isSaving ? <Loader2 className="animate-spin" /> : <Save />}
                 <span>Save Changes</span>
             </Button>

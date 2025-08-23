@@ -189,7 +189,14 @@ export default function EmployeeFormPage() {
         setIsSaving(true);
         try {
             // First, ensure the latest form data is saved before changing status
-            await form.handleSubmit(onSubmit)();
+            await form.trigger(); // Manually trigger validation
+            if (!form.formState.isValid) {
+                 toast({ title: "Invalid Form", description: "Please correct the errors before submitting.", variant: "destructive" });
+                 setIsSaving(false);
+                 return;
+            }
+            
+            await onSubmit(form.getValues());
 
             // Then, update the status
             await updateEmployee(id, { employeeStatus: newStatus });
@@ -436,7 +443,7 @@ export default function EmployeeFormPage() {
             // Profile picture
             const picSize = 200;
             const picX = (cardWidth - picSize) / 2;
-            const picY = headerHeight - (picSize / 2); 
+            const picY = headerHeight - (picSize / 2) + 20; 
             ctx.save();
             ctx.beginPath();
             ctx.arc(picX + picSize / 2, picY + picSize / 2, picSize / 2, 0, Math.PI * 2, true);
@@ -544,7 +551,7 @@ export default function EmployeeFormPage() {
                 </AlertDialogContent>
             </AlertDialog>
             <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+                <form className="space-y-8">
                     <div className="flex items-start md:items-center justify-between flex-col md:flex-row gap-4">
                         <PageHeader
                             title={isEditMode ? "Edit Employee" : "Add New Employee"}
@@ -563,6 +570,7 @@ export default function EmployeeFormPage() {
                             onGenerateIdCard={handleGenerateIdCard}
                             onGenerateJoiningForm={handleGenerateJoiningForm}
                             onStatusUpdate={handleStatusUpdate}
+                            onSaveChanges={form.handleSubmit(onSubmit)}
                         />
                     </div>
 
