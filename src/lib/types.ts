@@ -228,3 +228,14 @@ export type Employee = {
     createdAt: string;
     updatedAt: string;
 };
+
+export type AttendanceStatus = 'Present' | 'Absent';
+
+export type AttendanceRecord = {
+    status: AttendanceStatus;
+    overtimeHours: number;
+};
+
+export type AttendanceData = {
+    isShutdown?: boolean;
+} & Record<string, AttendanceRecord>;

@@ -19,8 +19,8 @@ export default function AccountsDashboardPage() {
             title: "Attendance",
             description: "Track and manage employee attendance.",
             icon: ClipboardCheck,
-            link: "#",
-            disabled: true,
+            link: "/accounts/attendance",
+            disabled: false,
         },
         {
             title: "Salary Advance",
