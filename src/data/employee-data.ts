@@ -4,8 +4,6 @@ import { Employee, IdProofDocument, SalaryAdvanceRequest, SalaryAdvanceStatus, U
 import { get, ref, remove, set, push, update } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
 import { format } from "date-fns";
-import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
-
 
 const employeesRef = ref(db, 'employees');
 
@@ -41,51 +39,41 @@ export async function getEmployee(id: string): Promise<Employee | null> {
     }
 }
 
-export async function addEmployee(employee: Omit<Employee, 'id' | 'createdAt' | 'updatedAt'>, email?: string, password?: string): Promise<Employee> {
-    if (!email || !password) {
-        throw new Error("Email and password are required to create a user.");
-    }
-    
-    // 1. Create user in Firebase Authentication
-    const userCredential = await createUserWithEmailAndPassword(firebaseAuth, email, password);
-    const user = userCredential.user;
-    
-    // 2. Create the employee record in Realtime Database
+export async function addEmployee(employee: Omit<Employee, 'id' | 'createdAt' | 'updatedAt' | 'uid'>): Promise<Employee> {
+    // 1. Create the employee record in Realtime Database
     const newEmployeeRef = push(employeesRef);
     const newId = newEmployeeRef.key;
     if (!newId) throw new Error("Failed to generate a new employee ID.");
 
     const now = new Date().toISOString();
-    const newEmployeeData = {
+    const newEmployeeData: Omit<Employee, 'uid'> = {
         ...employee,
         id: newId,
-        uid: user.uid, // Link employee to auth user
         createdAt: now,
         updatedAt: now,
     };
     await set(newEmployeeRef, newEmployeeData);
     
-    // 3. Create the user details record in /users node
+    // 2. Create the user details record in /users node - this will be linked on first login.
     const displayName = `${employee.firstName} ${employee.middleName || ''} ${employee.lastName}`.trim();
     
-    const userDetails: Omit<UserDetails, 'activeOrdersFilters' | 'pastOrdersFilters' | 'activeOrdersSort' | 'pastOrdersSort' | 'theme'> = {
-        uid: user.uid,
+    const userDetails: Omit<UserDetails, 'uid' | 'activeOrdersFilters' | 'pastOrdersFilters' | 'activeOrdersSort' | 'pastOrdersSort' | 'theme'> = {
         email: employee.email || '',
         firstName: employee.firstName,
         lastName: employee.lastName,
         displayName: displayName,
         contactNumber: employee.contactNumber,
         photoURL: employee.photoURL,
-        role: employee.jobTitle as UserDetails['role'], // Map job title to role
+        role: employee.jobTitle as UserDetails['role'],
     };
 
-    await set(ref(db, `users/${user.uid}`), userDetails);
-    await updateProfile(user, { displayName, photoURL: employee.photoURL });
+    // Use email as a temporary key until the user signs up and a UID is generated.
+    const userDetailsRef = ref(db, `users/${employee.email?.replace(/\./g, ',')}`);
+    await set(userDetailsRef, userDetails);
     
     const savedEmployee: Employee = {
         ...employee,
         id: newId,
-        uid: user.uid,
         createdAt: now,
         updatedAt: now,
     };
@@ -118,6 +106,9 @@ export async function deleteEmployee(id: string): Promise<void> {
 
     if (employeeData.uid) {
         deletePromises.push(remove(ref(db, `users/${employeeData.uid}`)));
+    } else if (employeeData.email) {
+        // If no UID, try to delete by the temporary email key
+        deletePromises.push(remove(ref(db, `users/${employeeData.email.replace(/\./g, ',')}`)));
     }
     
     if (employeeData.photoURL) {

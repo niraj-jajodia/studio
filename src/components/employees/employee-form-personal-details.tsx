@@ -88,7 +88,6 @@ export function EmployeeFormPersonalDetails({
                                         type="email"
                                         {...field}
                                         value={field.value ?? ''}
-                                        readOnly={isEditMode}
                                         className={isEditMode ? "text-muted-foreground" : ""}
                                     />
                                 </FormControl>
@@ -96,25 +95,6 @@ export function EmployeeFormPersonalDetails({
                             </FormItem>
                         )}
                     />
-                    {!isEditMode && (
-                         <FormField
-                            control={form.control}
-                            name="password"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Password</FormLabel>
-                                    <FormControl>
-                                        <Input
-                                            type="password"
-                                            {...field}
-                                            value={field.value ?? ''}
-                                        />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                    )}
                     <FormField control={form.control} name="dateOfBirth" render={({ field }) => (
                         <FormItem className="flex flex-col"><FormLabel>Date of Birth</FormLabel>
                         <Popover><PopoverTrigger asChild><FormControl>

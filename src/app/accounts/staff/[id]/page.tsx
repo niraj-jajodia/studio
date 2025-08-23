@@ -68,7 +68,6 @@ export default function EmployeeFormPage() {
             photoURL: '',
             contactNumber: '',
             email: '',
-            password: '',
             employeeNumber: '',
             jobTitle: '',
             dateOfJoining: undefined,
@@ -172,7 +171,7 @@ export default function EmployeeFormPage() {
                 toast({ title: "Success", description: "Employee details updated." });
                 fetchEmployeeData();
             } else {
-                const savedEmployee = await addEmployee(employeeData, data.email, data.password);
+                const savedEmployee = await addEmployee(employeeData);
                 toast({ title: "Success", description: "New employee draft saved." });
                 router.push(`/accounts/staff/${savedEmployee.id}`);
             }
@@ -553,7 +552,7 @@ export default function EmployeeFormPage() {
                 </AlertDialogContent>
             </AlertDialog>
             <Form {...form}>
-                <form className="space-y-8">
+                <form>
                     <div className="flex items-start md:items-center justify-between flex-col md:flex-row gap-4">
                         <PageHeader
                             title={isEditMode ? "Edit Employee" : "Add New Employee"}
@@ -576,31 +575,33 @@ export default function EmployeeFormPage() {
                         />
                     </div>
 
-                    <EmployeeFormPersonalDetails
-                        form={form}
-                        profilePicPreview={profilePicPreview}
-                        profilePicInputRef={profilePicInputRef}
-                        onProfilePicChange={handleProfilePicChange}
-                        onDeleteProfilePic={handleDeleteProfilePic}
-                        isDisabled={isLocked}
-                        isEditMode={isEditMode}
-                    />
+                    <div className="space-y-8 mt-8">
+                        <EmployeeFormPersonalDetails
+                            form={form}
+                            profilePicPreview={profilePicPreview}
+                            profilePicInputRef={profilePicInputRef}
+                            onProfilePicChange={handleProfilePicChange}
+                            onDeleteProfilePic={handleDeleteProfilePic}
+                            isDisabled={isLocked}
+                            isEditMode={isEditMode}
+                        />
 
-                    <EmployeeFormEmploymentDetails
-                        form={form}
-                        isEditMode={isEditMode}
-                        isDisabled={isLocked}
-                    />
-                    
-                    <EmployeeFormBankDetails form={form} isDisabled={isLocked} />
+                        <EmployeeFormEmploymentDetails
+                            form={form}
+                            isEditMode={isEditMode}
+                            isDisabled={isLocked}
+                        />
+                        
+                        <EmployeeFormBankDetails form={form} isDisabled={isLocked} />
 
-                    <EmployeeFormIdProof
-                        control={form.control}
-                        fields={idProofFields}
-                        onAppend={() => appendIdProof({ id: `new_${Date.now()}`, type: 'Aadhar Card', url: '', fileName: '', file: undefined })}
-                        onRemove={handleRemoveIdProof}
-                        isDisabled={isLocked}
-                    />
+                        <EmployeeFormIdProof
+                            control={form.control}
+                            fields={idProofFields}
+                            onAppend={() => appendIdProof({ id: `new_${Date.now()}`, type: 'Aadhar Card', url: '', fileName: '', file: undefined })}
+                            onRemove={handleRemoveIdProof}
+                            isDisabled={isLocked}
+                        />
+                    </div>
                 </form>
             </Form>
         </MainLayout>
