@@ -44,7 +44,7 @@ export function NavMenu() {
     navLinks = [...mainLinks, ...productionLinks];
   } else if (inInventoryModule) {
     navLinks = [...mainLinks, ...inventoryLinks];
-  } else if (inAccountsModule) {
+  } else if (inAccountsModule && pathname !== '/accounts/dashboard') {
     navLinks = [...mainLinks, ...accountsLinks];
   }
 
