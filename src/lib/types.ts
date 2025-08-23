@@ -246,7 +246,7 @@ export type Employee = {
     updatedAt: string;
 };
 
-export type AttendanceStatus = 'Present' | 'Absent';
+export type AttendanceStatus = 'Present' | 'Absent' | null;
 
 export type AttendanceRecord = {
     status: AttendanceStatus;

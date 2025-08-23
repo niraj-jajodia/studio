@@ -14,9 +14,10 @@ import { Loader2, Save, PowerOff } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { getEmployees } from "@/data/employee-data";
 import { getAttendanceForDate, saveAttendanceForDate, setDayAsShutdown } from "@/data/attendance-data";
-import { Employee, AttendanceRecord } from "@/lib/types";
+import { Employee, AttendanceRecord, AttendanceStatus } from "@/lib/types";
 import { Switch } from "@/components/ui/switch";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { cn } from "@/lib/utils";
 
 export default function AttendancePage() {
     const { toast } = useToast();
@@ -51,7 +52,7 @@ export default function AttendancePage() {
             } else {
                 setIsShutdown(false);
                 const initialAttendance = activeEmployees.reduce((acc, emp) => {
-                    acc[emp.id] = attendanceData?.[emp.id] || { status: 'Present', overtimeHours: 0 };
+                    acc[emp.id] = attendanceData?.[emp.id] || { status: null, overtimeHours: 0 };
                     return acc;
                 }, {} as Record<string, AttendanceRecord>);
                 setAttendance(initialAttendance);
@@ -70,10 +71,10 @@ export default function AttendancePage() {
         }
     }, [selectedDate, fetchAllData]);
 
-    const handleAttendanceChange = (employeeId: string, status: 'Present' | 'Absent') => {
+    const handleAttendanceChange = (employeeId: string, status: AttendanceStatus) => {
         setAttendance(prev => ({
             ...prev,
-            [employeeId]: { ...prev[employeeId], status, overtimeHours: status === 'Absent' ? 0 : prev[employeeId].overtimeHours }
+            [employeeId]: { ...prev[employeeId], status, overtimeHours: status === 'Absent' ? 0 : prev[employeeId]?.overtimeHours || 0 }
         }));
     };
 
@@ -108,6 +109,17 @@ export default function AttendancePage() {
 
     const handleSave = async () => {
         if (!selectedDate) return;
+
+        const unsetEmployees = employees.filter(emp => !attendance[emp.id]?.status);
+        if(unsetEmployees.length > 0) {
+            toast({
+                title: "Incomplete Attendance",
+                description: `Please mark attendance for all employees. Missing: ${unsetEmployees.map(e => e.firstName).join(', ')}.`,
+                variant: "destructive"
+            });
+            return;
+        }
+
         setIsSaving(true);
         try {
             await saveAttendanceForDate(dateString, attendance);
@@ -147,7 +159,7 @@ export default function AttendancePage() {
                                 <div className="flex justify-between items-center">
                                     <div>
                                         <CardTitle>Attendance for {selectedDate ? format(selectedDate, "PPP") : '...'}</CardTitle>
-                                        <CardDescription>Toggle status and enter any overtime hours.</CardDescription>
+                                        <CardDescription>Click to mark employees as Present or Absent.</CardDescription>
                                     </div>
                                     <div className="flex items-center space-x-2">
                                         <Label htmlFor="shutdown-switch" className="text-sm font-medium text-destructive">Shut Down</Label>
@@ -182,14 +194,22 @@ export default function AttendancePage() {
                                                 </div>
                                                 <div className="flex items-center gap-4">
                                                      <div className="flex items-center space-x-2">
-                                                        <Label htmlFor={`status-${employee.id}`} className={attendance[employee.id]?.status === 'Present' ? 'text-green-600' : 'text-red-600'}>
-                                                            {attendance[employee.id]?.status}
-                                                        </Label>
-                                                        <Switch
-                                                            id={`status-${employee.id}`}
-                                                            checked={attendance[employee.id]?.status === 'Present'}
-                                                            onCheckedChange={(checked) => handleAttendanceChange(employee.id, checked ? 'Present' : 'Absent')}
-                                                        />
+                                                        <Button
+                                                            size="sm"
+                                                            variant={attendance[employee.id]?.status === 'Present' ? 'default' : 'outline'}
+                                                            className={cn("text-xs w-20", attendance[employee.id]?.status === 'Present' && "bg-green-600 hover:bg-green-700")}
+                                                            onClick={() => handleAttendanceChange(employee.id, 'Present')}
+                                                        >
+                                                          Present
+                                                        </Button>
+                                                        <Button
+                                                            size="sm"
+                                                            variant={attendance[employee.id]?.status === 'Absent' ? 'destructive' : 'outline'}
+                                                            className="text-xs w-20"
+                                                            onClick={() => handleAttendanceChange(employee.id, 'Absent')}
+                                                        >
+                                                           Absent
+                                                        </Button>
                                                     </div>
                                                     <div className="grid gap-1.5 w-24">
                                                         <Label htmlFor={`overtime-${employee.id}`} className="text-xs">OT (hrs)</Label>
@@ -201,7 +221,7 @@ export default function AttendancePage() {
                                                             value={attendance[employee.id]?.overtimeHours || ''}
                                                             onChange={(e) => handleOvertimeChange(employee.id, e.target.value)}
                                                             className="h-8"
-                                                            disabled={attendance[employee.id]?.status === 'Absent'}
+                                                            disabled={attendance[employee.id]?.status !== 'Present'}
                                                         />
                                                     </div>
                                                 </div>
