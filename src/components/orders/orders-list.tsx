@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -34,9 +33,9 @@ import { OrderDetailsModal } from "./order-details-modal";
 import { Badge } from "../ui/badge";
 import { cn } from "@/lib/utils";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, AccordionHeader } from "../ui/accordion";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { getReadyBoardStock, revertReadyStockAllocation } from "@/data/inventory-data";
 import { useAuth } from "@/context/auth-context";
+import { useRouter } from "next/navigation";
 
 
 interface OrdersListProps {
@@ -60,7 +59,8 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
   const [orderToComplete, setOrderToComplete] = React.useState<Order | null>(null);
   const [orderToView, setOrderToView] = React.useState<Order | null>(null);
   const { toast } = useToast();
-  const { setIsNavigating } = useAuth();
+  const { setIsNavigating, setOrderToDuplicate } = useAuth();
+  const router = useRouter();
 
   const handleUpdateStatus = async (order: Order, status: OrderStatus) => {
     try {
@@ -173,6 +173,12 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
     });
   }
 
+  const handleDuplicateOrder = (order: Order) => {
+    setOrderToDuplicate(order);
+    setIsNavigating(true);
+    router.push('/orders/new');
+  }
+
   return (
     <>
       <Accordion type="multiple" className="space-y-4">
@@ -220,6 +226,10 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
                                              <DropdownMenuItem onClick={() => copyOrderDetails(order)}>
                                                 <Copy className="mr-2 h-4 w-4" />
                                                 <span>Copy Details</span>
+                                            </DropdownMenuItem>
+                                            <DropdownMenuItem onClick={() => handleDuplicateOrder(order)}>
+                                                <Copy className="mr-2 h-4 w-4"/>
+                                                <span>Duplicate Order</span>
                                             </DropdownMenuItem>
                                             {!isPastOrders && (
                                                 <>

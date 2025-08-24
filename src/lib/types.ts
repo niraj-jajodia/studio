@@ -59,6 +59,7 @@ export interface UserDetails {
   activeOrdersSort?: SortOption;
   pastOrdersFilters?: FilterValues;
   pastOrdersSort?: SortOption;
+  orderToDuplicate?: Order;
 }
 
 export type ProductVariable = {

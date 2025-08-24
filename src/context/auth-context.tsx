@@ -12,7 +12,7 @@ import {
 } from 'firebase/auth';
 import { auth, db } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
-import { UserDetails } from '@/lib/types';
+import { UserDetails, Order } from '@/lib/types';
 import { getUserDetails, setUserDetails, updateUserDetails as updateUserDetailsFirebase, uploadProfilePicture as uploadProfilePictureFirebase } from '@/data/firebase-data';
 import { get, ref, remove, set } from 'firebase/database';
 import { getEmployees, updateEmployee } from '@/data/employee-data';
@@ -25,6 +25,8 @@ interface AuthContextType {
   loading: boolean;
   isNavigating: boolean;
   setIsNavigating: React.Dispatch<React.SetStateAction<boolean>>;
+  orderToDuplicate: Order | null;
+  setOrderToDuplicate: React.Dispatch<React.SetStateAction<Order | null>>;
   login: (email: string, password: string) => Promise<void>;
   signup: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -40,6 +42,8 @@ const AuthContext = createContext<AuthContextType>({
   loading: true,
   isNavigating: false,
   setIsNavigating: () => {},
+  orderToDuplicate: null,
+  setOrderToDuplicate: () => {},
   login: async () => {},
   signup: async () => {},
   logout: async () => {},
@@ -55,6 +59,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [loading, setLoading] = useState(true);
   const [importProgress, setImportProgress] = useState<ImportProgress>(null);
   const [isNavigating, setIsNavigating] = useState(false);
+  const [orderToDuplicate, setOrderToDuplicate] = useState<Order | null>(null);
   const router = useRouter();
 
   const fetchUserDetails = useCallback(async (firebaseUser: User) => {
@@ -175,7 +180,22 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     return uploadProfilePictureFirebase(uid, file);
   };
 
-  const value = { user, userDetails, loading, isNavigating, setIsNavigating, login, signup, logout, updateUser, uploadProfilePicture, importProgress, setImportProgress };
+  const value = { 
+    user, 
+    userDetails, 
+    loading, 
+    isNavigating, 
+    setIsNavigating, 
+    login, 
+    signup, 
+    logout, 
+    updateUser, 
+    uploadProfilePicture, 
+    importProgress, 
+    setImportProgress,
+    orderToDuplicate,
+    setOrderToDuplicate
+  };
 
   return (
     <AuthContext.Provider value={value}>
