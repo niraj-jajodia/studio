@@ -24,12 +24,6 @@ export default function ModulesPage() {
         link: "/orders/dashboard",
         },
         {
-        title: "Documents",
-        description: "Share catalogues and price lists.",
-        icon: FileText,
-        link: "/share",
-        },
-        {
         title: "Production",
         description: "Oversee the production schedule.",
         icon: Factory,
@@ -54,6 +48,13 @@ export default function ModulesPage() {
         description: "Handle billing, expenses, and staff.",
         icon: Receipt,
         link: "/accounts/dashboard",
+        disabled: false,
+        },
+        {
+        title: "Documents",
+        description: "Share catalogues and price lists.",
+        icon: FileText,
+        link: "/share",
         disabled: false,
         },
         {
