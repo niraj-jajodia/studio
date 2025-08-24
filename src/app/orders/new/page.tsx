@@ -34,7 +34,6 @@ export default function NewOrderPage() {
         };
     }
     
-    // Clear the global state after the component has rendered with the duplicated data
     React.useEffect(() => {
         if (orderToDuplicate) {
             setOrderToDuplicate(null);
@@ -47,7 +46,6 @@ export default function NewOrderPage() {
             <div className="flex flex-col gap-8">
                 <PageHeader title="New Order" />
                 <OrderForm 
-                    key={orderToDuplicate ? orderToDuplicate.id : 'new-order'}
                     order={duplicatedOrder} 
                 />
             </div>

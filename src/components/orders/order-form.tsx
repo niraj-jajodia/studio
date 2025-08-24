@@ -148,13 +148,22 @@ export function OrderForm({ order }: OrderFormProps) {
 
 
     const isEditMode = !!order?.id;
-
-    const form = useForm<OrderFormValues>({
-        resolver: zodResolver(orderFormSchema),
-        defaultValues: order ? {
-            ...order,
-            expectedDispatchDate: order.expectedDispatchDate ? new Date(order.expectedDispatchDate) : new Date(),
-            items: order.items.map(item => ({
+    
+    const getDefaultValues = (orderForForm?: Order | null): OrderFormValues => {
+        if (!orderForForm) {
+            return {
+                customerName: "",
+                contactNumber: "",
+                specialNotes: "",
+                expectedDispatchDate: undefined as any,
+                items: [],
+                totalWeight: 0,
+            };
+        }
+        return {
+            ...orderForForm,
+            expectedDispatchDate: orderForForm.expectedDispatchDate ? new Date(orderForForm.expectedDispatchDate) : new Date(),
+            items: orderForForm.items.map(item => ({
                 ...item,
                 id: item.id || `item-${Math.random()}`,
                 laminateFinish: item.laminateFinish || "",
@@ -166,21 +175,26 @@ export function OrderForm({ order }: OrderFormProps) {
                 remainingqty: item.remainingqty ?? item.quantity,
                 isFulfilledFromStock: item.orderItemStatus === 'Fulfilled from Ready Stock',
             })) || [],
-            contactNumber: order.contactNumber || "",
-            totalWeight: order.totalWeight || 0,
-        } : {
-        customerName: "",
-        contactNumber: "",
-        specialNotes: "",
-        expectedDispatchDate: undefined,
-        items: [],
-        totalWeight: 0,
-        },
-    });
+            contactNumber: orderForForm.contactNumber || "",
+            totalWeight: orderForForm.totalWeight || 0,
+        };
+    };
 
-    const { formState: { isDirty }, watch, getValues, setValue } = form;
+    const form = useForm<OrderFormValues>({
+        resolver: zodResolver(orderFormSchema),
+        defaultValues: getDefaultValues(order),
+    });
+    
+    const { formState: { isDirty }, watch, getValues, setValue, reset } = form;
     const { showDialog, UnsavedChangesConfirmationDialog } = useUnsavedChanges(isDirty);
     
+    // This effect handles re-initializing the form when a duplication happens.
+    React.useEffect(() => {
+        if (order) {
+            reset(getDefaultValues(order));
+        }
+    }, [order, reset]);
+
     const watchedItems = watch('items');
 
     const totalOrderWeight = React.useMemo(() => {
@@ -516,6 +530,7 @@ export function OrderForm({ order }: OrderFormProps) {
         }
     });
     
+    // Always open the modal now
     setSuggestedMatches(allMatches);
     setIsSuggestionModalOpen(true);
     setFormDataToSubmit(data); // Save form data to continue later
