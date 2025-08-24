@@ -51,7 +51,7 @@ import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
 import { getRawBoardStock, updateFulfilledStockOrderId, updateRawBoardStockItem, getReadyBoardStock } from "@/data/inventory-data";
 import { ReadyStockSuggestionModal, SuggestedMatch } from "./ready-stock-suggestion-modal";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
 
 
 export const orderItemSchema = z.object({
@@ -190,9 +190,9 @@ export function OrderForm({ order }: OrderFormProps) {
     
     React.useEffect(() => {
         if (order) {
-            form.reset(getDefaultValues(order));
+            reset(getDefaultValues(order));
         }
-    }, [order, form]);
+    }, [order, reset]);
 
     const watchedItems = watch('items');
 
@@ -389,7 +389,7 @@ export function OrderForm({ order }: OrderFormProps) {
                 ) : undefined,
             });
         }
-        form.reset(); // To reset isDirty state
+        reset(); // To reset isDirty state
         router.push("/orders");
         router.refresh(); 
     } catch(e) {
@@ -423,7 +423,7 @@ export function OrderForm({ order }: OrderFormProps) {
         const totalOrder = stockItem?.totalOrder || 0;
         const totalReady = stockItem?.totalReady || 0;
         const totalBGrade = stockItem?.totalBGrade || 0;
-        const netQuantity = totalProcured - totalOrder - totalReady - totalBGrade;
+        const netQuantity = totalProcured - totalReady - totalOrder - totalBGrade;
         
         if (item.quantity > netQuantity) {
             itemsFailingStockCheck.push({
@@ -475,6 +475,7 @@ export function OrderForm({ order }: OrderFormProps) {
 
 
   const onSubmit = (status: OrderStatus) => async (data: OrderFormValues) => {
+    setIsSubmitting(true);
     // Don't show suggestion modal for drafts
     if (status === 'draft') {
         await proceedWithSubmit(data, status);
@@ -529,6 +530,7 @@ export function OrderForm({ order }: OrderFormProps) {
     });
     
     // Always open the modal now
+    setIsSubmitting(false); // Stop main form spinner before opening modal
     setSuggestedMatches(allMatches);
     setIsSuggestionModalOpen(true);
     setFormDataToSubmit(data); // Save form data to continue later
@@ -774,8 +776,9 @@ export function OrderForm({ order }: OrderFormProps) {
 
   const SubmitButton = () => {
     const text = isEditMode ? "Submit" : "Submit";
+    const status = isEditMode && order ? order.status : 'active';
     return (
-        <Button type="button" onClick={form.handleSubmit(onSubmit(isEditMode && order ? order.status : 'active'))} disabled={isSubmitting}>
+        <Button type="button" onClick={form.handleSubmit(onSubmit(status))} disabled={isSubmitting}>
             {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {text}
         </Button>
@@ -1085,7 +1088,7 @@ export function OrderForm({ order }: OrderFormProps) {
                         {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         Save as Draft
                     </Button>
-                    <ActivateButton />
+                    <SubmitButton />
                 </>
               )}
               
@@ -1096,7 +1099,7 @@ export function OrderForm({ order }: OrderFormProps) {
                 </Button>
               )}
               
-              {(!isEditMode || order?.status !== 'draft') && <SubmitButton />}
+              {(!isEditMode || (isEditMode && order?.status !== 'draft')) && <SubmitButton />}
           </div>
         </form>
       </Form>

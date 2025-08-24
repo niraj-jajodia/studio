@@ -75,8 +75,8 @@ export function NavMenu() {
         if (href === "/") {
             isActive = pathname === href;
         } else if (href === "/orders") {
-            // Only highlight "Active Orders" for the main orders page, new order page, or edit page.
-            isActive = pathname === href || pathname.startsWith(`${href}/new`) || /^\/orders\/[^/]+\/edit$/.test(pathname);
+            // Only highlight "Active Orders" if not on a sub-page like draft, past, etc.
+            isActive = pathname === href || pathname.startsWith(`${href}/new`) || (pathname.startsWith(`${href}/`) && !pathname.startsWith(`${href}/dashboard`) && !pathname.startsWith(`${href}/draft`) && !pathname.startsWith(`${href}/past`) && !pathname.startsWith(`${href}/cancelled`));
         } else {
             isActive = pathname.startsWith(href);
         }
