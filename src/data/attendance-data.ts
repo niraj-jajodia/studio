@@ -23,7 +23,7 @@ export async function getAttendanceForDate(date: string): Promise<AttendanceData
     }
 }
 
-export async function getAttendanceForDateRange(startDate: Date, endDate: Date, employeeId: string): Promise<Record<string, AttendanceRecord>> {
+export async function getAttendanceForDateRange(startDate: Date, endDate: Date, employeeId?: string): Promise<Record<string, Record<string, AttendanceRecord>>> {
     try {
         const startKey = startDate.toISOString().split('T')[0];
         const endKey = endDate.toISOString().split('T')[0];
@@ -31,17 +31,24 @@ export async function getAttendanceForDateRange(startDate: Date, endDate: Date, 
         const q = query(attendanceRef, orderByKey(), startAt(startKey), endAt(endKey));
         const snapshot = await get(q);
         
-        const employeeAttendance: Record<string, AttendanceRecord> = {};
+        const attendanceData: Record<string, Record<string, AttendanceRecord>> = {};
 
         if (snapshot.exists()) {
             const data = snapshot.val();
-            Object.entries(data).forEach(([date, dailyRecords]: [string, any]) => {
-                if (dailyRecords[employeeId]) {
-                    employeeAttendance[date] = dailyRecords[employeeId];
-                }
-            });
+            if (employeeId) { // Fetching for a single employee
+                 Object.entries(data).forEach(([date, dailyRecords]: [string, any]) => {
+                    if (dailyRecords[employeeId]) {
+                        if (!attendanceData[date]) attendanceData[date] = {};
+                        attendanceData[date][employeeId] = dailyRecords[employeeId];
+                    }
+                });
+            } else { // Fetching for all employees
+                 Object.entries(data).forEach(([date, dailyRecords]: [string, any]) => {
+                    attendanceData[date] = dailyRecords;
+                });
+            }
         }
-        return employeeAttendance;
+        return attendanceData;
     } catch (error) {
         console.error("Firebase: Could not fetch attendance data for range", error);
         throw error;

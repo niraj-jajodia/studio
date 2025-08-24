@@ -17,8 +17,8 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/auth-context";
 import { getEmployee, updateEmployee } from "@/data/employee-data";
 import { getAttendanceForDateRange } from "@/data/attendance-data";
-import { Employee, SalaryAdvanceRequest, AttendanceRecord } from "@/lib/types";
-import { format, getDaysInMonth, startOfMonth, endOfMonth, parse, getYear, getMonth, isBefore, addMonths, subMonths } from "date-fns";
+import { Employee, AttendanceRecord } from "@/lib/types";
+import { format, getDaysInMonth, startOfMonth, endOfMonth, isBefore, addMonths, subMonths } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious, type CarouselApi } from "@/components/ui/carousel";
@@ -113,7 +113,24 @@ export default function SalarySheetDetailPage() {
             const monthStart = startOfMonth(month);
             const monthEnd = endOfMonth(month);
             const attendanceData = await getAttendanceForDateRange(monthStart, monthEnd, id);
-            setMonthlyAttendance(attendanceData);
+            const employeeAttendance: Record<string, AttendanceRecord> = {};
+            Object.values(attendanceData).forEach(dailyRecords => {
+                const dateKey = Object.keys(dailyRecords)[0]; // Assuming only one date per entry here, which is wrong.
+                 // Correct approach would be to get the date from the outer key
+                 const recordDate = Object.keys(attendanceData).find(d => attendanceData[d] === dailyRecords);
+                if (recordDate && dailyRecords[id]) {
+                     employeeAttendance[recordDate] = dailyRecords[id];
+                }
+            })
+
+            const singleEmployeeAttendance: Record<string, AttendanceRecord> = {};
+            Object.entries(attendanceData).forEach(([date, dailyRecords]) => {
+                if (dailyRecords[id]) {
+                    singleEmployeeAttendance[date] = dailyRecords[id];
+                }
+            })
+
+            setMonthlyAttendance(singleEmployeeAttendance);
         } catch (error) {
              toast({ title: "Error", description: "Could not fetch attendance data for this month.", variant: "destructive" });
         }

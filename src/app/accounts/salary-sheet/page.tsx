@@ -6,33 +6,69 @@ import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Loader2, ArrowLeft } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
-import { Employee, SalaryAdvanceRequest } from "@/lib/types";
+import { Employee, AttendanceRecord } from "@/lib/types";
 import { getEmployees } from "@/data/employee-data";
+import { getAttendanceForDateRange } from "@/data/attendance-data";
 import { useToast } from "@/hooks/use-toast";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import Link from "next/link";
-import { format, getDaysInMonth, startOfMonth } from "date-fns";
+import { format, getDaysInMonth, startOfMonth, endOfMonth } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/auth-context";
 
+type EmployeeWithSalaryInfo = Employee & {
+    proRataSalary: number;
+    advanceTakenThisMonth: number;
+    prevBalance: number;
+};
+
 export default function SalarySheetListPage() {
     const { setIsNavigating } = useAuth();
-    const [employees, setEmployees] = React.useState<Employee[]>([]);
+    const [employees, setEmployees] = React.useState<EmployeeWithSalaryInfo[]>([]);
     const [loading, setLoading] = React.useState(true);
     const { toast } = useToast();
     const currentMonthKey = format(new Date(), 'yyyy-MM');
     const currentMonthDays = getDaysInMonth(new Date());
 
     React.useEffect(() => {
-        const fetchEmployees = async () => {
+        const fetchEmployeesAndAttendance = async () => {
             try {
-                const allEmployees = await getEmployees();
+                const [allEmployees, monthlyAttendance] = await Promise.all([
+                    getEmployees(),
+                    getAttendanceForDateRange(startOfMonth(new Date()), endOfMonth(new Date()))
+                ]);
+                
                 const activeEmployees = allEmployees.filter(e => e.employeeStatus === 'Active');
-                setEmployees(activeEmployees);
+                
+                const employeesWithSalaryInfo = activeEmployees.map(employee => {
+                    const monthlyAdvanceData = employee.salaryAdvance?.[currentMonthKey];
+                    const advanceTakenThisMonth = monthlyAdvanceData?.advanceTakenThisMonth 
+                        ? Object.values(monthlyAdvanceData.advanceTakenThisMonth)
+                            .filter(a => a.status === 'Dispatched')
+                            .reduce((sum, a) => sum + a.amount, 0)
+                        : 0;
+                    const prevBalance = monthlyAdvanceData?.previousAdvanceBalance || 0;
+
+                    const presentDays = Object.values(monthlyAttendance).filter(
+                        dailyRecords => dailyRecords[employee.id]?.status === 'Present'
+                    ).length;
+
+                    const proRataSalary = ((employee.salary || 0) / currentMonthDays) * presentDays;
+                    
+                    return {
+                        ...employee,
+                        proRataSalary,
+                        advanceTakenThisMonth,
+                        prevBalance
+                    };
+                });
+                
+                setEmployees(employeesWithSalaryInfo);
+
             } catch (error) {
                 toast({
-                    title: "Error fetching employees",
-                    description: "Could not load the employee list. Please try again.",
+                    title: "Error fetching data",
+                    description: "Could not load the required data. Please try again.",
                     variant: "destructive"
                 });
             } finally {
@@ -40,8 +76,8 @@ export default function SalarySheetListPage() {
             }
         };
 
-        fetchEmployees();
-    }, [toast]);
+        fetchEmployeesAndAttendance();
+    }, [toast, currentMonthDays, currentMonthKey]);
     
      if (loading) {
         return (
@@ -77,47 +113,34 @@ export default function SalarySheetListPage() {
                         <CardContent className="p-0">
                             {employees.length > 0 ? (
                                 <div className="space-y-2 p-4">
-                                    {employees.map(employee => {
-                                        const monthlyAdvanceData = employee.salaryAdvance?.[currentMonthKey];
-                                        const advanceTakenThisMonth = monthlyAdvanceData?.advanceTakenThisMonth 
-                                            ? Object.values(monthlyAdvanceData.advanceTakenThisMonth)
-                                                .filter(a => a.status === 'Dispatched')
-                                                .reduce((sum, a) => sum + a.amount, 0)
-                                            : 0;
-                                        const prevBalance = monthlyAdvanceData?.previousAdvanceBalance || 0;
-                                        
-                                        // Simplified Pro-rata for list view. Detail view will have full calculation
-                                        const proRataSalary = ((employee.salary || 0) / currentMonthDays) * new Date().getDate();
-
-                                        return (
-                                            <Link 
-                                                href={`/accounts/salary-sheet/${employee.id}`} 
-                                                key={employee.id} 
-                                                className="block"
-                                                onClick={() => setIsNavigating(true)}
-                                            >
-                                                <div className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-muted/50">
-                                                    <div className="flex items-center gap-4">
-                                                        <Avatar className="h-12 w-12">
-                                                            <AvatarImage src={employee.photoURL} alt={`${employee.firstName} ${employee.lastName}`} />
-                                                            <AvatarFallback>
-                                                                {employee.firstName?.charAt(0)}{employee.lastName?.charAt(0)}
-                                                            </AvatarFallback>
-                                                        </Avatar>
-                                                        <div>
-                                                            <p className="font-semibold">{employee.firstName} {employee.lastName}</p>
-                                                            <p className="text-sm text-muted-foreground">{employee.jobTitle}</p>
-                                                        </div>
-                                                    </div>
-                                                    <div className="text-right text-xs">
-                                                         <p><span className="text-muted-foreground">Pro-Rata:</span> ₹{proRataSalary.toLocaleString('en-IN', {maximumFractionDigits: 0})}</p>
-                                                         <p><span className="text-muted-foreground">Advance:</span> ₹{advanceTakenThisMonth.toLocaleString()}</p>
-                                                         {prevBalance > 0 && <p className="text-destructive">Prev Bal: ₹{prevBalance.toLocaleString()}</p>}
+                                    {employees.map(employee => (
+                                        <Link 
+                                            href={`/accounts/salary-sheet/${employee.id}`} 
+                                            key={employee.id} 
+                                            className="block"
+                                            onClick={() => setIsNavigating(true)}
+                                        >
+                                            <div className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-muted/50">
+                                                <div className="flex items-center gap-4">
+                                                    <Avatar className="h-12 w-12">
+                                                        <AvatarImage src={employee.photoURL} alt={`${employee.firstName} ${employee.lastName}`} />
+                                                        <AvatarFallback>
+                                                            {employee.firstName?.charAt(0)}{employee.lastName?.charAt(0)}
+                                                        </AvatarFallback>
+                                                    </Avatar>
+                                                    <div>
+                                                        <p className="font-semibold">{employee.firstName} {employee.lastName}</p>
+                                                        <p className="text-sm text-muted-foreground">{employee.jobTitle}</p>
                                                     </div>
                                                 </div>
-                                            </Link>
-                                        )
-                                    })}
+                                                <div className="text-right text-xs">
+                                                     <p><span className="text-muted-foreground">Pro-Rata:</span> ₹{employee.proRataSalary.toLocaleString('en-IN', {maximumFractionDigits: 0})}</p>
+                                                     <p><span className="text-muted-foreground">Advance:</span> ₹{employee.advanceTakenThisMonth.toLocaleString()}</p>
+                                                     {employee.prevBalance > 0 && <p className="text-destructive">Prev Bal: ₹{employee.prevBalance.toLocaleString()}</p>}
+                                                </div>
+                                            </div>
+                                        </Link>
+                                    ))}
                                 </div>
                             ) : (
                                 <div className="text-center p-8 text-muted-foreground">
