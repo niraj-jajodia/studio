@@ -32,12 +32,17 @@ const accountsLinks = [
     { href: "/accounts/salary-advance", label: "Salary Advance" },
 ];
 
+const employeeLinks = [
+    { href: "/employee/dashboard", label: "Employee Dashboard" },
+];
+
 export function NavMenu() {
   const pathname = usePathname();
   const inOrdersModule = pathname.startsWith('/orders');
   const inProductionModule = pathname.startsWith('/production');
   const inInventoryModule = pathname.startsWith('/inventory');
   const inAccountsModule = pathname.startsWith('/accounts');
+  const inEmployeeModule = pathname.startsWith('/employee');
 
 
   let navLinks = mainLinks;
@@ -49,6 +54,8 @@ export function NavMenu() {
     navLinks = [...mainLinks, ...inventoryLinks];
   } else if (inAccountsModule && pathname !== '/accounts/dashboard') {
     navLinks = [...mainLinks, ...accountsLinks];
+  } else if (inEmployeeModule) {
+    navLinks = [...mainLinks, ...employeeLinks];
   }
 
 
