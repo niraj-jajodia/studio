@@ -13,15 +13,43 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import Link from "next/link";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/context/auth-context";
+import { useRouter } from "next/navigation";
 
 export default function SalaryAdvanceListPage() {
+    const { userDetails } = useAuth();
+    const router = useRouter();
     const [employees, setEmployees] = React.useState<Employee[]>([]);
     const [loading, setLoading] = React.useState(true);
     const { toast } = useToast();
     const currentMonthKey = format(new Date(), 'yyyy-MM');
+    
+    const isManagerOrAdmin = userDetails?.role === 'Manager' || userDetails?.role === 'Admin';
+
 
     React.useEffect(() => {
-        const fetchEmployees = async () => {
+        const fetchAndRoute = async () => {
+            if (!userDetails) return;
+            
+            if (!isManagerOrAdmin) {
+                // Find employee record linked to the auth user
+                const allEmployees = await getEmployees();
+                const currentUserEmployee = allEmployees.find(e => e.uid === userDetails.uid);
+                
+                if (currentUserEmployee) {
+                    router.replace(`/accounts/salary-advance/${currentUserEmployee.id}`);
+                } else {
+                    toast({
+                        title: "Employee Record Not Found",
+                        description: "Your user account is not linked to an employee record.",
+                        variant: "destructive",
+                    });
+                    router.replace("/accounts/dashboard");
+                }
+                return; // Stop further execution for non-admins
+            }
+            
+            // For admins/managers, fetch all employees
             try {
                 const allEmployees = await getEmployees();
                 const activeEmployees = allEmployees.filter(e => e.employeeStatus === 'Active');
@@ -36,8 +64,20 @@ export default function SalaryAdvanceListPage() {
                 setLoading(false);
             }
         };
-        fetchEmployees();
-    }, [toast]);
+
+        fetchAndRoute();
+    }, [toast, userDetails, isManagerOrAdmin, router]);
+    
+     if (loading || !isManagerOrAdmin) {
+        return (
+            <MainLayout>
+                <div className="flex items-center justify-center p-8 h-full">
+                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                </div>
+            </MainLayout>
+        );
+    }
+
 
     return (
         <MainLayout>

@@ -18,15 +18,19 @@ import { Employee, AttendanceRecord, AttendanceStatus } from "@/lib/types";
 import { Switch } from "@/components/ui/switch";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/context/auth-context";
 
 export default function AttendancePage() {
     const { toast } = useToast();
+    const { userDetails } = useAuth();
     const [selectedDate, setSelectedDate] = React.useState<Date | undefined>(new Date());
     const [employees, setEmployees] = React.useState<Employee[]>([]);
     const [attendance, setAttendance] = React.useState<Record<string, AttendanceRecord>>({});
     const [loading, setLoading] = React.useState(true);
     const [isSaving, setIsSaving] = React.useState(false);
     const [isShutdown, setIsShutdown] = React.useState(false);
+    
+    const isManagerOrAdmin = userDetails?.role === 'Manager' || userDetails?.role === 'Admin';
 
     const dateString = selectedDate ? format(selectedDate, "yyyy-MM-dd") : "";
 
@@ -39,19 +43,24 @@ export default function AttendancePage() {
                 getAttendanceForDate(dateStr)
             ]);
 
-            const activeEmployees = allEmployees.filter(e => e.employeeStatus === 'Active');
-            setEmployees(activeEmployees);
+            let relevantEmployees = allEmployees.filter(e => e.employeeStatus === 'Active');
+            if (!isManagerOrAdmin) {
+                // If not manager/admin, show only the logged-in user's record
+                relevantEmployees = relevantEmployees.filter(e => e.uid === userDetails?.uid);
+            }
+
+            setEmployees(relevantEmployees);
 
             if (attendanceData?.isShutdown) {
                 setIsShutdown(true);
-                const shutdownAttendance = activeEmployees.reduce((acc, emp) => {
+                const shutdownAttendance = relevantEmployees.reduce((acc, emp) => {
                     acc[emp.id] = { status: 'Present', overtimeHours: 0 };
                     return acc;
                 }, {} as Record<string, AttendanceRecord>);
                 setAttendance(shutdownAttendance);
             } else {
                 setIsShutdown(false);
-                const initialAttendance = activeEmployees.reduce((acc, emp) => {
+                const initialAttendance = relevantEmployees.reduce((acc, emp) => {
                     acc[emp.id] = attendanceData?.[emp.id] || { status: null, overtimeHours: 0 };
                     return acc;
                 }, {} as Record<string, AttendanceRecord>);
@@ -63,7 +72,7 @@ export default function AttendancePage() {
         } finally {
             setLoading(false);
         }
-    }, [toast]);
+    }, [toast, isManagerOrAdmin, userDetails]);
 
     React.useEffect(() => {
         if (selectedDate) {
@@ -137,7 +146,7 @@ export default function AttendancePage() {
             <div className="flex flex-col gap-4">
                 <PageHeader
                     title="Employee Attendance"
-                    description="Mark daily attendance and overtime for active staff."
+                    description={isManagerOrAdmin ? "Mark daily attendance and overtime for active staff." : "View your daily attendance and overtime."}
                 />
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div className="md:col-span-1">
@@ -159,17 +168,19 @@ export default function AttendancePage() {
                                 <div className="flex justify-between items-center">
                                     <div>
                                         <CardTitle>Attendance for {selectedDate ? format(selectedDate, "PPP") : '...'}</CardTitle>
-                                        <CardDescription>Click to mark employees as Present or Absent.</CardDescription>
+                                        <CardDescription>{isManagerOrAdmin ? "Click to mark employees as Present or Absent." : "Your attendance record for the selected date."}</CardDescription>
                                     </div>
-                                    <div className="flex items-center space-x-2">
-                                        <Label htmlFor="shutdown-switch" className="text-sm font-medium text-destructive">Shut Down</Label>
-                                        <Switch
-                                            id="shutdown-switch"
-                                            checked={isShutdown}
-                                            onCheckedChange={handleShutdownToggle}
-                                            disabled={loading}
-                                        />
-                                    </div>
+                                    {isManagerOrAdmin && (
+                                        <div className="flex items-center space-x-2">
+                                            <Label htmlFor="shutdown-switch" className="text-sm font-medium text-destructive">Shut Down</Label>
+                                            <Switch
+                                                id="shutdown-switch"
+                                                checked={isShutdown}
+                                                onCheckedChange={handleShutdownToggle}
+                                                disabled={loading}
+                                            />
+                                        </div>
+                                    )}
                                 </div>
                             </CardHeader>
                             <CardContent>
@@ -199,6 +210,7 @@ export default function AttendancePage() {
                                                             variant={attendance[employee.id]?.status === 'Present' ? 'default' : 'outline'}
                                                             className={cn("text-xs w-20", attendance[employee.id]?.status === 'Present' && "bg-green-600 hover:bg-green-700")}
                                                             onClick={() => handleAttendanceChange(employee.id, 'Present')}
+                                                            disabled={!isManagerOrAdmin}
                                                         >
                                                           Present
                                                         </Button>
@@ -207,6 +219,7 @@ export default function AttendancePage() {
                                                             variant={attendance[employee.id]?.status === 'Absent' ? 'destructive' : 'outline'}
                                                             className="text-xs w-20"
                                                             onClick={() => handleAttendanceChange(employee.id, 'Absent')}
+                                                            disabled={!isManagerOrAdmin}
                                                         >
                                                            Absent
                                                         </Button>
@@ -221,7 +234,7 @@ export default function AttendancePage() {
                                                             value={attendance[employee.id]?.overtimeHours || ''}
                                                             onChange={(e) => handleOvertimeChange(employee.id, e.target.value)}
                                                             className="h-8"
-                                                            disabled={attendance[employee.id]?.status !== 'Present'}
+                                                            disabled={attendance[employee.id]?.status !== 'Present' || !isManagerOrAdmin}
                                                         />
                                                     </div>
                                                 </div>
@@ -229,12 +242,14 @@ export default function AttendancePage() {
                                         ))}
                                     </div>
                                 )}
-                                <div className="flex justify-end mt-4">
-                                    <Button onClick={handleSave} disabled={isSaving || loading || isShutdown}>
-                                        {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-                                        Save Attendance
-                                    </Button>
-                                </div>
+                                {isManagerOrAdmin && (
+                                    <div className="flex justify-end mt-4">
+                                        <Button onClick={handleSave} disabled={isSaving || loading || isShutdown}>
+                                            {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                                            Save Attendance
+                                        </Button>
+                                    </div>
+                                )}
                             </CardContent>
                         </Card>
                     </div>

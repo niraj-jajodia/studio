@@ -63,6 +63,9 @@ export default function SalaryAdvanceDetailPage() {
     const { userDetails } = useAuth();
     const { toast } = useToast();
     const id = params.id as string;
+    
+    const isManagerOrAdmin = userDetails?.role === 'Manager' || userDetails?.role === 'Admin';
+
 
     const [employee, setEmployee] = React.useState<Employee | null>(null);
     const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
@@ -138,7 +141,7 @@ export default function SalaryAdvanceDetailPage() {
         } finally {
             setLoading(false);
         }
-    }, [id, toast, router, currentMonthKey]);
+    }, [id, toast, router]);
 
     React.useEffect(() => {
         fetchEmployeeData();
@@ -252,41 +255,47 @@ export default function SalaryAdvanceDetailPage() {
         );
     }
     
+    const pageTitle = isManagerOrAdmin ? "Salary Advance Details" : "My Salary Advance";
+    const pageDescription = isManagerOrAdmin ? `${employee.firstName} ${employee.lastName}` : "View your advance history and details.";
+
+
     return (
         <MainLayout>
-            <AlertDialog open={isConfirmAlertOpen} onOpenChange={setIsConfirmAlertOpen}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Confirm Advance Request</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            Requested amount is more than the net salary receivable. Do you want to continue?
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel onClick={() => setPendingAmount(null)}>Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={() => {
-                            if (pendingAmount !== null) {
-                                proceedWithRequest(pendingAmount);
-                            }
-                        }}>
-                            Yes
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
             <Dialog open={isRequestModalOpen} onOpenChange={setIsRequestModalOpen}>
                 <div className="flex flex-col gap-4">
+                     <AlertDialog open={isConfirmAlertOpen} onOpenChange={setIsConfirmAlertOpen}>
+                        <AlertDialogContent>
+                            <AlertDialogHeader>
+                                <AlertDialogTitle>Confirm Advance Request</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                    Requested amount is more than the net salary receivable. Do you want to continue?
+                                </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                                <AlertDialogCancel onClick={() => setPendingAmount(null)}>Cancel</AlertDialogCancel>
+                                <AlertDialogAction onClick={() => {
+                                    if (pendingAmount !== null) {
+                                        proceedWithRequest(pendingAmount);
+                                    }
+                                }}>
+                                    Yes
+                                </AlertDialogAction>
+                            </AlertDialogFooter>
+                        </AlertDialogContent>
+                    </AlertDialog>
                     <div className="flex items-start justify-between flex-wrap gap-4">
                         <PageHeader
-                            title="Salary Advance Details"
-                            description={`${employee.firstName} ${employee.lastName}`}
+                            title={pageTitle}
+                            description={pageDescription}
                         />
-                        <Button asChild variant="outline" size="sm">
-                            <Link href="/accounts/salary-advance">
-                                <ArrowLeft className="mr-2 h-4 w-4" />
-                                Back to List
-                            </Link>
-                        </Button>
+                         {isManagerOrAdmin && (
+                            <Button asChild variant="outline" size="sm">
+                                <Link href="/accounts/salary-advance">
+                                    <ArrowLeft className="mr-2 h-4 w-4" />
+                                    Back to List
+                                </Link>
+                            </Button>
+                        )}
                     </div>
                      <Card>
                         <CardHeader className="flex flex-row items-center gap-4 space-y-0">
@@ -325,7 +334,7 @@ export default function SalaryAdvanceDetailPage() {
                                     <CarouselNext className="mr-2 sm:-mr-12" />
                                 </Carousel>
                                 
-                                {selectedMonthKey === currentMonthKey && (
+                                {selectedMonthKey === currentMonthKey && isManagerOrAdmin && (
                                     <DialogTrigger asChild>
                                         <Button className="w-full sm:w-auto order-1 sm:order-2">
                                             <PlusCircle className="mr-2 h-4 w-4"/>
@@ -343,12 +352,12 @@ export default function SalaryAdvanceDetailPage() {
                                         <TableHead>Date</TableHead>
                                         <TableHead>Amount</TableHead>
                                         <TableHead>Status</TableHead>
-                                        <TableHead className="text-right">Actions</TableHead>
+                                        {isManagerOrAdmin && <TableHead className="text-right">Actions</TableHead>}
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {advanceRequests.length === 0 ? (
-                                        <TableRow><TableCell colSpan={4} className="text-center h-24">No advance requests this month.</TableCell></TableRow>
+                                        <TableRow><TableCell colSpan={isManagerOrAdmin ? 4 : 3} className="text-center h-24">No advance requests this month.</TableCell></TableRow>
                                     ) : (
                                         advanceRequests.map(req => {
                                             const canManagerApprove = userDetails?.role === 'Manager' && req.amount <= managerApprovalLimit;
@@ -363,23 +372,25 @@ export default function SalaryAdvanceDetailPage() {
                                                             {req.status}
                                                         </span>
                                                     </TableCell>
-                                                    <TableCell className="text-right space-x-2">
-                                                        {req.status === 'Pending Approval' && (canAdminApprove || canManagerApprove) && (
-                                                            <Button size="sm" variant="outline" onClick={() => handleStatusUpdate(req.id, selectedMonthKey, 'Approved')}>
-                                                                <CheckCircle className="h-4 w-4 text-green-600"/>
-                                                            </Button>
-                                                        )}
-                                                        {req.status === 'Approved' && (userDetails?.role === 'Admin' || userDetails?.role === 'Manager') && (
-                                                            <Button size="sm" variant="outline" onClick={() => handleStatusUpdate(req.id, selectedMonthKey, 'Dispatched')}>
-                                                                <BadgeEuro className="h-4 w-4 text-blue-600"/>
-                                                            </Button>
-                                                        )}
-                                                        {(req.status === 'Pending Approval' || req.status === 'Approved') && userDetails?.role === 'Admin' && (
-                                                            <Button size="sm" variant="destructive" onClick={() => handleStatusUpdate(req.id, selectedMonthKey, 'Rejected')}>
-                                                                <XCircle className="h-4 w-4"/>
-                                                            </Button>
-                                                        )}
-                                                    </TableCell>
+                                                    {isManagerOrAdmin && (
+                                                        <TableCell className="text-right space-x-2">
+                                                            {req.status === 'Pending Approval' && (canAdminApprove || canManagerApprove) && (
+                                                                <Button size="sm" variant="outline" onClick={() => handleStatusUpdate(req.id, selectedMonthKey, 'Approved')}>
+                                                                    <CheckCircle className="h-4 w-4 text-green-600"/>
+                                                                </Button>
+                                                            )}
+                                                            {req.status === 'Approved' && (userDetails?.role === 'Admin' || userDetails?.role === 'Manager') && (
+                                                                <Button size="sm" variant="outline" onClick={() => handleStatusUpdate(req.id, selectedMonthKey, 'Dispatched')}>
+                                                                    <BadgeEuro className="h-4 w-4 text-blue-600"/>
+                                                                </Button>
+                                                            )}
+                                                            {(req.status === 'Pending Approval' || req.status === 'Approved') && userDetails?.role === 'Admin' && (
+                                                                <Button size="sm" variant="destructive" onClick={() => handleStatusUpdate(req.id, selectedMonthKey, 'Rejected')}>
+                                                                    <XCircle className="h-4 w-4"/>
+                                                                </Button>
+                                                            )}
+                                                        </TableCell>
+                                                    )}
                                                 </TableRow>
                                             )
                                         })
@@ -411,7 +422,6 @@ export default function SalaryAdvanceDetailPage() {
                                                 placeholder="Enter amount" 
                                                 {...field}
                                                 value={field.value ?? ''}
-                                                onChange={(e) => field.onChange(e.target.value === '' ? undefined : Number(e.target.value))}
                                              />
                                         </FormControl>
                                         <FormMessage />
