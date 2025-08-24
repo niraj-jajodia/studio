@@ -18,7 +18,7 @@ import { useAuth } from "@/context/auth-context";
 import { getEmployee, updateEmployeeSalaryAdvance } from "@/data/employee-data";
 import { getAttendanceForDateRange } from "@/data/attendance-data";
 import { Employee, AttendanceRecord } from "@/lib/types";
-import { format, getDaysInMonth, startOfMonth, endOfMonth, isBefore, addMonths, subMonths, getYear, getMonth, setYear, setMonth } from "date-fns";
+import { format, getDaysInMonth, startOfMonth, endOfMonth, isBefore, addMonths, subMonths, getYear, getMonth, setYear, setMonth, startOfYear, endOfYear, isAfter } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
@@ -119,12 +119,10 @@ export default function SalarySheetDetailPage() {
             const joinDate = new Date(data.dateOfJoining);
             const today = new Date();
             const years: number[] = [];
-            let currentYear = getYear(joinDate);
-            while(currentYear <= getYear(today)) {
-                years.push(currentYear);
-                currentYear++;
+            for (let y = getYear(joinDate); y <= getYear(today); y++) {
+                years.push(y);
             }
-            setAvailableYears(years.sort((a,b) => b - a));
+            setAvailableYears(years.sort((a, b) => b - a));
 
             setEmployee(data);
             
@@ -169,8 +167,10 @@ export default function SalarySheetDetailPage() {
     }, [fetchEmployeeData, selectedMonth]); // Refetch when month changes
     
     React.useEffect(() => {
-        fetchAttendanceData(selectedMonth);
-    }, [selectedMonth, fetchAttendanceData]);
+        if (employee) {
+            fetchAttendanceData(selectedMonth);
+        }
+    }, [selectedMonth, fetchAttendanceData, employee]);
     
     const salaryBreakdown = form.watch('salaryBreakdown');
     const totalBreakdown = Number(salaryBreakdown?.basic || 0) + Number(salaryBreakdown?.hra || 0) + Number(salaryBreakdown?.travelling || 0);
@@ -231,7 +231,6 @@ export default function SalarySheetDetailPage() {
         }
     }, [employee, selectedMonth, monthlyAttendance, epfDetails, esicDetails, advanceDeductedThisMonth, advanceTakenThisMonth, previousMonthBalance]);
 
-
     const handleSave = async (data: FormValues) => {
         if (!employee) return;
         
@@ -272,6 +271,39 @@ export default function SalarySheetDetailPage() {
             setIsSaving(false);
         }
     };
+    
+    const availableMonthsForYear = React.useMemo(() => {
+        if (!employee) return [];
+        const year = getYear(selectedMonth);
+        const joinDate = new Date(employee.dateOfJoining);
+        const today = new Date();
+        const startMonth = (year === getYear(joinDate)) ? getMonth(joinDate) : 0;
+        const endMonth = (year === getYear(today)) ? getMonth(today) : 11;
+        
+        return monthNames.map((name, index) => ({ name, index }))
+            .filter(m => m.index >= startMonth && m.index <= endMonth);
+
+    }, [employee, selectedMonth]);
+
+    const handleYearChange = (yearStr: string) => {
+        const year = Number(yearStr);
+        let currentMonth = getMonth(selectedMonth);
+        
+        if (employee) {
+            const joinDate = new Date(employee.dateOfJoining);
+            const today = new Date();
+            const joinYear = getYear(joinDate);
+            const currentYear = getYear(today);
+
+            if (year === joinYear && currentMonth < getMonth(joinDate)) {
+                currentMonth = getMonth(joinDate);
+            }
+            if (year === currentYear && currentMonth > getMonth(today)) {
+                currentMonth = getMonth(today);
+            }
+        }
+        setSelectedMonth(setMonth(setYear(new Date(), year), currentMonth));
+    }
         
     if (loading || !employee) {
         return <MainLayout><div className="flex justify-center items-center h-full"><Loader2 className="h-8 w-8 animate-spin" /></div></MainLayout>;
@@ -299,14 +331,14 @@ export default function SalarySheetDetailPage() {
                                     <SelectValue placeholder="Select Month" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {monthNames.map((name, index) => (
+                                    {availableMonthsForYear.map(({name, index}) => (
                                         <SelectItem key={name} value={String(index)}>{name}</SelectItem>
                                     ))}
                                 </SelectContent>
                             </Select>
                              <Select
                                 value={String(getYear(selectedMonth))}
-                                onValueChange={(y) => setSelectedMonth(setYear(selectedMonth, Number(y)))}
+                                onValueChange={handleYearChange}
                             >
                                 <SelectTrigger className="w-[120px]">
                                     <SelectValue placeholder="Select Year" />
@@ -451,3 +483,5 @@ export default function SalarySheetDetailPage() {
         </MainLayout>
     )
 }
+
+    
