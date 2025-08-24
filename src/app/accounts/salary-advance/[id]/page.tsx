@@ -37,7 +37,7 @@ import { useAuth } from "@/context/auth-context";
 import { getEmployee, requestSalaryAdvance, updateSalaryAdvanceStatus } from "@/data/employee-data";
 import { getAttendanceForDate, getProductConfig } from "@/data/attendance-data";
 import { Employee, SalaryAdvanceRequest, SalaryAdvanceStatus, AttendanceRecord, ProductConfig } from "@/lib/types";
-import { format, getDaysInMonth, startOfMonth, eachDayOfInterval, endOfMonth, parse } from "date-fns";
+import { format, getDaysInMonth, startOfMonth, eachDayOfInterval, endOfMonth, parse, getYear, getMonth, isBefore, addMonths } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
@@ -99,21 +99,24 @@ export default function SalaryAdvanceDetailPage() {
             } 
             
             const salaryAdvanceData = data.salaryAdvance || {};
-            if (Object.keys(salaryAdvanceData).length === 0) {
-                 salaryAdvanceData[currentMonthKey] = {
-                    advanceTakenThisMonth: {},
-                    previousAdvanceBalance: 0,
-                }
+            
+            const allPossibleMonths: string[] = [];
+            const joinDate = new Date(data.dateOfJoining);
+            const today = new Date();
+            let currentDate = startOfMonth(joinDate);
+
+            while(isBefore(currentDate, startOfMonth(addMonths(today, 1)))) {
+                allPossibleMonths.push(format(currentDate, 'yyyy-MM'));
+                currentDate = addMonths(currentDate, 1);
             }
+            
+            const sortedMonths = allPossibleMonths.sort((a,b) => b.localeCompare(a));
+            setAdvanceMonths(sortedMonths);
 
 
             setEmployee({ ...data, salaryAdvance: salaryAdvanceData });
             setProductConfig(pConfig);
-
-            const sortedMonths = Object.keys(salaryAdvanceData).sort((a,b) => b.localeCompare(a));
-            setAdvanceMonths(sortedMonths);
             
-            const today = new Date();
             const monthStart = startOfMonth(today);
             const monthEnd = endOfMonth(today);
             const days = eachDayOfInterval({ start: monthStart, end: monthEnd });
