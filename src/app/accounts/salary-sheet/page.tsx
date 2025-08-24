@@ -6,7 +6,7 @@ import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Loader2, ArrowLeft } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
-import { Employee, AttendanceRecord } from "@/lib/types";
+import { Employee } from "@/lib/types";
 import { getEmployees } from "@/data/employee-data";
 import { getAttendanceForDateRange } from "@/data/attendance-data";
 import { useToast } from "@/hooks/use-toast";
@@ -20,6 +20,8 @@ type EmployeeWithSalaryInfo = Employee & {
     proRataSalary: number;
     advanceTakenThisMonth: number;
     prevBalance: number;
+    presentDays: number;
+    currentMonthDays: number;
 };
 
 export default function SalarySheetListPage() {
@@ -59,7 +61,9 @@ export default function SalarySheetListPage() {
                         ...employee,
                         proRataSalary,
                         advanceTakenThisMonth,
-                        prevBalance
+                        prevBalance,
+                        presentDays,
+                        currentMonthDays,
                     };
                 });
                 
@@ -134,6 +138,7 @@ export default function SalarySheetListPage() {
                                                     </div>
                                                 </div>
                                                 <div className="text-right text-xs">
+                                                     <p><span className="text-muted-foreground">Attendance:</span> {employee.presentDays}/{employee.currentMonthDays}</p>
                                                      <p><span className="text-muted-foreground">Pro-Rata:</span> ₹{employee.proRataSalary.toLocaleString('en-IN', {maximumFractionDigits: 0})}</p>
                                                      <p><span className="text-muted-foreground">Advance:</span> ₹{employee.advanceTakenThisMonth.toLocaleString()}</p>
                                                      {employee.prevBalance > 0 && <p className="text-destructive">Prev Bal: ₹{employee.prevBalance.toLocaleString()}</p>}
