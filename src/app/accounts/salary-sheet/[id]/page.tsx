@@ -117,9 +117,9 @@ export default function SalarySheetDetailPage() {
             } 
             
             const joinDate = new Date(data.dateOfJoining);
-            const today = new Date();
+            const limitDate = addMonths(new Date(), 1);
             const years: number[] = [];
-            for (let y = getYear(joinDate); y <= getYear(today); y++) {
+            for (let y = getYear(joinDate); y <= getYear(limitDate); y++) {
                 years.push(y);
             }
             setAvailableYears(years.sort((a, b) => b - a));
@@ -276,9 +276,9 @@ export default function SalarySheetDetailPage() {
         if (!employee) return [];
         const year = getYear(selectedMonth);
         const joinDate = new Date(employee.dateOfJoining);
-        const today = new Date();
+        const limitDate = addMonths(new Date(), 1);
         const startMonth = (year === getYear(joinDate)) ? getMonth(joinDate) : 0;
-        const endMonth = (year === getYear(today)) ? getMonth(today) : 11;
+        const endMonth = (year === getYear(limitDate)) ? getMonth(limitDate) : 11;
         
         return monthNames.map((name, index) => ({ name, index }))
             .filter(m => m.index >= startMonth && m.index <= endMonth);
@@ -291,15 +291,15 @@ export default function SalarySheetDetailPage() {
         
         if (employee) {
             const joinDate = new Date(employee.dateOfJoining);
-            const today = new Date();
+            const limitDate = addMonths(new Date(), 1);
             const joinYear = getYear(joinDate);
-            const currentYear = getYear(today);
+            const limitYear = getYear(limitDate);
 
             if (year === joinYear && currentMonth < getMonth(joinDate)) {
                 currentMonth = getMonth(joinDate);
             }
-            if (year === currentYear && currentMonth > getMonth(today)) {
-                currentMonth = getMonth(today);
+            if (year === limitYear && currentMonth > getMonth(limitDate)) {
+                currentMonth = getMonth(limitDate);
             }
         }
         setSelectedMonth(setMonth(setYear(new Date(), year), currentMonth));
