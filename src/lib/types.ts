@@ -59,6 +59,10 @@ export interface UserDetails {
   activeOrdersSort?: SortOption;
   pastOrdersFilters?: FilterValues;
   pastOrdersSort?: SortOption;
+  draftOrdersFilters?: FilterValues;
+  draftOrdersSort?: SortOption;
+  cancelledOrdersFilters?: FilterValues;
+  cancelledOrdersSort?: SortOption;
   orderToDuplicate?: Order;
 }
 

@@ -1,0 +1,161 @@
+
+"use client";
+
+import * as React from "react";
+import { PageHeader } from "@/components/layout/page-header";
+import { OrdersList } from "@/components/orders/orders-list";
+import { MainLayout } from "@/components/layout/main-layout";
+import { getOrdersFirebase } from "@/data/firebase-data";
+import { Order, OrderStatus } from "@/lib/types";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { OrderFilters } from "@/components/orders/order-filters";
+import { Button } from "@/components/ui/button";
+import { Filter, Loader2 } from "lucide-react";
+import { isSameDay } from "date-fns";
+import { useAuth } from "@/context/auth-context";
+import { FilterValues, SortOption } from "@/lib/types-ui";
+
+const relevantStatuses: OrderStatus[] = ['draft'];
+const PAGE_SIZE = 10;
+
+export default function DraftOrdersPage() {
+    const { userDetails, updateUser } = useAuth();
+    const [allOrders, setAllOrders] = React.useState<Order[]>([]);
+    const [loading, setLoading] = React.useState(true);
+    const [visibleOrders, setVisibleOrders] = React.useState<Order[]>([]);
+    const [hasMore, setHasMore] = React.useState(true);
+
+    const [filters, setFilters] = React.useState<FilterValues>(() => userDetails?.draftOrdersFilters || {
+        status: 'all',
+        customerName: '',
+        date: null,
+    });
+    const [sort, setSort] = React.useState<SortOption>(() => userDetails?.draftOrdersSort || 'createdAt_desc');
+    const [isFilterModalOpen, setIsFilterModalOpen] = React.useState(false);
+
+    React.useEffect(() => {
+        if(userDetails?.draftOrdersFilters) setFilters(userDetails.draftOrdersFilters);
+        if(userDetails?.draftOrdersSort) setSort(userDetails.draftOrdersSort);
+    }, [userDetails]);
+
+    const handleOrdersChange = React.useCallback(async () => {
+        setLoading(true);
+        const freshOrders = await getOrdersFirebase();
+        const relevantOrders = freshOrders.filter(o => o.status === 'draft');
+        setAllOrders(relevantOrders);
+        setLoading(false);
+    }, []);
+
+    React.useEffect(() => {
+        handleOrdersChange();
+    }, [handleOrdersChange]);
+
+    const filteredAndSortedOrders = React.useMemo(() => {
+        let filtered = [...allOrders];
+
+        // Apply filters
+        if (filters.status !== 'all') {
+            filtered = filtered.filter(order => order.status === filters.status);
+        }
+        if (filters.customerName) {
+            filtered = filtered.filter(order => order.customerName.toLowerCase().includes(filters.customerName.toLowerCase()));
+        }
+        if (filters.date) {
+            const filterDate = new Date(filters.date);
+            filtered = filtered.filter(order => order.createdAt && isSameDay(new Date(order.createdAt), filterDate));
+        }
+
+        // Apply sorting
+        const [sortBy, sortDir] = sort.split('_');
+        
+        filtered.sort((a, b) => {
+            let valA: any, valB: any;
+            switch(sortBy) {
+                case 'createdAt': valA = new Date(a.createdAt).getTime(); valB = new Date(b.createdAt).getTime(); break;
+                case 'customerName': valA = a.customerName.toLowerCase(); valB = b.customerName.toLowerCase(); break;
+                case 'status': valA = a.status; valB = b.status; break;
+                case 'quantity': valA = a.items.reduce((sum, item) => sum + item.quantity, 0); valB = b.items.reduce((sum, item) => sum + item.quantity, 0); break;
+                default: return 0;
+            }
+            if (valA < valB) return sortDir === 'asc' ? -1 : 1;
+            if (valA > valB) return sortDir === 'asc' ? 1 : -1;
+            return 0;
+        });
+
+        return filtered;
+    }, [allOrders, filters, sort]);
+
+    React.useEffect(() => {
+        setVisibleOrders(filteredAndSortedOrders.slice(0, PAGE_SIZE));
+        setHasMore(filteredAndSortedOrders.length > PAGE_SIZE);
+    }, [filteredAndSortedOrders]);
+
+    const loadMore = () => {
+        const currentLength = visibleOrders.length;
+        const nextOrders = filteredAndSortedOrders.slice(currentLength, currentLength + PAGE_SIZE);
+        setVisibleOrders(prev => [...prev, ...nextOrders]);
+        setHasMore(currentLength + PAGE_SIZE < filteredAndSortedOrders.length);
+    };
+
+    const handleApplyFilters = (newFilters: FilterValues, newSort: SortOption) => {
+        const serializableFilters = { ...newFilters, date: newFilters.date ? newFilters.date.toISOString() : null };
+        setFilters(newFilters);
+        setSort(newSort);
+        updateUser({ draftOrdersFilters: serializableFilters, draftOrdersSort: newSort });
+        setIsFilterModalOpen(false);
+    };
+
+    const handleResetFilters = () => {
+        const defaultFilters = { status: 'all', customerName: '', date: null };
+        const defaultSort = 'createdAt_desc';
+        setFilters(defaultFilters);
+        setSort(defaultSort);
+        updateUser({ draftOrdersFilters: defaultFilters, draftOrdersSort: defaultSort });
+        setIsFilterModalOpen(false);
+    };
+
+    const description = loading ? "Loading orders..." : `You have ${filteredAndSortedOrders.length} draft orders.`;
+
+    return (
+        <MainLayout>
+            <div className="flex flex-col gap-8">
+                <div className="flex items-center justify-between">
+                    <PageHeader title="Draft Orders" description={description} />
+                    <Dialog open={isFilterModalOpen} onOpenChange={setIsFilterModalOpen}>
+                        <DialogTrigger asChild>
+                            <Button variant="outline" size="icon">
+                                <Filter className="h-4 w-4"/>
+                                <span className="sr-only">Filter / Sort</span>
+                            </Button>
+                        </DialogTrigger>
+                        <DialogContent>
+                            <DialogHeader><DialogTitle>Filter & Sort Orders</DialogTitle></DialogHeader>
+                            <OrderFilters 
+                                availableStatuses={relevantStatuses}
+                                initialFilters={filters}
+                                initialSort={sort}
+                                onApply={handleApplyFilters}
+                                onReset={handleResetFilters}
+                                onCancel={() => setIsFilterModalOpen(false)}
+                            />
+                        </DialogContent>
+                    </Dialog>
+                </div>
+                {loading ? (
+                    <div className="flex items-center justify-center p-8">
+                        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                    </div>
+                ) : (
+                    <>
+                        <OrdersList orders={visibleOrders} onOrdersChange={handleOrdersChange} isPastOrders={false} />
+                        {hasMore && (
+                            <div className="flex justify-center">
+                                <Button onClick={loadMore} variant="outline">Load More</Button>
+                            </div>
+                        )}
+                    </>
+                )}
+            </div>
+        </MainLayout>
+    );
+}

@@ -13,7 +13,9 @@ const mainLinks = [
 const orderLinks = [
   { href: "/orders/dashboard", label: "Orders Dashboard"},
   { href: "/orders", label: "Active Orders" },
-  { href: "/orders/past", label: "Past Orders" },
+  { href: "/orders/draft", label: "Drafts" },
+  { href: "/orders/past", label: "Dispatched" },
+  { href: "/orders/cancelled", label: "Cancelled" },
 ]
 
 const productionLinks = [
