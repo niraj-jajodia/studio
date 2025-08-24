@@ -42,6 +42,7 @@ const formSchema = z.object({
     uhid: z.string().optional(),
     paidBy: z.enum(['Employee', 'Company']).optional(),
   }).optional(),
+  advanceDeductedThisMonth: z.coerce.number().min(0).optional(),
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -68,11 +69,25 @@ export default function SalarySheetDetailPage() {
             salaryBreakdown: { basic: 0, hra: 0, travelling: 0 },
             epf: { enrolled: false, uan: "", paidBy: 'Company' },
             esic: { enrolled: false, uhid: "", paidBy: 'Company' },
+            advanceDeductedThisMonth: 0,
         },
     });
     
     const selectedMonth = availableMonths[currentMonthIndex] || new Date();
     const selectedMonthKey = format(selectedMonth, 'yyyy-MM');
+    const prevMonthKey = format(subMonths(selectedMonth, 1), 'yyyy-MM');
+
+    const prevMonthBalance = React.useMemo(() => {
+        if (!employee) return 0;
+        const prevMonthAdvance = employee.salaryAdvance?.[prevMonthKey];
+        if (!prevMonthAdvance) return 0;
+
+        const dispatched = Object.values(prevMonthAdvance.advanceTakenThisMonth || {})
+            .filter(a => a.status === 'Dispatched')
+            .reduce((sum, a) => sum + a.amount, 0);
+
+        return dispatched;
+    }, [employee, prevMonthKey]);
 
     const fetchEmployeeData = React.useCallback(async () => {
         setLoading(true);
@@ -95,10 +110,18 @@ export default function SalarySheetDetailPage() {
             setAvailableMonths(sortedMonths);
 
             setEmployee(data);
+            
+            const prevAdvanceBalance = data.salaryAdvance?.[prevMonthKey]?.advanceTakenThisMonth
+                ? Object.values(data.salaryAdvance[prevMonthKey].advanceTakenThisMonth)
+                      .filter(r => r.status === 'Dispatched')
+                      .reduce((sum, r) => sum + r.amount, 0)
+                : 0;
+
             form.reset({
                 salaryBreakdown: data.salaryBreakdown || { basic: 0, hra: 0, travelling: 0 },
                 epf: data.epf || { enrolled: false, uan: "", paidBy: 'Company' },
                 esic: data.esic || { enrolled: false, uhid: "", paidBy: 'Company' },
+                advanceDeductedThisMonth: prevAdvanceBalance,
             })
             
         } catch (error) {
@@ -106,7 +129,7 @@ export default function SalarySheetDetailPage() {
         } finally {
             setLoading(false);
         }
-    }, [id, toast, router, form]);
+    }, [id, toast, router, form, prevMonthKey]);
 
     const fetchAttendanceData = React.useCallback(async (month: Date) => {
         try {
@@ -115,9 +138,7 @@ export default function SalarySheetDetailPage() {
             const attendanceData = await getAttendanceForDateRange(monthStart, monthEnd, id);
             const employeeAttendance: Record<string, AttendanceRecord> = {};
             Object.values(attendanceData).forEach(dailyRecords => {
-                const dateKey = Object.keys(dailyRecords)[0]; // Assuming only one date per entry here, which is wrong.
-                 // Correct approach would be to get the date from the outer key
-                 const recordDate = Object.keys(attendanceData).find(d => attendanceData[d] === dailyRecords);
+                const recordDate = Object.keys(attendanceData).find(d => attendanceData[d] === dailyRecords);
                 if (recordDate && dailyRecords[id]) {
                      employeeAttendance[recordDate] = dailyRecords[id];
                 }
@@ -166,6 +187,7 @@ export default function SalarySheetDetailPage() {
     
     const epfDetails = form.watch('epf');
     const esicDetails = form.watch('esic');
+    const advanceDeductedThisMonth = form.watch('advanceDeductedThisMonth') || 0;
     
     const calculations = React.useMemo(() => {
         if (!employee || !employee.salaryBreakdown) return null;
@@ -180,25 +202,17 @@ export default function SalarySheetDetailPage() {
         const proRataHra = (employee.salaryBreakdown.hra || 0) * attendanceRatio;
         const proRataTravelling = (employee.salaryBreakdown.travelling || 0) * attendanceRatio;
 
-        
         const dailySalary = (employee.salary || 0) / daysInSelectedMonth;
-        const hourlyRate = dailySalary / 12;
+        const hourlyRate = dailySalary > 0 ? dailySalary / 12 : 0;
         const totalOvertimeHours = Object.values(monthlyAttendance)
             .filter(record => record.status === 'Present' && record.overtimeHours)
-            .reduce((sum, record) => sum + record.overtimeHours, 0);
+            .reduce((sum, record) => sum + (record.overtimeHours || 0), 0);
         const overtimePay = totalOvertimeHours * hourlyRate;
 
         const advanceData = employee?.salaryAdvance?.[selectedMonthKey];
         const advanceTakenThisMonth = advanceData?.advanceTakenThisMonth 
             ? Object.values(advanceData.advanceTakenThisMonth).filter(r => r.status === 'Dispatched').reduce((s, r) => s + r.amount, 0)
             : 0;
-        const prevMonthKey = format(subMonths(selectedMonth, 1), 'yyyy-MM');
-        const prevMonthBalance = employee.salaryAdvance?.[prevMonthKey]?.advanceTakenThisMonth
-            ? Object.values(employee.salaryAdvance[prevMonthKey].advanceTakenThisMonth)
-                  .filter(r => r.status === 'Dispatched')
-                  .reduce((sum, r) => sum + r.amount, 0)
-            : 0;
-
 
         let epfContribution = 0;
         if (epfDetails?.enrolled && epfDetails.paidBy === 'Employee') {
@@ -210,7 +224,7 @@ export default function SalarySheetDetailPage() {
             esicContribution = proRataSalary * 0.0075;
         }
         
-        const totalDeductions = epfContribution + esicContribution + advanceTakenThisMonth + prevMonthBalance;
+        const totalDeductions = epfContribution + esicContribution + advanceTakenThisMonth + advanceDeductedThisMonth;
         const netSalaryPayable = proRataSalary + overtimePay - totalDeductions;
         
         return {
@@ -221,6 +235,7 @@ export default function SalarySheetDetailPage() {
             overtimePay, 
             advanceTakenThisMonth, 
             prevMonthBalance, 
+            advanceDeductedThisMonth,
             epfContribution, 
             esicContribution, 
             totalDeductions, 
@@ -228,11 +243,21 @@ export default function SalarySheetDetailPage() {
             presentDays, 
             daysInSelectedMonth
         }
-    }, [employee, selectedMonth, monthlyAttendance, epfDetails, esicDetails, selectedMonthKey]);
+    }, [employee, selectedMonth, monthlyAttendance, epfDetails, esicDetails, prevMonthBalance, selectedMonthKey, advanceDeductedThisMonth]);
 
 
     const handleSave = async (data: FormValues) => {
         if (!employee) return;
+
+        if (data.advanceDeductedThisMonth && data.advanceDeductedThisMonth > prevMonthBalance) {
+            toast({
+              title: "Invalid Deduction",
+              description: "Deducted advance cannot be more than the previous month's balance.",
+              variant: "destructive",
+            });
+            return;
+        }
+
         setIsSaving(true);
         try {
             await updateEmployee(employee.id, {
@@ -289,74 +314,108 @@ export default function SalarySheetDetailPage() {
                 
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(handleSave)}>
-                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <Card>
-                                <CardHeader>
-                                    <CardTitle>Salary Breakdown & Contributions</CardTitle>
-                                    <CardDescription>Define how the salary is structured and manage statutory contributions.</CardDescription>
-                                </CardHeader>
-                                <CardContent className="space-y-6">
-                                     <div className="space-y-4 p-4 border rounded-lg">
-                                        <h3 className="font-semibold text-sm">Breakdown</h3>
-                                        <FormField control={form.control} name="salaryBreakdown.basic" render={({ field }) => (<FormItem><FormLabel>Basic Salary</FormLabel><FormControl><Input type="number" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>)} />
-                                        <FormField control={form.control} name="salaryBreakdown.hra" render={({ field }) => (<FormItem><FormLabel>House Rent Allowance</FormLabel><FormControl><Input type="number" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>)} />
-                                        <FormField control={form.control} name="salaryBreakdown.travelling" render={({ field }) => (<FormItem><FormLabel>Travelling Allowance</FormLabel><FormControl><Input type="number" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>)} />
-                                        {breakdownMismatch && <p className="text-xs text-destructive">The sum of breakdown (₹{totalBreakdown.toLocaleString()}) does not match the total salary (₹{employee.salary?.toLocaleString()}).</p>}
+                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div className="md:col-span-1 space-y-4">
+                                <Card>
+                                    <CardHeader>
+                                        <CardTitle>Salary Breakdown & Contributions</CardTitle>
+                                        <CardDescription>Define how the salary is structured and manage statutory contributions.</CardDescription>
+                                    </CardHeader>
+                                    <CardContent className="space-y-6">
+                                        <div className="space-y-4 p-4 border rounded-lg">
+                                            <h3 className="font-semibold text-sm">Breakdown</h3>
+                                            <FormField control={form.control} name="salaryBreakdown.basic" render={({ field }) => (<FormItem><FormLabel>Basic Salary</FormLabel><FormControl><Input type="number" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>)} />
+                                            <FormField control={form.control} name="salaryBreakdown.hra" render={({ field }) => (<FormItem><FormLabel>House Rent Allowance</FormLabel><FormControl><Input type="number" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>)} />
+                                            <FormField control={form.control} name="salaryBreakdown.travelling" render={({ field }) => (<FormItem><FormLabel>Travelling Allowance</FormLabel><FormControl><Input type="number" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>)} />
+                                            {breakdownMismatch && <p className="text-xs text-destructive">The sum of breakdown (₹{totalBreakdown.toLocaleString()}) does not match the total salary (₹{employee.salary?.toLocaleString()}).</p>}
+                                        </div>
+                                        <div className="space-y-4 p-4 border rounded-lg">
+                                            <div className="flex items-center justify-between"><h3 className="font-semibold text-sm">EPF Contribution</h3><FormField control={form.control} name="epf.enrolled" render={({ field }) => (<FormItem><FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl></FormItem>)} /></div>
+                                            {epfDetails?.enrolled && (
+                                                <div className="space-y-4">
+                                                    <FormField control={form.control} name="epf.uan" render={({ field }) => (<FormItem><FormLabel>UAN Number</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl></FormItem>)} />
+                                                    <FormField control={form.control} name="epf.paidBy" render={({ field }) => (<FormItem><Label>Paid By</Label><div className="flex items-center gap-4 pt-2"><div className="flex items-center space-x-2"><Switch id="epf-company" checked={field.value === 'Company'} onCheckedChange={(c) => field.onChange(c ? 'Company' : 'Employee')} /><Label htmlFor="epf-company">Company</Label></div><div className="flex items-center space-x-2"><Switch id="epf-employee" checked={field.value === 'Employee'} onCheckedChange={(c) => field.onChange(c ? 'Employee' : 'Company')} /><Label htmlFor="epf-employee">Employee</Label></div></div></FormItem>)} />
+                                                </div>
+                                            )}
+                                        </div>
+                                        <div className="space-y-4 p-4 border rounded-lg">
+                                            <div className="flex items-center justify-between"><h3 className="font-semibold text-sm">ESIC Contribution</h3><FormField control={form.control} name="esic.enrolled" render={({ field }) => (<FormItem><FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl></FormItem>)} /></div>
+                                            {esicDetails?.enrolled && (
+                                                <div className="space-y-4">
+                                                    <FormField control={form.control} name="esic.uhid" render={({ field }) => (<FormItem><FormLabel>UHID Number</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl></FormItem>)} />
+                                                    <FormField control={form.control} name="esic.paidBy" render={({ field }) => (<FormItem><Label>Paid By</Label><div className="flex items-center gap-4 pt-2"><div className="flex items-center space-x-2"><Switch id="esic-company" checked={field.value === 'Company'} onCheckedChange={(c) => field.onChange(c ? 'Company' : 'Employee')} /><Label htmlFor="esic-company">Company</Label></div><div className="flex items-center space-x-2"><Switch id="esic-employee" checked={field.value === 'Employee'} onCheckedChange={(c) => field.onChange(c ? 'Employee' : 'Company')} /><Label htmlFor="esic-employee">Employee</Label></div></div></FormItem>)} />
+                                                </div>
+                                            )}
+                                        </div>
+                                    </CardContent>
+                                    <div className="p-6 pt-0 flex justify-end">
+                                        <Button type="submit" disabled={isSaving || breakdownMismatch}>
+                                            {isSaving ? <Loader2 className="animate-spin" /> : <Save />}
+                                            <span>Save Settings</span>
+                                        </Button>
                                     </div>
-                                    <div className="space-y-4 p-4 border rounded-lg">
-                                        <div className="flex items-center justify-between"><h3 className="font-semibold text-sm">EPF Contribution</h3><FormField control={form.control} name="epf.enrolled" render={({ field }) => (<FormItem><FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl></FormItem>)} /></div>
-                                        {epfDetails?.enrolled && (
-                                            <div className="space-y-4">
-                                                <FormField control={form.control} name="epf.uan" render={({ field }) => (<FormItem><FormLabel>UAN Number</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl></FormItem>)} />
-                                                <FormField control={form.control} name="epf.paidBy" render={({ field }) => (<FormItem><Label>Paid By</Label><div className="flex items-center gap-4 pt-2"><div className="flex items-center space-x-2"><Switch id="epf-company" checked={field.value === 'Company'} onCheckedChange={(c) => field.onChange(c ? 'Company' : 'Employee')} /><Label htmlFor="epf-company">Company</Label></div><div className="flex items-center space-x-2"><Switch id="epf-employee" checked={field.value === 'Employee'} onCheckedChange={(c) => field.onChange(c ? 'Employee' : 'Company')} /><Label htmlFor="epf-employee">Employee</Label></div></div></FormItem>)} />
-                                            </div>
-                                        )}
-                                    </div>
-                                    <div className="space-y-4 p-4 border rounded-lg">
-                                        <div className="flex items-center justify-between"><h3 className="font-semibold text-sm">ESIC Contribution</h3><FormField control={form.control} name="esic.enrolled" render={({ field }) => (<FormItem><FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl></FormItem>)} /></div>
-                                        {esicDetails?.enrolled && (
-                                            <div className="space-y-4">
-                                                <FormField control={form.control} name="esic.uhid" render={({ field }) => (<FormItem><FormLabel>UHID Number</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl></FormItem>)} />
-                                                <FormField control={form.control} name="esic.paidBy" render={({ field }) => (<FormItem><Label>Paid By</Label><div className="flex items-center gap-4 pt-2"><div className="flex items-center space-x-2"><Switch id="esic-company" checked={field.value === 'Company'} onCheckedChange={(c) => field.onChange(c ? 'Company' : 'Employee')} /><Label htmlFor="esic-company">Company</Label></div><div className="flex items-center space-x-2"><Switch id="esic-employee" checked={field.value === 'Employee'} onCheckedChange={(c) => field.onChange(c ? 'Employee' : 'Company')} /><Label htmlFor="esic-employee">Employee</Label></div></div></FormItem>)} />
-                                            </div>
-                                        )}
-                                    </div>
-                                </CardContent>
-                                <div className="p-6 pt-0 flex justify-end">
-                                    <Button type="submit" disabled={isSaving || breakdownMismatch}>
-                                        {isSaving ? <Loader2 className="animate-spin" /> : <Save />}
-                                        <span>Save Settings</span>
-                                    </Button>
-                                </div>
-                            </Card>
+                                </Card>
+                            </div>
                             
-                            <Card>
-                                <CardHeader>
-                                    <CardTitle>Salary Calculation</CardTitle>
-                                    <CardDescription>Based on attendance for {format(selectedMonth, 'MMMM yyyy')}.</CardDescription>
-                                </CardHeader>
-                                <CardContent>
-                                    <Table>
-                                        <TableBody>
-                                            <TableRow><TableCell>Salary (Pro-Rata)</TableCell><TableCell className="text-right">₹{calculations?.proRataSalary.toLocaleString('en-IN', {maximumFractionDigits: 2})}</TableCell></TableRow>
-                                            <TableRow><TableCell className="pl-8 text-muted-foreground"><span className="text-xs">Based on {calculations?.presentDays}/{calculations?.daysInSelectedMonth} present days</span></TableCell><TableCell></TableCell></TableRow>
-                                            <TableRow><TableCell className="pl-8 text-muted-foreground"><span className="text-xs">Basic: ₹{calculations?.proRataBasic.toLocaleString('en-IN', {maximumFractionDigits: 2})}</span></TableCell><TableCell></TableCell></TableRow>
-                                            <TableRow><TableCell className="pl-8 text-muted-foreground"><span className="text-xs">HRA: ₹{calculations?.proRataHra.toLocaleString('en-IN', {maximumFractionDigits: 2})}</span></TableCell><TableCell></TableCell></TableRow>
-                                            <TableRow><TableCell className="pl-8 text-muted-foreground"><span className="text-xs">Travelling: ₹{calculations?.proRataTravelling.toLocaleString('en-IN', {maximumFractionDigits: 2})}</span></TableCell><TableCell></TableCell></TableRow>
+                            <div className="md:col-span-2 space-y-4">
+                                <Card>
+                                    <CardHeader>
+                                        <CardTitle>Advance Deduction</CardTitle>
+                                        <CardDescription>Specify the advance amount to deduct for this month.</CardDescription>
+                                    </CardHeader>
+                                    <CardContent>
+                                        <FormField
+                                            control={form.control}
+                                            name="advanceDeductedThisMonth"
+                                            render={({ field }) => (
+                                                <FormItem>
+                                                    <FormLabel>Amount to Deduct (₹)</FormLabel>
+                                                    <FormControl>
+                                                        <Input 
+                                                            type="number" 
+                                                            placeholder="0" 
+                                                            {...field}
+                                                            max={prevMonthBalance}
+                                                        />
+                                                    </FormControl>
+                                                    <p className="text-xs text-muted-foreground">
+                                                        Previous month's balance is ₹{prevMonthBalance.toLocaleString()}.
+                                                    </p>
+                                                    <FormMessage />
+                                                </FormItem>
+                                            )}
+                                        />
+                                    </CardContent>
+                                </Card>
+                                <Card>
+                                    <CardHeader>
+                                        <CardTitle>Salary Calculation</CardTitle>
+                                        <CardDescription>Based on attendance for {format(selectedMonth, 'MMMM yyyy')}.</CardDescription>
+                                    </CardHeader>
+                                    <CardContent>
+                                        <Table>
+                                            <TableBody>
+                                                <TableRow><TableCell>Salary (Pro-Rata)</TableCell><TableCell className="text-right">₹{calculations?.proRataSalary.toLocaleString('en-IN', {maximumFractionDigits: 2})}</TableCell></TableRow>
+                                                <TableRow><TableCell className="pl-8 text-muted-foreground"><span className="text-xs">Based on {calculations?.presentDays}/{calculations?.daysInSelectedMonth} present days</span></TableCell><TableCell></TableCell></TableRow>
+                                                <TableRow><TableCell className="pl-8 text-muted-foreground"><span className="text-xs">Basic: ₹{calculations?.proRataBasic.toLocaleString('en-IN', {maximumFractionDigits: 2})}</span></TableCell><TableCell></TableCell></TableRow>
+                                                <TableRow><TableCell className="pl-8 text-muted-foreground"><span className="text-xs">HRA: ₹{calculations?.proRataHra.toLocaleString('en-IN', {maximumFractionDigits: 2})}</span></TableCell><TableCell></TableCell></TableRow>
+                                                <TableRow><TableCell className="pl-8 text-muted-foreground"><span className="text-xs">Travelling: ₹{calculations?.proRataTravelling.toLocaleString('en-IN', {maximumFractionDigits: 2})}</span></TableCell><TableCell></TableCell></TableRow>
 
-                                            <TableRow><TableCell>Overtime</TableCell><TableCell className="text-right">₹{calculations?.overtimePay.toLocaleString('en-IN', {maximumFractionDigits: 2})}</TableCell></TableRow>
-                                            <TableRow className="font-semibold"><TableCell>Gross Total</TableCell><TableCell className="text-right">₹{(calculations?.proRataSalary + calculations?.overtimePay).toLocaleString('en-IN', {maximumFractionDigits: 2})}</TableCell></TableRow>
-                                            
-                                            <TableRow><TableCell colSpan={2} className="font-semibold pt-4">Deductions</TableCell></TableRow>
-                                            <TableRow><TableCell className="pl-8 text-muted-foreground">EPF Contribution</TableCell><TableCell className="text-right text-destructive">- ₹{calculations?.epfContribution.toLocaleString('en-IN', {maximumFractionDigits: 2})}</TableCell></TableRow>
-                                            <TableRow><TableCell className="pl-8 text-muted-foreground">ESIC Contribution</TableCell><TableCell className="text-right text-destructive">- ₹{calculations?.esicContribution.toLocaleString('en-IN', {maximumFractionDigits: 2})}</TableCell></TableRow>
-                                            <TableRow><TableCell className="pl-8 text-muted-foreground">Salary Advance</TableCell><TableCell className="text-right text-destructive">- ₹{(calculations?.advanceTakenThisMonth + calculations?.prevMonthBalance).toLocaleString('en-IN', {maximumFractionDigits: 2})}</TableCell></TableRow>
-                                            
-                                            <TableRow className="font-bold text-lg border-t-2"><TableCell>Net Salary Payable</TableCell><TableCell className="text-right text-primary">₹{calculations?.netSalaryPayable.toLocaleString('en-IN', {maximumFractionDigits: 2})}</TableCell></TableRow>
-                                        </TableBody>
-                                    </Table>
-                                </CardContent>
-                            </Card>
+                                                <TableRow><TableCell>Overtime</TableCell><TableCell className="text-right">₹{calculations?.overtimePay.toLocaleString('en-IN', {maximumFractionDigits: 2})}</TableCell></TableRow>
+                                                <TableRow className="font-semibold"><TableCell>Gross Total</TableCell><TableCell className="text-right">₹{((calculations?.proRataSalary || 0) + (calculations?.overtimePay || 0)).toLocaleString('en-IN', {maximumFractionDigits: 2})}</TableCell></TableRow>
+                                                
+                                                <TableRow><TableCell colSpan={2} className="font-semibold pt-4">Deductions</TableCell></TableRow>
+                                                <TableRow><TableCell className="pl-8 text-muted-foreground">EPF Contribution</TableCell><TableCell className="text-right text-destructive">- ₹{calculations?.epfContribution.toLocaleString('en-IN', {maximumFractionDigits: 2})}</TableCell></TableRow>
+                                                <TableRow><TableCell className="pl-8 text-muted-foreground">ESIC Contribution</TableCell><TableCell className="text-right text-destructive">- ₹{calculations?.esicContribution.toLocaleString('en-IN', {maximumFractionDigits: 2})}</TableCell></TableRow>
+                                                <TableRow><TableCell className="pl-8 text-muted-foreground">Advance (This Month)</TableCell><TableCell className="text-right text-destructive">- ₹{(calculations?.advanceTakenThisMonth || 0).toLocaleString('en-IN', {maximumFractionDigits: 2})}</TableCell></TableRow>
+                                                <TableRow><TableCell className="pl-8 text-muted-foreground">Advance (Previous Month)</TableCell><TableCell className="text-right text-destructive">- ₹{(calculations?.advanceDeductedThisMonth || 0).toLocaleString('en-IN', {maximumFractionDigits: 2})}</TableCell></TableRow>
+                                                
+                                                <TableRow className="font-bold text-lg border-t-2"><TableCell>Net Salary Payable</TableCell><TableCell className="text-right text-primary">₹{(calculations?.netSalaryPayable || 0).toLocaleString('en-IN', {maximumFractionDigits: 2})}</TableCell></TableRow>
+                                            </TableBody>
+                                        </Table>
+                                    </CardContent>
+                                </Card>
+                            </div>
                          </div>
                     </form>
                 </Form>
