@@ -252,6 +252,7 @@ export default function SalaryAdvanceDetailPage() {
                          <div><span className="font-semibold">Salary:</span> ₹{employee.salary?.toLocaleString() || 'N/A'}</div>
                          <div><span className="font-semibold">Pro-Rata:</span> ₹{proRataSalary.toLocaleString('en-IN', {maximumFractionDigits: 0})}</div>
                          <div><span className="font-semibold">Disbursed (This month):</span> ₹{totalDisbursedThisMonth.toLocaleString()}</div>
+                         <div><span className="font-semibold text-destructive">Prev. Month Balance:</span> ₹{selectedMonthData?.previousAdvanceBalance?.toLocaleString() || '0'}</div>
                     </CardContent>
                 </Card>
 
