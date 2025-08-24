@@ -1,12 +1,17 @@
 
 "use client";
 
+import * as React from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { ModuleCard } from "@/components/module-card";
 import { PageHeader } from "@/components/layout/page-header";
 import { Users, Wallet, ClipboardCheck, HandCoins, ClipboardList } from "lucide-react";
+import { useRouter } from "next/navigation";
 
 export default function AccountsDashboardPage() {
+    const router = useRouter();
+    const [loadingModule, setLoadingModule] = React.useState<string | null>(null);
+
     const accountSections = [
         {
             title: "Staff",
@@ -45,6 +50,11 @@ export default function AccountsDashboardPage() {
         },
     ];
 
+    const handleModuleClick = (link: string, title: string) => {
+        setLoadingModule(title);
+        router.push(link);
+    };
+
     return (
         <MainLayout>
             <div className="flex flex-col gap-8">
@@ -54,7 +64,13 @@ export default function AccountsDashboardPage() {
                 />
                 <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-y-8 gap-x-4">
                     {accountSections.map((module) => (
-                        <ModuleCard key={module.title} {...module} />
+                        <ModuleCard
+                            key={module.title}
+                            {...module}
+                            onClick={module.link ? () => handleModuleClick(module.link!, module.title) : undefined}
+                            link={undefined}
+                            loading={loadingModule === module.title}
+                        />
                     ))}
                 </div>
             </div>

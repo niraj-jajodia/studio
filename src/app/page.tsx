@@ -13,6 +13,8 @@ import { Boxes, Factory, Truck, GanttChartSquare, Receipt, Users, FileText } fro
 export default function ModulesPage() {
     const { userDetails, loading } = useAuth();
     const router = useRouter();
+    const [loadingModule, setLoadingModule] = React.useState<string | null>(null);
+
 
     const modules = [
         {
@@ -84,10 +86,18 @@ export default function ModulesPage() {
 
     const visibleModules = modules.filter(module => {
         if (module.title === 'Employee') {
-            return !isManagerOrAdmin;
+             return !isManagerOrAdmin;
+        }
+        if (isManagerOrAdmin && module.title === 'Employee') {
+            return false;
         }
         return true;
     });
+
+    const handleModuleClick = (link: string, title: string) => {
+        setLoadingModule(title);
+        router.push(link);
+    }
 
     if (!isManagerOrAdmin) {
          // Render loader while redirecting
@@ -105,8 +115,11 @@ export default function ModulesPage() {
             <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-y-8 gap-x-4">
             {visibleModules.map((module) => (
                 <ModuleCard 
-                key={module.title}
-                {...module}
+                    key={module.title}
+                    {...module}
+                    onClick={module.link ? () => handleModuleClick(module.link!, module.title) : undefined}
+                    link={undefined} // We are using onClick now
+                    loading={loadingModule === module.title}
                 />
             ))}
             </div>
@@ -114,4 +127,3 @@ export default function ModulesPage() {
         </MainLayout>
     );
 }
-

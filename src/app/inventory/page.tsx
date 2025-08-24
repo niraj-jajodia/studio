@@ -2,6 +2,7 @@
 
 "use client";
 
+import * as React from "react";
 import {
   Warehouse,
   ScrollText,
@@ -12,8 +13,12 @@ import {
 } from "lucide-react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { ModuleCard } from "@/components/module-card";
+import { useRouter } from "next/navigation";
 
 export default function InventoryPage() {
+  const router = useRouter();
+  const [loadingModule, setLoadingModule] = React.useState<string | null>(null);
+
   const inventorySections = [
     {
       title: "Raw Board Stock",
@@ -58,6 +63,11 @@ export default function InventoryPage() {
       disabled: false,
     },
   ];
+  
+  const handleModuleClick = (link: string, title: string) => {
+    setLoadingModule(title);
+    router.push(link);
+  };
 
   return (
     <MainLayout>
@@ -65,7 +75,13 @@ export default function InventoryPage() {
         <h2 className="text-xl font-bold tracking-tight">Inventory Dashboard</h2>
         <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-y-8 gap-x-4">
           {inventorySections.map((module) => (
-            <ModuleCard key={module.title} {...module} />
+            <ModuleCard 
+                key={module.title}
+                {...module}
+                onClick={module.link ? () => handleModuleClick(module.link!, module.title) : undefined}
+                link={undefined}
+                loading={loadingModule === module.title}
+            />
           ))}
         </div>
       </div>
