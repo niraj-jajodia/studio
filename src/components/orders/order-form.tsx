@@ -767,16 +767,9 @@ export function OrderForm({ order }: OrderFormProps) {
     setIsStockAlertOpen(false);
   };
 
-  const ActivateButton = () => (
-    <Button type="button" onClick={form.handleSubmit(onSubmit('active'))} disabled={isSubmitting}>
-        {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Play />}
-        <span>Activate & Send</span>
-    </Button>
-  );
-
   const SubmitButton = () => {
     const text = isEditMode ? "Submit" : "Submit";
-    const status = isEditMode && order ? order.status : 'active';
+    const status = isEditMode && order?.status === 'draft' ? 'active' : (isEditMode && order ? order.status : 'active');
     return (
         <Button type="button" onClick={form.handleSubmit(onSubmit(status))} disabled={isSubmitting}>
             {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
