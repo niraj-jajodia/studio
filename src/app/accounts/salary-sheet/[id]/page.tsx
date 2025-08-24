@@ -15,7 +15,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/auth-context";
-import { getEmployee, updateEmployee } from "@/data/employee-data";
+import { getEmployee, updateEmployeeSalaryAdvance } from "@/data/employee-data";
 import { getAttendanceForDateRange } from "@/data/attendance-data";
 import { Employee, AttendanceRecord } from "@/lib/types";
 import { format, getDaysInMonth, startOfMonth, endOfMonth, isBefore, addMonths, subMonths, getYear, getMonth, setYear, setMonth } from "date-fns";
@@ -24,6 +24,8 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { updateEmployee } from "@/data/employee-data";
+
 
 const formSchema = z.object({
   salaryBreakdown: z.object({
@@ -75,8 +77,9 @@ export default function SalarySheetDetailPage() {
     
     const selectedMonthKey = format(selectedMonth, 'yyyy-MM');
     const prevMonthKey = format(subMonths(selectedMonth, 1), 'yyyy-MM');
+    const nextMonthKey = format(addMonths(selectedMonth, 1), 'yyyy-MM');
 
-    const prevMonthBalance = React.useMemo(() => {
+    const previousMonthBalance = React.useMemo(() => {
         if (!employee) return 0;
         const prevMonthData = employee.salaryAdvance?.[prevMonthKey];
         if (!prevMonthData) return 0;
@@ -86,13 +89,22 @@ export default function SalarySheetDetailPage() {
             .reduce((sum, a) => sum + a.amount, 0);
         
         const balanceBroughtForward = prevMonthData.previousAdvanceBalance || 0;
-        const netPrevMonth = (employee.salary || 0); // Simplified for now
-        const totalPreviousMonthAdvance = dispatched + balanceBroughtForward;
         const amountDeductedLastMonth = prevMonthData.advanceDeductedThisMonth || 0;
         
+        const totalPreviousMonthAdvance = dispatched + balanceBroughtForward;
         return totalPreviousMonthAdvance - amountDeductedLastMonth;
         
     }, [employee, prevMonthKey]);
+
+    const advanceTakenThisMonth = React.useMemo(() => {
+        if (!employee) return 0;
+        const advanceData = employee?.salaryAdvance?.[selectedMonthKey];
+        return advanceData?.advanceTakenThisMonth 
+            ? Object.values(advanceData.advanceTakenThisMonth).filter(r => r.status === 'Dispatched').reduce((s, r) => s + r.amount, 0)
+            : 0;
+    }, [employee, selectedMonthKey]);
+    
+    const totalAdvanceBalance = previousMonthBalance + advanceTakenThisMonth;
 
     const fetchEmployeeData = React.useCallback(async () => {
         setLoading(true);
@@ -116,19 +128,22 @@ export default function SalarySheetDetailPage() {
 
             setEmployee(data);
             
+            const selectedMonthData = data.salaryAdvance?.[selectedMonthKey];
+            
             form.reset({
                 salaryBreakdown: data.salaryBreakdown || { basic: 0, hra: 0, travelling: 0 },
                 epf: data.epf || { enrolled: false, uan: "", paidBy: 'Company' },
                 esic: data.esic || { enrolled: false, uhid: "", paidBy: 'Company' },
-                advanceDeductedThisMonth: prevMonthBalance || 0,
-            })
+                advanceDeductedThisMonth: selectedMonthData?.advanceDeductedThisMonth || totalAdvanceBalance,
+            });
+            form.trigger('advanceDeductedThisMonth'); // Trigger validation on load
             
         } catch (error) {
             toast({ title: "Error", description: "Could not fetch employee details.", variant: "destructive" });
         } finally {
             setLoading(false);
         }
-    }, [id, toast, router, form, prevMonthBalance]);
+    }, [id, toast, router, form, selectedMonthKey, totalAdvanceBalance]);
 
     const fetchAttendanceData = React.useCallback(async (month: Date) => {
         try {
@@ -151,13 +166,11 @@ export default function SalarySheetDetailPage() {
 
     React.useEffect(() => {
         fetchEmployeeData();
-    }, [fetchEmployeeData]);
+    }, [fetchEmployeeData, selectedMonth]); // Refetch when month changes
     
     React.useEffect(() => {
         fetchAttendanceData(selectedMonth);
-        const newPrevMonthBalance = prevMonthBalance || 0;
-        form.setValue('advanceDeductedThisMonth', newPrevMonthBalance);
-    }, [selectedMonth, fetchAttendanceData, prevMonthBalance, form]);
+    }, [selectedMonth, fetchAttendanceData]);
     
     const salaryBreakdown = form.watch('salaryBreakdown');
     const totalBreakdown = Number(salaryBreakdown?.basic || 0) + Number(salaryBreakdown?.hra || 0) + Number(salaryBreakdown?.travelling || 0);
@@ -187,11 +200,6 @@ export default function SalarySheetDetailPage() {
             .reduce((sum, record) => sum + (record.overtimeHours || 0), 0);
         const overtimePay = totalOvertimeHours * hourlyRate;
 
-        const advanceData = employee?.salaryAdvance?.[selectedMonthKey];
-        const advanceTakenThisMonth = advanceData?.advanceTakenThisMonth 
-            ? Object.values(advanceData.advanceTakenThisMonth).filter(r => r.status === 'Dispatched').reduce((s, r) => s + r.amount, 0)
-            : 0;
-
         let epfContribution = 0;
         if (epfDetails?.enrolled && epfDetails.paidBy === 'Employee') {
             epfContribution = proRataBasic * 0.12;
@@ -202,7 +210,7 @@ export default function SalarySheetDetailPage() {
             esicContribution = proRataSalary * 0.0075;
         }
         
-        const totalDeductions = epfContribution + esicContribution + advanceTakenThisMonth + advanceDeductedThisMonth;
+        const totalDeductions = epfContribution + esicContribution + advanceDeductedThisMonth;
         const netSalaryPayable = proRataSalary + overtimePay - totalDeductions;
         
         return {
@@ -212,7 +220,7 @@ export default function SalarySheetDetailPage() {
             proRataTravelling,
             overtimePay, 
             advanceTakenThisMonth, 
-            prevMonthBalance, 
+            previousMonthBalance, 
             advanceDeductedThisMonth,
             epfContribution, 
             esicContribution, 
@@ -221,21 +229,22 @@ export default function SalarySheetDetailPage() {
             presentDays, 
             daysInSelectedMonth
         }
-    }, [employee, selectedMonth, monthlyAttendance, epfDetails, esicDetails, prevMonthBalance, selectedMonthKey, advanceDeductedThisMonth]);
+    }, [employee, selectedMonth, monthlyAttendance, epfDetails, esicDetails, advanceDeductedThisMonth, advanceTakenThisMonth, previousMonthBalance]);
 
 
     const handleSave = async (data: FormValues) => {
         if (!employee) return;
-
-        if (data.advanceDeductedThisMonth && data.advanceDeductedThisMonth > prevMonthBalance) {
-            toast({
-              title: "Invalid Deduction",
-              description: "Deducted advance cannot be more than the previous month's balance.",
-              variant: "destructive",
+        
+        const deductionAmount = data.advanceDeductedThisMonth ?? 0;
+        if (deductionAmount > totalAdvanceBalance) {
+            form.setError("advanceDeductedThisMonth", {
+                type: "manual",
+                message: "Deducted amount cannot be more than the total advance balance.",
             });
             return;
         }
-
+        form.clearErrors("advanceDeductedThisMonth");
+        
         setIsSaving(true);
         try {
              const employeeUpdates: Partial<Employee> = {
@@ -244,11 +253,14 @@ export default function SalarySheetDetailPage() {
                 esic: data.esic,
             };
             
-            const salaryAdvanceUpdatePath = `employees/${employee.id}/salaryAdvance/${selectedMonthKey}/advanceDeductedThisMonth`;
             await updateEmployee(employee.id, employeeUpdates);
-            // This needs to be a separate call as updateEmployee only updates the root
-            // @ts-ignore
-            await update(ref(db, salaryAdvanceUpdatePath), data.advanceDeductedThisMonth);
+            
+            const remainingBalance = totalAdvanceBalance - deductionAmount;
+            
+            await updateEmployeeSalaryAdvance(employee.id, {
+                [selectedMonthKey]: { advanceDeductedThisMonth: deductionAmount },
+                [nextMonthKey]: { previousAdvanceBalance: remainingBalance },
+            });
 
 
             toast({ title: "Success", description: "Employee settings and deductions updated." });
@@ -311,7 +323,7 @@ export default function SalarySheetDetailPage() {
                          <div><span className="font-semibold">Salary:</span> ₹{employee.salary?.toLocaleString() || 'N/A'}</div>
                          <div><span className="font-semibold">Pro-Rata (incl. OT):</span> ₹{((calculations?.proRataSalary || 0) + (calculations?.overtimePay || 0)).toLocaleString('en-IN', {maximumFractionDigits: 0}) || 0}</div>
                          <div><span className="font-semibold text-destructive">Advance (Month):</span> ₹{calculations?.advanceTakenThisMonth.toLocaleString() || 0}</div>
-                         <div><span className="font-semibold text-destructive">Prev. Month Advance:</span> ₹{calculations?.prevMonthBalance.toLocaleString() || 0}</div>
+                         <div><span className="font-semibold text-destructive">Prev. Month Advance:</span> ₹{calculations?.previousMonthBalance.toLocaleString() || 0}</div>
                     </CardContent>
                 </Card>
                 
@@ -364,6 +376,12 @@ export default function SalarySheetDetailPage() {
                                         <FormField
                                             control={form.control}
                                             name="advanceDeductedThisMonth"
+                                            rules={{
+                                                max: {
+                                                    value: totalAdvanceBalance,
+                                                    message: "Cannot deduct more than the total advance balance.",
+                                                },
+                                            }}
                                             render={({ field }) => (
                                                 <FormItem>
                                                     <FormLabel>Amount to Deduct (₹)</FormLabel>
@@ -372,11 +390,19 @@ export default function SalarySheetDetailPage() {
                                                             type="number" 
                                                             placeholder="0" 
                                                             {...field}
-                                                            max={prevMonthBalance}
+                                                            onChange={(e) => {
+                                                                const value = e.target.value === '' ? 0 : Number(e.target.value);
+                                                                field.onChange(value);
+                                                                if (value > totalAdvanceBalance) {
+                                                                    form.setError("advanceDeductedThisMonth", { type: 'custom', message: "Cannot exceed total balance." });
+                                                                } else {
+                                                                    form.clearErrors("advanceDeductedThisMonth");
+                                                                }
+                                                            }}
                                                         />
                                                     </FormControl>
                                                     <p className="text-xs text-muted-foreground">
-                                                        Previous month's balance is ₹{prevMonthBalance.toLocaleString()}.
+                                                        Total advance balance is ₹{totalAdvanceBalance.toLocaleString()}.
                                                     </p>
                                                     <FormMessage />
                                                 </FormItem>
@@ -404,15 +430,14 @@ export default function SalarySheetDetailPage() {
                                                 <TableRow><TableCell colSpan={2} className="font-semibold pt-4">Deductions</TableCell></TableRow>
                                                 <TableRow><TableCell className="pl-8 text-muted-foreground">EPF Contribution</TableCell><TableCell className="text-right text-destructive">- ₹{calculations?.epfContribution.toLocaleString('en-IN', {maximumFractionDigits: 2})}</TableCell></TableRow>
                                                 <TableRow><TableCell className="pl-8 text-muted-foreground">ESIC Contribution</TableCell><TableCell className="text-right text-destructive">- ₹{calculations?.esicContribution.toLocaleString('en-IN', {maximumFractionDigits: 2})}</TableCell></TableRow>
-                                                <TableRow><TableCell className="pl-8 text-muted-foreground">Advance (This Month)</TableCell><TableCell className="text-right text-destructive">- ₹{(calculations?.advanceTakenThisMonth || 0).toLocaleString('en-IN', {maximumFractionDigits: 2})}</TableCell></TableRow>
-                                                <TableRow><TableCell className="pl-8 text-muted-foreground">Advance (Previous Month)</TableCell><TableCell className="text-right text-destructive">- ₹{(calculations?.advanceDeductedThisMonth || 0).toLocaleString('en-IN', {maximumFractionDigits: 2})}</TableCell></TableRow>
+                                                <TableRow><TableCell className="pl-8 text-muted-foreground">Salary Advance</TableCell><TableCell className="text-right text-destructive">- ₹{(calculations?.advanceDeductedThisMonth || 0).toLocaleString('en-IN', {maximumFractionDigits: 2})}</TableCell></TableRow>
                                                 
                                                 <TableRow className="font-bold text-lg border-t-2"><TableCell>Net Salary Payable</TableCell><TableCell className="text-right text-primary">₹{(calculations?.netSalaryPayable || 0).toLocaleString('en-IN', {maximumFractionDigits: 2})}</TableCell></TableRow>
                                             </TableBody>
                                         </Table>
                                     </CardContent>
                                     <div className="p-6 pt-0 flex justify-end">
-                                        <Button type="submit" disabled={isSaving || breakdownMismatch}>
+                                        <Button type="submit" disabled={isSaving || breakdownMismatch || !!form.formState.errors.advanceDeductedThisMonth}>
                                             {isSaving ? <Loader2 className="animate-spin" /> : <Save />}
                                             <span>Save Changes</span>
                                         </Button>

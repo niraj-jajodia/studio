@@ -214,3 +214,8 @@ export async function updateSalaryAdvanceStatus(employeeId: string, advanceId: s
     const advanceStatusRef = ref(db, `employees/${employeeId}/salaryAdvance/${monthKey}/advanceTakenThisMonth/${advanceId}/status`);
     await set(advanceStatusRef, status);
 }
+
+export async function updateEmployeeSalaryAdvance(employeeId: string, updates: Record<string, any>): Promise<void> {
+    const advanceRef = ref(db, `employees/${employeeId}/salaryAdvance`);
+    return update(advanceRef, updates);
+}
