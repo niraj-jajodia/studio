@@ -106,7 +106,8 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
   // Close the modal if there are no more matches left to show.
   React.useEffect(() => {
     if (isOpen && groupedMatches.length === 0) {
-        onClose();
+        // We no longer automatically close. The user must explicitly submit or cancel.
+        // onClose();
     }
   }, [groupedMatches, isOpen, onClose]);
 
@@ -124,7 +125,7 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
         </DialogHeader>
         <ScrollArea className="max-h-[60vh] pr-4">
           <div className="space-y-6 py-4">
-            {groupedMatches.map((groupedMatch) => (
+            {groupedMatches.length > 0 ? groupedMatches.map((groupedMatch) => (
               <div key={groupedMatch.orderItemIndex} className="space-y-4 p-4 border rounded-lg">
                 <div>
                     <h4 className="font-semibold text-lg">Order Item</h4>
@@ -221,7 +222,12 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
                     </div>
                  )}
               </div>
-            ))}
+            )) : (
+                <div className="text-center text-muted-foreground p-8">
+                    <p>No exact or similar items found in ready stock.</p>
+                    <p>You can review the order details and submit from here.</p>
+                </div>
+            )}
           </div>
         </ScrollArea>
         <DialogFooter>

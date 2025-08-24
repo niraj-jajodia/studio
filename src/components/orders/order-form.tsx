@@ -443,7 +443,6 @@ export function OrderForm({ order }: OrderFormProps) {
   };
 
   const handleSubmitFromModal = async () => {
-    setIsSubmitting(true);
     const data = getValues();
     // Manually trigger validation as we are outside the form's own submit handler
     const isValid = await form.trigger();
@@ -456,13 +455,11 @@ export function OrderForm({ order }: OrderFormProps) {
             description: "Please ensure all required fields on the order are filled out before submitting.",
             variant: "destructive",
         })
-        setIsSubmitting(false);
     }
   };
 
 
   const onSubmit = (status: OrderStatus) => async (data: OrderFormValues) => {
-    setIsSubmitting(true);
     
     // Don't show suggestion modal for drafts
     if (status === 'draft') {
@@ -517,15 +514,10 @@ export function OrderForm({ order }: OrderFormProps) {
         }
     });
     
-    setIsSubmitting(false); // Stop main form spinner if modal opens
-    if (allMatches.length > 0 && !isEditMode) {
-        setSuggestedMatches(allMatches);
-        setIsSuggestionModalOpen(true);
-        setFormDataToSubmit(data); // Save form data to continue later
-        setStatusToSubmit(status);
-    } else {
-        await continueSubmissionAfterSuggestions(data, status);
-    }
+    setSuggestedMatches(allMatches);
+    setIsSuggestionModalOpen(true);
+    setFormDataToSubmit(data); // Save form data to continue later
+    setStatusToSubmit(status);
   };
   
   const handleSuggestionModalClose = () => {
