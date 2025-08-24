@@ -198,12 +198,12 @@ export default function SalarySheetDetailPage() {
 
 
         let epfContribution = 0;
-        if (epfDetails?.enrolled && epfDetails.paidBy === 'Company') {
+        if (epfDetails?.enrolled && epfDetails.paidBy === 'Employee') {
             epfContribution = proRataBasic * 0.12;
         }
 
         let esicContribution = 0;
-        if (esicDetails?.enrolled && esicDetails.paidBy === 'Company') {
+        if (esicDetails?.enrolled && esicDetails.paidBy === 'Employee') {
             esicContribution = proRataSalary * 0.0075;
         }
         
