@@ -20,7 +20,7 @@ import { useToast } from "@/hooks/use-toast";
 import { updateRawBoardStockItem } from "@/data/inventory-data";
 import { ImportProgressBar } from "@/components/orders/import-progress-bar";
 
-const relevantStatuses: OrderStatus[] = ['active', 'completed', 'on-hold', 'draft'];
+const relevantStatuses: OrderStatus[] = ['active', 'completed', 'on-hold'];
 const PAGE_SIZE = 10;
 
 export default function OrdersPage() {
@@ -507,8 +507,8 @@ export default function OrdersPage() {
                             <Download className="h-4 w-4" />
                             <span className="sr-only">Export</span>
                         </Button>
-                        <Button asChild>
-                            <Link href="/orders/new" onClick={() => setIsNavigating(true)}>
+                        <Button asChild onClick={() => setIsNavigating(true)}>
+                            <Link href="/orders/new">
                                 <PlusCircle />
                                 <span>New Order</span>
                             </Link>
