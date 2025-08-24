@@ -180,6 +180,7 @@ export default function EmployeeDashboardPage() {
             icon: CreditCard,
             onClick: handleGenerateIdCard,
             disabled: isGeneratingCard,
+            loading: isGeneratingCard,
         },
         {
             title: "View Attendance",
