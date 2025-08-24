@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/context/auth-context";
 
 const mainLinks = [
   { href: "/", label: "Home" },
@@ -38,6 +39,9 @@ const employeeLinks = [
 
 export function NavMenu() {
   const pathname = usePathname();
+  const { userDetails } = useAuth();
+  const isManagerOrAdmin = userDetails?.role === 'Manager' || userDetails?.role === 'Admin';
+  
   const inOrdersModule = pathname.startsWith('/orders');
   const inProductionModule = pathname.startsWith('/production');
   const inInventoryModule = pathname.startsWith('/inventory');
@@ -46,7 +50,10 @@ export function NavMenu() {
 
 
   let navLinks = mainLinks;
-  if (inOrdersModule) {
+  
+  if (!isManagerOrAdmin) {
+    navLinks = [...mainLinks, ...employeeLinks];
+  } else if (inOrdersModule) {
     navLinks = [...mainLinks, ...orderLinks];
   } else if (inProductionModule) {
     navLinks = [...mainLinks, ...productionLinks];

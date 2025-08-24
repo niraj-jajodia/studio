@@ -3,8 +3,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, ListOrdered, History, Settings, PieChart, Factory, FileText, GanttChartSquare } from "lucide-react";
+import { Home, ListOrdered, History, Settings, PieChart, Factory, FileText, GanttChartSquare, User } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/context/auth-context";
 
 const homeLinks = [
   { href: "/", label: "Home", icon: Home },
@@ -27,15 +28,27 @@ const inventoryLinks = [
     { href: "/inventory", label: "Dashboard", icon: GanttChartSquare },
 ];
 
+const employeeNavLinks = [
+    { href: "/employee/dashboard", label: "Dashboard", icon: User },
+    { href: "/settings/account", label: "Account", icon: Settings },
+]
+
 
 export function BottomNav() {
   const pathname = usePathname();
+  const { userDetails } = useAuth();
+  const isManagerOrAdmin = userDetails?.role === 'Manager' || userDetails?.role === 'Admin';
+  
   const inOrdersModule = pathname.startsWith('/orders');
   const inProductionModule = pathname.startsWith('/production');
   const inInventoryModule = pathname.startsWith('/inventory');
+  const inEmployeeModule = pathname.startsWith('/employee');
 
   let navLinks;
-  if (inOrdersModule) {
+
+  if (!isManagerOrAdmin) {
+    navLinks = employeeNavLinks;
+  } else if (inOrdersModule) {
     navLinks = orderLinks;
   } else if (inProductionModule) {
     navLinks = productionLinks;
