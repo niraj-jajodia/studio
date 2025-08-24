@@ -144,7 +144,7 @@ export default function SalarySheetDetailPage() {
     }, [carouselApi]);
     
     const salaryBreakdown = form.watch('salaryBreakdown');
-    const totalBreakdown = (salaryBreakdown?.basic || 0) + (salaryBreakdown?.hra || 0) + (salaryBreakdown?.travelling || 0);
+    const totalBreakdown = Number(salaryBreakdown?.basic || 0) + Number(salaryBreakdown?.hra || 0) + Number(salaryBreakdown?.travelling || 0);
     const breakdownMismatch = employee?.salary && totalBreakdown !== employee.salary;
     
     const epfDetails = form.watch('epf');
@@ -269,7 +269,7 @@ export default function SalarySheetDetailPage() {
                                         <FormField control={form.control} name="salaryBreakdown.basic" render={({ field }) => (<FormItem><FormLabel>Basic Salary</FormLabel><FormControl><Input type="number" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>)} />
                                         <FormField control={form.control} name="salaryBreakdown.hra" render={({ field }) => (<FormItem><FormLabel>House Rent Allowance</FormLabel><FormControl><Input type="number" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>)} />
                                         <FormField control={form.control} name="salaryBreakdown.travelling" render={({ field }) => (<FormItem><FormLabel>Travelling Allowance</FormLabel><FormControl><Input type="number" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>)} />
-                                        {breakdownMismatch && <p className="text-xs text-destructive">The sum of breakdown (₹{totalBreakdown}) does not match the total salary (₹{employee.salary}).</p>}
+                                        {breakdownMismatch && <p className="text-xs text-destructive">The sum of breakdown (₹{totalBreakdown.toLocaleString()}) does not match the total salary (₹{employee.salary?.toLocaleString()}).</p>}
                                     </div>
                                     <div className="space-y-4 p-4 border rounded-lg">
                                         <div className="flex items-center justify-between"><h3 className="font-semibold text-sm">EPF Contribution</h3><FormField control={form.control} name="epf.enrolled" render={({ field }) => (<FormItem><FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl></FormItem>)} /></div>
