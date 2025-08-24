@@ -9,160 +9,92 @@ import { Button } from "@/components/ui/button";
 import { ChevronRight, Palette, FileText, User as UserIcon, Wrench, Weight, DatabaseZap, Landmark } from "lucide-react";
 import Link from "next/link";
 import { DataMigrationCard } from "@/components/settings/data-migration-card";
+import { useAuth } from "@/context/auth-context";
 
 export default function SettingsPage() {
+    const { userDetails } = useAuth();
+    const isManagerOrAdmin = userDetails?.role === 'Manager' || userDetails?.role === 'Admin';
+
+    const settingsModules = [
+        {
+            title: "Account",
+            description: "Manage your personal information and preferences.",
+            icon: UserIcon,
+            href: "/settings/account",
+            adminOnly: false,
+        },
+        {
+            title: "Appearance",
+            description: "Customize the look and feel of the application.",
+            icon: Palette,
+            href: "/settings/appearance",
+            adminOnly: false,
+        },
+        {
+            title: "Product Variables",
+            description: "Manage the options available in the order form.",
+            icon: Wrench,
+            href: "/settings/products",
+            adminOnly: true,
+        },
+        {
+            title: "Board Weight",
+            description: "Configure the weight for each board combination.",
+            icon: Weight,
+            href: "/settings/board-weight",
+            adminOnly: true,
+        },
+        {
+            title: "Salary Advance",
+            description: "Set the maximum amount a manager can approve.",
+            icon: Landmark,
+            href: "/settings/advance-limit",
+            adminOnly: true,
+        },
+        {
+            title: "Documents",
+            description: "Manage shared company documents like catalogues and price lists.",
+            icon: FileText,
+            href: "/settings/documents",
+            adminOnly: true,
+        },
+    ];
+
+    const visibleModules = settingsModules.filter(module => isManagerOrAdmin || !module.adminOnly);
+
     return (
         <MainLayout>
             <div className="flex flex-col gap-8">
                 <PageHeader title="Settings" description="Manage your application settings." />
-                
-                 <Card>
-                    <CardHeader>
-                        <CardTitle>Account</CardTitle>
-                         <CardDescription>
-                            Manage your personal information and preferences.
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                         <Link href="/settings/account" className="block">
-                             <div className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-muted/50 h-full">
-                                <div className="flex items-center gap-4">
-                                    <UserIcon className="h-6 w-6 text-primary" />
-                                    <div>
-                                        <p className="font-semibold">Manage Account</p>
-                                        <p className="text-sm text-muted-foreground">Update your profile and settings</p>
-                                    </div>
-                                </div>
-                                <Button variant="ghost" size="icon">
-                                    <ChevronRight className="h-5 w-5" />
-                                </Button>
-                            </div>
-                        </Link>
-                    </CardContent>
-                </Card>
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Appearance</CardTitle>
-                         <CardDescription>
-                            Customize the look and feel of the application.
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                         <Link href="/settings/appearance" className="block">
-                             <div className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-muted/50 h-full">
-                                <div className="flex items-center gap-4">
-                                    <Palette className="h-6 w-6 text-primary" />
-                                    <div>
-                                        <p className="font-semibold">Change Theme</p>
-                                        <p className="text-sm text-muted-foreground">Select from 10 different color palettes</p>
-                                    </div>
-                                </div>
-                                <Button variant="ghost" size="icon">
-                                    <ChevronRight className="h-5 w-5" />
-                                </Button>
-                            </div>
-                        </Link>
-                    </CardContent>
-                </Card>
-                 <Card>
-                    <CardHeader>
-                        <CardTitle>Product Variables</CardTitle>
-                         <CardDescription>
-                            Manage the options available in the order form.
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                         <Link href="/settings/products" className="block">
-                             <div className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-muted/50 h-full">
-                                <div className="flex items-center gap-4">
-                                    <Wrench className="h-6 w-6 text-primary" />
-                                    <div>
-                                        <p className="font-semibold">Edit Product Options</p>
-                                        <p className="text-sm text-muted-foreground">Update board types, designs, etc.</p>
-                                    </div>
-                                </div>
-                                <Button variant="ghost" size="icon">
-                                    <ChevronRight className="h-5 w-5" />
-                                </Button>
-                            </div>
-                        </Link>
-                    </CardContent>
-                </Card>
-                 <Card>
-                    <CardHeader>
-                        <CardTitle>Board Weight</CardTitle>
-                         <CardDescription>
-                            Configure the weight for each board combination.
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                         <Link href="/settings/board-weight" className="block">
-                             <div className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-muted/50 h-full">
-                                <div className="flex items-center gap-4">
-                                    <Weight className="h-6 w-6 text-primary" />
-                                    <div>
-                                        <p className="font-semibold">Configure Weights</p>
-                                        <p className="text-sm text-muted-foreground">Set weight (kgs) for each board type</p>
-                                    </div>
-                                </div>
-                                <Button variant="ghost" size="icon">
-                                    <ChevronRight className="h-5 w-5" />
-                                </Button>
-                            </div>
-                        </Link>
-                    </CardContent>
-                </Card>
-                 <Card>
-                    <CardHeader>
-                        <CardTitle>Salary Advance</CardTitle>
-                         <CardDescription>
-                            Set the maximum amount a manager can approve.
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                         <Link href="/settings/advance-limit" className="block">
-                             <div className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-muted/50 h-full">
-                                <div className="flex items-center gap-4">
-                                    <Landmark className="h-6 w-6 text-primary" />
-                                    <div>
-                                        <p className="font-semibold">Manager Approval Limit</p>
-                                        <p className="text-sm text-muted-foreground">Define salary advance limit</p>
-                                    </div>
-                                </div>
-                                <Button variant="ghost" size="icon">
-                                    <ChevronRight className="h-5 w-5" />
-                                </Button>
-                            </div>
-                        </Link>
-                    </CardContent>
-                </Card>
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Documents</CardTitle>
-                         <CardDescription>
-                            Manage shared company documents like catalogues and price lists.
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                         <Link href="/settings/documents" className="block">
-                             <div className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-muted/50 h-full">
-                                <div className="flex items-center gap-4">
-                                    <FileText className="h-6 w-6 text-primary" />
-                                    <div>
-                                        <p className="font-semibold">Manage Documents</p>
-                                        <p className="text-sm text-muted-foreground">Upload and update shared PDFs</p>
-                                    </div>
-                                </div>
-                                <Button variant="ghost" size="icon">
-                                    <ChevronRight className="h-5 w-5" />
-                                </Button>
-                            </div>
-                        </Link>
-                    </CardContent>
-                </Card>
 
-                <DataMigrationCard />
+                {visibleModules.map((module) => (
+                    <Card key={module.title}>
+                        <CardHeader>
+                            <CardTitle>{module.title}</CardTitle>
+                            <CardDescription>
+                                {module.description}
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <Link href={module.href} className="block">
+                                <div className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-muted/50 h-full">
+                                    <div className="flex items-center gap-4">
+                                        <module.icon className="h-6 w-6 text-primary" />
+                                        <div>
+                                            <p className="font-semibold">Manage {module.title}</p>
+                                            <p className="text-sm text-muted-foreground">Customize your settings</p>
+                                        </div>
+                                    </div>
+                                    <Button variant="ghost" size="icon">
+                                        <ChevronRight className="h-5 w-5" />
+                                    </Button>
+                                </div>
+                            </Link>
+                        </CardContent>
+                    </Card>
+                ))}
 
+                {isManagerOrAdmin && <DataMigrationCard />}
             </div>
         </MainLayout>
     );
