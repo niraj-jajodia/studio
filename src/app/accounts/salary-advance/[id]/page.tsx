@@ -205,6 +205,10 @@ export default function SalaryAdvanceDetailPage() {
             .reduce((sum, r) => sum + r.amount, 0);
     }, [employee, selectedMonthKey]);
     
+    const previousMonthBalance = selectedMonthData?.previousAdvanceBalance || 0;
+
+    const netSalary = proRataSalary - totalDisbursedThisMonth - previousMonthBalance;
+
     const advanceRequests = selectedMonthData?.advanceTakenThisMonth 
         ? Object.entries(selectedMonthData.advanceTakenThisMonth)
             .map(([id, req]) => ({ id, ...req }))
@@ -248,11 +252,12 @@ export default function SalaryAdvanceDetailPage() {
                             <CardDescription>Joined on {format(new Date(employee.dateOfJoining), 'PPP')}</CardDescription>
                         </div>
                     </CardHeader>
-                    <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                    <CardContent className="grid grid-cols-2 md:grid-cols-5 gap-4 text-sm">
                          <div><span className="font-semibold">Salary:</span> ₹{employee.salary?.toLocaleString() || 'N/A'}</div>
                          <div><span className="font-semibold">Pro-Rata:</span> ₹{proRataSalary.toLocaleString('en-IN', {maximumFractionDigits: 0})}</div>
                          <div><span className="font-semibold">Disbursed (This month):</span> ₹{totalDisbursedThisMonth.toLocaleString()}</div>
-                         <div><span className="font-semibold text-destructive">Prev. Month Balance:</span> ₹{selectedMonthData?.previousAdvanceBalance?.toLocaleString() || '0'}</div>
+                         <div><span className="font-semibold text-destructive">Prev. Month Balance:</span> ₹{previousMonthBalance.toLocaleString()}</div>
+                         <div className="font-bold"><span className="font-semibold text-primary">Net Salary:</span> ₹{netSalary.toLocaleString('en-IN', {maximumFractionDigits: 0})}</div>
                     </CardContent>
                 </Card>
 
@@ -376,3 +381,5 @@ export default function SalaryAdvanceDetailPage() {
         </MainLayout>
     )
 }
+
+    
