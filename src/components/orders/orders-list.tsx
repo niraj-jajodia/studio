@@ -32,7 +32,7 @@ import { CompleteOrderModal } from "./complete-order-modal";
 import { OrderDetailsModal } from "./order-details-modal";
 import { Badge } from "../ui/badge";
 import { cn } from "@/lib/utils";
-import { Accordion, AccordionContent, AccordionItem, AccordionHeader } from "../ui/accordion";
+import { Accordion, AccordionContent, AccordionItem, AccordionHeader, AccordionTrigger } from "../ui/accordion";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getReadyBoardStock, revertReadyStockAllocation } from "@/data/inventory-data";
 import { useAuth } from "@/context/auth-context";
