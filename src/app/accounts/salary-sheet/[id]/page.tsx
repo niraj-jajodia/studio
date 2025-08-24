@@ -66,8 +66,8 @@ export default function SalarySheetDetailPage() {
         resolver: zodResolver(formSchema),
         defaultValues: {
             salaryBreakdown: { basic: 0, hra: 0, travelling: 0 },
-            epf: { enrolled: false, uan: "", paidBy: "Company" },
-            esic: { enrolled: false, uhid: "", paidBy: "Company" },
+            epf: { enrolled: false, uan: "", paidBy: 'Company' },
+            esic: { enrolled: false, uhid: "", paidBy: 'Company' },
         },
     });
     
@@ -168,7 +168,7 @@ export default function SalarySheetDetailPage() {
     const esicDetails = form.watch('esic');
     
     const calculations = React.useMemo(() => {
-        if (!employee) return null;
+        if (!employee || !employee.salaryBreakdown) return null;
         
         const daysInSelectedMonth = getDaysInMonth(selectedMonth);
         const presentDays = Object.values(monthlyAttendance).filter(a => a.status === 'Present').length;
@@ -176,7 +176,10 @@ export default function SalarySheetDetailPage() {
         const attendanceRatio = daysInSelectedMonth > 0 ? presentDays / daysInSelectedMonth : 0;
         
         const proRataSalary = (employee.salary || 0) * attendanceRatio;
-        const proRataBasic = (employee.salaryBreakdown?.basic || 0) * attendanceRatio;
+        const proRataBasic = (employee.salaryBreakdown.basic || 0) * attendanceRatio;
+        const proRataHra = (employee.salaryBreakdown.hra || 0) * attendanceRatio;
+        const proRataTravelling = (employee.salaryBreakdown.travelling || 0) * attendanceRatio;
+
         
         const dailySalary = (employee.salary || 0) / daysInSelectedMonth;
         const hourlyRate = dailySalary / 12;
@@ -211,7 +214,19 @@ export default function SalarySheetDetailPage() {
         const netSalaryPayable = proRataSalary + overtimePay - totalDeductions;
         
         return {
-            proRataSalary, proRataBasic, overtimePay, advanceTakenThisMonth, prevMonthBalance, epfContribution, esicContribution, totalDeductions, netSalaryPayable, presentDays, daysInSelectedMonth
+            proRataSalary, 
+            proRataBasic,
+            proRataHra,
+            proRataTravelling,
+            overtimePay, 
+            advanceTakenThisMonth, 
+            prevMonthBalance, 
+            epfContribution, 
+            esicContribution, 
+            totalDeductions, 
+            netSalaryPayable, 
+            presentDays, 
+            daysInSelectedMonth
         }
     }, [employee, selectedMonth, monthlyAttendance, epfDetails, esicDetails, selectedMonthKey]);
 
@@ -324,7 +339,11 @@ export default function SalarySheetDetailPage() {
                                     <Table>
                                         <TableBody>
                                             <TableRow><TableCell>Salary (Pro-Rata)</TableCell><TableCell className="text-right">₹{calculations?.proRataSalary.toLocaleString('en-IN', {maximumFractionDigits: 2})}</TableCell></TableRow>
-                                            <TableRow><TableCell><span className="text-muted-foreground text-xs">Based on {calculations?.presentDays}/{calculations?.daysInSelectedMonth} present days</span></TableCell><TableCell></TableCell></TableRow>
+                                            <TableRow><TableCell className="pl-8 text-muted-foreground"><span className="text-xs">Based on {calculations?.presentDays}/{calculations?.daysInSelectedMonth} present days</span></TableCell><TableCell></TableCell></TableRow>
+                                            <TableRow><TableCell className="pl-8 text-muted-foreground"><span className="text-xs">Basic: ₹{calculations?.proRataBasic.toLocaleString('en-IN', {maximumFractionDigits: 2})}</span></TableCell><TableCell></TableCell></TableRow>
+                                            <TableRow><TableCell className="pl-8 text-muted-foreground"><span className="text-xs">HRA: ₹{calculations?.proRataHra.toLocaleString('en-IN', {maximumFractionDigits: 2})}</span></TableCell><TableCell></TableCell></TableRow>
+                                            <TableRow><TableCell className="pl-8 text-muted-foreground"><span className="text-xs">Travelling: ₹{calculations?.proRataTravelling.toLocaleString('en-IN', {maximumFractionDigits: 2})}</span></TableCell><TableCell></TableCell></TableRow>
+
                                             <TableRow><TableCell>Overtime</TableCell><TableCell className="text-right">₹{calculations?.overtimePay.toLocaleString('en-IN', {maximumFractionDigits: 2})}</TableCell></TableRow>
                                             <TableRow className="font-semibold"><TableCell>Gross Total</TableCell><TableCell className="text-right">₹{(calculations?.proRataSalary + calculations?.overtimePay).toLocaleString('en-IN', {maximumFractionDigits: 2})}</TableCell></TableRow>
                                             
