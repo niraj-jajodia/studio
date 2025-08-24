@@ -403,7 +403,13 @@ export default function SalaryAdvanceDetailPage() {
                                     <FormItem>
                                         <FormLabel>Amount</FormLabel>
                                         <FormControl>
-                                            <Input type="number" placeholder="Enter amount" {...field} />
+                                            <Input 
+                                                type="number" 
+                                                placeholder="Enter amount" 
+                                                {...field}
+                                                value={field.value ?? ''}
+                                                onChange={(e) => field.onChange(e.target.value === '' ? undefined : Number(e.target.value))}
+                                             />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
@@ -423,5 +429,3 @@ export default function SalaryAdvanceDetailPage() {
         </MainLayout>
     )
 }
-
-    
