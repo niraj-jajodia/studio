@@ -65,7 +65,7 @@ export default function SalarySheetDetailPage() {
     const form = useForm<FormValues>({
         resolver: zodResolver(formSchema),
         defaultValues: {
-            salaryBreakdown: { basic: undefined, hra: undefined, travelling: undefined },
+            salaryBreakdown: { basic: 0, hra: 0, travelling: 0 },
             epf: { enrolled: false, uan: "", paidBy: "Company" },
             esic: { enrolled: false, uhid: "", paidBy: "Company" },
         },
@@ -96,7 +96,7 @@ export default function SalarySheetDetailPage() {
 
             setEmployee(data);
             form.reset({
-                salaryBreakdown: data.salaryBreakdown || {},
+                salaryBreakdown: data.salaryBreakdown || { basic: 0, hra: 0, travelling: 0 },
                 epf: data.epf || { enrolled: false, uan: "", paidBy: 'Company' },
                 esic: data.esic || { enrolled: false, uhid: "", paidBy: 'Company' },
             })
