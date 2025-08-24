@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -9,6 +10,7 @@ import { FileText, Share2, Banknote, BookOpen, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { getDocumentUrl, SharedDocument } from "@/data/firebase-data";
 import { MainLayout } from "@/components/layout/main-layout";
+import Link from 'next/link';
 
 const shareableDocs: { type: SharedDocument, title: string, icon: React.ElementType, message: string }[] = [
     {

@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -38,7 +39,7 @@ import { format } from "date-fns";
 export default function EmployeeFormPage() {
     const router = useRouter();
     const params = useParams();
-    const { userDetails } = useAuth();
+    const { userDetails, setIsNavigating } = useAuth();
     const { toast } = useToast();
     const id = params.id as string;
     const isEditMode = id !== 'add';
@@ -574,6 +575,7 @@ export default function EmployeeFormPage() {
                             onGenerateJoiningForm={handleGenerateJoiningForm}
                             onStatusUpdate={handleStatusUpdate}
                             onSaveChanges={form.handleSubmit(onSubmit)}
+                            onNavClick={() => setIsNavigating(true)}
                         />
                     </div>
 

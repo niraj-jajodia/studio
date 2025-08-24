@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -22,6 +23,7 @@ import { useToast } from "@/hooks/use-toast";
 import { addDryerPlanEntry } from "@/data/production-plan-data";
 import { useRouter, useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
+import { useAuth } from "@/context/auth-context";
 
 const dryerPlanSchema = z.object({
   design: z.string().min(1, "Design is required."),
@@ -34,6 +36,7 @@ export function AddDryerDesignClientPage() {
     const { toast } = useToast();
     const router = useRouter();
     const searchParams = useSearchParams();
+    const { setIsNavigating } = useAuth();
     const dateParam = searchParams.get('date');
     const selectedDate = dateParam ? parseISO(dateParam) : new Date();
 
@@ -76,6 +79,7 @@ export function AddDryerDesignClientPage() {
                 title: "Plan Saved",
                 description: `Added ${data.quantity} pcs of ${data.design} to the dryer plan.`,
             });
+            setIsNavigating(true);
             router.push(`/production/plan/dryer?date=${dateParam}`);
         } catch (error) {
             toast({ title: "Error", description: "Failed to save plan entry.", variant: "destructive" });
@@ -92,7 +96,7 @@ export function AddDryerDesignClientPage() {
                         title="Add to Dryer Plan"
                         description={`Select a design for ${format(selectedDate, 'PPP')}`}
                     />
-                    <Button asChild variant="outline">
+                    <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
                         <Link href={`/production/plan/dryer?date=${dateParam}`}>
                             <ArrowLeft />
                             <span>Back to Plan</span>

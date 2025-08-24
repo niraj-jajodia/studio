@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -14,10 +15,12 @@ import { DryerPlanEntry } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
 import { useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
+import { useAuth } from "@/context/auth-context";
 
 export function DryerPlanClientPage() {
     const { toast } = useToast();
     const searchParams = useSearchParams();
+    const { setIsNavigating } = useAuth();
     const dateParam = searchParams.get('date');
     const selectedDate = dateParam ? parseISO(dateParam) : new Date();
 
@@ -61,7 +64,7 @@ export function DryerPlanClientPage() {
                 title="Dryer Production Plan"
                 description={`Planning for ${format(selectedDate, 'PPP')}`}
             />
-            <Button asChild variant="outline">
+            <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
                 <Link href="/production/plan">
                     <ArrowLeft />
                     <span>Back to Plan Selection</span>
@@ -75,7 +78,7 @@ export function DryerPlanClientPage() {
                     <CardTitle className="text-sm font-medium flex items-center gap-2"><Flame className="h-4 w-4" />Dryer Schedule</CardTitle>
                     <CardDescription>Designs planned for the dryer on this date.</CardDescription>
                 </div>
-                <Button asChild size="sm">
+                <Button asChild size="sm" onClick={() => setIsNavigating(true)}>
                     <Link href={`/production/plan/dryer/add?date=${dateParam}`}>
                         <PlusCircle />
                         <span>Add Design</span>

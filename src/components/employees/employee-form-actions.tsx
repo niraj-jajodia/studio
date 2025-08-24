@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,7 @@ interface EmployeeFormActionsProps {
     onGenerateJoiningForm: () => void;
     onStatusUpdate: (status: EmployeeStatus) => void;
     onSaveChanges: () => void;
+    onNavClick: () => void;
 }
 
 export function EmployeeFormActions({
@@ -35,11 +37,12 @@ export function EmployeeFormActions({
     onGenerateIdCard,
     onGenerateJoiningForm,
     onStatusUpdate,
-    onSaveChanges
+    onSaveChanges,
+    onNavClick
 }: EmployeeFormActionsProps) {
     return (
         <div className="flex gap-2 flex-wrap justify-end">
-            <Button asChild variant="outline">
+            <Button asChild variant="outline" onClick={onNavClick}>
                 <Link href="/accounts/staff">
                     <ArrowLeft />
                     <span>Back</span>

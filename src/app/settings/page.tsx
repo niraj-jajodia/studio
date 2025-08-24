@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -11,7 +12,7 @@ import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 
 export default function SettingsPage() {
-    const { userDetails } = useAuth();
+    const { userDetails, setIsNavigating } = useAuth();
     const isManagerOrAdmin = userDetails?.role === 'Manager' || userDetails?.role === 'Admin';
     const isAdmin = userDetails?.role === 'Admin';
 
@@ -81,7 +82,7 @@ export default function SettingsPage() {
                             </CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <Link href={module.href} className="block">
+                            <Link href={module.href} className="block" onClick={() => setIsNavigating(true)}>
                                 <div className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-muted/50 h-full">
                                     <div className="flex items-center gap-4">
                                         <module.icon className="h-6 w-6 text-primary" />

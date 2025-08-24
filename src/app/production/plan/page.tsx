@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -24,6 +25,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { useAuth } from "@/context/auth-context";
 
 const productionSections = [
   {
@@ -56,6 +58,7 @@ const productionSections = [
 export default function ProductionPlanPage() {
     const router = useRouter();
     const { toast } = useToast();
+    const { setIsNavigating } = useAuth();
     const [selectedDate, setSelectedDate] = React.useState<Date | undefined>(new Date());
     const [reports, setReports] = React.useState<Record<string, ReportInfo>>({});
     const [loadingReports, setLoadingReports] = React.useState(true);
@@ -90,6 +93,7 @@ export default function ProductionPlanPage() {
     
     const handleSectionClick = (link: string) => {
         if (link === "#" || !selectedDate || isShutdown) return;
+        setIsNavigating(true);
         router.push(`${link}?date=${dateString}`);
     }
 

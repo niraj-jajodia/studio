@@ -24,7 +24,7 @@ const relevantStatuses: OrderStatus[] = ['active', 'completed', 'on-hold', 'draf
 const PAGE_SIZE = 10;
 
 export default function OrdersPage() {
-    const { userDetails, updateUser, importProgress, setImportProgress } = useAuth();
+    const { userDetails, updateUser, importProgress, setImportProgress, setIsNavigating } = useAuth();
     const { toast } = useToast();
     const [allOrders, setAllOrders] = React.useState<Order[]>([]);
     const [loading, setLoading] = React.useState(true);
@@ -508,7 +508,7 @@ export default function OrdersPage() {
                             <span className="sr-only">Export</span>
                         </Button>
                         <Button asChild>
-                            <Link href="/orders/new">
+                            <Link href="/orders/new" onClick={() => setIsNavigating(true)}>
                                 <PlusCircle />
                                 <span>New Order</span>
                             </Link>

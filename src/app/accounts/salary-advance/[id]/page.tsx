@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -60,7 +61,7 @@ const statusColors: Record<SalaryAdvanceStatus, string> = {
 export default function SalaryAdvanceDetailPage() {
     const router = useRouter();
     const params = useParams();
-    const { userDetails } = useAuth();
+    const { userDetails, setIsNavigating } = useAuth();
     const { toast } = useToast();
     const id = params.id as string;
     
@@ -289,7 +290,7 @@ export default function SalaryAdvanceDetailPage() {
                             description={pageDescription}
                         />
                          {isManagerOrAdmin && (
-                            <Button asChild variant="outline" size="sm">
+                            <Button asChild variant="outline" size="sm" onClick={() => setIsNavigating(true)}>
                                 <Link href="/accounts/salary-advance">
                                     <ArrowLeft className="mr-2 h-4 w-4" />
                                     Back to List

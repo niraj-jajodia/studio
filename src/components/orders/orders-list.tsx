@@ -36,6 +36,7 @@ import { cn } from "@/lib/utils";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, AccordionHeader } from "../ui/accordion";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { getReadyBoardStock, revertReadyStockAllocation } from "@/data/inventory-data";
+import { useAuth } from "@/context/auth-context";
 
 
 interface OrdersListProps {
@@ -59,6 +60,7 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
   const [orderToComplete, setOrderToComplete] = React.useState<Order | null>(null);
   const [orderToView, setOrderToView] = React.useState<Order | null>(null);
   const { toast } = useToast();
+  const { setIsNavigating } = useAuth();
 
   const handleUpdateStatus = async (order: Order, status: OrderStatus) => {
     try {
@@ -223,7 +225,7 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
                                                 <>
                                                     <DropdownMenuSeparator />
                                                     <DropdownMenuItem asChild>
-                                                        <Link href={`/orders/${order.id}/edit`}>
+                                                        <Link href={`/orders/${order.id}/edit`} onClick={() => setIsNavigating(true)}>
                                                             <Pencil className="mr-2 h-4 w-4"/>
                                                             <span>Edit</span>
                                                         </Link>
