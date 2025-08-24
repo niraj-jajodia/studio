@@ -264,8 +264,7 @@ export default function SalaryAdvanceDetailPage() {
                                         {advanceMonths.map((monthKey) => (
                                             <CarouselItem key={monthKey}>
                                                 <div className="p-1 text-center">
-                                                    <CardTitle>Advance History for {format(parse(monthKey, 'yyyy-MM', new Date()), 'MMMM yyyy')}</CardTitle>
-                                                    <CardDescription>Track all advance requests made in this month.</CardDescription>
+                                                    <CardTitle>{format(parse(monthKey, 'yyyy-MM', new Date()), 'MMMM yyyy')}</CardTitle>
                                                 </div>
                                             </CarouselItem>
                                         ))}
