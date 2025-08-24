@@ -12,6 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { uploadSharedDocument, getDocumentUrl, SharedDocument } from "@/data/firebase-data";
 import Link from "next/link";
 import { MainLayout } from "@/components/layout/main-layout";
+import { useAuth } from "@/context/auth-context";
 
 
 const documentTypes: SharedDocument[] = ['productCatalogue', 'priceList', 'bankDetails'];
@@ -24,6 +25,7 @@ const documentLabels: Record<SharedDocument, string> = {
 
 export default function DocumentsSettingsPage() {
     const { toast } = useToast();
+    const { setIsNavigating } = useAuth();
     const [files, setFiles] = React.useState<Record<SharedDocument, File | null>>({
         productCatalogue: null,
         priceList: null,
@@ -105,7 +107,13 @@ export default function DocumentsSettingsPage() {
     };
     
     if (loadingUrls) {
-        return <div>Loading document settings...</div>;
+        return (
+            <MainLayout>
+                <div className="flex justify-center items-center h-full">
+                    <Loader2 className="h-8 w-8 animate-spin" />
+                </div>
+            </MainLayout>
+        );
     }
 
     return (
@@ -151,7 +159,7 @@ export default function DocumentsSettingsPage() {
                                                 {existingUrls[type] ? "Document is available" : "Document not uploaded"}
                                             </p>
                                             {existingUrls[type] && (
-                                                <Link href={existingUrls[type]!} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline">
+                                                <Link href={existingUrls[type]!} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline" onClick={() => setIsNavigating(true)}>
                                                     View current document
                                                 </Link>
                                             )}

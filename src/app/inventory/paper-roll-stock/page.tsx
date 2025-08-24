@@ -28,7 +28,7 @@ const standardWidths = [4, 3];
 export default function PaperRollStockPage() {
     const { toast } = useToast();
     const router = useRouter();
-    const { setImportProgress } = useAuth();
+    const { setImportProgress, setIsNavigating } = useAuth();
     const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
     const [stockData, setStockData] = React.useState<Record<string, PaperRollStockItem>>({});
     const [loading, setLoading] = React.useState(true);
@@ -112,6 +112,7 @@ export default function PaperRollStockPage() {
 
             await updatePaperRollStock(updatesToSave);
             toast({ title: "Success", description: "Stock levels saved." });
+            setIsNavigating(true);
             router.push('/inventory');
         } catch(e) {
             console.error("Failed to save stock", e);
@@ -257,7 +258,7 @@ export default function PaperRollStockPage() {
                 />
                 
                 <div className="flex items-center justify-between gap-2">
-                    <Button asChild variant="outline" className="w-fit">
+                    <Button asChild variant="outline" className="w-fit" onClick={() => setIsNavigating(true)}>
                         <Link href="/inventory">
                             <ArrowLeft className="mr-2 h-4 w-4" />
                             <span>Back</span>
@@ -280,7 +281,7 @@ export default function PaperRollStockPage() {
                             <span className="sr-only">Export</span>
                         </Button>
                          <Button onClick={handleSave} disabled={saving}>
-                            {saving ? <Loader2 className="animate-spin h-4 w-4" /> : <Save className="h-4 w-4" />}
+                            {saving ? <Loader2 className="animate-spin" /> : <Save />}
                             <span>Save Changes</span>
                         </Button>
                     </div>

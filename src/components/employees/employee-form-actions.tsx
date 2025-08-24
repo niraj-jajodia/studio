@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import { Button } from "@/components/ui/button";
@@ -51,7 +50,7 @@ export function EmployeeFormActions({
             {isEditMode && (
                 <>
                     <Button type="button" variant="destructive" onClick={onDelete} disabled={isDeleting || isLocked}>
-                        <Trash2/>
+                        {isDeleting ? <Loader2 className="animate-spin"/> : <Trash2/>}
                         <span>Delete</span>
                     </Button>
                     <Button type="button" variant="secondary" onClick={onGenerateJoiningForm} disabled={isGeneratingForm || isLocked}>

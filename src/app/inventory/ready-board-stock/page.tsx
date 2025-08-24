@@ -21,7 +21,7 @@ import { useAuth } from "@/context/auth-context";
 export default function ReadyBoardStockPage() {
     const { toast } = useToast();
     const router = useRouter();
-    const { setImportProgress } = useAuth();
+    const { setImportProgress, setIsNavigating } = useAuth();
     const [stockData, setStockData] = React.useState<ReadyBoardStockItem[]>([]);
     const [allOrders, setAllOrders] = React.useState<Order[]>([]);
     const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
@@ -76,6 +76,7 @@ export default function ReadyBoardStockPage() {
         try {
             await setReadyBoardStock(stockData);
             toast({ title: "Success", description: "Ready stock levels saved." });
+            setIsNavigating(true);
             router.push('/inventory');
         } catch (e) {
             console.error("Failed to save stock", e);
@@ -253,7 +254,7 @@ export default function ReadyBoardStockPage() {
                 />
 
                 <div className="flex items-center justify-between gap-2">
-                    <Button asChild variant="outline" className="w-fit">
+                    <Button asChild variant="outline" className="w-fit" onClick={() => setIsNavigating(true)}>
                         <Link href="/inventory">
                             <ArrowLeft className="mr-2 h-4 w-4" />
                             <span>Back</span>
@@ -276,7 +277,7 @@ export default function ReadyBoardStockPage() {
                              <span className="sr-only">Export</span>
                         </Button>
                          <Button onClick={handleSave} disabled={saving}>
-                            {saving ? <Loader2 className="animate-spin h-4 w-4" /> : <Save className="h-4 w-4" />}
+                            {saving ? <Loader2 className="animate-spin" /> : <Save />}
                             <span>Save Changes</span>
                         </Button>
                     </div>

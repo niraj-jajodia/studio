@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -13,6 +12,7 @@ import { ProductConfig } from "@/lib/types";
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
 import { BoardTypeEditor } from "@/components/settings/products/board-type-editor";
 import { SimpleListEditor } from "@/components/settings/products/simple-list-editor";
+import { useAuth } from "@/context/auth-context";
 
 const SIMPLE_CONFIG_KEYS = {
   laminationOptions: "Lamination Options",
@@ -27,6 +27,7 @@ const SIMPLE_CONFIG_KEYS = {
 
 export default function ProductSettingsPage() {
   const { toast } = useToast();
+  const { setIsNavigating } = useAuth();
   const [config, setConfig] = React.useState<ProductConfig | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
