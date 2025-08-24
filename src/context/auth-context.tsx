@@ -108,33 +108,49 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
   
  const signup = async (email: string, password: string) => {
-    // Check for a pre-existing employee record using email as a key
+    const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+    const user = userCredential.user;
+    
+    // Check if details already exist from a pre-created employee record
     const emailKey = email.replace(/\./g, ',');
     const tempUserRef = ref(db, `users/${emailKey}`);
     const snapshot = await get(tempUserRef);
 
-    if (!snapshot.exists()) {
-        throw new Error("Email not registered. Please contact an administrator to create an employee record for you.");
+    if (snapshot.exists()) {
+        // Pre-created record exists, migrate it
+        const existingDetails = snapshot.val() as UserDetails;
+        const displayName = `${existingDetails.firstName} ${existingDetails.lastName}`.trim();
+        await updateProfile(user, { displayName });
+
+        const finalDetails: UserDetails = {
+            ...existingDetails,
+            uid: user.uid,
+            email: user.email!,
+            displayName,
+        };
+        await setUserDetails(user.uid, finalDetails);
+        await remove(tempUserRef); // Clean up temp record
+    } else {
+        // No pre-created record, create a new default user profile
+        const nameParts = user.email?.split('@')[0].split('.') || ['New', 'User'];
+        const firstName = nameParts[0] ? nameParts[0][0].toUpperCase() + nameParts[0].slice(1) : 'New';
+        const lastName = nameParts[1] ? nameParts[1][0].toUpperCase() + nameParts[1].slice(1) : 'User';
+        const displayName = `${firstName} ${lastName}`;
+
+        await updateProfile(user, { displayName: displayName });
+
+        const newUserDetails: UserDetails = {
+            uid: user.uid,
+            email: user.email!,
+            displayName: displayName,
+            firstName: firstName,
+            lastName: lastName,
+            photoURL: user.photoURL || '',
+            role: 'Employee', // Default role for new signups
+            theme: 'default',
+        };
+        await setUserDetails(user.uid, newUserDetails);
     }
-    
-    const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-    const user = userCredential.user;
-    
-    const existingDetails = snapshot.val() as UserDetails;
-    const displayName = `${existingDetails.firstName} ${existingDetails.lastName}`.trim();
-
-    // Update Firebase Auth profile
-    await updateProfile(user, { displayName });
-
-    // Update the record with the new UID and other details from Auth
-    const finalDetails: UserDetails = {
-        ...existingDetails,
-        uid: user.uid,
-        email: user.email!,
-        displayName,
-    };
-    await setUserDetails(user.uid, finalDetails);
-    await remove(tempUserRef); // Clean up the temp record
     
     router.push('/');
   };

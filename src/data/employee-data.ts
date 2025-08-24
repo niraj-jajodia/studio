@@ -40,7 +40,8 @@ export async function getEmployee(id: string): Promise<Employee | null> {
 }
 
 export async function addEmployee(employee: Omit<Employee, 'id' | 'createdAt' | 'updatedAt' | 'uid'>): Promise<Employee> {
-    // 1. Create the employee record in Realtime Database
+    // This function is used by admins to create the core employee record.
+    // The user details for auth are now handled by the signup flow directly.
     const newEmployeeRef = push(employeesRef);
     const newId = newEmployeeRef.key;
     if (!newId) throw new Error("Failed to generate a new employee ID.");
@@ -54,9 +55,8 @@ export async function addEmployee(employee: Omit<Employee, 'id' | 'createdAt' | 
     };
     await set(newEmployeeRef, newEmployeeData);
     
-    // 2. Create the user details record in /users node - this will be linked on first login.
+    // Optionally create a pre-fillable user record for later linking
     const displayName = `${employee.firstName} ${employee.middleName || ''} ${employee.lastName}`.trim();
-    
     const userDetails: Omit<UserDetails, 'uid' | 'activeOrdersFilters' | 'pastOrdersFilters' | 'activeOrdersSort' | 'pastOrdersSort' | 'theme'> = {
         email: employee.email || '',
         firstName: employee.firstName,
