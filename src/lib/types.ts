@@ -1,5 +1,6 @@
 
 
+
 import type { ThemeName } from "./themes";
 import { SortOption, FilterValues } from "./types-ui";
 
@@ -24,6 +25,7 @@ export type OrderItem = {
   weight?: number;
   remainingqty?: number;
   isFulfilledFromStock?: boolean;
+  fulfilledFromStockId?: string; // ID of the generic stock item it was fulfilled from
 };
 
 export type OrderStatus = 'active' | 'on-hold' | 'completed' | 'dispatched' | 'cancelled' | 'draft';
@@ -168,6 +170,7 @@ export type ReadyBoardStockItem = {
     readyQuantity: number;
     orderQuantity?: number; // Only relevant for order-specific ready stock
     createdAt: string;
+    fulfilledFromStockId?: string; // ID of the generic stock item it was fulfilled from
 };
 
 
@@ -215,6 +218,7 @@ export type SalaryAdvanceRequest = {
 export type MonthlySalaryAdvance = {
   previousAdvanceBalance: number;
   advanceTakenThisMonth: Record<string, SalaryAdvanceRequest>;
+  advanceDeductedThisMonth?: number;
 };
 
 export type SalaryBreakdown = {
@@ -262,10 +266,10 @@ export type Employee = {
     bankName?: string;
     ifscCode?: string;
     accountNumber?: string;
-    // Identification Proof
-    idProofs: IdProofDocument[];
     // Salary Advance
     salaryAdvance?: Record<string, MonthlySalaryAdvance>;
+    // Identification Proof
+    idProofs: IdProofDocument[];
     // System fields
     createdAt: string;
     updatedAt: string;

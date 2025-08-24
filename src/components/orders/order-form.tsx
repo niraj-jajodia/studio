@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -32,7 +33,7 @@ import type { Order, Customer, OrderStatus, ProductConfig, RawBoardStockItem, Or
 import React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { OrderItemForm } from "./order-item-form";
-import { addOrderFirebase, updateOrderFirebase, getCustomersFirebase, addCustomerFirebase, updateCustomerFirebase, getProductConfig, revertReadyStockAllocation } from "@/data/firebase-data";
+import { addOrderFirebase, updateOrderFirebase, getCustomersFirebase, addCustomerFirebase, updateCustomerFirebase, getProductConfig } from "@/data/firebase-data";
 import { OrderItemCard } from "./order-item-card";
 import { Checkbox } from "../ui/checkbox";
 import { Label } from "../ui/label";
@@ -49,7 +50,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
-import { getRawBoardStock, updateFulfilledStockOrderId, updateRawBoardStockItem, getReadyBoardStock } from "@/data/inventory-data";
+import { getRawBoardStock, updateFulfilledStockOrderId, updateRawBoardStockItem, getReadyBoardStock, revertReadyStockAllocation } from "@/data/inventory-data";
 import { ReadyStockSuggestionModal, SuggestedMatch } from "./ready-stock-suggestion-modal";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
 
@@ -69,6 +70,7 @@ export const orderItemSchema = z.object({
   weight: z.number().optional(),
   remainingqty: z.number().optional(),
   isFulfilledFromStock: z.boolean().optional(),
+  fulfilledFromStockId: z.string().optional(),
 });
 
 export const orderFormSchema = z.object({
@@ -174,6 +176,7 @@ export function OrderForm({ order }: OrderFormProps) {
                 weight: item.weight || 0,
                 remainingqty: item.remainingqty ?? item.quantity,
                 isFulfilledFromStock: item.orderItemStatus === 'Fulfilled from Ready Stock',
+                fulfilledFromStockId: item.fulfilledFromStockId || '',
             })) || [],
             contactNumber: orderForForm.contactNumber || "",
             totalWeight: orderForForm.totalWeight || 0,
@@ -559,6 +562,7 @@ export function OrderForm({ order }: OrderFormProps) {
       weight: (originalItem.weight || 0) / originalItem.quantity * fulfilledQuantity,
       remainingqty: 0,
       isFulfilledFromStock: true,
+      fulfilledFromStockId: stockItem.id, // Store a reference to the source stock item
     };
     
     append(newItemFromStock, { shouldFocus: false });
@@ -636,8 +640,8 @@ export function OrderForm({ order }: OrderFormProps) {
     if (editingItemIndex !== null) {
         const oldItem = watchedItems[editingItemIndex];
         
-        if (oldItem.isFulfilledFromStock && oldItem.id) {
-            await revertReadyStockAllocation(oldItem.id, oldItem.quantity);
+        if (oldItem.isFulfilledFromStock && oldItem.fulfilledFromStockId) {
+            await revertReadyStockAllocation(oldItem, oldItem.quantity);
             toast({ title: "Stock Reverted", description: "The previously allocated ready stock has been returned." });
         }
 
@@ -645,7 +649,8 @@ export function OrderForm({ order }: OrderFormProps) {
         const updatedItem = {
             ...itemData,
             remainingqty: quantityChanged ? itemData.quantity : (itemData.remainingqty ?? itemData.quantity),
-            isFulfilledFromStock: false, 
+            isFulfilledFromStock: false,
+            fulfilledFromStockId: '', // Clear this as it's no longer fulfilled
             orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || "Draft",
         };
         

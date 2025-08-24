@@ -1,7 +1,7 @@
 
 
 import { db } from "@/lib/firebase";
-import { AcRoomPaperStockItem, ChemicalStockItem, Order, OrderItem, PaperRollStockItem, PvcStockItem, RawBoardStockItem, ReadyBoardStockItem } from "@/lib/types";
+import { AcRoomPaperStockItem, ChemicalStockItem, Order, OrderItem, PvcStockItem, RawBoardStockItem, ReadyBoardStockItem } from "@/lib/types";
 import { get, ref, update, push, set, increment, remove } from "firebase/database";
 
 const inventoryRef = ref(db, 'inventory');
@@ -105,14 +105,15 @@ type FulfillFromStockParams = {
 export async function fulfillFromReadyStock(params: FulfillFromStockParams): Promise<void> {
     const { order, orderItem, readyStockItem, fulfilledQuantity } = params;
 
-    // Create a new ready stock item linked to the order
+    // Create a new ready stock item linked to the order and the source stock item
     const newOrderStockItem: Omit<ReadyBoardStockItem, 'id' | 'createdAt'> = {
         ...readyStockItem,
         orderId: order.id || `pending_${order.customerName.replace(/ /g, '_')}`,
-        orderItemId: orderItem.id, // This is now the ID of the new fulfilled item
+        orderItemId: orderItem.id,
         customerName: order.customerName,
         readyQuantity: fulfilledQuantity,
         orderQuantity: orderItem.quantity,
+        fulfilledFromStockId: readyStockItem.id, // Store a reference to the generic stock item
     };
     await addReadyBoardStock(newOrderStockItem);
 
@@ -129,14 +130,40 @@ export async function fulfillFromReadyStock(params: FulfillFromStockParams): Pro
     }
 }
 
-export async function revertReadyStockAllocation(stockItemId: string, quantityToRevert: number): Promise<void> {
-    const stockItemRef = ref(db, `inventory/readyBoardStock/${stockItemId}`);
+export async function revertReadyStockAllocation(itemToRevert: OrderItem, quantityToRevert: number): Promise<void> {
+    if (!itemToRevert.fulfilledFromStockId) {
+        console.warn("Cannot revert stock for item without original stock ID:", itemToRevert.id);
+        return;
+    }
+    const originalStockId = itemToRevert.fulfilledFromStockId;
+
+    // Find the original generic stock item this fulfilled item came from.
+    const genericStockItemRef = ref(db, `inventory/readyBoardStock/${originalStockId}`);
     
-    // Atomically increment the quantity of the stock item.
-    // This safely handles cases where the item might have been deleted or modified.
-    await update(stockItemRef, {
-        readyQuantity: increment(quantityToRevert)
-    });
+    // Check if the generic stock item still exists
+    const snapshot = await get(genericStockItemRef);
+    if(snapshot.exists()) {
+        // If it exists, atomically increment the quantity
+        await update(genericStockItemRef, {
+            readyQuantity: increment(quantityToRevert)
+        });
+    } else {
+        // If it was fully consumed and deleted, we need to re-create it.
+        const newStockItem: Omit<ReadyBoardStockItem, 'id' | 'createdAt'> = {
+            orderId: 'stock',
+            boardType: itemToRevert.boardType,
+            thickness: itemToRevert.thickness,
+            size: itemToRevert.size,
+            lamination: itemToRevert.lamination,
+            laminateFinish: itemToRevert.laminateFinish,
+            pvc: itemToRevert.pvc,
+            side1Design: itemToRevert.side1Design,
+            side2Design: itemToRevert.side2Design,
+            readyQuantity: quantityToRevert,
+        };
+        // We set it back at the original ID path
+        await set(genericStockItemRef, { ...newStockItem, id: originalStockId, createdAt: new Date().toISOString() });
+    }
 }
 
 
