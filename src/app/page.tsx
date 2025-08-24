@@ -82,6 +82,13 @@ export default function ModulesPage() {
 
     const isManagerOrAdmin = userDetails.role === 'Manager' || userDetails.role === 'Admin';
 
+    const visibleModules = modules.filter(module => {
+        if (module.title === 'Employee') {
+            return !isManagerOrAdmin;
+        }
+        return true;
+    });
+
     if (!isManagerOrAdmin) {
          // Render loader while redirecting
         return (
@@ -96,7 +103,7 @@ export default function ModulesPage() {
         <div className="flex flex-col gap-8">
             <h2 className="text-xl font-bold tracking-tight">Modules</h2>
             <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-y-8 gap-x-4">
-            {modules.map((module) => (
+            {visibleModules.map((module) => (
                 <ModuleCard 
                 key={module.title}
                 {...module}
