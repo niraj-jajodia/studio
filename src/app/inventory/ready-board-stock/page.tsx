@@ -338,12 +338,14 @@ export default function ReadyBoardStockPage() {
                                     ) : filteredStockData.map(item => (
                                         <TableRow key={item.id}>
                                             <TableCell>
-                                                {item.orderId.toLowerCase() === 'stock' ? (
+                                                {item.orderId && item.orderId.toLowerCase() === 'stock' ? (
                                                     <span className="font-semibold text-muted-foreground">Stock</span>
-                                                ) : (
+                                                ) : item.orderId ? (
                                                     <Button variant="link" className="p-0 h-auto text-xs" onClick={() => handleOrderIdClick(item.orderId)}>
                                                         #{item.orderId.substring(0, 6)}...
                                                     </Button>
+                                                ) : (
+                                                    "N/A"
                                                 )}
                                             </TableCell>
                                             <TableCell>{item.customerName || "N/A"}</TableCell>
