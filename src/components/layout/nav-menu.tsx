@@ -44,24 +44,6 @@ const employeeLinks = [
 export function NavMenu() {
   const pathname = usePathname();
   const { userDetails, setIsNavigating } = useAuth();
-  const [activeOrderSubPage, setActiveOrderSubPage] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    // If we are on an order list page, set it as the active referrer
-    const orderListPages = ['/orders', '/orders/draft', '/orders/past', '/orders/cancelled'];
-    if (orderListPages.includes(pathname)) {
-      sessionStorage.setItem('orderReferrer', pathname);
-      setActiveOrderSubPage(pathname);
-    } else if (pathname.startsWith('/orders/')) {
-        // If we are on a sub-page like edit/new, try to get the referrer from session storage
-        const referrer = sessionStorage.getItem('orderReferrer');
-        setActiveOrderSubPage(referrer);
-    } else {
-        // Clear when we leave the orders module
-        sessionStorage.removeItem('orderReferrer');
-        setActiveOrderSubPage(null);
-    }
-  }, [pathname]);
   
   const isManagerOrAdmin = userDetails?.role === 'Manager' || userDetails?.role === 'Admin';
   
@@ -93,22 +75,29 @@ export function NavMenu() {
     <nav className="hidden items-center space-x-4 md:flex md:px-6">
       {navLinks.map(({ href, label }) => {
         let isActive: boolean;
-        if (inOrdersModule) {
-          // Special logic for orders module
-          if (href === '/orders/new' || href.includes('[id]')) {
-             isActive = pathname === href;
-          } else {
-             isActive = activeOrderSubPage === href;
-             if (href === '/orders' && activeOrderSubPage === null && pathname.startsWith('/orders/')) {
-                // Default to active orders for new/edit if no referrer is set
-                isActive = true;
-             }
-          }
+        // Exact match for the homepage
+        if (href === "/") {
+            isActive = pathname === "/";
         } else {
-          // Standard logic for other modules
-          isActive = (href === "/" && pathname === "/") || (href !== "/" && pathname.startsWith(href));
+            // Dashboard pages should match exactly.
+            if (href.endsWith('/dashboard')) {
+                isActive = pathname === href;
+            } else {
+                // Other pages can match if the path starts with their href
+                isActive = pathname.startsWith(href);
+            }
         }
-        
+
+        // Special case for "/orders" to not be active on sub-routes like "/orders/dashboard"
+        if (href === "/orders" && pathname !== "/orders") {
+            isActive = false;
+        }
+
+        // Active state for order lists when editing or creating new orders.
+        if ((pathname.startsWith('/orders/new') || pathname.includes('/orders/[id]/edit')) && href === '/orders') {
+            isActive = true;
+        }
+
         return (
           <Link
             key={href}
