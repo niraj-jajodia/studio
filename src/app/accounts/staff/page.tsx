@@ -14,6 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/context/auth-context";
 
 const statusColors: Record<EmployeeStatus, string> = {
     Active: "border-green-500 text-green-500",
@@ -28,6 +29,7 @@ export default function StaffListPage() {
     const [employees, setEmployees] = React.useState<Employee[]>([]);
     const [loading, setLoading] = React.useState(true);
     const { toast } = useToast();
+    const { setIsNavigating } = useAuth();
 
     React.useEffect(() => {
         const fetchEmployees = async () => {
@@ -57,7 +59,7 @@ export default function StaffListPage() {
                     />
                     <div className="flex items-center gap-2">
                         <Button asChild>
-                            <Link href="/accounts/staff/add">
+                            <Link href="/accounts/staff/add" onClick={() => setIsNavigating(true)}>
                                 <PlusCircle />
                                 <span>Add Employee</span>
                             </Link>
@@ -74,7 +76,12 @@ export default function StaffListPage() {
                             {employees.length > 0 ? (
                                 <div className="space-y-2 p-4">
                                     {employees.map(employee => (
-                                        <Link href={`/accounts/staff/${employee.id}`} key={employee.id} className="block">
+                                        <Link 
+                                            href={`/accounts/staff/${employee.id}`} 
+                                            key={employee.id} 
+                                            className="block"
+                                            onClick={() => setIsNavigating(true)}
+                                        >
                                             <div className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-muted/50">
                                                 <div className="flex items-center gap-4">
                                                     <Avatar className="h-12 w-12">

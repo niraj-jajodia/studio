@@ -17,7 +17,7 @@ import { useAuth } from "@/context/auth-context";
 import { useRouter } from "next/navigation";
 
 export default function SalaryAdvanceListPage() {
-    const { userDetails } = useAuth();
+    const { userDetails, setIsNavigating } = useAuth();
     const router = useRouter();
     const [employees, setEmployees] = React.useState<Employee[]>([]);
     const [loading, setLoading] = React.useState(true);
@@ -37,6 +37,7 @@ export default function SalaryAdvanceListPage() {
                 const currentUserEmployee = allEmployees.find(e => e.uid === userDetails.uid);
                 
                 if (currentUserEmployee) {
+                    setIsNavigating(true);
                     router.replace(`/accounts/salary-advance/${currentUserEmployee.id}`);
                 } else {
                     toast({
@@ -66,7 +67,7 @@ export default function SalaryAdvanceListPage() {
         };
 
         fetchAndRoute();
-    }, [toast, userDetails, isManagerOrAdmin, router]);
+    }, [toast, userDetails, isManagerOrAdmin, router, setIsNavigating]);
     
      if (loading || !isManagerOrAdmin) {
         return (
@@ -113,7 +114,12 @@ export default function SalaryAdvanceListPage() {
                                         const prevBalance = monthlyAdvance?.previousAdvanceBalance || 0;
 
                                         return (
-                                            <Link href={`/accounts/salary-advance/${employee.id}`} key={employee.id} className="block">
+                                            <Link 
+                                                href={`/accounts/salary-advance/${employee.id}`} 
+                                                key={employee.id} 
+                                                className="block"
+                                                onClick={() => setIsNavigating(true)}
+                                            >
                                                 <div className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-muted/50">
                                                     <div className="flex items-center gap-4">
                                                         <Avatar className="h-12 w-12">
