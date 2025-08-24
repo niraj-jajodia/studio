@@ -7,10 +7,13 @@ import { ModuleCard } from "@/components/module-card";
 import { PageHeader } from "@/components/layout/page-header";
 import { Users, Wallet, ClipboardCheck, HandCoins, ClipboardList } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useAuth } from "@/context/auth-context";
 
 export default function AccountsDashboardPage() {
     const router = useRouter();
     const [loadingModule, setLoadingModule] = React.useState<string | null>(null);
+    const { setIsNavigating } = useAuth();
+
 
     const accountSections = [
         {
@@ -52,6 +55,7 @@ export default function AccountsDashboardPage() {
 
     const handleModuleClick = (link: string, title: string) => {
         setLoadingModule(title);
+        setIsNavigating(true);
         router.push(link);
     };
 
@@ -67,7 +71,7 @@ export default function AccountsDashboardPage() {
                         <ModuleCard
                             key={module.title}
                             {...module}
-                            onClick={module.link ? () => handleModuleClick(module.link!, module.title) : undefined}
+                            onClick={module.link && !module.disabled ? () => handleModuleClick(module.link, module.title) : undefined}
                             link={undefined}
                             loading={loadingModule === module.title}
                         />

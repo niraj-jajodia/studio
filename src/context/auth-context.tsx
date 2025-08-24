@@ -23,6 +23,8 @@ interface AuthContextType {
   user: User | null;
   userDetails: UserDetails | null;
   loading: boolean;
+  isNavigating: boolean;
+  setIsNavigating: React.Dispatch<React.SetStateAction<boolean>>;
   login: (email: string, password: string) => Promise<void>;
   signup: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -36,6 +38,8 @@ const AuthContext = createContext<AuthContextType>({
   user: null,
   userDetails: null,
   loading: true,
+  isNavigating: false,
+  setIsNavigating: () => {},
   login: async () => {},
   signup: async () => {},
   logout: async () => {},
@@ -50,6 +54,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [userDetails, setUserDetailsState] = useState<UserDetails | null>(null);
   const [loading, setLoading] = useState(true);
   const [importProgress, setImportProgress] = useState<ImportProgress>(null);
+  const [isNavigating, setIsNavigating] = useState(false);
   const router = useRouter();
 
   const fetchUserDetails = useCallback(async (firebaseUser: User) => {
@@ -170,7 +175,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     return uploadProfilePictureFirebase(uid, file);
   };
 
-  const value = { user, userDetails, loading, login, signup, logout, updateUser, uploadProfilePicture, importProgress, setImportProgress };
+  const value = { user, userDetails, loading, isNavigating, setIsNavigating, login, signup, logout, updateUser, uploadProfilePicture, importProgress, setImportProgress };
 
   return (
     <AuthContext.Provider value={value}>

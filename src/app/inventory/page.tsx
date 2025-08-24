@@ -14,10 +14,13 @@ import {
 import { MainLayout } from "@/components/layout/main-layout";
 import { ModuleCard } from "@/components/module-card";
 import { useRouter } from "next/navigation";
+import { useAuth } from "@/context/auth-context";
 
 export default function InventoryPage() {
   const router = useRouter();
   const [loadingModule, setLoadingModule] = React.useState<string | null>(null);
+  const { setIsNavigating } = useAuth();
+
 
   const inventorySections = [
     {
@@ -66,6 +69,7 @@ export default function InventoryPage() {
   
   const handleModuleClick = (link: string, title: string) => {
     setLoadingModule(title);
+    setIsNavigating(true);
     router.push(link);
   };
 
@@ -78,7 +82,7 @@ export default function InventoryPage() {
             <ModuleCard 
                 key={module.title}
                 {...module}
-                onClick={module.link ? () => handleModuleClick(module.link!, module.title) : undefined}
+                onClick={module.link && !module.disabled ? () => handleModuleClick(module.link, module.title) : undefined}
                 link={undefined}
                 loading={loadingModule === module.title}
             />
