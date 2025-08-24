@@ -52,6 +52,7 @@ import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
 import { getRawBoardStock, updateFulfilledStockOrderId, updateRawBoardStockItem, getReadyBoardStock } from "@/data/inventory-data";
 import { ReadyStockSuggestionModal, SuggestedMatch } from "./ready-stock-suggestion-modal";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 
 export const orderItemSchema = z.object({
