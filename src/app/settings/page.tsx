@@ -6,14 +6,14 @@ import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ChevronRight, Palette, FileText, User as UserIcon, Wrench, Weight, DatabaseZap, Landmark } from "lucide-react";
+import { ChevronRight, Palette, FileText, User as UserIcon, Wrench, Weight, Landmark } from "lucide-react";
 import Link from "next/link";
-import { DataMigrationCard } from "@/components/settings/data-migration-card";
 import { useAuth } from "@/context/auth-context";
 
 export default function SettingsPage() {
     const { userDetails } = useAuth();
     const isManagerOrAdmin = userDetails?.role === 'Manager' || userDetails?.role === 'Admin';
+    const isAdmin = userDetails?.role === 'Admin';
 
     const settingsModules = [
         {
@@ -42,7 +42,7 @@ export default function SettingsPage() {
             description: "Configure the weight for each board combination.",
             icon: Weight,
             href: "/settings/board-weight",
-            adminOnly: true,
+            adminOnly: false,
         },
         {
             title: "Salary Advance",
@@ -60,7 +60,12 @@ export default function SettingsPage() {
         },
     ];
 
-    const visibleModules = settingsModules.filter(module => isManagerOrAdmin || !module.adminOnly);
+    const visibleModules = settingsModules.filter(module => {
+        if (module.adminOnly) {
+            return isAdmin;
+        }
+        return isManagerOrAdmin || !module.adminOnly;
+    });
 
     return (
         <MainLayout>
@@ -93,8 +98,6 @@ export default function SettingsPage() {
                         </CardContent>
                     </Card>
                 ))}
-
-                {isManagerOrAdmin && <DataMigrationCard />}
             </div>
         </MainLayout>
     );

@@ -41,6 +41,7 @@ export function Header() {
   const { setTheme } = useTheme();
   const { toast } = useToast();
   const [isResetAlertOpen, setIsResetAlertOpen] = React.useState(false);
+  const isAdmin = userDetails?.role === 'Admin';
 
   const getDisplayName = () => {
     if (userDetails?.firstName && userDetails?.lastName) {
@@ -151,10 +152,12 @@ export function Header() {
                               </DropdownMenuPortal>
                           </DropdownMenuSub>
                           <DropdownMenuSeparator />
-                           <DropdownMenuItem onClick={() => setIsResetAlertOpen(true)} className="text-destructive focus:bg-destructive/10 focus:text-destructive">
+                           {isAdmin && (
+                            <DropdownMenuItem onClick={() => setIsResetAlertOpen(true)} className="text-destructive focus:bg-destructive/10 focus:text-destructive">
                                 <Trash2 className="mr-2"/>
                                 <span>Reset Data</span>
                             </DropdownMenuItem>
+                           )}
                           <DropdownMenuItem onClick={logout}>
                               <LogOut className="mr-2"/>
                               <span>Logout</span>
