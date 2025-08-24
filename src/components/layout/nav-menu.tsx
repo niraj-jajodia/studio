@@ -34,6 +34,7 @@ const accountsLinks = [
     { href: "/accounts/staff", label: "Staff" },
     { href: "/accounts/attendance", label: "Attendance" },
     { href: "/accounts/salary-advance", label: "Salary Advance" },
+    { href: "/accounts/salary-sheet", label: "Salary Sheet" },
 ];
 
 const employeeLinks = [
@@ -47,7 +48,8 @@ export function NavMenu() {
 
   React.useEffect(() => {
     // If we are on an order list page, set it as the active referrer
-    if (['/orders', '/orders/draft', '/orders/past', '/orders/cancelled'].includes(pathname)) {
+    const orderListPages = ['/orders', '/orders/draft', '/orders/past', '/orders/cancelled'];
+    if (orderListPages.includes(pathname)) {
       sessionStorage.setItem('orderReferrer', pathname);
       setActiveOrderSubPage(pathname);
     } else if (pathname.startsWith('/orders/')) {

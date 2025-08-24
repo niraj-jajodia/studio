@@ -35,18 +35,16 @@ export async function getAttendanceForDateRange(startDate: Date, endDate: Date, 
 
         if (snapshot.exists()) {
             const data = snapshot.val();
-            if (employeeId) { // Fetching for a single employee
-                 Object.entries(data).forEach(([date, dailyRecords]: [string, any]) => {
-                    if (dailyRecords[employeeId]) {
+             Object.entries(data).forEach(([date, dailyRecords]: [string, any]) => {
+                if (employeeId) { // Fetching for a single employee
+                     if (dailyRecords[employeeId]) {
                         if (!attendanceData[date]) attendanceData[date] = {};
                         attendanceData[date][employeeId] = dailyRecords[employeeId];
                     }
-                });
-            } else { // Fetching for all employees
-                 Object.entries(data).forEach(([date, dailyRecords]: [string, any]) => {
+                } else { // Fetching for all employees
                     attendanceData[date] = dailyRecords;
-                });
-            }
+                }
+            });
         }
         return attendanceData;
     } catch (error) {

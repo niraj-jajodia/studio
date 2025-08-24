@@ -36,7 +36,7 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/auth-context";
 import { getEmployee, requestSalaryAdvance, updateSalaryAdvanceStatus } from "@/data/employee-data";
-import { getAttendanceForDate, getProductConfig } from "@/data/attendance-data";
+import { getAttendanceForDateRange, getProductConfig } from "@/data/attendance-data";
 import { Employee, SalaryAdvanceRequest, SalaryAdvanceStatus, AttendanceRecord, ProductConfig } from "@/lib/types";
 import { format, getDaysInMonth, startOfMonth, eachDayOfInterval, endOfMonth, parse, getYear, getMonth, isBefore, addMonths } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -123,18 +123,15 @@ export default function SalaryAdvanceDetailPage() {
             
             const monthStart = startOfMonth(today);
             const monthEnd = endOfMonth(today);
-            const days = eachDayOfInterval({ start: monthStart, end: monthEnd });
+            const attendanceData = await getAttendanceForDateRange(monthStart, monthEnd, id);
             
-            const attendancePromises = days.map(day => getAttendanceForDate(format(day, 'yyyy-MM-dd')));
-            const monthlyAttendanceData = await Promise.all(attendancePromises);
-
             const employeeAttendance: Record<string, AttendanceRecord> = {};
-            monthlyAttendanceData.forEach((dailyData, i) => {
+            Object.entries(attendanceData).forEach(([dateStr, dailyData]) => {
                 if (dailyData && dailyData[id]) {
-                    const dateKey = format(days[i], 'yyyy-MM-dd');
-                    employeeAttendance[dateKey] = dailyData[id];
+                    employeeAttendance[dateStr] = dailyData[id];
                 }
             });
+
             setAttendance(employeeAttendance);
             
         } catch (error) {
@@ -167,19 +164,13 @@ export default function SalaryAdvanceDetailPage() {
         if (!employee?.salary) return 0;
         const today = new Date();
         const daysInMonth = getDaysInMonth(today);
-        const currentDay = today.getDate();
-
-        const dailySalary = employee.salary / daysInMonth;
-        const baseProRata = dailySalary * currentDay;
-
-        const hourlyRate = dailySalary / 12;
-        const totalOvertimeHours = Object.values(attendance)
-            .filter(record => record.status === 'Present' && record.overtimeHours)
-            .reduce((sum, record) => sum + record.overtimeHours, 0);
         
-        const overtimePay = totalOvertimeHours * hourlyRate;
+        const presentDays = Object.values(attendance).filter(
+            (record) => record.status === 'Present'
+        ).length;
 
-        return baseProRata + overtimePay;
+        const baseProRata = (employee.salary / daysInMonth) * presentDays;
+        return baseProRata;
 
     }, [employee, attendance]);
     

@@ -119,16 +119,6 @@ export default function AttendancePage() {
     const handleSave = async () => {
         if (!selectedDate) return;
 
-        const unsetEmployees = employees.filter(emp => !attendance[emp.id]?.status);
-        if(unsetEmployees.length > 0) {
-            toast({
-                title: "Incomplete Attendance",
-                description: `Please mark attendance for all employees. Missing: ${unsetEmployees.map(e => e.firstName).join(', ')}.`,
-                variant: "destructive"
-            });
-            return;
-        }
-
         setIsSaving(true);
         try {
             await saveAttendanceForDate(dateString, attendance);
