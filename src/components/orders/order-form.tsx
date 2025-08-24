@@ -366,7 +366,7 @@ export function OrderForm({ order }: OrderFormProps) {
                  try {
                      await updateRawBoardStockItem(key, { totalOrder: item.quantity });
                  } catch (stockError) {
-                     console.error(`Failed to update stock for item ${key}`, stockError);
+                     console.error(`Failed to update stock for item ${stockKey}`, stockError);
                      toast({
                         title: "Stock Update Failed",
                         description: `Could not update inventory for ${item.boardType}. Please check manually.`,
@@ -637,7 +637,7 @@ export function OrderForm({ order }: OrderFormProps) {
         const oldItem = watchedItems[editingItemIndex];
         
         if (oldItem.isFulfilledFromStock && oldItem.id) {
-            await revertStockAllocation(oldItem.id, oldItem.quantity);
+            await revertReadyStockAllocation(oldItem.id, oldItem.quantity);
             toast({ title: "Stock Reverted", description: "The previously allocated ready stock has been returned." });
         }
 
