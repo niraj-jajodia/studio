@@ -247,13 +247,13 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
                                                             <span>Hold</span>
                                                         </DropdownMenuItem>
                                                     )}
-                                                    {(order.status === 'on-hold' || order.status === 'draft') && (
+                                                    {order.status === 'on-hold' && (
                                                          <DropdownMenuItem onClick={() => handleUpdateStatus(order, 'active')}>
                                                             <Play className="mr-2 h-4 w-4"/>
                                                             <span>Resume / Activate</span>
                                                         </DropdownMenuItem>
                                                     )}
-                                                     {order.status !== 'completed' && order.status !== 'cancelled' && order.status !== 'dispatched' && (
+                                                     {order.status === 'active' && (
                                                         <>
                                                             <DropdownMenuSeparator />
                                                             <DropdownMenuItem onClick={() => handleUpdateStatus(order, 'completed')} className="text-green-600 focus:text-green-700">

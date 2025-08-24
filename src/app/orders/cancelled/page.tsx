@@ -54,9 +54,6 @@ export default function CancelledOrdersPage() {
         let filtered = [...allOrders];
 
         // Apply filters
-        if (filters.status !== 'all') {
-            filtered = filtered.filter(order => order.status === filters.status);
-        }
         if (filters.customerName) {
             filtered = filtered.filter(order => order.customerName.toLowerCase().includes(filters.customerName.toLowerCase()));
         }
@@ -131,7 +128,7 @@ export default function CancelledOrdersPage() {
                         <DialogContent>
                             <DialogHeader><DialogTitle>Filter & Sort Orders</DialogTitle></DialogHeader>
                             <OrderFilters 
-                                availableStatuses={relevantStatuses}
+                                availableStatuses={[]}
                                 initialFilters={filters}
                                 initialSort={sort}
                                 onApply={handleApplyFilters}

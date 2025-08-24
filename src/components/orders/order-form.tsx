@@ -188,12 +188,11 @@ export function OrderForm({ order }: OrderFormProps) {
     const { formState: { isDirty }, watch, getValues, setValue, reset } = form;
     const { showDialog, UnsavedChangesConfirmationDialog } = useUnsavedChanges(isDirty);
     
-    // This effect handles re-initializing the form when a duplication happens.
     React.useEffect(() => {
         if (order) {
-            reset(getDefaultValues(order));
+            form.reset(getDefaultValues(order));
         }
-    }, [order, reset]);
+    }, [order, form]);
 
     const watchedItems = watch('items');
 
@@ -476,7 +475,6 @@ export function OrderForm({ order }: OrderFormProps) {
 
 
   const onSubmit = (status: OrderStatus) => async (data: OrderFormValues) => {
-    
     // Don't show suggestion modal for drafts
     if (status === 'draft') {
         await proceedWithSubmit(data, status);
@@ -777,7 +775,7 @@ export function OrderForm({ order }: OrderFormProps) {
   const SubmitButton = () => {
     const text = isEditMode ? "Submit" : "Submit";
     return (
-        <Button type="button" onClick={form.handleSubmit(onSubmit(isEditMode ? order.status : 'active'))} disabled={isSubmitting}>
+        <Button type="button" onClick={form.handleSubmit(onSubmit(isEditMode && order ? order.status : 'active'))} disabled={isSubmitting}>
             {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {text}
         </Button>
@@ -1081,7 +1079,15 @@ export function OrderForm({ order }: OrderFormProps) {
               <Button type="button" variant="outline" onClick={handleCancel}>Cancel</Button>
               <Button type="button" variant="secondary" onClick={addDummyItems}>Test</Button>
               
-              {isEditMode && order?.status === 'draft' && <ActivateButton />}
+              {isEditMode && order?.status === 'draft' && (
+                <>
+                    <Button type="button" variant="outline" onClick={form.handleSubmit(onSubmit('draft'))} disabled={isSubmitting}>
+                        {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Save as Draft
+                    </Button>
+                    <ActivateButton />
+                </>
+              )}
               
               {!isEditMode && (
                 <Button type="button" variant="outline" onClick={form.handleSubmit(onSubmit('draft'))} disabled={showNewItemForm || editingItemIndex !== null || fields.length === 0 || isSubmitting}>

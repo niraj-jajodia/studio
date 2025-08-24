@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -55,9 +54,6 @@ export default function PastOrdersPage() {
         let filtered = [...allOrders];
 
         // Apply filters
-        if (filters.status !== 'all') {
-        filtered = filtered.filter(order => order.status === filters.status);
-        }
         if (filters.customerName) {
         filtered = filtered.filter(order => order.customerName.toLowerCase().includes(filters.customerName.toLowerCase()));
         }
@@ -160,7 +156,7 @@ export default function PastOrdersPage() {
                                 <DialogTitle>Filter & Sort Orders</DialogTitle>
                             </DialogHeader>
                             <OrderFilters 
-                                availableStatuses={relevantStatuses}
+                                availableStatuses={[]}
                                 initialFilters={filters}
                                 initialSort={sort}
                                 onApply={handleApplyFilters}

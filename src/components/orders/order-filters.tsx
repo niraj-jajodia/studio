@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -111,20 +110,22 @@ export function OrderFilters({ onApply, onReset, onCancel, availableStatuses, in
             </PopoverContent>
         </Popover>
 
-        <Select
-            value={filters.status}
-            onValueChange={(value: OrderStatus | 'all') => handleFilterChange('status', value)}
-        >
-            <SelectTrigger>
-                <SelectValue placeholder="Filter by status" />
-            </SelectTrigger>
-            <SelectContent>
-                <SelectItem value="all">All Statuses</SelectItem>
-                {availableStatuses.map(status => (
-                    <SelectItem key={status} value={status} className="capitalize">{status.replace('-', ' ')}</SelectItem>
-                ))}
-            </SelectContent>
-        </Select>
+        {availableStatuses.length > 0 && (
+            <Select
+                value={filters.status}
+                onValueChange={(value: OrderStatus | 'all') => handleFilterChange('status', value)}
+            >
+                <SelectTrigger>
+                    <SelectValue placeholder="Filter by status" />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="all">All Statuses</SelectItem>
+                    {availableStatuses.map(status => (
+                        <SelectItem key={status} value={status} className="capitalize">{status.replace('-', ' ')}</SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+        )}
 
         <Select value={sort} onValueChange={handleSortChange}>
             <SelectTrigger>
