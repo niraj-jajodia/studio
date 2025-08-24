@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -33,7 +32,7 @@ import type { Order, Customer, OrderStatus, ProductConfig, RawBoardStockItem, Or
 import React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { OrderItemForm } from "./order-item-form";
-import { addOrderFirebase, updateOrderFirebase, getCustomersFirebase, addCustomerFirebase, updateCustomerFirebase, getProductConfig, revertReadyStockAllocation as revertStockAllocation } from "@/data/firebase-data";
+import { addOrderFirebase, updateOrderFirebase, getCustomersFirebase, addCustomerFirebase, updateCustomerFirebase, getProductConfig, revertReadyStockAllocation } from "@/data/firebase-data";
 import { OrderItemCard } from "./order-item-card";
 import { Checkbox } from "../ui/checkbox";
 import { Label } from "../ui/label";
@@ -148,11 +147,11 @@ export function OrderForm({ order }: OrderFormProps) {
     const specialNotesRef = React.useRef<HTMLTextAreaElement>(null);
 
 
-    const isEditMode = !!order;
+    const isEditMode = !!order?.id;
 
     const form = useForm<OrderFormValues>({
         resolver: zodResolver(orderFormSchema),
-        defaultValues: isEditMode ? {
+        defaultValues: order ? {
             ...order,
             expectedDispatchDate: order.expectedDispatchDate ? new Date(order.expectedDispatchDate) : new Date(),
             items: order.items.map(item => ({
@@ -219,10 +218,10 @@ export function OrderForm({ order }: OrderFormProps) {
     });
 
     React.useEffect(() => {
-        if (!isEditMode) {
+        if (!isEditMode && (!order || order.items.length === 0)) {
             setShowNewItemForm(true);
         }
-    }, [isEditMode]);
+    }, [isEditMode, order]);
 
     const [stickerState, setStickerState] = React.useState<Record<StickerType, boolean>>({
         colorStar: false,
@@ -395,6 +394,7 @@ export function OrderForm({ order }: OrderFormProps) {
   };
 
   const continueSubmissionAfterSuggestions = async (data: OrderFormValues, status: OrderStatus) => {
+    setIsSubmitting(true); // Set submitting state here
     // Stock validation for raw boards
     const rawBoardStock = await getRawBoardStock();
     const itemsFailingStockCheck: FailingItemInfo[] = [];
@@ -429,6 +429,7 @@ export function OrderForm({ order }: OrderFormProps) {
     setStatusToSubmit(status);
 
     if (itemsFailingStockCheck.length > 0) {
+        setIsSubmitting(false); // Stop spinner if alert is shown
         setIsStockAlertOpen(true);
         return;
     }
@@ -436,6 +437,7 @@ export function OrderForm({ order }: OrderFormProps) {
     // Customer contact update confirmation
     const existingCustomer = customers.find(c => c.id === data.customerId);
     if (existingCustomer && data.contactNumber !== existingCustomer.contactNumber) {
+        setIsSubmitting(false); // Stop spinner if alert is shown
         setIsConfirmingUpdate(true);
     } else {
         await proceedWithSubmit(data, status);
@@ -919,8 +921,7 @@ export function OrderForm({ order }: OrderFormProps) {
                       control={form.control}
                       name="expectedDispatchDate"
                       render={({ field }) => (
-                      <FormItem className="flex flex-col">
-                            <FormLabel className="text-xs">Expected Dispatch Date</FormLabel>
+                      <FormItem className="flex flex-col"><FormLabel className="text-xs">Expected Dispatch Date</FormLabel>
                           <Popover open={isDatePickerOpen} onOpenChange={setIsDatePickerOpen}>
                           <PopoverTrigger asChild>
                               <FormControl>
@@ -1081,5 +1082,3 @@ export function OrderForm({ order }: OrderFormProps) {
     </>
   );
 }
-
-    

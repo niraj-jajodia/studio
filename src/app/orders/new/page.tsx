@@ -10,40 +10,46 @@ import { Order } from "@/lib/types";
 
 export default function NewOrderPage() {
     const { orderToDuplicate, setOrderToDuplicate } = useAuth();
-    const [duplicatedOrder, setDuplicatedOrder] = React.useState<Order | null>(null);
-
+    
+    // Prepare the duplicated order data directly for the form
+    let duplicatedOrder: Order | null = null;
+    if (orderToDuplicate) {
+        duplicatedOrder = {
+            ...orderToDuplicate,
+            id: '', // New ID will be generated on save
+            status: 'draft',
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            expectedDispatchDate: undefined as any, // User must set a new date
+            loadingSlipUrl: '',
+            invoiceUrl: '',
+            totalWeight: 0,
+            items: orderToDuplicate.items.map(item => ({
+                ...item,
+                id: `new-${Date.now()}-${Math.random()}`, // Ensure new unique ID for each item
+                orderItemStatus: '',
+                remainingqty: item.quantity,
+                isFulfilledFromStock: false,
+            })),
+        };
+    }
+    
+    // Clear the global state after the component has rendered with the duplicated data
     React.useEffect(() => {
         if (orderToDuplicate) {
-            // Create a mutable copy and reset key fields for the new draft
-            const newDraftOrder: Order = {
-                ...orderToDuplicate,
-                id: '', // New ID will be generated on save
-                status: 'draft',
-                createdAt: new Date(),
-                updatedAt: new Date(),
-                expectedDispatchDate: undefined as any, // User must set a new date
-                loadingSlipUrl: '',
-                invoiceUrl: '',
-                totalWeight: 0,
-                items: orderToDuplicate.items.map(item => ({
-                    ...item,
-                    id: `new-${Date.now()}-${Math.random()}`, // Ensure new unique ID for each item
-                    orderItemStatus: '',
-                    remainingqty: item.quantity,
-                    isFulfilledFromStock: false,
-                })),
-            };
-            setDuplicatedOrder(newDraftOrder);
-            // Clear the global state so it's not reused accidentally
             setOrderToDuplicate(null);
         }
     }, [orderToDuplicate, setOrderToDuplicate]);
+
 
     return (
         <MainLayout>
             <div className="flex flex-col gap-8">
                 <PageHeader title="New Order" />
-                <OrderForm order={duplicatedOrder} />
+                <OrderForm 
+                    key={orderToDuplicate ? orderToDuplicate.id : 'new-order'}
+                    order={duplicatedOrder} 
+                />
             </div>
         </MainLayout>
     );
