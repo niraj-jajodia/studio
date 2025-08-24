@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { PlusCircle, ChevronsUpDown, Check, Play, Weight, Share2 } from "lucide-react";
+import { PlusCircle, ChevronsUpDown, Check, Play, Weight, Share2, Loader2 } from "lucide-react";
 import { Textarea } from "../ui/textarea";
 import {
   Popover,
@@ -140,6 +140,7 @@ export function OrderForm({ order }: OrderFormProps) {
     const [suggestedMatches, setSuggestedMatches] = React.useState<SuggestedMatch[]>([]);
     const [isSuggestionModalOpen, setIsSuggestionModalOpen] = React.useState(false);
     const [itemToDuplicate, setItemToDuplicate] = React.useState<OrderItem | null>(null);
+    const [isSubmitting, setIsSubmitting] = React.useState(false);
 
     // Refs for autofocus
     const contactNumberRef = React.useRef<HTMLInputElement>(null);
@@ -268,6 +269,7 @@ export function OrderForm({ order }: OrderFormProps) {
 
   
   const proceedWithSubmit = async (data: OrderFormValues, status: OrderStatus, itemsToPutOnHold: string[] = []) => {
+    setIsSubmitting(true);
     try {
         let customerId = data.customerId;
         const existingCustomer = customers.find(c => c.name.toLowerCase() === data.customerName.toLowerCase());
@@ -388,6 +390,7 @@ export function OrderForm({ order }: OrderFormProps) {
     } finally {
         setFormDataToSubmit(null);
         setIsConfirmingUpdate(false);
+        setIsSubmitting(false);
     }
   };
 
@@ -440,6 +443,7 @@ export function OrderForm({ order }: OrderFormProps) {
   };
 
   const handleSubmitFromModal = async () => {
+    setIsSubmitting(true);
     const data = getValues();
     // Manually trigger validation as we are outside the form's own submit handler
     const isValid = await form.trigger();
@@ -452,11 +456,20 @@ export function OrderForm({ order }: OrderFormProps) {
             description: "Please ensure all required fields on the order are filled out before submitting.",
             variant: "destructive",
         })
+        setIsSubmitting(false);
     }
   };
 
 
   const onSubmit = (status: OrderStatus) => async (data: OrderFormValues) => {
+    setIsSubmitting(true);
+    
+    // Don't show suggestion modal for drafts
+    if (status === 'draft') {
+        await proceedWithSubmit(data, status);
+        return;
+    }
+
     const allMatches: SuggestedMatch[] = [];
     const currentOrderData = { ...data };
 
@@ -503,7 +516,8 @@ export function OrderForm({ order }: OrderFormProps) {
             });
         }
     });
-
+    
+    setIsSubmitting(false); // Stop main form spinner if modal opens
     if (allMatches.length > 0 && !isEditMode) {
         setSuggestedMatches(allMatches);
         setIsSuggestionModalOpen(true);
@@ -745,15 +759,20 @@ export function OrderForm({ order }: OrderFormProps) {
   };
 
   const ActivateButton = () => (
-    <Button type="button" onClick={form.handleSubmit(onSubmit('active'))}>
-      <Play />
-      <span>Activate & Send</span>
+    <Button type="button" onClick={form.handleSubmit(onSubmit('active'))} disabled={isSubmitting}>
+        {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Play />}
+        <span>Activate & Send</span>
     </Button>
   );
 
   const SubmitButton = () => {
     const text = isEditMode ? "Submit" : "Submit";
-    return <Button type="button" onClick={form.handleSubmit(onSubmit(isEditMode ? order.status : 'active'))}>{text}</Button>
+    return (
+        <Button type="button" onClick={form.handleSubmit(onSubmit(isEditMode ? order.status : 'active'))} disabled={isSubmitting}>
+            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {text}
+        </Button>
+    )
   }
 
   return (
@@ -827,6 +846,7 @@ export function OrderForm({ order }: OrderFormProps) {
         matches={suggestedMatches}
         onUpdateItem={handleUpdateFromSuggestion}
         onSubmit={handleSubmitFromModal}
+        isSubmitting={isSubmitting}
       />
 
 
@@ -1056,8 +1076,9 @@ export function OrderForm({ order }: OrderFormProps) {
               {isEditMode && order?.status === 'draft' && <ActivateButton />}
               
               {!isEditMode && (
-                <Button type="button" variant="outline" onClick={form.handleSubmit(onSubmit('draft'))} disabled={showNewItemForm || editingItemIndex !== null || fields.length === 0}>
-                  Save as Draft
+                <Button type="button" variant="outline" onClick={form.handleSubmit(onSubmit('draft'))} disabled={showNewItemForm || editingItemIndex !== null || fields.length === 0 || isSubmitting}>
+                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Save as Draft
                 </Button>
               )}
               

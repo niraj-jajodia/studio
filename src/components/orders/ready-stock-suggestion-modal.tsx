@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -35,6 +36,7 @@ interface ReadyStockSuggestionModalProps {
   matches: SuggestedMatch[];
   onUpdateItem: (orderItemIndex: number, fulfilledQuantity: number, stockItem: ReadyBoardStockItem) => void;
   onSubmit: () => void;
+  isSubmitting: boolean;
 }
 
 type GroupedMatch = {
@@ -45,10 +47,9 @@ type GroupedMatch = {
     similarMatches: ReadyBoardStockItem[];
 }
 
-export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateItem, onSubmit }: ReadyStockSuggestionModalProps) {
+export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateItem, onSubmit, isSubmitting }: ReadyStockSuggestionModalProps) {
   const { toast } = useToast();
   const [loadingItemId, setLoadingItemId] = React.useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = React.useState(false);
 
   const handleUpdate = async (groupedMatch: GroupedMatch, stockItemToUse: ReadyBoardStockItem, matchType: MatchType) => {
     setLoadingItemId(stockItemToUse.id.replace(/\./g, '_'));
@@ -76,10 +77,7 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
   };
 
   const handleSubmit = async () => {
-    setIsSubmitting(true);
     await onSubmit();
-    // The onSubmit will handle navigation, but we'll reset state here
-    setIsSubmitting(false);
   }
 
   const groupedMatches = React.useMemo(() => {
