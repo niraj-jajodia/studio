@@ -39,7 +39,7 @@ const employeeLinks = [
 
 export function NavMenu() {
   const pathname = usePathname();
-  const { userDetails } = useAuth();
+  const { userDetails, setIsNavigating } = useAuth();
   const isManagerOrAdmin = userDetails?.role === 'Manager' || userDetails?.role === 'Admin';
   
   const inOrdersModule = pathname.startsWith('/orders');
@@ -83,6 +83,7 @@ export function NavMenu() {
           <Link
             key={href}
             href={href}
+            onClick={() => setIsNavigating(true)}
             className={cn(
               "text-xs font-medium transition-colors hover:text-primary",
               isActive

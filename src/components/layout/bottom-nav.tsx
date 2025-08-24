@@ -36,7 +36,7 @@ const employeeNavLinks = [
 
 export function BottomNav() {
   const pathname = usePathname();
-  const { userDetails } = useAuth();
+  const { userDetails, setIsNavigating } = useAuth();
   const isManagerOrAdmin = userDetails?.role === 'Manager' || userDetails?.role === 'Admin';
   
   const inOrdersModule = pathname.startsWith('/orders');
@@ -73,6 +73,7 @@ export function BottomNav() {
             <Link
               key={href}
               href={href}
+              onClick={() => setIsNavigating(true)}
               className={cn(
                 "flex flex-col items-center justify-center gap-1 text-xs font-medium transition-colors",
                 isActive ? "text-primary" : "text-muted-foreground hover:text-primary"
