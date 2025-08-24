@@ -216,7 +216,7 @@ export default function ReadyBoardStockPage() {
         if (!filter) return stockData;
         const lowercasedFilter = filter.toLowerCase();
         return stockData.filter(item => 
-            (item.orderId && item.orderId.toLowerCase().includes(lowercasedFilter)) ||
+            (item.orderId || "").toLowerCase().includes(lowercasedFilter) ||
             (item.customerName || "").toLowerCase().includes(lowercasedFilter)
         );
     }, [stockData, filter]);
@@ -335,8 +335,8 @@ export default function ReadyBoardStockPage() {
                                                 No ready boards in stock{filter ? ' for this filter.' : '.'}
                                             </TableCell>
                                         </TableRow>
-                                    ) : filteredStockData.map(item => (
-                                        <TableRow key={item.id}>
+                                    ) : filteredStockData.map((item, index) => (
+                                        <TableRow key={item.id || `row-${index}`}>
                                             <TableCell>
                                                 {item.orderId && item.orderId.toLowerCase() === 'stock' ? (
                                                     <span className="font-semibold text-muted-foreground">Stock</span>
