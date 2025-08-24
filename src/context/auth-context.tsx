@@ -14,8 +14,8 @@ import { auth, db } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
 import { UserDetails } from '@/lib/types';
 import { getUserDetails, setUserDetails, updateUserDetails as updateUserDetailsFirebase, uploadProfilePicture as uploadProfilePictureFirebase } from '@/data/firebase-data';
-import { ThemeName } from '@/lib/themes';
 import { get, ref, remove, set } from 'firebase/database';
+import { getEmployees, updateEmployee } from '@/data/employee-data';
 
 type ImportProgress = { processed: number, total: number } | null;
 
@@ -108,30 +108,36 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
   
  const signup = async (email: string, password: string) => {
-    // Check if a pre-created record exists
-    const emailKey = email.replace(/\./g, ',');
-    const tempUserRef = ref(db, `users/${emailKey}`);
-    const snapshot = await get(tempUserRef);
+    // Check if a pre-created employee record exists
+    const allEmployees = await getEmployees();
+    const employeeRecord = allEmployees.find(e => e.email === email && !e.uid);
 
-    if (!snapshot.exists()) {
-        throw new Error("Email not registered. Please contact an administrator to create an employee record for you.");
+    if (!employeeRecord) {
+        throw new Error("Email not registered or account already exists. Please contact an administrator.");
     }
     
     const userCredential = await createUserWithEmailAndPassword(auth, email, password);
     const user = userCredential.user;
     
-    const existingDetails = snapshot.val() as UserDetails;
-    const displayName = `${existingDetails.firstName} ${existingDetails.lastName}`.trim();
-    await updateProfile(user, { displayName });
+    // Link the auth user to the employee record
+    await updateEmployee(employeeRecord.id, { uid: user.uid });
+
+    const displayName = `${employeeRecord.firstName} ${employeeRecord.lastName}`.trim();
+    await updateProfile(user, { displayName, photoURL: employeeRecord.photoURL });
 
     const finalDetails: UserDetails = {
-        ...existingDetails,
         uid: user.uid,
         email: user.email!,
-        displayName,
+        firstName: employeeRecord.firstName,
+        lastName: employeeRecord.lastName,
+        displayName: displayName,
+        contactNumber: employeeRecord.contactNumber,
+        photoURL: employeeRecord.photoURL,
+        role: employeeRecord.jobTitle as UserDetails['role'],
+        theme: 'default',
     };
+    
     await setUserDetails(user.uid, finalDetails);
-    await remove(tempUserRef); // Clean up temp record
     
     router.push('/');
   };

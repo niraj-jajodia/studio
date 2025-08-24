@@ -41,13 +41,12 @@ export async function getEmployee(id: string): Promise<Employee | null> {
 
 export async function addEmployee(employee: Omit<Employee, 'id' | 'createdAt' | 'updatedAt' | 'uid'>): Promise<Employee> {
     // This function is used by admins to create the core employee record.
-    // The user details for auth are now handled by the signup flow directly.
     const newEmployeeRef = push(employeesRef);
     const newId = newEmployeeRef.key;
     if (!newId) throw new Error("Failed to generate a new employee ID.");
 
     const now = new Date().toISOString();
-    const newEmployeeData: Omit<Employee, 'uid'> = {
+    const newEmployeeData: Omit<Employee, 'id' | 'uid'> & { id: string } = {
         ...employee,
         id: newId,
         createdAt: now,
@@ -55,23 +54,7 @@ export async function addEmployee(employee: Omit<Employee, 'id' | 'createdAt' | 
     };
     await set(newEmployeeRef, newEmployeeData);
     
-    // Optionally create a pre-fillable user record for later linking
-    const displayName = `${employee.firstName} ${employee.middleName || ''} ${employee.lastName}`.trim();
-    const userDetails: Omit<UserDetails, 'uid' | 'activeOrdersFilters' | 'pastOrdersFilters' | 'activeOrdersSort' | 'pastOrdersSort' | 'theme'> = {
-        email: employee.email || '',
-        firstName: employee.firstName,
-        lastName: employee.lastName,
-        displayName: displayName,
-        contactNumber: employee.contactNumber,
-        photoURL: employee.photoURL,
-        role: employee.jobTitle as UserDetails['role'],
-    };
-
-    // Use email as a temporary key until the user signs up and a UID is generated.
-    if (employee.email) {
-        const userDetailsRef = ref(db, `users/${employee.email.replace(/\./g, ',')}`);
-        await set(userDetailsRef, userDetails);
-    }
+    // The link between auth user and employee record is now done at signup.
     
     const savedEmployee: Employee = {
         ...employee,
