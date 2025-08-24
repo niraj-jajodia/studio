@@ -68,8 +68,10 @@ export async function addEmployee(employee: Omit<Employee, 'id' | 'createdAt' | 
     };
 
     // Use email as a temporary key until the user signs up and a UID is generated.
-    const userDetailsRef = ref(db, `users/${employee.email?.replace(/\./g, ',')}`);
-    await set(userDetailsRef, userDetails);
+    if (employee.email) {
+        const userDetailsRef = ref(db, `users/${employee.email.replace(/\./g, ',')}`);
+        await set(userDetailsRef, userDetails);
+    }
     
     const savedEmployee: Employee = {
         ...employee,
