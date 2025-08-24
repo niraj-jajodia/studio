@@ -51,7 +51,6 @@ import {
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
 import { getRawBoardStock, updateFulfilledStockOrderId, updateRawBoardStockItem, getReadyBoardStock } from "@/data/inventory-data";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { ReadyStockSuggestionModal, SuggestedMatch } from "./ready-stock-suggestion-modal";
 
 
@@ -439,6 +438,22 @@ export function OrderForm({ order }: OrderFormProps) {
     }
   };
 
+  const handleSubmitFromModal = async () => {
+    const data = getValues();
+    // Manually trigger validation as we are outside the form's own submit handler
+    const isValid = await form.trigger();
+    if (isValid) {
+      setIsSuggestionModalOpen(false); // Close modal before continuing
+      await continueSubmissionAfterSuggestions(data, statusToSubmit);
+    } else {
+        toast({
+            title: "Invalid Order",
+            description: "Please ensure all required fields on the order are filled out before submitting.",
+            variant: "destructive",
+        })
+    }
+  };
+
 
   const onSubmit = (status: OrderStatus) => async (data: OrderFormValues) => {
     const allMatches: SuggestedMatch[] = [];
@@ -810,6 +825,7 @@ export function OrderForm({ order }: OrderFormProps) {
         onClose={handleSuggestionModalClose}
         matches={suggestedMatches}
         onUpdateItem={handleUpdateFromSuggestion}
+        onSubmit={handleSubmitFromModal}
       />
 
 

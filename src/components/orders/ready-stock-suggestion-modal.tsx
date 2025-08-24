@@ -34,6 +34,7 @@ interface ReadyStockSuggestionModalProps {
   onClose: () => void;
   matches: SuggestedMatch[];
   onUpdateItem: (orderItemIndex: number, fulfilledQuantity: number, stockItem: ReadyBoardStockItem) => void;
+  onSubmit: () => void;
 }
 
 type GroupedMatch = {
@@ -44,9 +45,10 @@ type GroupedMatch = {
     similarMatches: ReadyBoardStockItem[];
 }
 
-export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateItem }: ReadyStockSuggestionModalProps) {
+export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateItem, onSubmit }: ReadyStockSuggestionModalProps) {
   const { toast } = useToast();
   const [loadingItemId, setLoadingItemId] = React.useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
 
   const handleUpdate = async (groupedMatch: GroupedMatch, stockItemToUse: ReadyBoardStockItem, matchType: MatchType) => {
     setLoadingItemId(stockItemToUse.id.replace(/\./g, '_'));
@@ -72,6 +74,13 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
         setLoadingItemId(null);
     }
   };
+
+  const handleSubmit = async () => {
+    setIsSubmitting(true);
+    await onSubmit();
+    // The onSubmit will handle navigation, but we'll reset state here
+    setIsSubmitting(false);
+  }
 
   const groupedMatches = React.useMemo(() => {
     const map = new Map<string, GroupedMatch>();
@@ -218,7 +227,11 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
           </div>
         </ScrollArea>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Done</Button>
+          <Button variant="outline" onClick={onClose} disabled={isSubmitting}>Review Order</Button>
+          <Button onClick={handleSubmit} disabled={isSubmitting}>
+             {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Submit Order
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
