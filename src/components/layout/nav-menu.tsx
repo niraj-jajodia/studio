@@ -52,7 +52,7 @@ export function NavMenu() {
   let navLinks = mainLinks;
   
   if (!isManagerOrAdmin) {
-    navLinks = [...mainLinks, ...employeeLinks];
+    navLinks = employeeLinks;
   } else if (inOrdersModule) {
     navLinks = [...mainLinks, ...orderLinks];
   } else if (inProductionModule) {

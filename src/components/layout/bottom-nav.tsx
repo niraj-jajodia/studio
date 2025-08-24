@@ -54,7 +54,10 @@ export function BottomNav() {
     navLinks = productionLinks;
   } else if (inInventoryModule) {
     navLinks = [...homeLinks.slice(0,1), ...inventoryLinks, homeLinks[1]];
-  } else {
+  } else if (inEmployeeModule){
+    navLinks = employeeNavLinks;
+  }
+   else {
     navLinks = homeLinks;
   }
 
