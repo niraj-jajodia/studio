@@ -178,7 +178,7 @@ export default function EmployeeDashboardPage() {
             title: "ID Card",
             description: "Generate your official ID card.",
             icon: CreditCard,
-            action: handleGenerateIdCard,
+            onClick: handleGenerateIdCard,
             disabled: isGeneratingCard,
         },
         {
@@ -218,9 +218,7 @@ export default function EmployeeDashboardPage() {
                 />
                 <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-y-8 gap-x-4">
                     {employeeSections.map((module) => (
-                        <div key={module.title} onClick={module.action && !module.disabled ? module.action : undefined}>
-                            <ModuleCard {...module} />
-                        </div>
+                        <ModuleCard key={module.title} {...module} />
                     ))}
                 </div>
             </div>
