@@ -1,16 +1,18 @@
 
+
 import { db } from "@/lib/firebase";
 import { AttendanceData, AttendanceRecord, ProductConfig } from "@/lib/types";
-import { get, ref, set, update } from "firebase/database";
+import { get, ref, set, update, query, orderByKey, startAt, endAt } from "firebase/database";
 
 
-const attendanceRef = (date: string) => ref(db, `attendance/${date}`);
+const attendanceRef = ref(db, 'attendance');
 const configRef = ref(db, 'productConfiguration');
 
 
 export async function getAttendanceForDate(date: string): Promise<AttendanceData | null> {
     try {
-        const snapshot = await get(attendanceRef(date));
+        const dateRef = ref(db, `attendance/${date}`);
+        const snapshot = await get(dateRef);
         if (snapshot.exists()) {
             return snapshot.val();
         }
@@ -21,9 +23,35 @@ export async function getAttendanceForDate(date: string): Promise<AttendanceData
     }
 }
 
+export async function getAttendanceForDateRange(startDate: Date, endDate: Date, employeeId: string): Promise<Record<string, AttendanceRecord>> {
+    try {
+        const startKey = startDate.toISOString().split('T')[0];
+        const endKey = endDate.toISOString().split('T')[0];
+        
+        const q = query(attendanceRef, orderByKey(), startAt(startKey), endAt(endKey));
+        const snapshot = await get(q);
+        
+        const employeeAttendance: Record<string, AttendanceRecord> = {};
+
+        if (snapshot.exists()) {
+            const data = snapshot.val();
+            Object.entries(data).forEach(([date, dailyRecords]: [string, any]) => {
+                if (dailyRecords[employeeId]) {
+                    employeeAttendance[date] = dailyRecords[employeeId];
+                }
+            });
+        }
+        return employeeAttendance;
+    } catch (error) {
+        console.error("Firebase: Could not fetch attendance data for range", error);
+        throw error;
+    }
+}
+
+
 export async function saveAttendanceForDate(date: string, records: Record<string, AttendanceRecord>): Promise<void> {
     try {
-        const dateRef = attendanceRef(date);
+        const dateRef = ref(db, `attendance/${date}`);
         await update(dateRef, records);
     } catch(error) {
         console.error("Firebase: Could not save attendance data", error);
@@ -33,7 +61,7 @@ export async function saveAttendanceForDate(date: string, records: Record<string
 
 export async function setDayAsShutdown(date: string, isShutdown: boolean): Promise<void> {
     try {
-        const dateRef = attendanceRef(date);
+        const dateRef = ref(db, `attendance/${date}`);
          await update(dateRef, { isShutdown });
     } catch(error) {
         console.error("Firebase: Could not update shutdown status", error);

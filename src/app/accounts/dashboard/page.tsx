@@ -42,8 +42,8 @@ export default function AccountsDashboardPage() {
             title: "Salary Sheet",
             description: "Generate and manage monthly salary sheets.",
             icon: ClipboardList,
-            link: "#",
-            disabled: true,
+            link: "/accounts/salary-sheet",
+            disabled: false,
         },
         {
             title: "Cash Expenses",

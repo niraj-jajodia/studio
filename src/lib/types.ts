@@ -1,4 +1,5 @@
 
+
 import type { ThemeName } from "./themes";
 import { SortOption, FilterValues } from "./types-ui";
 
@@ -216,6 +217,21 @@ export type MonthlySalaryAdvance = {
   advanceTakenThisMonth: Record<string, SalaryAdvanceRequest>;
 };
 
+export type SalaryBreakdown = {
+    basic: number;
+    hra: number;
+    travelling: number;
+}
+
+export type Contribution = {
+    enrolled: boolean;
+    paidBy: 'Employee' | 'Company';
+}
+
+export type EPFDetails = Contribution & { uan?: string };
+export type ESICDetails = Contribution & { uhid?: string };
+
+
 export type Employee = {
     id: string;
     uid?: string; // Firebase Auth User ID
@@ -237,6 +253,9 @@ export type Employee = {
     dateOfJoining: string; // ISO string
     referredBy?: string;
     salary?: number;
+    salaryBreakdown?: Partial<SalaryBreakdown>;
+    epf?: Partial<EPFDetails>;
+    esic?: Partial<ESICDetails>;
     employeeStatus: EmployeeStatus;
     // Bank Details
     accountHolderName?: string;
