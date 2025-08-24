@@ -366,7 +366,7 @@ export function OrderForm({ order }: OrderFormProps) {
                  try {
                      await updateRawBoardStockItem(key, { totalOrder: item.quantity });
                  } catch (stockError) {
-                     console.error(`Failed to update stock for item ${stockKey}`, stockError);
+                     console.error(`Failed to update stock for item ${key}`, stockError);
                      toast({
                         title: "Stock Update Failed",
                         description: `Could not update inventory for ${item.boardType}. Please check manually.`,
@@ -498,7 +498,7 @@ export function OrderForm({ order }: OrderFormProps) {
             stockItem.side1Design === orderItem.side1Design &&
             stockItem.side2Design === orderItem.side2Design;
         
-        const genericStock = readyStock.filter(si => si.orderId.toLowerCase() === 'stock' && si.readyQuantity > 0);
+        const genericStock = readyStock.filter(si => si.orderId && si.orderId.toLowerCase() === 'stock' && si.readyQuantity > 0);
         
         const exactMatches = genericStock.filter(stockItem => isExactMatch(stockItem, item));
 
