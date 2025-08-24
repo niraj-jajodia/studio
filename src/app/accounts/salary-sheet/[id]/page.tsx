@@ -8,7 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { Loader2, ArrowLeft, Save, BadgeEuro } from "lucide-react";
+import { Loader2, ArrowLeft, Save } from "lucide-react";
 import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -18,13 +18,12 @@ import { useAuth } from "@/context/auth-context";
 import { getEmployee, updateEmployee } from "@/data/employee-data";
 import { getAttendanceForDateRange } from "@/data/attendance-data";
 import { Employee, AttendanceRecord } from "@/lib/types";
-import { format, getDaysInMonth, startOfMonth, endOfMonth, isBefore, addMonths, subMonths } from "date-fns";
+import { format, getDaysInMonth, startOfMonth, endOfMonth, isBefore, addMonths, subMonths, getYear, getMonth, setYear, setMonth } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
-import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious, type CarouselApi } from "@/components/ui/carousel";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const formSchema = z.object({
   salaryBreakdown: z.object({
@@ -47,6 +46,8 @@ const formSchema = z.object({
 
 type FormValues = z.infer<typeof formSchema>;
 
+const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
 export default function SalarySheetDetailPage() {
     const router = useRouter();
     const params = useParams();
@@ -59,9 +60,8 @@ export default function SalarySheetDetailPage() {
     const [loading, setLoading] = React.useState(true);
     const [isSaving, setIsSaving] = React.useState(false);
     
-    const [carouselApi, setCarouselApi] = React.useState<CarouselApi>();
-    const [currentMonthIndex, setCurrentMonthIndex] = React.useState(0);
-    const [availableMonths, setAvailableMonths] = React.useState<Date[]>([]);
+    const [selectedMonth, setSelectedMonth] = React.useState<Date>(startOfMonth(new Date()));
+    const [availableYears, setAvailableYears] = React.useState<number[]>([]);
     
     const form = useForm<FormValues>({
         resolver: zodResolver(formSchema),
@@ -73,20 +73,25 @@ export default function SalarySheetDetailPage() {
         },
     });
     
-    const selectedMonth = availableMonths[currentMonthIndex] || new Date();
     const selectedMonthKey = format(selectedMonth, 'yyyy-MM');
     const prevMonthKey = format(subMonths(selectedMonth, 1), 'yyyy-MM');
 
     const prevMonthBalance = React.useMemo(() => {
         if (!employee) return 0;
-        const prevMonthAdvance = employee.salaryAdvance?.[prevMonthKey];
-        if (!prevMonthAdvance) return 0;
+        const prevMonthData = employee.salaryAdvance?.[prevMonthKey];
+        if (!prevMonthData) return 0;
 
-        const dispatched = Object.values(prevMonthAdvance.advanceTakenThisMonth || {})
+        const dispatched = Object.values(prevMonthData.advanceTakenThisMonth || {})
             .filter(a => a.status === 'Dispatched')
             .reduce((sum, a) => sum + a.amount, 0);
-
-        return dispatched;
+        
+        const balanceBroughtForward = prevMonthData.previousAdvanceBalance || 0;
+        const netPrevMonth = (employee.salary || 0); // Simplified for now
+        const totalPreviousMonthAdvance = dispatched + balanceBroughtForward;
+        const amountDeductedLastMonth = prevMonthData.advanceDeductedThisMonth || 0;
+        
+        return totalPreviousMonthAdvance - amountDeductedLastMonth;
+        
     }, [employee, prevMonthKey]);
 
     const fetchEmployeeData = React.useCallback(async () => {
@@ -99,29 +104,23 @@ export default function SalarySheetDetailPage() {
                 return;
             } 
             
-            const months: Date[] = [];
             const joinDate = new Date(data.dateOfJoining);
-            let currentDate = startOfMonth(joinDate);
-            while(isBefore(currentDate, addMonths(new Date(), 1))) {
-                months.push(currentDate);
-                currentDate = addMonths(currentDate, 1);
+            const today = new Date();
+            const years: number[] = [];
+            let currentYear = getYear(joinDate);
+            while(currentYear <= getYear(today)) {
+                years.push(currentYear);
+                currentYear++;
             }
-            const sortedMonths = months.sort((a,b) => b.getTime() - a.getTime());
-            setAvailableMonths(sortedMonths);
+            setAvailableYears(years.sort((a,b) => b - a));
 
             setEmployee(data);
             
-            const prevAdvanceBalance = data.salaryAdvance?.[prevMonthKey]?.advanceTakenThisMonth
-                ? Object.values(data.salaryAdvance[prevMonthKey].advanceTakenThisMonth)
-                      .filter(r => r.status === 'Dispatched')
-                      .reduce((sum, r) => sum + r.amount, 0)
-                : 0;
-
             form.reset({
                 salaryBreakdown: data.salaryBreakdown || { basic: 0, hra: 0, travelling: 0 },
                 epf: data.epf || { enrolled: false, uan: "", paidBy: 'Company' },
                 esic: data.esic || { enrolled: false, uhid: "", paidBy: 'Company' },
-                advanceDeductedThisMonth: prevAdvanceBalance,
+                advanceDeductedThisMonth: prevMonthBalance || 0,
             })
             
         } catch (error) {
@@ -129,21 +128,14 @@ export default function SalarySheetDetailPage() {
         } finally {
             setLoading(false);
         }
-    }, [id, toast, router, form, prevMonthKey]);
+    }, [id, toast, router, form, prevMonthBalance]);
 
     const fetchAttendanceData = React.useCallback(async (month: Date) => {
         try {
             const monthStart = startOfMonth(month);
             const monthEnd = endOfMonth(month);
             const attendanceData = await getAttendanceForDateRange(monthStart, monthEnd, id);
-            const employeeAttendance: Record<string, AttendanceRecord> = {};
-            Object.values(attendanceData).forEach(dailyRecords => {
-                const recordDate = Object.keys(attendanceData).find(d => attendanceData[d] === dailyRecords);
-                if (recordDate && dailyRecords[id]) {
-                     employeeAttendance[recordDate] = dailyRecords[id];
-                }
-            })
-
+            
             const singleEmployeeAttendance: Record<string, AttendanceRecord> = {};
             Object.entries(attendanceData).forEach(([date, dailyRecords]) => {
                 if (dailyRecords[id]) {
@@ -155,31 +147,17 @@ export default function SalarySheetDetailPage() {
         } catch (error) {
              toast({ title: "Error", description: "Could not fetch attendance data for this month.", variant: "destructive" });
         }
-    }, [id, toast])
+    }, [id, toast]);
 
     React.useEffect(() => {
         fetchEmployeeData();
     }, [fetchEmployeeData]);
     
     React.useEffect(() => {
-        if(availableMonths.length > 0) {
-            fetchAttendanceData(selectedMonth);
-        }
-    }, [availableMonths, selectedMonth, fetchAttendanceData]);
-
-
-     React.useEffect(() => {
-        if (!carouselApi) return;
-        
-        const onSelect = (api: CarouselApi) => {
-            setCurrentMonthIndex(api.selectedScrollSnap());
-        };
-
-        onSelect(carouselApi);
-        carouselApi.on("select", onSelect);
-
-        return () => carouselApi.off("select", onSelect);
-    }, [carouselApi]);
+        fetchAttendanceData(selectedMonth);
+        const newPrevMonthBalance = prevMonthBalance || 0;
+        form.setValue('advanceDeductedThisMonth', newPrevMonthBalance);
+    }, [selectedMonth, fetchAttendanceData, prevMonthBalance, form]);
     
     const salaryBreakdown = form.watch('salaryBreakdown');
     const totalBreakdown = Number(salaryBreakdown?.basic || 0) + Number(salaryBreakdown?.hra || 0) + Number(salaryBreakdown?.travelling || 0);
@@ -190,7 +168,7 @@ export default function SalarySheetDetailPage() {
     const advanceDeductedThisMonth = form.watch('advanceDeductedThisMonth') || 0;
     
     const calculations = React.useMemo(() => {
-        if (!employee || !employee.salaryBreakdown) return null;
+        if (!employee) return null;
         
         const daysInSelectedMonth = getDaysInMonth(selectedMonth);
         const presentDays = Object.values(monthlyAttendance).filter(a => a.status === 'Present').length;
@@ -198,9 +176,9 @@ export default function SalarySheetDetailPage() {
         const attendanceRatio = daysInSelectedMonth > 0 ? presentDays / daysInSelectedMonth : 0;
         
         const proRataSalary = (employee.salary || 0) * attendanceRatio;
-        const proRataBasic = (employee.salaryBreakdown.basic || 0) * attendanceRatio;
-        const proRataHra = (employee.salaryBreakdown.hra || 0) * attendanceRatio;
-        const proRataTravelling = (employee.salaryBreakdown.travelling || 0) * attendanceRatio;
+        const proRataBasic = (employee.salaryBreakdown?.basic || 0) * attendanceRatio;
+        const proRataHra = (employee.salaryBreakdown?.hra || 0) * attendanceRatio;
+        const proRataTravelling = (employee.salaryBreakdown?.travelling || 0) * attendanceRatio;
 
         const dailySalary = (employee.salary || 0) / daysInSelectedMonth;
         const hourlyRate = dailySalary > 0 ? dailySalary / 12 : 0;
@@ -260,12 +238,20 @@ export default function SalarySheetDetailPage() {
 
         setIsSaving(true);
         try {
-            await updateEmployee(employee.id, {
+             const employeeUpdates: Partial<Employee> = {
                 salaryBreakdown: data.salaryBreakdown,
                 epf: data.epf,
                 esic: data.esic,
-            });
-            toast({ title: "Success", description: "Employee settings updated." });
+            };
+            
+            const salaryAdvanceUpdatePath = `employees/${employee.id}/salaryAdvance/${selectedMonthKey}/advanceDeductedThisMonth`;
+            await updateEmployee(employee.id, employeeUpdates);
+            // This needs to be a separate call as updateEmployee only updates the root
+            // @ts-ignore
+            await update(ref(db, salaryAdvanceUpdatePath), data.advanceDeductedThisMonth);
+
+
+            toast({ title: "Success", description: "Employee settings and deductions updated." });
             fetchEmployeeData();
         } catch (error) {
              console.error(error);
@@ -290,23 +276,40 @@ export default function SalarySheetDetailPage() {
                 </div>
 
                 <Card>
-                    <CardHeader>
-                        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                             <Carousel setApi={setCarouselApi} className="w-full sm:w-auto order-2 sm:order-1">
-                                <CarouselContent>
-                                    {availableMonths.map((month) => (
-                                        <CarouselItem key={month.toISOString()} className="w-full">
-                                            <div className="p-1 text-center"><CardTitle>{format(month, 'MMMM yyyy')}</CardTitle></div>
-                                        </CarouselItem>
+                    <CardHeader className="flex flex-row items-center justify-between">
+                        <CardTitle>Pay Period</CardTitle>
+                        <div className="flex gap-2">
+                             <Select
+                                value={String(getMonth(selectedMonth))}
+                                onValueChange={(m) => setSelectedMonth(setMonth(selectedMonth, Number(m)))}
+                             >
+                                <SelectTrigger className="w-[180px]">
+                                    <SelectValue placeholder="Select Month" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {monthNames.map((name, index) => (
+                                        <SelectItem key={name} value={String(index)}>{name}</SelectItem>
                                     ))}
-                                </CarouselContent>
-                                {availableMonths.length > 1 && (<><CarouselPrevious className="ml-2 sm:-ml-12" /><CarouselNext className="mr-2 sm:-mr-12" /></>)}
-                            </Carousel>
+                                </SelectContent>
+                            </Select>
+                             <Select
+                                value={String(getYear(selectedMonth))}
+                                onValueChange={(y) => setSelectedMonth(setYear(selectedMonth, Number(y)))}
+                            >
+                                <SelectTrigger className="w-[120px]">
+                                    <SelectValue placeholder="Select Year" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                     {availableYears.map(year => (
+                                        <SelectItem key={year} value={String(year)}>{year}</SelectItem>
+                                     ))}
+                                </SelectContent>
+                            </Select>
                         </div>
                     </CardHeader>
                     <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                          <div><span className="font-semibold">Salary:</span> ₹{employee.salary?.toLocaleString() || 'N/A'}</div>
-                         <div><span className="font-semibold">Pro-Rata:</span> ₹{calculations?.proRataSalary.toLocaleString('en-IN', {maximumFractionDigits: 0}) || 0}</div>
+                         <div><span className="font-semibold">Pro-Rata (incl. OT):</span> ₹{((calculations?.proRataSalary || 0) + (calculations?.overtimePay || 0)).toLocaleString('en-IN', {maximumFractionDigits: 0}) || 0}</div>
                          <div><span className="font-semibold text-destructive">Advance (Month):</span> ₹{calculations?.advanceTakenThisMonth.toLocaleString() || 0}</div>
                          <div><span className="font-semibold text-destructive">Prev. Month Advance:</span> ₹{calculations?.prevMonthBalance.toLocaleString() || 0}</div>
                     </CardContent>
@@ -348,12 +351,6 @@ export default function SalarySheetDetailPage() {
                                             )}
                                         </div>
                                     </CardContent>
-                                    <div className="p-6 pt-0 flex justify-end">
-                                        <Button type="submit" disabled={isSaving || breakdownMismatch}>
-                                            {isSaving ? <Loader2 className="animate-spin" /> : <Save />}
-                                            <span>Save Settings</span>
-                                        </Button>
-                                    </div>
                                 </Card>
                             </div>
                             
@@ -414,6 +411,12 @@ export default function SalarySheetDetailPage() {
                                             </TableBody>
                                         </Table>
                                     </CardContent>
+                                    <div className="p-6 pt-0 flex justify-end">
+                                        <Button type="submit" disabled={isSaving || breakdownMismatch}>
+                                            {isSaving ? <Loader2 className="animate-spin" /> : <Save />}
+                                            <span>Save Changes</span>
+                                        </Button>
+                                    </div>
                                 </Card>
                             </div>
                          </div>
