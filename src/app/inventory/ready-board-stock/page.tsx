@@ -213,9 +213,11 @@ export default function ReadyBoardStockPage() {
     };
 
     const filteredStockData = React.useMemo(() => {
+        if (!filter) return stockData;
+        const lowercasedFilter = filter.toLowerCase();
         return stockData.filter(item => 
-            item.orderId.toLowerCase().includes(filter.toLowerCase()) ||
-            (item.customerName || "").toLowerCase().includes(filter.toLowerCase())
+            (item.orderId && item.orderId.toLowerCase().includes(lowercasedFilter)) ||
+            (item.customerName || "").toLowerCase().includes(lowercasedFilter)
         );
     }, [stockData, filter]);
     
