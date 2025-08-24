@@ -20,6 +20,16 @@ import {
   DialogFooter,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
@@ -60,6 +70,8 @@ export default function SalaryAdvanceDetailPage() {
     const [loading, setLoading] = React.useState(true);
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const [isRequestModalOpen, setIsRequestModalOpen] = React.useState(false);
+    const [isConfirmAlertOpen, setIsConfirmAlertOpen] = React.useState(false);
+    const [pendingAmount, setPendingAmount] = React.useState<number | null>(null);
     
     const [carouselApi, setCarouselApi] = React.useState<CarouselApi>();
     const [currentMonthIndex, setCurrentMonthIndex] = React.useState(0);
@@ -144,35 +156,6 @@ export default function SalaryAdvanceDetailPage() {
         };
     }, [carouselApi]);
 
-    const handleRequestSubmit = async (data: AdvanceFormValues) => {
-        if (!employee) return;
-        setIsSubmitting(true);
-        try {
-            await requestSalaryAdvance(employee.id, data.amount);
-            toast({ title: "Success", description: "Salary advance request submitted." });
-            fetchEmployeeData();
-            setIsRequestModalOpen(false);
-            form.reset();
-        } catch (error) {
-            console.error(error);
-            toast({ title: "Error", description: "Failed to submit request.", variant: "destructive" });
-        } finally {
-            setIsSubmitting(false);
-        }
-    };
-    
-    const handleStatusUpdate = async (advanceId: string, monthKey: string, newStatus: SalaryAdvanceStatus) => {
-        if (!employee) return;
-        try {
-            await updateSalaryAdvanceStatus(employee.id, advanceId, monthKey, newStatus);
-            toast({ title: "Success", description: `Advance status updated to ${newStatus}.` });
-            fetchEmployeeData();
-        } catch (error) {
-             console.error(error);
-             toast({ title: "Error", description: "Failed to update status.", variant: "destructive" });
-        }
-    }
-        
     const proRataSalary = React.useMemo(() => {
         if (!employee?.salary) return 0;
         const today = new Date();
@@ -193,8 +176,6 @@ export default function SalaryAdvanceDetailPage() {
 
     }, [employee, attendance]);
     
-    const managerApprovalLimit = productConfig?.managerAdvanceApprovalLimit || 0;
-
     const selectedMonthKey = advanceMonths[currentMonthIndex];
     const selectedMonthData = employee?.salaryAdvance?.[selectedMonthKey];
 
@@ -208,6 +189,48 @@ export default function SalaryAdvanceDetailPage() {
     const previousMonthBalance = selectedMonthData?.previousAdvanceBalance || 0;
 
     const netSalary = proRataSalary - totalDisbursedThisMonth - previousMonthBalance;
+
+    const proceedWithRequest = async (amount: number) => {
+        if (!employee) return;
+        setIsSubmitting(true);
+        try {
+            await requestSalaryAdvance(employee.id, amount);
+            toast({ title: "Success", description: "Salary advance request submitted." });
+            fetchEmployeeData();
+            setIsRequestModalOpen(false);
+            form.reset();
+        } catch (error) {
+            console.error(error);
+            toast({ title: "Error", description: "Failed to submit request.", variant: "destructive" });
+        } finally {
+            setIsSubmitting(false);
+            setPendingAmount(null);
+            setIsConfirmAlertOpen(false);
+        }
+    };
+
+    const handleRequestSubmit = async (data: AdvanceFormValues) => {
+        if (data.amount > netSalary) {
+            setPendingAmount(data.amount);
+            setIsConfirmAlertOpen(true);
+        } else {
+            await proceedWithRequest(data.amount);
+        }
+    };
+    
+    const handleStatusUpdate = async (advanceId: string, monthKey: string, newStatus: SalaryAdvanceStatus) => {
+        if (!employee) return;
+        try {
+            await updateSalaryAdvanceStatus(employee.id, advanceId, monthKey, newStatus);
+            toast({ title: "Success", description: `Advance status updated to ${newStatus}.` });
+            fetchEmployeeData();
+        } catch (error) {
+             console.error(error);
+             toast({ title: "Error", description: "Failed to update status.", variant: "destructive" });
+        }
+    }
+        
+    const managerApprovalLimit = productConfig?.managerAdvanceApprovalLimit || 0;
 
     const advanceRequests = selectedMonthData?.advanceTakenThisMonth 
         ? Object.entries(selectedMonthData.advanceTakenThisMonth)
@@ -228,40 +251,60 @@ export default function SalaryAdvanceDetailPage() {
     
     return (
         <MainLayout>
-            <div className="flex flex-col gap-4">
-                <div className="flex items-start justify-between flex-wrap gap-4">
-                    <PageHeader
-                        title="Salary Advance Details"
-                        description={`${employee.firstName} ${employee.lastName}`}
-                    />
-                    <Button asChild variant="outline" size="sm">
-                        <Link href="/accounts/salary-advance">
-                            <ArrowLeft className="mr-2 h-4 w-4" />
-                            Back to List
-                        </Link>
-                    </Button>
-                </div>
-                 <Card>
-                    <CardHeader className="flex flex-row items-center gap-4 space-y-0">
-                         <Avatar className="h-16 w-16">
-                            <AvatarImage src={employee.photoURL} alt={employee.firstName}/>
-                            <AvatarFallback>{employee.firstName?.[0]}{employee.lastName?.[0]}</AvatarFallback>
-                        </Avatar>
-                        <div className="grid gap-1">
-                            <CardTitle>{employee.firstName} {employee.lastName}</CardTitle>
-                            <CardDescription>Joined on {format(new Date(employee.dateOfJoining), 'PPP')}</CardDescription>
-                        </div>
-                    </CardHeader>
-                    <CardContent className="grid grid-cols-2 md:grid-cols-5 gap-4 text-sm">
-                         <div><span className="font-semibold">Salary:</span> ₹{employee.salary?.toLocaleString() || 'N/A'}</div>
-                         <div><span className="font-semibold">Pro-Rata:</span> ₹{proRataSalary.toLocaleString('en-IN', {maximumFractionDigits: 0})}</div>
-                         <div><span className="font-semibold">Disbursed (This month):</span> ₹{totalDisbursedThisMonth.toLocaleString()}</div>
-                         <div><span className="font-semibold text-destructive">Prev. Month Balance:</span> ₹{previousMonthBalance.toLocaleString()}</div>
-                         <div className="font-bold"><span className="font-semibold text-primary">Net Salary:</span> ₹{netSalary.toLocaleString('en-IN', {maximumFractionDigits: 0})}</div>
-                    </CardContent>
-                </Card>
+            <AlertDialog open={isConfirmAlertOpen} onOpenChange={setIsConfirmAlertOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Confirm Advance Request</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Requested amount is more than the net salary receivable. Do you want to continue?
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel onClick={() => setPendingAmount(null)}>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => {
+                            if (pendingAmount !== null) {
+                                proceedWithRequest(pendingAmount);
+                            }
+                        }}>
+                            Yes
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+            <Dialog open={isRequestModalOpen} onOpenChange={setIsRequestModalOpen}>
+                <div className="flex flex-col gap-4">
+                    <div className="flex items-start justify-between flex-wrap gap-4">
+                        <PageHeader
+                            title="Salary Advance Details"
+                            description={`${employee.firstName} ${employee.lastName}`}
+                        />
+                        <Button asChild variant="outline" size="sm">
+                            <Link href="/accounts/salary-advance">
+                                <ArrowLeft className="mr-2 h-4 w-4" />
+                                Back to List
+                            </Link>
+                        </Button>
+                    </div>
+                     <Card>
+                        <CardHeader className="flex flex-row items-center gap-4 space-y-0">
+                             <Avatar className="h-16 w-16">
+                                <AvatarImage src={employee.photoURL} alt={employee.firstName}/>
+                                <AvatarFallback>{employee.firstName?.[0]}{employee.lastName?.[0]}</AvatarFallback>
+                            </Avatar>
+                            <div className="grid gap-1">
+                                <CardTitle>{employee.firstName} {employee.lastName}</CardTitle>
+                                <CardDescription>Joined on {format(new Date(employee.dateOfJoining), 'PPP')}</CardDescription>
+                            </div>
+                        </CardHeader>
+                        <CardContent className="grid grid-cols-2 md:grid-cols-5 gap-4 text-sm">
+                             <div><span className="font-semibold">Salary:</span> ₹{employee.salary?.toLocaleString() || 'N/A'}</div>
+                             <div><span className="font-semibold">Pro-Rata:</span> ₹{proRataSalary.toLocaleString('en-IN', {maximumFractionDigits: 0})}</div>
+                             <div><span className="font-semibold">Disbursed (This month):</span> ₹{totalDisbursedThisMonth.toLocaleString()}</div>
+                             <div><span className="font-semibold text-destructive">Prev. Month Balance:</span> ₹{previousMonthBalance.toLocaleString()}</div>
+                             <div className="font-bold"><span className="font-semibold text-primary">Net Salary:</span> ₹{netSalary.toLocaleString('en-IN', {maximumFractionDigits: 0})}</div>
+                        </CardContent>
+                    </Card>
 
-                <Dialog open={isRequestModalOpen} onOpenChange={setIsRequestModalOpen}>
                     <Card>
                         <CardHeader>
                             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -343,41 +386,40 @@ export default function SalaryAdvanceDetailPage() {
                             </div>
                         </CardContent>
                     </Card>
-
-                    <DialogContent>
-                        <DialogHeader>
-                            <DialogTitle>Request Salary Advance</DialogTitle>
-                            <DialogDescription>
-                                Enter the amount you want to request for {employee.firstName}. The request will be sent for approval.
-                            </DialogDescription>
-                        </DialogHeader>
-                        <Form {...form}>
-                            <form onSubmit={form.handleSubmit(handleRequestSubmit)} className="space-y-4">
-                                <FormField
-                                    control={form.control}
-                                    name="amount"
-                                    render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel>Amount</FormLabel>
-                                            <FormControl>
-                                                <Input type="number" placeholder="Enter amount" {...field} />
-                                            </FormControl>
-                                            <FormMessage />
-                                        </FormItem>
-                                    )}
-                                />
-                                <DialogFooter>
-                                    <Button type="button" variant="outline" onClick={() => setIsRequestModalOpen(false)}>Cancel</Button>
-                                    <Button type="submit" disabled={isSubmitting}>
-                                        {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                        Request
-                                    </Button>
-                                </DialogFooter>
-                            </form>
-                        </Form>
-                    </DialogContent>
-                </Dialog>
-            </div>
+                </div>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Request Salary Advance</DialogTitle>
+                        <DialogDescription>
+                            Enter the amount you want to request for {employee.firstName}. The request will be sent for approval.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <Form {...form}>
+                        <form onSubmit={form.handleSubmit(handleRequestSubmit)} className="space-y-4">
+                            <FormField
+                                control={form.control}
+                                name="amount"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Amount</FormLabel>
+                                        <FormControl>
+                                            <Input type="number" placeholder="Enter amount" {...field} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            <DialogFooter>
+                                <Button type="button" variant="outline" onClick={() => setIsRequestModalOpen(false)}>Cancel</Button>
+                                <Button type="submit" disabled={isSubmitting}>
+                                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                    Request
+                                </Button>
+                            </DialogFooter>
+                        </form>
+                    </Form>
+                </DialogContent>
+            </Dialog>
         </MainLayout>
     )
 }
