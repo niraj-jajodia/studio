@@ -169,8 +169,13 @@ export default function SalaryAdvanceDetailPage() {
             (record) => record.status === 'Present'
         ).length;
 
+        const totalOvertimeHours = Object.values(attendance).reduce((sum, record) => sum + (record.overtimeHours || 0), 0);
+        const dailySalary = employee.salary / daysInMonth;
+        const hourlyRate = dailySalary / 12; // Assuming 12 hour workday
+        const overtimePay = totalOvertimeHours * hourlyRate;
+
         const baseProRata = (employee.salary / daysInMonth) * presentDays;
-        return baseProRata;
+        return baseProRata + overtimePay;
 
     }, [employee, attendance]);
     
@@ -302,7 +307,7 @@ export default function SalaryAdvanceDetailPage() {
                         </CardHeader>
                         <CardContent className="grid grid-cols-2 md:grid-cols-5 gap-4 text-sm">
                              <div><span className="font-semibold">Salary:</span> ₹{employee.salary?.toLocaleString() || 'N/A'}</div>
-                             <div><span className="font-semibold">Pro-Rata:</span> ₹{proRataSalary.toLocaleString('en-IN', {maximumFractionDigits: 0})}</div>
+                             <div><span className="font-semibold">Pro-Rata (incl OT):</span> ₹{proRataSalary.toLocaleString('en-IN', {maximumFractionDigits: 0})}</div>
                              <div><span className="font-semibold">Disbursed (This month):</span> ₹{totalDisbursedThisMonth.toLocaleString()}</div>
                              <div><span className="font-semibold text-destructive">Prev. Month Balance:</span> ₹{previousMonthBalance.toLocaleString()}</div>
                              <div className="font-bold"><span className="font-semibold text-primary">Net Salary:</span> ₹{netSalary.toLocaleString('en-IN', {maximumFractionDigits: 0})}</div>

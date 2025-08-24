@@ -18,6 +18,7 @@ import { useAuth } from "@/context/auth-context";
 
 type EmployeeWithSalaryInfo = Employee & {
     proRataSalary: number;
+    overtimePay: number;
     advanceTakenThisMonth: number;
     prevBalance: number;
     presentDays: number;
@@ -55,11 +56,17 @@ export default function SalarySheetListPage() {
                         dailyRecords => dailyRecords[employee.id]?.status === 'Present'
                     ).length;
 
+                    const totalOvertimeHours = Object.values(monthlyAttendance).reduce((sum, record) => sum + (record[employee.id]?.overtimeHours || 0), 0);
+                    const dailySalary = (employee.salary || 0) / currentMonthDays;
+                    const hourlyRate = dailySalary / 12; // Assuming 12 hour workday
+                    const overtimePay = totalOvertimeHours * hourlyRate;
+
                     const proRataSalary = ((employee.salary || 0) / currentMonthDays) * presentDays;
                     
                     return {
                         ...employee,
                         proRataSalary,
+                        overtimePay,
                         advanceTakenThisMonth,
                         prevBalance,
                         presentDays,
@@ -140,6 +147,7 @@ export default function SalarySheetListPage() {
                                                 <div className="text-right text-xs">
                                                      <p><span className="text-muted-foreground">Attendance:</span> {employee.presentDays}/{employee.currentMonthDays}</p>
                                                      <p><span className="text-muted-foreground">Pro-Rata:</span> ₹{employee.proRataSalary.toLocaleString('en-IN', {maximumFractionDigits: 0})}</p>
+                                                     <p><span className="text-muted-foreground">OT Pay:</span> ₹{employee.overtimePay.toLocaleString('en-IN', {maximumFractionDigits: 0})}</p>
                                                      <p><span className="text-muted-foreground">Advance:</span> ₹{employee.advanceTakenThisMonth.toLocaleString()}</p>
                                                      {employee.prevBalance > 0 && <p className="text-destructive">Prev Bal: ₹{employee.prevBalance.toLocaleString()}</p>}
                                                 </div>
