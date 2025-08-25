@@ -112,10 +112,10 @@ export default function ModulesPage() {
     return (
         <MainLayout>
         <div className="flex flex-col gap-8">
-            <div className="max-w-lg mx-auto rounded-lg overflow-hidden shadow-lg border">
+            <div className="max-w-[12rem] mx-auto rounded-lg overflow-hidden shadow-lg border">
                 <video
                     src={videoUrl}
-                    width="50%"
+                    width="100%"
                     autoPlay
                     loop
                     muted
