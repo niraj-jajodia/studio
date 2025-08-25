@@ -49,7 +49,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
-import { getRawBoardStock, updateRawBoardStockItem, getReadyBoardStock, revertReadyStockAllocation, deleteReadyBoardStockForOrderItem, revertRawBoardStock, updateFulfilledStockOrderId } from "@/data/inventory-data";
+import { getRawBoardStock, updateRawBoardStockItem, getReadyBoardStock, revertReadyStockAllocation, deleteReadyBoardStockForOrderItem, revertRawBoardStock, updateFulfilledStockOrderId, fulfillFromReadyStock } from "@/data/inventory-data";
 import { ReadyStockSuggestionModal, SuggestedMatch } from "./ready-stock-suggestion-modal";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
 
@@ -651,57 +651,55 @@ export function OrderForm({ order }: OrderFormProps) {
   };
   
   const handleUpdateItem = async (itemData: z.infer<typeof orderItemSchema>) => {
-    if (editingItemIndex !== null && order?.id) {
-        const oldItem = watchedItems[editingItemIndex];
-        
-        if (oldItem.isFulfilledFromStock && oldItem.fulfilledFromStockId) {
-            await revertReadyStockAllocation(oldItem, oldItem.quantity, oldItem.fulfilledFromStockId);
-            await deleteReadyBoardStockForOrderItem(order.id, oldItem.id!);
-            toast({ title: "Stock Reverted & Record Removed", description: "The allocated stock has been returned and the ready stock record deleted." });
-        }
-
-        const quantityChanged = oldItem.quantity !== itemData.quantity;
-        const updatedItem = {
-            ...itemData,
-            remainingqty: quantityChanged ? itemData.quantity : (itemData.remainingqty ?? itemData.quantity),
-            isFulfilledFromStock: false,
-            fulfilledFromStockId: '', // Clear this as it's no longer fulfilled
-            orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || "Draft",
-        };
-        
-        const currentItems = getValues('items').filter((_, idx) => idx !== editingItemIndex);
-        const existingItemIndex = currentItems.findIndex(item =>
-            item.boardType === updatedItem.boardType &&
-            item.thickness === updatedItem.thickness &&
-            item.size === updatedItem.size &&
-            item.lamination === updatedItem.lamination &&
-            item.laminateFinish === updatedItem.laminateFinish &&
-            item.pvc === updatedItem.pvc &&
-            item.side1Design === updatedItem.side1Design &&
-            item.side2Design === updatedItem.side2Design &&
-            item.orderItemStatus === updatedItem.orderItemStatus
-        );
-
-        if (existingItemIndex !== -1) {
-            const existingItem = currentItems[existingItemIndex];
-            const newQuantity = existingItem.quantity + updatedItem.quantity;
-            const newRemaining = (existingItem.remainingqty ?? existingItem.quantity) + (updatedItem.remainingqty ?? updatedItem.quantity);
-            const newWeight = (existingItem.weight ?? 0) + (updatedItem.weight ?? 0);
-            
-            // This is tricky because the indices shift after removal.
-            // A safer way is to find the original index of the item to merge into.
-            const originalMergeTargetIndex = getValues('items').findIndex(i => i.id === existingItem.id);
-
-            update(originalMergeTargetIndex, { ...existingItem, quantity: newQuantity, remainingqty: newRemaining, weight: newWeight });
-            remove(editingItemIndex);
-            toast({ title: "Items Merged", description: "Your edit matched an existing item, so they were combined." });
-        } else {
-             update(editingItemIndex, updatedItem);
-        }
-
-        setEditingItemIndex(null);
-        setShowNewItemForm(false);
+    if (editingItemIndex === null) return;
+    
+    const oldItem = watchedItems[editingItemIndex];
+    
+    // If the item was previously fulfilled from stock, revert it.
+    if (oldItem.isFulfilledFromStock && oldItem.fulfilledFromStockId && order?.id) {
+        await revertReadyStockAllocation(oldItem, oldItem.quantity, oldItem.fulfilledFromStockId);
+        await deleteReadyBoardStockForOrderItem(order.id, oldItem.id!);
+        toast({ title: "Stock Reverted & Record Removed", description: "The allocated stock has been returned and the ready stock record deleted." });
     }
+
+    const quantityChanged = oldItem.quantity !== itemData.quantity;
+    const updatedItem = {
+        ...itemData,
+        remainingqty: quantityChanged ? itemData.quantity : (itemData.remainingqty ?? itemData.quantity),
+        isFulfilledFromStock: false,
+        fulfilledFromStockId: '', // Clear this as it's no longer fulfilled
+        orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || "Draft",
+    };
+    
+    const currentItems = getValues('items').filter((_, idx) => idx !== editingItemIndex);
+    const existingItemIndex = currentItems.findIndex(item =>
+        item.boardType === updatedItem.boardType &&
+        item.thickness === updatedItem.thickness &&
+        item.size === updatedItem.size &&
+        item.lamination === updatedItem.lamination &&
+        item.laminateFinish === updatedItem.laminateFinish &&
+        item.pvc === updatedItem.pvc &&
+        item.side1Design === updatedItem.side1Design &&
+        item.side2Design === updatedItem.side2Design &&
+        item.orderItemStatus === updatedItem.orderItemStatus
+    );
+
+    if (existingItemIndex !== -1) {
+        const existingItem = currentItems[existingItemIndex];
+        const newQuantity = existingItem.quantity + updatedItem.quantity;
+        const newRemaining = (existingItem.remainingqty ?? existingItem.quantity) + (updatedItem.remainingqty ?? updatedItem.quantity);
+        const newWeight = (existingItem.weight ?? 0) + (updatedItem.weight ?? 0);
+        
+        const originalMergeTargetIndex = getValues('items').findIndex(i => i.id === existingItem.id);
+        update(originalMergeTargetIndex, { ...existingItem, quantity: newQuantity, remainingqty: newRemaining, weight: newWeight });
+        remove(editingItemIndex);
+        toast({ title: "Items Merged", description: "Your edit matched an existing item, so they were combined." });
+    } else {
+         update(editingItemIndex, updatedItem);
+    }
+
+    setEditingItemIndex(null);
+    setShowNewItemForm(false);
   };
 
   const handleEditItem = (index: number) => {
@@ -713,7 +711,6 @@ export function OrderForm({ order }: OrderFormProps) {
   const handleDeleteItem = async (index: number) => {
     const itemToDelete = getValues(`items.${index}`);
     
-    // Check if it's a temporary allocation that needs to be reverted
     const tempAllocation = tempAllocations.find(a => a.fulfilledOrderItemId === itemToDelete.id);
 
     if (tempAllocation) {
@@ -724,7 +721,6 @@ export function OrderForm({ order }: OrderFormProps) {
         await revertReadyStockAllocation(itemToDelete, itemToDelete.quantity, itemToDelete.fulfilledFromStockId);
         toast({ title: "Stock Reverted", description: "Allocated stock has been returned." });
     } else {
-         // If it wasn't fulfilled from stock, it must have been a raw board allocation
          await revertRawBoardStock(itemToDelete);
     }
     remove(index);
