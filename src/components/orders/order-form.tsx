@@ -49,7 +49,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
-import { getRawBoardStock, updateRawBoardStockItem, getReadyBoardStock, revertReadyStockAllocation, updateFulfilledStockOrderId, createReadyBoardStockForOrderItem, deleteReadyBoardStockForOrderItem } from "@/data/inventory-data";
+import { getRawBoardStock, updateRawBoardStockItem, getReadyBoardStock, revertReadyStockAllocation, deleteReadyBoardStockForOrderItem, revertRawBoardStock, updateFulfilledStockOrderId } from "@/data/inventory-data";
 import { ReadyStockSuggestionModal, SuggestedMatch } from "./ready-stock-suggestion-modal";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
 
@@ -215,7 +215,7 @@ export function OrderForm({ order }: OrderFormProps) {
     const handleCancel = async () => {
         if (isDirty) {
              for(const allocation of tempAllocations) {
-                await revertReadyStockAllocation(allocation.revertedItem, allocation.quantity, allocation.sourceStockItemId, true);
+                await revertReadyStockAllocation(allocation.revertedItem, allocation.quantity, allocation.sourceStockItemId);
             }
             setTempAllocations([]);
             showDialog(isEditMode ? `/orders` : '/orders/dashboard');
@@ -333,6 +333,7 @@ export function OrderForm({ order }: OrderFormProps) {
         };
 
         let savedOrder: Order;
+        const placeholderId = 'new-order';
 
         if (isEditMode && order) {
             const updatedData: Partial<Order> = {
@@ -368,6 +369,8 @@ export function OrderForm({ order }: OrderFormProps) {
             } as Omit<Order, 'id'>;
             savedOrder = await addOrderFirebase(newOrderData);
             
+            await updateFulfilledStockOrderId(placeholderId, savedOrder.id);
+
             for (const item of savedOrder.items) {
                  if (itemsToPutOnHold.includes(item.id!) || item.isFulfilledFromStock) continue;
                  
@@ -494,7 +497,7 @@ export function OrderForm({ order }: OrderFormProps) {
     }
 
     const allMatches: SuggestedMatch[] = [];
-    const currentOrderData = { ...data };
+    const currentOrderData = { ...data, id: order?.id || 'new-order' };
 
     currentOrderData.items.forEach((item, index) => {
         if (item.remainingqty !== undefined && item.remainingqty <= 0) return;
@@ -515,7 +518,7 @@ export function OrderForm({ order }: OrderFormProps) {
 
         if (exactMatches.length > 0) {
             allMatches.push({
-                order: data as Order,
+                order: currentOrderData as Order,
                 orderItem: item,
                 readyStockItems: exactMatches,
                 orderItemIndex: index,
@@ -531,7 +534,7 @@ export function OrderForm({ order }: OrderFormProps) {
         );
         if (similarMatches.length > 0) {
             allMatches.push({
-                order: data as Order,
+                order: currentOrderData as Order,
                 orderItem: item,
                 readyStockItems: similarMatches,
                 orderItemIndex: index,
@@ -652,7 +655,7 @@ export function OrderForm({ order }: OrderFormProps) {
         const oldItem = watchedItems[editingItemIndex];
         
         if (oldItem.isFulfilledFromStock && oldItem.fulfilledFromStockId) {
-            await revertReadyStockAllocation(oldItem, oldItem.quantity, oldItem.fulfilledFromStockId, false);
+            await revertReadyStockAllocation(oldItem, oldItem.quantity, oldItem.fulfilledFromStockId);
             await deleteReadyBoardStockForOrderItem(order.id, oldItem.id!);
             toast({ title: "Stock Reverted & Record Removed", description: "The allocated stock has been returned and the ready stock record deleted." });
         }
@@ -714,12 +717,15 @@ export function OrderForm({ order }: OrderFormProps) {
     const tempAllocation = tempAllocations.find(a => a.fulfilledOrderItemId === itemToDelete.id);
 
     if (tempAllocation) {
-        await revertReadyStockAllocation(tempAllocation.revertedItem, tempAllocation.quantity, tempAllocation.sourceStockItemId, true);
+        await revertReadyStockAllocation(tempAllocation.revertedItem, tempAllocation.quantity, tempAllocation.sourceStockItemId);
         setTempAllocations(prev => prev.filter(a => a.fulfilledOrderItemId !== itemToDelete.id));
         toast({ title: "Stock Reverted", description: "Allocated stock has been returned." });
     } else if (itemToDelete.isFulfilledFromStock && itemToDelete.fulfilledFromStockId) {
-        await revertReadyStockAllocation(itemToDelete, itemToDelete.quantity, itemToDelete.fulfilledFromStockId, false);
+        await revertReadyStockAllocation(itemToDelete, itemToDelete.quantity, itemToDelete.fulfilledFromStockId);
         toast({ title: "Stock Reverted", description: "Allocated stock has been returned." });
+    } else {
+         // If it wasn't fulfilled from stock, it must have been a raw board allocation
+         await revertRawBoardStock(itemToDelete);
     }
     remove(index);
   }
@@ -880,6 +886,7 @@ export function OrderForm({ order }: OrderFormProps) {
         onUpdateItem={handleUpdateFromSuggestion}
         onSubmit={handleSubmitFromModal}
         isSubmitting={isSubmitting}
+        onSplitItem={() => {}}
       />
 
 

@@ -251,8 +251,8 @@ export async function fulfillFromReadyStock(order: Order, item: OrderItem, stock
     const newStockItemRef = ref(db, `inventory/readyBoardStock/${newStockItemId}`);
     const newStockRecord: ReadyBoardStockItem = {
         id: newStockItemId,
-        orderId: order.id,
-        orderItemId: item.id,
+        orderId: order.id!,
+        orderItemId: item.id!,
         customerName: order.customerName,
         boardType: item.boardType,
         thickness: item.thickness,

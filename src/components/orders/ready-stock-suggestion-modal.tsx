@@ -58,8 +58,13 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
         const orderQty = groupedMatch.orderItem.remainingqty ?? groupedMatch.orderItem.quantity;
         const stockQty = stockItemToUse.readyQuantity;
         const fulfilledQuantity = Math.min(orderQty, stockQty);
+        
+        const orderForStock: Order = {
+            ...groupedMatch.order,
+            id: groupedMatch.order.id || 'new-order' // Use a placeholder if it's a new order
+        }
 
-        await fulfillFromReadyStock(groupedMatch.order, groupedMatch.orderItem, stockItemToUse, { fulfilledQuantity });
+        await fulfillFromReadyStock(orderForStock, groupedMatch.orderItem, stockItemToUse, { fulfilledQuantity });
 
         if (fulfilledQuantity < orderQty) {
             // Partial fulfillment: Split the item
