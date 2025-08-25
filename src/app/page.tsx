@@ -107,9 +107,26 @@ export default function ModulesPage() {
         )
     }
 
+    const videoUrl = "https://firebasestorage.googleapis.com/v0/b/juordermanagement.firebasestorage.app/o/resources%2FJU_Colorstar_Video.mp4?alt=media";
+
     return (
         <MainLayout>
         <div className="flex flex-col gap-8">
+            <div className="rounded-lg overflow-hidden shadow-lg border">
+                <video
+                    src={videoUrl}
+                    width="100%"
+                    autoPlay
+                    loop
+                    muted
+                    playsInline
+                    className="aspect-video object-cover"
+                    data-ai-hint="promotional video"
+                >
+                    Your browser does not support the video tag.
+                </video>
+            </div>
+
             <h2 className="text-xl font-bold tracking-tight">Modules</h2>
             <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-y-8 gap-x-4">
             {visibleModules.map((module) => (
@@ -126,3 +143,4 @@ export default function ModulesPage() {
         </MainLayout>
     );
 }
+
