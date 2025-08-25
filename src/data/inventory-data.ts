@@ -37,6 +37,43 @@ export async function updateRawBoardStockItem(key: string, updates: { totalOrder
     });
 }
 
+export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[], newItems: OrderItem[]): Promise<void> {
+    const updates: Record<string, any> = {};
+
+    const oldQtyMap = oldItems.reduce((acc, item) => {
+        if (!item.isFulfilledFromStock) {
+            const key = `${item.boardType}-${String(item.thickness).replace('.', '_')}-${item.size}`;
+            acc[key] = (acc[key] || 0) + item.quantity;
+        }
+        return acc;
+    }, {} as Record<string, number>);
+    
+    const newQtyMap = newItems.reduce((acc, item) => {
+        if (!item.isFulfilledFromStock) {
+            const key = `${item.boardType}-${String(item.thickness).replace('.', '_')}-${item.size}`;
+            acc[key] = (acc[key] || 0) + item.quantity;
+        }
+        return acc;
+    }, {} as Record<string, number>);
+
+    const allKeys = new Set([...Object.keys(oldQtyMap), ...Object.keys(newQtyMap)]);
+    
+    allKeys.forEach(key => {
+        const oldQty = oldQtyMap[key] || 0;
+        const newQty = newQtyMap[key] || 0;
+        const diff = newQty - oldQty;
+        
+        if (diff !== 0) {
+            const itemRef = ref(db, `inventory/rawBoardStock/${key}`);
+            updates[key] = { totalOrder: increment(diff) };
+        }
+    });
+
+    if (Object.keys(updates).length > 0) {
+        return update(rawBoardStockRef, updates);
+    }
+}
+
 
 export async function getPaperRollStock(): Promise<Record<string, PaperRollStockItem>> {
     try {
@@ -134,36 +171,29 @@ export async function revertReadyStockAllocation(itemToRevert: OrderItem | null,
 
     const genericStockItemRef = ref(db, `inventory/readyBoardStock/${originalStockId}`);
     
-    // For temporary/unsaved allocations, we can simply increment.
-    // For saved items, we need to ensure the source item exists.
-    if (isTemporary) {
-         await update(genericStockItemRef, {
+    // For temporary/unsaved allocations, or saved items, we can simply increment.
+    const snapshot = await get(genericStockItemRef);
+    if(snapshot.exists()) {
+        await update(genericStockItemRef, {
             readyQuantity: increment(quantityToRevert)
         });
-    } else {
-        const snapshot = await get(genericStockItemRef);
-        if(snapshot.exists()) {
-            await update(genericStockItemRef, {
-                readyQuantity: increment(quantityToRevert)
-            });
-        } else if (itemToRevert) {
-            // This logic is crucial for reverting stock for items that might have been fully consumed
-            // from the generic stock, causing the original stock item to be deleted.
-            const newStockItem: Omit<ReadyBoardStockItem, 'id' | 'createdAt'> = {
-                orderId: 'stock',
-                boardType: itemToRevert.boardType,
-                thickness: itemToRevert.thickness,
-                size: itemToRevert.size,
-                lamination: itemToRevert.lamination,
-                laminateFinish: itemToRevert.laminateFinish,
-                pvc: itemToRevert.pvc,
-                side1Design: itemToRevert.side1Design,
-                side2Design: itemToRevert.side2Design,
-                readyQuantity: quantityToRevert,
-            };
-             // Use the original ID to "re-create" the item
-            await set(ref(db, `inventory/readyBoardStock/${originalStockId}`), { ...newStockItem, id: originalStockId, createdAt: new Date().toISOString() });
-        }
+    } else if (itemToRevert) {
+        // This logic is crucial for reverting stock for items that might have been fully consumed
+        // from the generic stock, causing the original stock item to be deleted.
+        const newStockItem: Omit<ReadyBoardStockItem, 'id' | 'createdAt'> = {
+            orderId: 'stock',
+            boardType: itemToRevert.boardType,
+            thickness: itemToRevert.thickness,
+            size: itemToRevert.size,
+            lamination: itemToRevert.lamination,
+            laminateFinish: itemToRevert.laminateFinish,
+            pvc: itemToRevert.pvc,
+            side1Design: itemToRevert.side1Design,
+            side2Design: itemToRevert.side2Design,
+            readyQuantity: quantityToRevert,
+        };
+            // Use the original ID to "re-create" the item
+        await set(ref(db, `inventory/readyBoardStock/${originalStockId}`), { ...newStockItem, id: originalStockId, createdAt: new Date().toISOString() });
     }
     
     if (itemToRevert) {

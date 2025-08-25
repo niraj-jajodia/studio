@@ -5,14 +5,7 @@ import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType
 import { get, ref, remove, set, update, push, increment } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, listAll, deleteObject } from "firebase/storage";
 import { designOptions as defaultDesignOptions } from "./design-options";
-
-const ordersRef = ref(db, 'orders');
-const customersRef = ref(db, 'customers');
-const configRef = ref(db, 'productConfiguration');
-const productionReportsRef = ref(db, 'production-reports');
-const productionPlanRef = ref(db, 'productionPlan');
-const sharedDocumentsRef = ref(db, 'sharedDocuments');
-
+import { updateRawBoardStockForOrderEdit } from "./inventory-data";
 
 export type SharedDocument = 'productCatalogue' | 'priceList' | 'bankDetails';
 
@@ -78,7 +71,7 @@ export async function addOrderFirebase(order: Omit<Order, 'id'>): Promise<Order>
     return newOrder;
 }
 
-export async function updateOrderFirebase(orderId: string, updates: Partial<Omit<Order, 'id' | 'createdAt'>>): Promise<void> {
+export async function updateOrderFirebase(orderId: string, updates: Partial<Omit<Order, 'id' | 'createdAt'>>, oldOrder?: Order): Promise<void> {
     const orderRef = ref(db, `orders/${orderId}`);
     
     // Create a new object for Firebase with only the fields to be updated
@@ -91,6 +84,12 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
     
     // Always update the 'updatedAt' timestamp
     savableUpdates.updatedAt = new Date().toISOString();
+
+    // If an old order is provided, calculate and apply stock changes
+    if (oldOrder && updates.items) {
+        await updateRawBoardStockForOrderEdit(oldOrder.items, updates.items);
+    }
+
 
     // Remove id from updates if it exists to avoid writing it to the database record
     delete savableUpdates.id;
@@ -124,26 +123,6 @@ export async function uploadOrderFile(orderId: string, file: File, fileType: 'lo
     const downloadUrl = await getDownloadURL(fileStorageRef);
     return downloadUrl;
 }
-
-export async function revertReadyStockAllocation(itemId: string, quantity: number): Promise<void> {
-    // Find the original generic stock item this fulfilled item came from.
-    // This assumes a naming convention for the fulfilled item's ID, e.g., "fulfilled-[originalStockId]-timestamp"
-    const parts = itemId.split('-');
-    if (parts[0] !== 'fulfilled' || parts.length < 2) {
-      console.warn("Cannot revert stock for item without original stock ID:", itemId);
-      return;
-    }
-    const originalStockId = parts[1];
-  
-    // Increment the generic stock item's quantity
-    const genericStockItemRef = ref(db, `inventory/readyBoardStock/${originalStockId}`);
-    await update(genericStockItemRef, {
-      readyQuantity: increment(quantity)
-    });
-  
-    // Remove the fulfilled item from the order (this needs to be handled in the order logic itself)
-    // The responsibility here is just to update the inventory.
-  }
 
 // --- Customers ---
 export async function getCustomersFirebase(): Promise<Customer[]> {

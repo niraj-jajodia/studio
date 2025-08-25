@@ -50,7 +50,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
-import { getRawBoardStock, updateFulfilledStockOrderId, updateRawBoardStockItem, getReadyBoardStock, revertReadyStockAllocation } from "@/data/inventory-data";
+import { getRawBoardStock, updateRawBoardStockItem, getReadyBoardStock, revertReadyStockAllocation } from "@/data/inventory-data";
 import { ReadyStockSuggestionModal, SuggestedMatch } from "./ready-stock-suggestion-modal";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
 
@@ -340,7 +340,7 @@ export function OrderForm({ order }: OrderFormProps) {
                 ...orderData,
                 status,
             };
-            await updateOrderFirebase(order.id, updatedData);
+            await updateOrderFirebase(order.id, updatedData, order);
             savedOrder = { ...order, ...updatedData } as Order;
             
             await updateFulfilledStockOrderId(order.id, savedOrder.id);
