@@ -286,13 +286,13 @@ export async function updateFulfilledStockOrderId(placeholderId: string, finalOr
     const allStock: Record<string, ReadyBoardStockItem> = snapshot.val();
     const updates: Record<string, any> = {};
 
-    for (const key in allStock) {
-        if (allStock[key].id === placeholderId) {
-            updates[`/${key}/id`] = finalOrderId;
-            updates[`/${key}/orderId`] = finalOrderId.split('-')[0];
-        }
-    }
+    const stockKey = Object.keys(allStock).find(key => allStock[key].id === placeholderId);
 
+    if (stockKey) {
+        updates[`/${stockKey}/id`] = finalOrderId;
+        updates[`/${stockKey}/orderId`] = finalOrderId.split('-')[0];
+    }
+    
     if (Object.keys(updates).length > 0) {
         await update(readyBoardStockRef, updates);
     }

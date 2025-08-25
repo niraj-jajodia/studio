@@ -576,7 +576,7 @@ export function OrderForm({ order }: OrderFormProps) {
 
   const handleUpdateFromSuggestion = async (orderItemIndex: number, fulfilledQuantity: number, stockItem: ReadyBoardStockItem, isSplit: boolean) => {
       const originalItem = getValues(`items.${orderItemIndex}`);
-      const orderForStock = order ? order : { customerName: getValues('customerName') };
+      const orderForStock = order ? order : { id: 'new-order', customerName: getValues('customerName') };
       
       const { tempSourceId, tempFulfilledId } = await applyTemporaryStockChanges(stockItem, fulfilledQuantity, orderForStock, originalItem);
       
