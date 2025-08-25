@@ -10,12 +10,12 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
 import { BoardTypeMonthlyChart } from "@/components/dashboard/board-type-monthly-chart";
-import { Order, ProductConfig, Customer, OrderItem } from "@/lib/types";
+import { Order, ProductConfig, Customer, OrderItem, OrderStatus } from "@/lib/types";
 import { getOrdersFirebase, addOrderFirebase, getProductConfig, addCustomerFirebase, getCustomersFirebase, updateCustomerFirebase } from "@/data/firebase-data";
 import { useAuth } from "@/context/auth-context";
 import { isWithinInterval, startOfMonth, endOfMonth, startOfYear, endOfYear, parse, format as formatDate, isBefore } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
-import { updateRawBoardStockItem } from "@/data/inventory-data";
+import { updateRawBoardStockItem, createReadyBoardStockForOrderItem as createReadyStockEntry } from "@/data/inventory-data";
 import { ImportProgressBar } from "@/components/orders/import-progress-bar";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -348,6 +348,7 @@ export default function DashboardPage() {
                 createdCount++;
                 setImportProgress(prev => prev ? { ...prev, processed: createdCount } : prev);
 
+                const itemsToPutOnHold: string[] = []; // Define the array here
                 for (const item of savedOrder.items) {
                      if (itemsToPutOnHold.includes(item.id!) || item.isFulfilledFromStock) continue;
                      
@@ -355,9 +356,9 @@ export default function DashboardPage() {
                      const key = `${item.boardType}-${thicknessString}-${item.size}`;
                      try {
                          await updateRawBoardStockItem(key, { totalOrder: item.quantity });
-                         await createReadyBoardStockForOrderItem(savedOrder, item);
+                         await createReadyStockEntry(savedOrder, item);
                      } catch (stockError) {
-                         console.error(`Failed to update stock for item ${stockKey}`, stockError);
+                         console.error(`Failed to update stock for item ${key}`, stockError);
                      }
                 }
             }
@@ -474,3 +475,4 @@ export default function DashboardPage() {
     </MainLayout>
   );
 }
+
