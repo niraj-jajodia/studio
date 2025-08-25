@@ -232,7 +232,7 @@ export function OrderForm({ order }: OrderFormProps) {
             const [fetchedCustomers, pConfig, fetchedReadyStock] = await Promise.all([
                 getCustomersFirebase(),
                 getProductConfig(),
-                getReadyBoardStock(),
+                getReadyStock(),
             ]);
             setCustomers(fetchedCustomers);
             setProductConfig(pConfig);
@@ -344,7 +344,6 @@ export function OrderForm({ order }: OrderFormProps) {
             await updateOrderFirebase(order.id, updatedData, order);
             savedOrder = { ...order, ...updatedData } as Order;
             
-            // Finalize temporary allocations
             for (const alloc of tempAllocations) {
                 await updateOriginalStock(alloc.sourceStockItemId, alloc.quantity);
                 const orderSpecificStockId = `${savedOrder.id}-${alloc.fulfilledOrderItemId}`;
@@ -377,7 +376,6 @@ export function OrderForm({ order }: OrderFormProps) {
             } as Omit<Order, 'id'>;
             savedOrder = await addOrderFirebase(newOrderData);
             
-             // Finalize temporary allocations
             for (const alloc of tempAllocations) {
                 await updateOriginalStock(alloc.sourceStockItemId, alloc.quantity);
                 const orderSpecificStockId = `${savedOrder.id}-${alloc.fulfilledOrderItemId}`;

@@ -228,8 +228,8 @@ export async function setReadyBoardStock(items: ReadyBoardStockItem[]): Promise<
 }
 
 export async function applyTemporaryStockChanges(sourceStockItem: ReadyBoardStockItem, fulfilledQuantity: number, order: Partial<Order>, orderItem: OrderItem): Promise<{ tempSourceId: string, tempFulfilledId: string }> {
-    const tempSourceId = `temp_${sourceStockItem.id}_${Date.now()}`;
-    const tempFulfilledId = `temp_${order?.id || 'new-order'}-${orderItem.id}_${Date.now()}`;
+    const tempSourceId = `temp_source_${sourceStockItem.id}_${Date.now()}`;
+    const tempFulfilledId = `temp_fulfilled_${order?.id || 'new-order'}-${orderItem.id}_${Date.now()}`;
 
     const tempSourceStockItem: ReadyBoardStockItem = {
         ...sourceStockItem,
