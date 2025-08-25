@@ -5,7 +5,7 @@ import * as React from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, Save, Upload, Download, Filter } from "lucide-react";
+import { ArrowLeft, Loader2, Save, Upload, Download, Filter, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useToast } from "@/hooks/use-toast";
 import { getProductConfig } from "@/data/firebase-data";
@@ -276,10 +276,16 @@ export default function AcRoomPaperStockPage() {
                                     Current quantity for each type of AC-room paper. Update via CSV import.
                                 </CardDescription>
                             </div>
-                            <Button variant="outline" size="icon" onClick={handleToggleFilter}>
-                                <Filter className="h-4 w-4" />
-                                <span className="sr-only">Toggle Filter</span>
-                            </Button>
+                            <div className="flex items-center gap-2">
+                                <Button variant="outline" size="icon" onClick={fetchInitialData} disabled={loading}>
+                                    <RefreshCw className="h-4 w-4" />
+                                    <span className="sr-only">Refresh Data</span>
+                                </Button>
+                                <Button variant="outline" size="icon" onClick={handleToggleFilter}>
+                                    <Filter className="h-4 w-4" />
+                                    <span className="sr-only">Toggle Filter</span>
+                                </Button>
+                            </div>
                         </div>
                         {isFilterVisible && (
                             <Input
