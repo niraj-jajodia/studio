@@ -275,7 +275,7 @@ export async function fulfillFromReadyStock(order: Order, item: OrderItem, stock
     await set(newStockItemRef, newStockRecord);
 }
 
-export async function revertReadyStockAllocation(itemToRevert: OrderItem, quantityToRevert: number, sourceStockItemId: string, fulfilledStockItemIdToDelete?: string): Promise<void> {
+export async function revertReadyStockAllocation(itemToRevert: OrderItem, quantityToRevert: number, sourceStockItemId: string): Promise<void> {
     const stockItemRef = ref(db, `inventory/readyBoardStock/${sourceStockItemId}`);
     
     const snapshot = await get(stockItemRef);
@@ -304,11 +304,6 @@ export async function revertReadyStockAllocation(itemToRevert: OrderItem, quanti
             // orderItemId is intentionally omitted for generic stock
         };
         await set(stockItemRef, newStockItem);
-    }
-    
-    if (fulfilledStockItemIdToDelete) {
-        const fulfilledStockItemRef = ref(db, `inventory/readyBoardStock/${fulfilledStockItemIdToDelete}`);
-        await remove(fulfilledStockItemRef);
     }
 }
 
@@ -383,4 +378,5 @@ export async function getPvcStock(): Promise<Record<string, PvcStockItem>> {
 export async function updatePvcStock(updates: Record<string, Partial<PvcStockItem>>): Promise<void> {
     return update(pvcStockRef, updates);
 }
+
 

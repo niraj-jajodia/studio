@@ -661,13 +661,12 @@ export function OrderForm({ order }: OrderFormProps) {
   }
 
   const handleDeleteItem = async (index: number) => {
-    if (!order) { // Should not happen in edit mode
-        remove(index);
-        return;
-    }
     const item = fields[index];
     if (item.isFulfilledFromStock && item.fulfilledFromStockId) {
-        await revertReadyStockAllocation(item, item.quantity, item.fulfilledFromStockId, `${order.id}-${item.id}`);
+        await revertReadyStockAllocation(item, item.quantity, item.fulfilledFromStockId);
+        if (order?.id) {
+            await deleteReadyBoardStockForOrderItem(order.id, item.id!);
+        }
     }
     remove(index);
   };
