@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -368,9 +367,7 @@ export function OrderForm({ order }: OrderFormProps) {
                 contactNumber: orderData.contactNumber || '',
             } as Omit<Order, 'id'>;
             savedOrder = await addOrderFirebase(newOrderData);
-            createdCount++;
-            setImportProgress(prev => prev ? { ...prev, processed: createdCount } : prev);
-
+            
             for (const item of savedOrder.items) {
                  if (itemsToPutOnHold.includes(item.id!) || item.isFulfilledFromStock) continue;
                  
