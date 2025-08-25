@@ -663,7 +663,9 @@ export function OrderForm({ order }: OrderFormProps) {
   const handleDeleteItem = async (index: number) => {
     const item = fields[index];
     if (item.isFulfilledFromStock && item.fulfilledFromStockId) {
+        // Correctly revert stock for the fulfilled item
         await revertReadyStockAllocation(item, item.quantity, item.fulfilledFromStockId);
+        // Correctly delete the specific stock record for this fulfilled item
         if (order?.id) {
             await deleteReadyBoardStockForOrderItem(order.id, item.id!);
         }
