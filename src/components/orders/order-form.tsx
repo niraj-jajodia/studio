@@ -660,9 +660,15 @@ export function OrderForm({ order }: OrderFormProps) {
     setShowNewItemForm(true);
   }
 
-  const handleDeleteItem = (index: number) => {
-    // Logic for deleting an item has been simplified. Stock adjustments are now
-    // handled globally when the entire order is saved.
+  const handleDeleteItem = async (index: number) => {
+    if (!order) { // Should not happen in edit mode
+        remove(index);
+        return;
+    }
+    const item = fields[index];
+    if (item.isFulfilledFromStock && item.fulfilledFromStockId) {
+        await revertReadyStockAllocation(item, item.quantity, item.fulfilledFromStockId, `${order.id}-${item.id}`);
+    }
     remove(index);
   };
 
