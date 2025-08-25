@@ -64,7 +64,6 @@ export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[], new
         const diff = newQty - oldQty;
         
         if (diff !== 0) {
-            const itemRef = ref(db, `inventory/rawBoardStock/${key}`);
             updates[key] = { totalOrder: increment(diff) };
         }
     });
@@ -134,13 +133,16 @@ export async function setReadyBoardStock(items: ReadyBoardStockItem[]): Promise<
 }
 
 type FulfillFromStockParams = {
+    order: Order;
+    orderItem: OrderItem;
     readyStockItem: ReadyBoardStockItem;
     fulfilledQuantity: number;
 }
 
 export async function fulfillFromReadyStock(params: FulfillFromStockParams): Promise<void> {
-    const { readyStockItem, fulfilledQuantity } = params;
+    const { order, orderItem, readyStockItem, fulfilledQuantity } = params;
 
+    // 1. Decrement the generic 'stock' item
     const genericStockItemRef = ref(db, `inventory/readyBoardStock/${readyStockItem.id}`);
     const newQuantity = readyStockItem.readyQuantity - fulfilledQuantity;
 
@@ -152,7 +154,7 @@ export async function fulfillFromReadyStock(params: FulfillFromStockParams): Pro
         });
     }
 
-    // Also decrement the totalOrder from rawBoardStock
+    // 2. Decrement the corresponding raw board 'totalOrder' since it's fulfilled from stock
     const thicknessString = String(readyStockItem.thickness).replace(/\./g, '_');
     const rawStockKey = `${readyStockItem.boardType}-${thicknessString}-${readyStockItem.size}`;
     const rawStockItemRef = ref(db, `inventory/rawBoardStock/${rawStockKey}`);
@@ -161,43 +163,16 @@ export async function fulfillFromReadyStock(params: FulfillFromStockParams): Pro
     });
 }
 
-export async function revertReadyStockAllocation(itemToRevert: OrderItem | null, quantityToRevert: number, stockItemId: string, isTemporary: boolean): Promise<void> {
-    const originalStockId = stockItemId || itemToRevert?.fulfilledFromStockId;
-
-    if (!originalStockId) {
-        console.warn("Cannot revert stock for item without original stock ID:", itemToRevert?.id);
-        return;
-    }
-
-    const genericStockItemRef = ref(db, `inventory/readyBoardStock/${originalStockId}`);
+export async function revertReadyStockAllocation(itemToRevert: OrderItem, quantityToRevert: number, sourceStockItemId: string, isTemporary: boolean): Promise<void> {
+    const stockItemRef = ref(db, `inventory/readyBoardStock/${sourceStockItemId}`);
     
-    // For temporary/unsaved allocations, or saved items, we can simply increment.
-    const snapshot = await get(genericStockItemRef);
-    if(snapshot.exists()) {
-        await update(genericStockItemRef, {
-            readyQuantity: increment(quantityToRevert)
-        });
-    } else if (itemToRevert) {
-        // This logic is crucial for reverting stock for items that might have been fully consumed
-        // from the generic stock, causing the original stock item to be deleted.
-        const newStockItem: Omit<ReadyBoardStockItem, 'id' | 'createdAt'> = {
-            orderId: 'stock',
-            boardType: itemToRevert.boardType,
-            thickness: itemToRevert.thickness,
-            size: itemToRevert.size,
-            lamination: itemToRevert.lamination,
-            laminateFinish: itemToRevert.laminateFinish,
-            pvc: itemToRevert.pvc,
-            side1Design: itemToRevert.side1Design,
-            side2Design: itemToRevert.side2Design,
-            readyQuantity: quantityToRevert,
-        };
-            // Use the original ID to "re-create" the item
-        await set(ref(db, `inventory/readyBoardStock/${originalStockId}`), { ...newStockItem, id: originalStockId, createdAt: new Date().toISOString() });
-    }
-    
-    if (itemToRevert) {
-        // Also increment the totalOrder in rawBoardStock
+    // Increment the generic stock item back
+    await update(stockItemRef, {
+        readyQuantity: increment(quantityToRevert)
+    });
+
+    if (!isTemporary) {
+        // Increment the raw board order back as the demand is now on production
         const thicknessString = String(itemToRevert.thickness).replace(/\./g, '_');
         const rawStockKey = `${itemToRevert.boardType}-${thicknessString}-${itemToRevert.size}`;
         const rawStockItemRef = ref(db, `inventory/rawBoardStock/${rawStockKey}`);

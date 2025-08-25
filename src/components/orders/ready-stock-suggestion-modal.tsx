@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -126,7 +125,7 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
         <ScrollArea className="max-h-[60vh] pr-4">
           <div className="space-y-6 py-4">
             {groupedMatches.length > 0 ? groupedMatches.map((groupedMatch) => (
-              <div key={groupedMatch.orderItemIndex} className="space-y-4 p-4 border rounded-lg">
+              <div key={groupedMatch.orderItem.id || groupedMatch.orderItemIndex} className="space-y-4 p-4 border rounded-lg">
                 <div>
                     <h4 className="font-semibold text-lg">Order Item</h4>
                     <Table>
