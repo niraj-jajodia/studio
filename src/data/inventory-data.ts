@@ -119,25 +119,31 @@ export async function fulfillFromReadyStock(params: FulfillFromStockParams): Pro
     }
 }
 
-export async function revertReadyStockAllocation(itemToRevert: OrderItem, quantityToRevert: number): Promise<void> {
-    if (!itemToRevert.fulfilledFromStockId) {
-        console.warn("Cannot revert stock for item without original stock ID:", itemToRevert.id);
+export async function revertReadyStockAllocation(itemToRevert: OrderItem | null, quantityToRevert: number, stockItemId: string, isTemporary: boolean): Promise<void> {
+    const originalStockId = stockItemId || itemToRevert?.fulfilledFromStockId;
+
+    if (!originalStockId) {
+        console.warn("Cannot revert stock for item without original stock ID:", itemToRevert?.id);
         return;
     }
-    const originalStockId = itemToRevert.fulfilledFromStockId;
 
-    // Find the original generic stock item this fulfilled item came from.
     const genericStockItemRef = ref(db, `inventory/readyBoardStock/${originalStockId}`);
     
-    // Check if the generic stock item still exists
+    // For temporary/unsaved allocations, we can simply increment.
+    // For saved items, we need to ensure the source item exists.
+    if (isTemporary) {
+         await update(genericStockItemRef, {
+            readyQuantity: increment(quantityToRevert)
+        });
+        return;
+    }
+
     const snapshot = await get(genericStockItemRef);
     if(snapshot.exists()) {
-        // If it exists, atomically increment the quantity
         await update(genericStockItemRef, {
             readyQuantity: increment(quantityToRevert)
         });
-    } else {
-        // If it was fully consumed and deleted, we need to re-create it.
+    } else if (itemToRevert) {
         const newStockItem: Omit<ReadyBoardStockItem, 'id' | 'createdAt'> = {
             orderId: 'stock',
             boardType: itemToRevert.boardType,
@@ -150,7 +156,6 @@ export async function revertReadyStockAllocation(itemToRevert: OrderItem, quanti
             side2Design: itemToRevert.side2Design,
             readyQuantity: quantityToRevert,
         };
-        // We set it back at the original ID path
         await set(genericStockItemRef, { ...newStockItem, id: originalStockId, createdAt: new Date().toISOString() });
     }
 }

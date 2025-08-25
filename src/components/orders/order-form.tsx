@@ -123,6 +123,11 @@ type FailingItemInfo = {
     netQuantity: number;
 }
 
+type TempAllocation = {
+    stockItemId: string;
+    quantity: number;
+}
+
 export function OrderForm({ order }: OrderFormProps) {
     const { toast } = useToast();
     const router = useRouter();
@@ -142,6 +147,7 @@ export function OrderForm({ order }: OrderFormProps) {
     const [isSuggestionModalOpen, setIsSuggestionModalOpen] = React.useState(false);
     const [itemToDuplicate, setItemToDuplicate] = React.useState<OrderItem | null>(null);
     const [isSubmitting, setIsSubmitting] = React.useState(false);
+    const [tempAllocations, setTempAllocations] = React.useState<TempAllocation[]>([]);
 
     // Refs for autofocus
     const contactNumberRef = React.useRef<HTMLInputElement>(null);
@@ -207,9 +213,9 @@ export function OrderForm({ order }: OrderFormProps) {
 
     const handleCancel = async () => {
         if (isDirty) {
-            const itemsToRevert = getValues('items').filter(item => item.isFulfilledFromStock && (item.id || "").startsWith('fulfilled-'));
-            for(const item of itemsToRevert) {
-                await revertReadyStockAllocation(item, item.quantity);
+            // Revert any temporary stock allocations made during this session
+            for(const allocation of tempAllocations) {
+                await revertReadyStockAllocation(null, allocation.quantity, allocation.stockItemId, true);
             }
             showDialog('/orders');
         } else {
@@ -571,6 +577,11 @@ export function OrderForm({ order }: OrderFormProps) {
     
     append(newItemFromStock, { shouldFocus: false });
 
+    // Track the temporary allocation for potential reversal on cancel
+    if (!isEditMode) {
+        setTempAllocations(prev => [...prev, { stockItemId: stockItem.id, quantity: fulfilledQuantity }]);
+    }
+
     const newOriginalQuantity = (originalItem.remainingqty ?? originalItem.quantity) - fulfilledQuantity;
     if (newOriginalQuantity > 0) {
       const updatedOriginalItem = { ...originalItem, remainingqty: newOriginalQuantity, quantity: newOriginalQuantity };
@@ -645,7 +656,7 @@ export function OrderForm({ order }: OrderFormProps) {
         const oldItem = watchedItems[editingItemIndex];
         
         if (oldItem.isFulfilledFromStock && oldItem.fulfilledFromStockId) {
-            await revertReadyStockAllocation(oldItem, oldItem.quantity);
+            await revertReadyStockAllocation(oldItem, oldItem.quantity, oldItem.fulfilledFromStockId, false);
             toast({ title: "Stock Reverted", description: "The previously allocated ready stock has been returned." });
         }
 
@@ -702,7 +713,7 @@ export function OrderForm({ order }: OrderFormProps) {
   const handleDeleteItem = async (index: number) => {
     const itemToDelete = getValues(`items.${index}`);
     if (itemToDelete.isFulfilledFromStock && itemToDelete.fulfilledFromStockId) {
-        await revertReadyStockAllocation(itemToDelete, itemToDelete.quantity);
+        await revertReadyStockAllocation(itemToDelete, itemToDelete.quantity, itemToDelete.fulfilledFromStockId, false);
         toast({ title: "Stock Reverted", description: "Allocated stock has been returned." });
     }
     remove(index);

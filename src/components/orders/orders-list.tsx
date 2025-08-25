@@ -34,7 +34,6 @@ import { OrderDetailsModal } from "./order-details-modal";
 import { Badge } from "../ui/badge";
 import { cn } from "@/lib/utils";
 import { Accordion, AccordionContent, AccordionItem, AccordionHeader, AccordionTrigger } from "../ui/accordion";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getReadyBoardStock, revertReadyStockAllocation } from "@/data/inventory-data";
 import { useAuth } from "@/context/auth-context";
 import { useRouter } from "next/navigation";
@@ -76,8 +75,8 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
         if (status === 'cancelled') {
              // Revert any allocated ready stock back to the pool
             for (const item of order.items) {
-                if (item.isFulfilledFromStock) {
-                    await revertReadyStockAllocation(item, item.quantity);
+                if (item.isFulfilledFromStock && item.fulfilledFromStockId) {
+                    await revertReadyStockAllocation(item, item.quantity, item.fulfilledFromStockId, false);
                 }
             }
              
