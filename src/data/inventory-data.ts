@@ -166,25 +166,9 @@ export async function createReadyBoardStockForOrderItem(order: Order, item: Orde
 }
 
 export async function deleteReadyBoardStockForOrderItem(orderId: string, itemId: string): Promise<void> {
-    const snapshot = await get(readyBoardStockRef);
-    if (!snapshot.exists()) return;
-
-    const allStock: Record<string, ReadyBoardStockItem> = snapshot.val();
-    let keyToDelete: string | null = null;
-    
-    // Find the key of the stock item that matches both orderId and orderItemId
-    for (const key in allStock) {
-        const stockItem = allStock[key];
-        if (stockItem.orderId === orderId && stockItem.orderItemId === itemId) {
-            keyToDelete = key;
-            break;
-        }
-    }
-
-    if (keyToDelete) {
-        const stockItemRef = ref(db, `inventory/readyBoardStock/${keyToDelete}`);
-        await remove(stockItemRef);
-    }
+    const stockItemId = `${orderId}-${itemId}`;
+    const stockItemRef = ref(db, `inventory/readyBoardStock/${stockItemId}`);
+    return remove(stockItemRef);
 }
 
 export async function deleteReadyBoardStockForOrder(orderId: string): Promise<void> {
@@ -323,6 +307,7 @@ export async function revertReadyStockAllocation(itemToRevert: OrderItem, quanti
             readyQuantity: quantityToRevert,
             orderQuantity: 0,
             createdAt: new Date().toISOString(),
+            // orderItemId is intentionally omitted for generic stock
         };
         await set(stockItemRef, newStockItem);
     }
