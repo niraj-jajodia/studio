@@ -14,15 +14,30 @@ export function Logo() {
   const [style, setStyle] = useState<React.CSSProperties>({});
 
   useEffect(() => {
-    // Default filter for dark mode is handled by Tailwind's dark:invert class
-    if (theme?.name === 'cyber') {
-      setStyle({ filter: 'hue-rotate(200deg) saturate(2)' });
+    // This is a trick to colorize a monochrome image using CSS filters.
+    // It inverts the image, applies a sepia filter, then uses hue-rotate
+    // to get to the target color, and adjusts saturation/brightness.
+    // The initial logo is blue, so we'll treat it as such.
+    
+    // We are not applying any filter for the default 'ocean' theme as the logo color matches.
+    if (theme?.name === 'forest') {
+      setStyle({ filter: 'grayscale(100%) brightness(50%) sepia(100%) hue-rotate(60deg) saturate(500%) contrast(0.8)' });
     } else if (theme?.name === 'sunset') {
-      setStyle({ filter: 'hue-rotate(-40deg) saturate(1.5)' });
+       setStyle({ filter: 'grayscale(100%) brightness(50%) sepia(100%) hue-rotate(-20deg) saturate(600%) contrast(0.9)' });
+    } else if (theme?.name === 'amethyst') {
+       setStyle({ filter: 'grayscale(100%) brightness(50%) sepia(100%) hue-rotate(200deg) saturate(600%) contrast(0.9)' });
+    } else if (theme?.name === 'sandstone') {
+       setStyle({ filter: 'grayscale(100%) brightness(50%) sepia(100%) hue-rotate(-10deg) saturate(300%) contrast(0.8)' });
     } else if (theme?.name === 'rose') {
-       setStyle({ filter: 'hue-rotate(-60deg) saturate(1.5)' });
+       setStyle({ filter: 'grayscale(100%) brightness(50%) sepia(100%) hue-rotate(280deg) saturate(600%) contrast(0.9)' });
+    } else if (theme?.name === 'slate') {
+       setStyle({ filter: 'grayscale(100%) brightness(40%) sepia(100%) hue-rotate(150deg) saturate(300%) contrast(0.9)' });
+    } else if (theme?.name === 'cyber') {
+      setStyle({ filter: 'hue-rotate(200deg) saturate(2)' });
+    } else if (theme?.name === 'coffee') {
+       setStyle({ filter: 'grayscale(100%) brightness(40%) sepia(100%) hue-rotate(-15deg) saturate(400%) contrast(0.8)' });
     } else {
-      setStyle({});
+      setStyle({}); // Default 'ocean' theme or no theme
     }
   }, [theme]);
 
