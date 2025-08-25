@@ -45,9 +45,12 @@ export async function revertRawBoardStock(item: OrderItem): Promise<void> {
     if (item.isFulfilledFromStock) return; // Don't revert raw stock for fulfilled items
     const key = `${item.boardType}-${String(item.thickness).replace('.', '_')}-${item.size}`;
     const itemRef = ref(db, `inventory/rawBoardStock/${key}`);
-    await update(itemRef, {
-        totalOrder: increment(-item.quantity),
-    });
+    const snapshot = await get(itemRef);
+    if (snapshot.exists()) {
+        await update(itemRef, {
+            totalOrder: increment(-item.quantity),
+        });
+    }
 }
 
 
