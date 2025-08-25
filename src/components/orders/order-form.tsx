@@ -635,9 +635,10 @@ export function OrderForm({ order }: OrderFormProps) {
     
     const oldItem = watchedItems[editingItemIndex];
     
-    if (oldItem.isFulfilledFromStock && oldItem.fulfilledFromStockId && order?.id) {
+    if (oldItem.isFulfilledFromStock && oldItem.fulfilledFromStockId) {
+        const orderIdForDeletion = order?.id || 'new-order';
         await revertReadyStockAllocation(oldItem, oldItem.quantity, oldItem.fulfilledFromStockId);
-        await deleteReadyBoardStockForOrderItem(order.id, oldItem.id!);
+        await deleteReadyBoardStockForOrderItem(orderIdForDeletion, oldItem.id!);
         toast({ title: "Stock Reverted & Record Removed", description: "The allocated stock has been returned and the ready stock record deleted." });
     }
 
@@ -689,15 +690,18 @@ export function OrderForm({ order }: OrderFormProps) {
 
   const handleDeleteItem = async (index: number) => {
     const itemToDelete = getValues(`items.${index}`);
-    
-    if (itemToDelete.isFulfilledFromStock && itemToDelete.fulfilledFromStockId && order?.id) {
+    const orderIdForDeletion = order?.id || 'new-order';
+
+    if (itemToDelete.isFulfilledFromStock && itemToDelete.fulfilledFromStockId) {
         // This is a fulfilled item. Revert the generic stock and delete its specific ready stock record.
         await revertReadyStockAllocation(itemToDelete, itemToDelete.quantity, itemToDelete.fulfilledFromStockId);
-        await deleteReadyBoardStockForOrderItem(order.id, itemToDelete.id!);
+        await deleteReadyBoardStockForOrderItem(orderIdForDeletion, itemToDelete.id!);
         toast({ title: "Stock Reverted & Record Removed", description: "The allocated stock has been returned and the ready stock record for this item deleted." });
     } else {
-        // This is a standard (unfulfilled) item. Revert the raw stock demand.
-        await revertRawBoardStock(itemToDelete);
+        // This is a standard (unfulfilled) item. Revert the raw stock demand if the order is already saved.
+        if (order?.id) {
+            await revertRawBoardStock(itemToDelete);
+        }
     }
     
     // Finally, remove the item from the form state.
