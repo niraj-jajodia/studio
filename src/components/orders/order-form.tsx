@@ -49,7 +49,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
-import { getRawBoardStock, getReadyBoardStock, updateRawBoardStockItem, createReadyBoardStockForOrderItem as createReadyStockEntry, updateReadyBoardStock } from "@/data/inventory-data";
+import { getRawBoardStock, getReadyBoardStock, updateRawBoardStock, createReadyBoardStockForOrderItem as createReadyStockEntry, updateReadyBoardStock, deleteReadyBoardStockForOrder } from "@/data/inventory-data";
 import { ReadyStockSuggestionModal, SuggestedMatch } from "./ready-stock-suggestion-modal";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
 
@@ -380,7 +380,7 @@ export function OrderForm({ order }: OrderFormProps) {
                     const thicknessString = String(item.thickness).replace(/\./g, '_');
                     const key = `${item.boardType}-${thicknessString}-${item.size}`;
                     try {
-                        await updateRawBoardStockItem(key, { totalOrder: item.quantity });
+                        await updateRawBoardStock(key, { totalOrder: item.quantity });
                         await createReadyStockEntry(savedOrder, item);
                     } catch (stockError) {
                         console.error(`Failed to update stock for item ${key}`, stockError);
