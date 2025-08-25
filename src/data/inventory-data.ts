@@ -236,6 +236,31 @@ export async function fulfillFromReadyStock(params: FulfillFromStockParams): Pro
     await update(rawStockItemRef, {
         totalOrder: increment(-fulfilledQuantity)
     });
+
+    // 3. Create a new ready stock item linked to the order
+    // Use a placeholder for the order ID if it's a new order
+    const orderId = order.id || `new-order-${Date.now()}`;
+    const newStockItemId = `${orderId}-${orderItem.id}`;
+    const newStockItemRef = ref(db, `inventory/readyBoardStock/${newStockItemId}`);
+    const newStockItem: ReadyBoardStockItem = {
+        id: newStockItemId,
+        orderId: orderId,
+        orderItemId: orderItem.id,
+        customerName: order.customerName,
+        boardType: orderItem.boardType,
+        thickness: orderItem.thickness,
+        size: orderItem.size,
+        lamination: orderItem.lamination,
+        side1Design: orderItem.side1Design,
+        side2Design: orderItem.side2Design,
+        laminateFinish: orderItem.laminateFinish,
+        pvc: orderItem.pvc,
+        orderQuantity: fulfilledQuantity,
+        readyQuantity: fulfilledQuantity, // It's fulfilled, so ready quantity matches
+        createdAt: new Date().toISOString(),
+        fulfilledFromStockId: readyStockItem.id, // Reference to the source generic stock
+    };
+    await set(newStockItemRef, newStockItem);
 }
 
 export async function revertReadyStockAllocation(itemToRevert: OrderItem, quantityToRevert: number, sourceStockItemId: string, isTemporary: boolean): Promise<void> {
