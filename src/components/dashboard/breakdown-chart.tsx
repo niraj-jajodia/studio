@@ -18,7 +18,7 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartConfig } from "
 import { cn } from "@/lib/utils";
 
 type BreakdownLevel = "boardType" | "thickness" | "size";
-type FilterType = "active" | "completedMonth" | "completedYear";
+type FilterType = "active" | "completedMonth" | "completedYear" | "allTime";
 
 type DrilldownState = {
   level: BreakdownLevel;
@@ -29,6 +29,7 @@ const filterTitles: Record<FilterType, string> = {
     active: "Active Orders",
     completedMonth: "Completed This Month",
     completedYear: "Completed This Year",
+    allTime: "All Time Orders"
 };
 
 const STATIC_COLORS = ["#8884d8", "#82ca9d", "#ffc658", "#ff7300", "#0088FE", "#00C49F", "#FFBB28", "#FF8042"];
@@ -74,6 +75,9 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
                 .filter(o => o.status === 'dispatched' && o.createdAt && isWithinInterval(o.createdAt, { start: startOfYear(now), end: endOfYear(now) }))
                 .flatMap((o) => o.items);
             break;
+        case "allTime":
+            allItems = parsedOrders.filter(o => o.status !== 'cancelled' && o.status !== 'draft').flatMap(o => o.items);
+            break;
     }
 
     if (activeDrilldown.filter.boardType) {
@@ -102,8 +106,12 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
     const data = Object.values(groupedData).sort((a,b) => b.value - a.value);
     
     const config: ChartConfig = data.reduce((acc, item, index) => {
+        let label = item.name;
+        if(activeDrilldown.level === 'thickness') label = `${item.name}mm`;
+        if(activeDrilldown.level === 'size') label = `${item.name}ft`;
+
         acc[item.name] = {
-            label: item.name,
+            label,
             color: STATIC_COLORS[index % STATIC_COLORS.length]
         };
         return acc;
@@ -162,6 +170,7 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
               <TabsTrigger value="active">Active</TabsTrigger>
               <TabsTrigger value="completedMonth">Month</TabsTrigger>
               <TabsTrigger value="completedYear">Year</TabsTrigger>
+              <TabsTrigger value="allTime">All Time</TabsTrigger>
             </TabsList>
           </Tabs>
         </div>
@@ -191,8 +200,12 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
               <ChartTooltip
                   cursor={false}
                   content={<ChartTooltipContent 
-                      formatter={(value) => `${value.toLocaleString()} pcs`} 
-                      hideLabel 
+                      formatter={(value, name, item) => {
+                          const configLabel = chartConfig[name]?.label || name;
+                          return `${configLabel}: ${value.toLocaleString()} pcs`;
+                      }}
+                      nameKey="name" 
+                      hideLabel
                   />}
               />
               <Pie

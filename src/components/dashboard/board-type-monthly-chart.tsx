@@ -11,33 +11,51 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import type { Order } from "@/lib/types";
-import { format, subMonths, startOfMonth } from "date-fns";
+import { format, subMonths, startOfMonth, differenceInMonths } from "date-fns";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const COLORS = ["#8884d8", "#82ca9d", "#ffc658", "#ff7300", "#0088FE", "#00C49F", "#FFBB28"];
 
-type Period = 6 | 12 | 24;
+type Period = 1 | 3 | 6 | 12 | 24 | 'all';
 
 export function BoardTypeMonthlyChart({ orders }: { orders: Order[] }) {
     const [period, setPeriod] = React.useState<Period>(12);
 
     const chartData = React.useMemo(() => {
-        const data: Record<string, Record<string, number>> = {};
+        const data: Record<string, Record<string, number | Date>> = {};
         const boardTypes = new Set<string>();
 
+        if (!orders || orders.length === 0) {
+            return { data: [], boardTypes: [] };
+        }
+        
         const now = new Date();
-        const startDate = startOfMonth(subMonths(now, period - 1));
+        let startDate: Date;
+
+        if (period === 'all') {
+            const firstOrderDate = orders.reduce((earliest, order) => {
+                const orderDate = new Date(order.createdAt!);
+                return orderDate < earliest ? orderDate : earliest;
+            }, new Date());
+            startDate = startOfMonth(firstOrderDate);
+        } else {
+            startDate = startOfMonth(subMonths(now, period - 1));
+        }
 
         const relevantOrders = orders.filter(o => 
             o.createdAt && new Date(o.createdAt) >= startDate && o.status !== 'cancelled' && o.status !== 'draft'
         );
+        
+        const totalMonths = differenceInMonths(now, startDate);
 
-        for (let i = 0; i < period; i++) {
+        for (let i = 0; i <= totalMonths; i++) {
             const date = startOfMonth(subMonths(now, i));
-            const monthKey = format(date, 'MMM-yy');
-            data[monthKey] = { month: date.getTime() };
+             if (date >= startDate) {
+                const monthKey = format(date, 'MMM-yy');
+                data[monthKey] = { monthDate: date };
+            }
         }
-
+        
         relevantOrders.forEach(order => {
             const orderDate = new Date(order.createdAt!);
             if (orderDate >= startDate) {
@@ -54,9 +72,9 @@ export function BoardTypeMonthlyChart({ orders }: { orders: Order[] }) {
             }
         });
 
-        const sortedData = Object.values(data)
-            .sort((a, b) => a.month - b.month)
-            .map(d => ({ ...d, month: format(new Date(d.month), 'MMM-yy') }));
+        const sortedData = Object.entries(data)
+            .map(([monthKey, values]) => ({ ...values, month: monthKey }))
+            .sort((a, b) => (a.monthDate as Date).getTime() - (b.monthDate as Date).getTime());
         
         return {
             data: sortedData,
@@ -74,14 +92,17 @@ export function BoardTypeMonthlyChart({ orders }: { orders: Order[] }) {
                  <CardTitle>Monthly Order Quantity</CardTitle>
                  <CardDescription>Total quantity by board type over time.</CardDescription>
             </div>
-             <Select onValueChange={(value) => setPeriod(Number(value) as Period)} defaultValue={String(period)}>
+             <Select onValueChange={(value) => setPeriod(value as Period)} defaultValue={String(period)}>
                 <SelectTrigger className="w-full sm:w-[180px] mt-2 sm:mt-0">
                     <SelectValue placeholder="Select period" />
                 </SelectTrigger>
                 <SelectContent>
+                    <SelectItem value="1">Last 1 Month</SelectItem>
+                    <SelectItem value="3">Last 3 Months</SelectItem>
                     <SelectItem value="6">Last 6 Months</SelectItem>
                     <SelectItem value="12">Last 12 Months</SelectItem>
                     <SelectItem value="24">Last 24 Months</SelectItem>
+                    <SelectItem value="all">Since Inception</SelectItem>
                 </SelectContent>
             </Select>
         </div>
