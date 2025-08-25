@@ -122,6 +122,81 @@ export async function addReadyBoardStock(item: Omit<ReadyBoardStockItem, 'id' | 
     return newEntry;
 }
 
+export async function createReadyBoardStockForOrderItem(order: Order, item: OrderItem): Promise<void> {
+    const stockItemId = `${order.id}-${item.id}`;
+    const stockItemRef = ref(db, `inventory/readyBoardStock/${stockItemId}`);
+    const newStockItem: ReadyBoardStockItem = {
+        id: stockItemId,
+        orderId: order.id,
+        orderItemId: item.id,
+        customerName: order.customerName,
+        boardType: item.boardType,
+        thickness: item.thickness,
+        size: item.size,
+        lamination: item.lamination,
+        side1Design: item.side1Design,
+        side2Design: item.side2Design,
+        laminateFinish: item.laminateFinish,
+        pvc: item.pvc,
+        orderQuantity: item.quantity,
+        readyQuantity: 0,
+        createdAt: new Date().toISOString(),
+    };
+    await set(stockItemRef, newStockItem);
+}
+
+export async function deleteReadyBoardStockForOrderItem(orderId: string, itemId: string): Promise<void> {
+    const stockItemId = `${orderId}-${itemId}`;
+    const stockItemRef = ref(db, `inventory/readyBoardStock/${stockItemId}`);
+    await remove(stockItemRef);
+}
+
+export async function deleteReadyBoardStockForOrder(orderId: string): Promise<void> {
+    const snapshot = await get(readyBoardStockRef);
+    if (!snapshot.exists()) return;
+
+    const allStock: Record<string, ReadyBoardStockItem> = snapshot.val();
+    const updates: Record<string, null> = {};
+
+    for (const key in allStock) {
+        if (allStock[key].orderId === orderId) {
+            updates[key] = null;
+        }
+    }
+
+    if (Object.keys(updates).length > 0) {
+        await update(readyBoardStockRef, updates);
+    }
+}
+
+
+export async function updateReadyBoardStockForOrderEdit(oldOrder: Order, newOrder: Order): Promise<void> {
+    const oldItemsMap = new Map(oldOrder.items.map(item => [item.id, item]));
+    const newItemsMap = new Map(newOrder.items.map(item => [item.id, item]));
+
+    for (const [id, oldItem] of oldItemsMap.entries()) {
+        const newItem = newItemsMap.get(id);
+        const stockItemId = `${oldOrder.id}-${id}`;
+        const stockItemRef = ref(db, `inventory/readyBoardStock/${stockItemId}`);
+        
+        if (!newItem) {
+            // Item was deleted
+            await remove(stockItemRef);
+        } else if (newItem.quantity !== oldItem.quantity) {
+            // Item quantity was updated
+            await update(stockItemRef, { orderQuantity: newItem.quantity });
+        }
+    }
+
+    for (const [id, newItem] of newItemsMap.entries()) {
+        if (!oldItemsMap.has(id)) {
+            // Item was added
+            await createReadyBoardStockForOrderItem({ ...newOrder, id: oldOrder.id }, newItem);
+        }
+    }
+}
+
+
 export async function setReadyBoardStock(items: ReadyBoardStockItem[]): Promise<void> {
     const dataToSave = items.reduce((acc, item) => {
         const key = item.id || `item-${Date.now()}-${Math.random()}`; // Ensure key exists

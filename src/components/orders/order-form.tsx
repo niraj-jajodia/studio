@@ -50,7 +50,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
-import { getRawBoardStock, updateRawBoardStockItem, getReadyBoardStock, revertReadyStockAllocation, updateFulfilledStockOrderId } from "@/data/inventory-data";
+import { getRawBoardStock, updateRawBoardStockItem, getReadyBoardStock, revertReadyStockAllocation, updateFulfilledStockOrderId, createReadyBoardStockForOrderItem } from "@/data/inventory-data";
 import { ReadyStockSuggestionModal, SuggestedMatch } from "./ready-stock-suggestion-modal";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
 
@@ -368,14 +368,17 @@ export function OrderForm({ order }: OrderFormProps) {
                 contactNumber: orderData.contactNumber || '',
             } as Omit<Order, 'id'>;
             savedOrder = await addOrderFirebase(newOrderData);
-            
-            // Update raw board stock for new items that are not on hold and not fulfilled from ready stock
+            createdCount++;
+            setImportProgress(prev => prev ? { ...prev, processed: createdCount } : prev);
+
             for (const item of savedOrder.items) {
                  if (itemsToPutOnHold.includes(item.id!) || item.isFulfilledFromStock) continue;
+                 
                  const thicknessString = String(item.thickness).replace(/\./g, '_');
                  const key = `${item.boardType}-${thicknessString}-${item.size}`;
                  try {
                      await updateRawBoardStockItem(key, { totalOrder: item.quantity });
+                     await createReadyBoardStockForOrderItem(savedOrder, item);
                  } catch (stockError) {
                      console.error(`Failed to update stock for item ${key}`, stockError);
                      toast({
