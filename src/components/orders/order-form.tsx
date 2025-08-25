@@ -634,52 +634,21 @@ export function OrderForm({ order }: OrderFormProps) {
     setEditingItemIndex(null);
   };
   
-  const handleUpdateItem = async (itemData: z.infer<typeof orderItemSchema>) => {
+  const handleUpdateItem = (itemData: z.infer<typeof orderItemSchema>) => {
     if (editingItemIndex === null) return;
     
-    const oldItem = watchedItems[editingItemIndex];
+    // Logic for editing an item has been simplified. Stock adjustments are now
+    // handled globally when the entire order is saved.
     
-    if (oldItem.isFulfilledFromStock && oldItem.fulfilledFromStockId) {
-        const orderIdForDeletion = order?.id || 'new-order';
-        await revertReadyStockAllocation(oldItem, oldItem.quantity, oldItem.fulfilledFromStockId, `${orderIdForDeletion}-${oldItem.id!}`);
-        toast({ title: "Stock Reverted", description: "The previously allocated stock has been returned." });
-    }
-
-    const quantityChanged = oldItem.quantity !== itemData.quantity;
     const updatedItem = {
         ...itemData,
-        remainingqty: quantityChanged ? itemData.quantity : (itemData.remainingqty ?? itemData.quantity),
+        remainingqty: itemData.quantity,
         isFulfilledFromStock: false,
-        fulfilledFromStockId: '', // Clear this as it's no longer fulfilled
+        fulfilledFromStockId: '',
         orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || "Draft",
     };
-    
-    const currentItems = getValues('items').filter((_, idx) => idx !== editingItemIndex);
-    const existingItemIndex = currentItems.findIndex(item =>
-        item.boardType === updatedItem.boardType &&
-        item.thickness === updatedItem.thickness &&
-        item.size === updatedItem.size &&
-        item.lamination === updatedItem.lamination &&
-        item.laminateFinish === updatedItem.laminateFinish &&
-        item.pvc === updatedItem.pvc &&
-        item.side1Design === updatedItem.side1Design &&
-        item.side2Design === updatedItem.side2Design &&
-        item.orderItemStatus === updatedItem.orderItemStatus
-    );
 
-    if (existingItemIndex !== -1) {
-        const existingItem = currentItems[existingItemIndex];
-        const newQuantity = existingItem.quantity + updatedItem.quantity;
-        const newRemaining = (existingItem.remainingqty ?? existingItem.quantity) + (updatedItem.remainingqty ?? updatedItem.quantity);
-        const newWeight = (existingItem.weight ?? 0) + (updatedItem.weight ?? 0);
-        
-        const originalMergeTargetIndex = getValues('items').findIndex(i => i.id === existingItem.id);
-        update(originalMergeTargetIndex, { ...existingItem, quantity: newQuantity, remainingqty: newRemaining, weight: newWeight });
-        remove(editingItemIndex);
-        toast({ title: "Items Merged", description: "Your edit matched an existing item, so they were combined." });
-    } else {
-         update(editingItemIndex, updatedItem);
-    }
+    update(editingItemIndex, updatedItem);
 
     setEditingItemIndex(null);
     setShowNewItemForm(false);
@@ -691,21 +660,11 @@ export function OrderForm({ order }: OrderFormProps) {
     setShowNewItemForm(true);
   }
 
-  const handleDeleteItem = async (index: number) => {
-    const itemToDelete = getValues(`items.${index}`);
-    const orderIdForDeletion = order?.id || 'new-order';
-
-    if (itemToDelete.isFulfilledFromStock && itemToDelete.fulfilledFromStockId) {
-        await revertReadyStockAllocation(itemToDelete, itemToDelete.quantity, itemToDelete.fulfilledFromStockId, `${orderIdForDeletion}-${itemToDelete.id!}`);
-        toast({ title: "Stock Reverted & Record Removed", description: "The allocated stock has been returned and the ready stock record deleted." });
-    } else {
-        if (order?.id) {
-            await revertRawBoardStock(itemToDelete);
-        }
-    }
-    
+  const handleDeleteItem = (index: number) => {
+    // Logic for deleting an item has been simplified. Stock adjustments are now
+    // handled globally when the entire order is saved.
     remove(index);
-};
+  };
 
 
   const handleDuplicateItem = (index: number) => {
