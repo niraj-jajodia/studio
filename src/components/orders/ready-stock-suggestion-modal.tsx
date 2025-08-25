@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -37,7 +36,7 @@ interface ReadyStockSuggestionModalProps {
   onUpdateItem: (orderItemIndex: number, fulfilledQuantity: number, stockItem: ReadyBoardStockItem) => void;
   onSubmit: () => void;
   isSubmitting: boolean;
-  onSplitItem: (originalItemIndex: number, originalItem: OrderItem, fulfilledQuantity: number) => void;
+  onSplitItem: (originalItemIndex: number, originalItem: OrderItem, fulfilledQuantity: number, stockItem: ReadyBoardStockItem) => void;
 }
 
 type GroupedMatch = {
@@ -69,13 +68,14 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
 
         if (remainingQuantity > 0) {
             // Partial fulfillment: Split the item
-            onSplitItem(groupedMatch.orderItemIndex, groupedMatch.orderItem, fulfilledQuantity);
+            onSplitItem(groupedMatch.orderItemIndex, groupedMatch.orderItem, fulfilledQuantity, stockItemToUse);
         } else {
             // Full fulfillment
             onUpdateItem(groupedMatch.orderItemIndex, fulfilledQuantity, stockItemToUse);
         }
         
         toast({ title: "Stock Allocated", description: `${fulfilledQuantity} pcs of ${groupedMatch.orderItem.boardType} allocated from ready stock.`});
+        onClose(); // Close the modal on success
     } catch(e) {
         console.error("Failed to allocate from ready stock", e);
         toast({ title: "Error", description: "Could not allocate stock. Please try again.", variant: "destructive" });
@@ -89,6 +89,7 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
   }
 
   const groupedMatches = React.useMemo(() => {
+    if (!matches) return [];
     const map = new Map<string, GroupedMatch>();
     matches.forEach(match => {
         const key = match.orderItem.id || `new-${match.orderItemIndex}`;
@@ -111,12 +112,6 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
     return Array.from(map.values());
   }, [matches]);
   
-  React.useEffect(() => {
-    if (isOpen && groupedMatches.length === 0) {
-        // We no longer automatically close. The user must explicitly submit or cancel.
-    }
-  }, [groupedMatches, isOpen, onClose]);
-
 
   if (!isOpen) return null;
 
@@ -182,8 +177,8 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
                                         <TableCell>{stockItem.pvc || "N/A"}</TableCell>
                                         <TableCell className="text-right font-bold text-green-600">{stockItem.readyQuantity}</TableCell>
                                         <TableCell className="text-right">
-                                            <Button size="sm" onClick={() => handleUpdate(groupedMatch, stockItem)} disabled={loadingItemId === stockItem.id}>
-                                                {loadingItemId === stockItem.id && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                                            <Button size="sm" onClick={() => handleUpdate(groupedMatch, stockItem)} disabled={loadingItemId === stockItem.id.replace(/\./g, '_')}>
+                                                {loadingItemId === stockItem.id.replace(/\./g, '_') && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
                                                 Fulfill With This
                                             </Button>
                                         </TableCell>
@@ -216,8 +211,8 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
                                         <TableCell>{stockItem.pvc || "N/A"}</TableCell>
                                         <TableCell className="text-right font-bold text-green-600">{stockItem.readyQuantity}</TableCell>
                                         <TableCell className="text-right">
-                                            <Button size="sm" onClick={() => handleUpdate(groupedMatch, stockItem)} disabled={loadingItemId === stockItem.id}>
-                                                {loadingItemId === stockItem.id && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                                            <Button size="sm" onClick={() => handleUpdate(groupedMatch, stockItem)} disabled={loadingItemId === stockItem.id.replace(/\./g, '_')}>
+                                                {loadingItemId === stockItem.id.replace(/\./g, '_') && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
                                                 Fulfill With This
                                             </Button>
                                         </TableCell>
