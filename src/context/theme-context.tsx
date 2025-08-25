@@ -34,7 +34,7 @@ const CustomThemeProvider = ({ children }: { children: React.ReactNode }) => {
     const { userDetails } = useAuth();
     const { setTheme: setThemeMode, ...rest } = useNextTheme();
 
-    const [currentThemeName, setCurrentThemeName] = React.useState<ThemeName>(userDetails?.theme || 'default');
+    const [currentThemeName, setCurrentThemeName] = React.useState<ThemeName>(userDetails?.theme || 'ocean');
     
     React.useEffect(() => {
         if(userDetails?.theme) {

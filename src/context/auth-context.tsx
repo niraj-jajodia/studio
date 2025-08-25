@@ -89,7 +89,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
                 displayName: firebaseUser.displayName || `${firebaseUser.email}`,
                 photoURL: firebaseUser.photoURL || '',
                 role: 'Employee', // Default role
-                theme: 'default',
+                theme: 'ocean',
             };
             await setUserDetails(firebaseUser.uid, newUserDetails);
             setUserDetailsState(newUserDetails);
@@ -144,7 +144,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         contactNumber: employeeRecord.contactNumber,
         photoURL: employeeRecord.photoURL,
         role: employeeRecord.jobTitle as UserDetails['role'],
-        theme: 'default',
+        theme: 'ocean',
     };
     
     await setUserDetails(user.uid, finalDetails);

@@ -7,7 +7,7 @@ export type Theme = {
   dark: Record<string, string>;
 };
 
-export type ThemeName = 'default' | 'ocean' | 'forest' | 'sunset' | 'amethyst' | 'sandstone' | 'rose' | 'slate' | 'cyber' | 'coffee';
+export type ThemeName = 'ocean' | 'forest' | 'sunset' | 'amethyst' | 'sandstone' | 'rose' | 'slate' | 'cyber' | 'coffee';
 
 const createChartColors = (primary: string, secondary: string) => {
     const primaryHue = `hsl(from ${primary} h s l)`;
@@ -55,7 +55,6 @@ const baseDark = {
 };
 
 const themeColorPalettes = {
-    default: { light: { primary: "hsl(212 82% 46%)", accent: "hsl(212 82% 60%)", background: 'hsl(212 82% 96%)', 'header-background': 'hsl(212 82% 92%)' }, dark: { primary: "hsl(212 82% 56%)", accent: "hsl(212 82% 50%)", background: 'hsl(212 82% 4%)', 'header-background': 'hsl(212 82% 8%)', 'card-foreground': 'hsl(212 82% 95%)', card: 'hsl(212 82% 10%)', popover: 'hsl(212 82% 10%)', 'popover-foreground': 'hsl(212 82% 95%)'} },
     ocean: { light: { primary: "hsl(198 81% 51%)", accent: "hsl(198 81% 61%)", background: 'hsl(198 81% 96%)', 'header-background': 'hsl(198 81% 92%)' }, dark: { primary: "hsl(198 81% 61%)", accent: "hsl(198 81% 51%)", background: 'hsl(198 81% 4%)', 'header-background': 'hsl(198 81% 8%)', 'card-foreground': 'hsl(198 81% 95%)', card: 'hsl(198 81% 10%)', popover: 'hsl(198 81% 10%)', 'popover-foreground': 'hsl(198 81% 95%)'} },
     forest: { light: { primary: "hsl(135 63% 42%)", accent: "hsl(135 63% 52%)", background: 'hsl(135 63% 96%)', 'header-background': 'hsl(135 63% 92%)' }, dark: { primary: "hsl(135 63% 52%)", accent: "hsl(135 63% 42%)", background: 'hsl(135 63% 4%)', 'header-background': 'hsl(135 63% 8%)', 'card-foreground': 'hsl(135 63% 95%)', card: 'hsl(135 63% 10%)', popover: 'hsl(135 63% 10%)', 'popover-foreground': 'hsl(135 63% 95%)'} },
     sunset: { light: { primary: "hsl(23 90% 56%)", accent: "hsl(45 93% 58%)", background: 'hsl(23 90% 96%)', 'header-background': 'hsl(23 90% 92%)' }, dark: { primary: "hsl(23 90% 66%)", accent: "hsl(45 93% 68%)", background: 'hsl(23 90% 4%)', 'header-background': 'hsl(23 90% 8%)', 'card-foreground': 'hsl(23 90% 95%)', card: 'hsl(23 90% 10%)', popover: 'hsl(23 90% 10%)', 'popover-foreground': 'hsl(23 90% 95%)'} },
@@ -68,7 +67,6 @@ const themeColorPalettes = {
 };
 
 const themeLabels: Record<ThemeName, string> = {
-    default: 'Default',
     ocean: 'Ocean',
     forest: 'Forest',
     sunset: 'Sunset',
