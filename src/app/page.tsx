@@ -1,4 +1,3 @@
-
 "use client";
 
 import * as React from "react";
@@ -112,7 +111,7 @@ export default function ModulesPage() {
     return (
         <MainLayout>
         <div className="flex flex-col gap-8">
-            <div className="max-w-lg mx-auto rounded-lg overflow-hidden shadow-lg border">
+            <div className="max-w-xs mx-auto rounded-lg overflow-hidden shadow-lg border">
                 <video
                     src={videoUrl}
                     width="100%"
@@ -127,7 +126,6 @@ export default function ModulesPage() {
                 </video>
             </div>
 
-            <h2 className="text-xl font-bold tracking-tight">Modules</h2>
             <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-y-8 gap-x-4">
             {visibleModules.map((module) => (
                 <ModuleCard 
