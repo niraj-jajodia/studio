@@ -171,7 +171,6 @@ export type ReadyBoardStockItem = {
     readyQuantity: number;
     orderQuantity?: number; // Only relevant for order-specific ready stock
     createdAt: string;
-    fulfilledFromStockId?: string; // ID of the generic stock item it was fulfilled from
 };
 
 

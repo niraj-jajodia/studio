@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -636,7 +635,6 @@ export function OrderForm({ order }: OrderFormProps) {
     
     const oldItem = watchedItems[editingItemIndex];
     
-    // If the item was previously fulfilled from stock, revert it.
     if (oldItem.isFulfilledFromStock && oldItem.fulfilledFromStockId && order?.id) {
         await revertReadyStockAllocation(oldItem, oldItem.quantity, oldItem.fulfilledFromStockId);
         await deleteReadyBoardStockForOrderItem(order.id, oldItem.id!);
@@ -694,7 +692,7 @@ export function OrderForm({ order }: OrderFormProps) {
     
     if (itemToDelete.isFulfilledFromStock && itemToDelete.fulfilledFromStockId && order?.id) {
         await revertReadyStockAllocation(itemToDelete, itemToDelete.quantity, itemToDelete.fulfilledFromStockId);
-        await deleteReadyBoardStockForOrderItem(order.id, itemToDelete.id);
+        await deleteReadyBoardStockForOrderItem(order.id, itemToDelete.id!);
         toast({ title: "Stock Reverted & Record Removed", description: "The allocated stock has been returned and the ready stock record deleted." });
     } else if (!itemToDelete.isFulfilledFromStock) {
         await revertRawBoardStock(itemToDelete);

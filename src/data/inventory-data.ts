@@ -248,9 +248,10 @@ export async function fulfillFromReadyStock(order: Order, item: OrderItem, stock
         });
     }
     
-    // 2. Create a new record linked to the order for the fulfilled portion
     const newStockItemId = `${order.id}-${item.id}`;
     const newStockItemRef = ref(db, `inventory/readyBoardStock/${newStockItemId}`);
+    
+    // 2. Create a new record linked to the order for the fulfilled portion
     const newStockRecord: ReadyBoardStockItem = {
         id: newStockItemId,
         orderId: order.id,

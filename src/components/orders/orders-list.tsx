@@ -74,7 +74,6 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
         let updates: Partial<Order> = { status };
 
         if (status === 'cancelled') {
-             // Revert stock for all items
             for (const item of order.items) {
                 if (item.isFulfilledFromStock && item.fulfilledFromStockId) {
                     await revertReadyStockAllocation(item, item.quantity, item.fulfilledFromStockId);

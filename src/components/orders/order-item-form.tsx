@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import React from 'react';
@@ -25,7 +26,7 @@ import { Check, ChevronsUpDown, Loader2 } from "lucide-react";
 import { orderItemSchema } from "./order-form";
 import { cn } from "@/lib/utils";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '../ui/card';
-import { ProductConfig, ThicknessOption, ProductVariable, RawBoardStockItem, Order } from '@/lib/types';
+import { ProductConfig, ThicknessOption, ProductVariable, RawBoardStockItem, Order, OrderItem } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { getRawBoardStock, revertReadyStockAllocation, deleteReadyBoardStockForOrderItem } from '@/data/inventory-data';
 import {

@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -75,7 +76,7 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
         }
         
         toast({ title: "Stock Allocated", description: `${fulfilledQuantity} pcs of ${groupedMatch.orderItem.boardType} allocated from ready stock.`});
-        onClose(); // Close the modal on success
+        onClose();
     } catch(e) {
         console.error("Failed to allocate from ready stock", e);
         toast({ title: "Error", description: "Could not allocate stock. Please try again.", variant: "destructive" });
