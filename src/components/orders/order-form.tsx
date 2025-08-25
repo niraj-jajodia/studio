@@ -663,15 +663,14 @@ export function OrderForm({ order }: OrderFormProps) {
   const handleDeleteItem = async (index: number) => {
     const item = fields[index];
     if (item.isFulfilledFromStock && item.fulfilledFromStockId) {
-        // Correctly revert stock for the fulfilled item
         await revertReadyStockAllocation(item, item.quantity, item.fulfilledFromStockId);
-        // Correctly delete the specific stock record for this fulfilled item
-        if (order?.id) {
-            await deleteReadyBoardStockForOrderItem(order.id, item.id!);
-        }
+        
+        // Use the correct order ID for deletion, even for new orders
+        const orderIdForDeletion = order?.id || 'new-order';
+        await deleteReadyBoardStockForOrderItem(orderIdForDeletion, item.id!);
     }
     remove(index);
-  };
+};
 
 
   const handleDuplicateItem = (index: number) => {
