@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -348,19 +349,6 @@ export default function DashboardPage() {
                 createdCount++;
                 setImportProgress(prev => prev ? { ...prev, processed: createdCount } : prev);
 
-                const itemsToPutOnHold: string[] = []; // Define the array here
-                for (const item of savedOrder.items) {
-                     if (itemsToPutOnHold.includes(item.id!) || item.isFulfilledFromStock) continue;
-                     
-                     const thicknessString = String(item.thickness).replace(/\./g, '_');
-                     const key = `${item.boardType}-${thicknessString}-${item.size}`;
-                     try {
-                         await updateRawBoardStockItem(key, { totalOrder: item.quantity });
-                         await createReadyStockEntry(savedOrder, item);
-                     } catch (stockError) {
-                         console.error(`Failed to update stock for item ${key}`, stockError);
-                     }
-                }
             }
             
             toast({ title: "Import Complete", description: `${createdCount} order(s) created from ${itemsToGroup.length} rows.` });
@@ -475,4 +463,5 @@ export default function DashboardPage() {
     </MainLayout>
   );
 }
+
 
