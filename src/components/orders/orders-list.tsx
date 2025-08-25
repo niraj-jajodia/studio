@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -73,11 +74,12 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
         let updates: Partial<Order> = { status };
 
         if (status === 'cancelled') {
-             const readyStock = await getReadyBoardStock();
-             const itemsToRevert = readyStock.filter(rs => rs.orderId === order.id);
-             for(const item of itemsToRevert) {
-                await revertReadyStockAllocation(item.id, item.readyQuantity);
-             }
+             // Revert any allocated ready stock back to the pool
+            for (const item of order.items) {
+                if (item.isFulfilledFromStock) {
+                    await revertReadyStockAllocation(item, item.quantity);
+                }
+            }
              
              // Also update the status of all items in the order
              const updatedItems = order.items.map(item => ({...item, orderItemStatus: 'Cancelled'}));

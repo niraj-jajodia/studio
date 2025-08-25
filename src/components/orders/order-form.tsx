@@ -207,6 +207,10 @@ export function OrderForm({ order }: OrderFormProps) {
 
     const handleCancel = async () => {
         if (isDirty) {
+            const itemsToRevert = getValues('items').filter(item => item.isFulfilledFromStock && (item.id || "").startsWith('fulfilled-'));
+            for(const item of itemsToRevert) {
+                await revertReadyStockAllocation(item, item.quantity);
+            }
             showDialog('/orders');
         } else {
             router.push('/orders');
@@ -696,6 +700,11 @@ export function OrderForm({ order }: OrderFormProps) {
   }
 
   const handleDeleteItem = async (index: number) => {
+    const itemToDelete = getValues(`items.${index}`);
+    if (itemToDelete.isFulfilledFromStock && itemToDelete.fulfilledFromStockId) {
+        await revertReadyStockAllocation(itemToDelete, itemToDelete.quantity);
+        toast({ title: "Stock Reverted", description: "Allocated stock has been returned." });
+    }
     remove(index);
   }
 

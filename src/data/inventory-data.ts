@@ -88,7 +88,8 @@ export async function addReadyBoardStock(item: Omit<ReadyBoardStockItem, 'id' | 
 
 export async function setReadyBoardStock(items: ReadyBoardStockItem[]): Promise<void> {
     const dataToSave = items.reduce((acc, item) => {
-        acc[item.id] = item;
+        const key = item.id || `item-${Date.now()}-${Math.random()}`; // Ensure key exists
+        acc[key] = { ...item, id: key };
         return acc;
     }, {} as Record<string, ReadyBoardStockItem>);
 
@@ -103,21 +104,9 @@ type FulfillFromStockParams = {
 }
 
 export async function fulfillFromReadyStock(params: FulfillFromStockParams): Promise<void> {
-    const { order, orderItem, readyStockItem, fulfilledQuantity } = params;
+    const { readyStockItem, fulfilledQuantity } = params;
 
-    // Create a new ready stock item linked to the order and the source stock item
-    const newOrderStockItem: Omit<ReadyBoardStockItem, 'id' | 'createdAt'> = {
-        ...readyStockItem,
-        orderId: order.id || `pending_${order.customerName.replace(/ /g, '_')}`,
-        orderItemId: orderItem.id,
-        customerName: order.customerName,
-        readyQuantity: fulfilledQuantity,
-        orderQuantity: orderItem.quantity,
-        fulfilledFromStockId: readyStockItem.id, // Store a reference to the generic stock item
-    };
-    await addReadyBoardStock(newOrderStockItem);
-
-    // Decrement the generic stock item
+    // Just decrement the generic stock item
     const genericStockItemRef = ref(db, `inventory/readyBoardStock/${readyStockItem.id}`);
     const newQuantity = readyStockItem.readyQuantity - fulfilledQuantity;
 
