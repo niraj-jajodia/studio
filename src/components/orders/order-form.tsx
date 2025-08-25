@@ -692,14 +692,14 @@ export function OrderForm({ order }: OrderFormProps) {
     
     if (itemToDelete.isFulfilledFromStock && itemToDelete.fulfilledFromStockId && order?.id) {
         await revertReadyStockAllocation(itemToDelete, itemToDelete.quantity, itemToDelete.fulfilledFromStockId);
-        await deleteReadyBoardStockForOrderItem(order.id, itemToDelete.id!);
+        await deleteReadyBoardStockForOrderItem(order.id, itemToDelete.id);
         toast({ title: "Stock Reverted & Record Removed", description: "The allocated stock has been returned and the ready stock record deleted." });
     } else if (!itemToDelete.isFulfilledFromStock) {
         await revertRawBoardStock(itemToDelete);
     }
     
     remove(index);
-  }
+  };
 
   const handleDuplicateItem = (index: number) => {
     const item = watchedItems[index];
