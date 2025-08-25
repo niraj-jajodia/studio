@@ -7,6 +7,11 @@ import { uploadBytes, ref as storageRef, getDownloadURL, listAll, deleteObject }
 import { designOptions as defaultDesignOptions } from "./design-options";
 import { updateRawBoardStockForOrderEdit } from "./inventory-data";
 
+const ordersRef = ref(db, 'orders');
+const customersRef = ref(db, 'customers');
+const configRef = ref(db, 'productConfiguration');
+
+
 export type SharedDocument = 'productCatalogue' | 'priceList' | 'bankDetails';
 
 // Helper to convert order data from Firebase
