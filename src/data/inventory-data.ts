@@ -227,7 +227,7 @@ export async function setReadyBoardStock(items: ReadyBoardStockItem[]): Promise<
     return set(readyBoardStockRef, dataToSave);
 }
 
-export async function applyTemporaryStockChanges(sourceStockItem: ReadyBoardStockItem, fulfilledQuantity: number, order: Order | null, orderItem: OrderItem): Promise<{ tempSourceId: string, tempFulfilledId: string }> {
+export async function applyTemporaryStockChanges(sourceStockItem: ReadyBoardStockItem, fulfilledQuantity: number, order: Partial<Order>, orderItem: OrderItem): Promise<{ tempSourceId: string, tempFulfilledId: string }> {
     const tempSourceId = `temp_${sourceStockItem.id}_${Date.now()}`;
     const tempFulfilledId = `temp_${order?.id || 'new-order'}-${orderItem.id}_${Date.now()}`;
 
@@ -287,8 +287,9 @@ export async function updateFulfilledStockOrderId(placeholderId: string, finalOr
     const updates: Record<string, any> = {};
 
     for (const key in allStock) {
-        if (allStock[key].orderId === placeholderId) {
-            updates[`/${key}/orderId`] = finalOrderId;
+        if (allStock[key].id === placeholderId) {
+            updates[`/${key}/id`] = finalOrderId;
+            updates[`/${key}/orderId`] = finalOrderId.split('-')[0];
         }
     }
 

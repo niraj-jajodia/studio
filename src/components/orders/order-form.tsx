@@ -50,7 +50,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
-import { getRawBoardStock, updateRawBoardStockItem, getReadyBoardStock, revertRawBoardStock, updateFulfilledStockOrderId, fulfillFromReadyStock, createReadyBoardStockForOrderItem as createReadyStockEntry, revertTemporaryStockChanges, applyTemporaryStockChanges, updateOriginalStock, cleanupTemporaryStock } from "@/data/inventory-data";
+import { getRawBoardStock, updateRawBoardStockItem, getReadyBoardStock, updateFulfilledStockOrderId, createReadyBoardStockForOrderItem as createReadyStockEntry, revertTemporaryStockChanges, applyTemporaryStockChanges, updateOriginalStock, cleanupTemporaryStock } from "@/data/inventory-data";
 import { ReadyStockSuggestionModal, SuggestedMatch } from "./ready-stock-suggestion-modal";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
 
@@ -348,7 +348,7 @@ export function OrderForm({ order }: OrderFormProps) {
             for (const alloc of tempAllocations) {
                 await updateOriginalStock(alloc.sourceStockItemId, alloc.quantity);
                 const orderSpecificStockId = `${savedOrder.id}-${alloc.fulfilledOrderItemId}`;
-                await updateFulfilledStockOrderId(alloc.tempFulfilledStockId, orderSpecificStockId, savedOrder.id);
+                await updateFulfilledStockOrderId(alloc.tempFulfilledStockId, orderSpecificStockId);
             }
             await cleanupTemporaryStock(tempAllocations.map(a => a.tempSourceStockId));
 
@@ -381,7 +381,7 @@ export function OrderForm({ order }: OrderFormProps) {
             for (const alloc of tempAllocations) {
                 await updateOriginalStock(alloc.sourceStockItemId, alloc.quantity);
                 const orderSpecificStockId = `${savedOrder.id}-${alloc.fulfilledOrderItemId}`;
-                await updateFulfilledStockOrderId(alloc.tempFulfilledStockId, orderSpecificStockId, savedOrder.id);
+                await updateFulfilledStockOrderId(alloc.tempFulfilledStockId, orderSpecificStockId);
             }
             await cleanupTemporaryStock(tempAllocations.map(a => a.tempSourceStockId));
 
@@ -576,8 +576,9 @@ export function OrderForm({ order }: OrderFormProps) {
 
   const handleUpdateFromSuggestion = async (orderItemIndex: number, fulfilledQuantity: number, stockItem: ReadyBoardStockItem, isSplit: boolean) => {
       const originalItem = getValues(`items.${orderItemIndex}`);
+      const orderForStock = order ? order : { customerName: getValues('customerName') };
       
-      const { tempSourceId, tempFulfilledId } = await applyTemporaryStockChanges(stockItem, fulfilledQuantity, order, originalItem);
+      const { tempSourceId, tempFulfilledId } = await applyTemporaryStockChanges(stockItem, fulfilledQuantity, orderForStock, originalItem);
       
       setTempAllocations(prev => [...prev, {
           fulfilledOrderItemId: originalItem.id!,
