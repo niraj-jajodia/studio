@@ -127,6 +127,7 @@ type TempAllocation = {
     fulfilledOrderItemId: string;
     sourceStockItemId: string;
     quantity: number;
+    revertedItem: OrderItem;
 }
 
 export function OrderForm({ order }: OrderFormProps) {
@@ -215,7 +216,7 @@ export function OrderForm({ order }: OrderFormProps) {
     const handleCancel = async () => {
         if (isDirty) {
              for(const allocation of tempAllocations) {
-                await revertReadyStockAllocation(null, allocation.quantity, allocation.sourceStockItemId, true);
+                await revertReadyStockAllocation(allocation.revertedItem, allocation.quantity, allocation.sourceStockItemId, true);
             }
             setTempAllocations([]);
             showDialog(isEditMode ? `/orders` : '/orders/dashboard');
@@ -575,7 +576,7 @@ export function OrderForm({ order }: OrderFormProps) {
     append(newItemFromStock, { shouldFocus: false });
 
     // Track the temporary allocation for potential reversal on cancel
-    setTempAllocations(prev => [...prev, { fulfilledOrderItemId: newItemFromStock.id!, sourceStockItemId: stockItem.id, quantity: fulfilledQuantity }]);
+    setTempAllocations(prev => [...prev, { fulfilledOrderItemId: newItemFromStock.id!, sourceStockItemId: stockItem.id, quantity: fulfilledQuantity, revertedItem: newItemFromStock }]);
 
     const newOriginalQuantity = (originalItem.remainingqty ?? originalItem.quantity) - fulfilledQuantity;
     if (newOriginalQuantity > 0) {
@@ -712,7 +713,7 @@ export function OrderForm({ order }: OrderFormProps) {
     const tempAllocation = tempAllocations.find(a => a.fulfilledOrderItemId === itemToDelete.id);
 
     if (tempAllocation) {
-        await revertReadyStockAllocation(null, tempAllocation.quantity, tempAllocation.sourceStockItemId, true);
+        await revertReadyStockAllocation(tempAllocation.revertedItem, tempAllocation.quantity, tempAllocation.sourceStockItemId, true);
         setTempAllocations(prev => prev.filter(a => a.fulfilledOrderItemId !== itemToDelete.id));
         toast({ title: "Stock Reverted", description: "Allocated stock has been returned." });
     } else if (itemToDelete.isFulfilledFromStock && itemToDelete.fulfilledFromStockId) {
