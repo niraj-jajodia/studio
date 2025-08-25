@@ -105,9 +105,9 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
     
     const watchedValues = form.watch();
 
-     const calculatedWeight = React.useMemo(() => {
+    const calculateWeight = (item: z.infer<typeof orderItemSchema>): number => {
         if (!productConfig) return 0;
-        const { boardType, thickness, size, quantity } = watchedValues;
+        const { boardType, thickness, size, quantity } = item;
         const weightConfig = productConfig.rawBoardWeightConfig;
 
         if (!weightConfig || !boardType || !thickness || !size || !quantity) {
@@ -119,7 +119,7 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
         const weightPerBoard = weightConfig[weightKey] || 0;
 
         return weightPerBoard * quantity;
-    }, [watchedValues, productConfig]);
+    };
 
 
     const availableThicknesses = React.useMemo(() => {
@@ -152,7 +152,7 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
     }, [productConfig, watchedValues.lamination]);
 
     const proceedWithSave = (data: z.infer<typeof orderItemSchema>) => {
-        const itemWithWeight = { ...data, weight: calculatedWeight };
+        const itemWithWeight = { ...data, weight: calculateWeight(data) };
         onSave(itemWithWeight);
     };
 
