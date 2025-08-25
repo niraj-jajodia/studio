@@ -513,7 +513,7 @@ export function OrderForm({ order }: OrderFormProps) {
             stockItem.side1Design === orderItem.side1Design &&
             stockItem.side2Design === orderItem.side2Design;
         
-        const genericStock = readyStock.filter(si => si.orderId && si.orderId.toLowerCase() === 'stock' && si.readyQuantity > 0);
+        const genericStock = readyStock.filter(si => si.orderId && si.orderId.toLowerCase() === 'stock' && si.readyQuantity > 0 && !si.id.startsWith('#new-'));
         
         const exactMatches = genericStock.filter(stockItem => isExactMatch(stockItem, item));
 
