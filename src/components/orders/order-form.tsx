@@ -372,55 +372,19 @@ export function OrderForm({ order }: OrderFormProps) {
                 contactNumber: orderData.contactNumber || '',
             } as Omit<Order, 'id'>;
             savedOrder = await addOrderFirebase(newOrderData);
+            createdCount++;
+            setImportProgress(prev => prev ? { ...prev, processed: createdCount } : prev);
 
-            if (status !== 'draft') {
-                for (const item of savedOrder.items) {
-                    if (itemsToPutOnHold.includes(item.id!) || item.isFulfilledFromStock) continue;
-                    
-                    const thicknessString = String(item.thickness).replace(/\./g, '_');
-                    const key = `${item.boardType}-${thicknessString}-${item.size}`;
-                    try {
-                        await updateRawBoardStock(key, { totalOrder: item.quantity });
-                        await createReadyStockEntry(savedOrder, item);
-                    } catch (stockError) {
-                        console.error(`Failed to update stock for item ${key}`, stockError);
-                        toast({
-                            title: "Stock Update Failed",
-                            description: `Could not update inventory for ${item.boardType}. Please check manually.`,
-                            variant: "destructive"
-                        })
-                    }
-                }
-            }
-            
-            toast({
-                title: status === 'draft' ? "Draft Saved!" : "Order Created!",
-                description: `Order for ${orderData.customerName} has been successfully ${status === 'draft' ? 'saved as a draft' : 'created'}.`,
-                action: status !== 'draft' ? (
-                    <Button variant="outline" size="sm" onClick={() => {
-                        const message = generateWhatsAppMessage(savedOrder, "Created");
-                        sendWhatsAppMessage(null, message);
-                    }}>
-                        <Share2 className="mr-2 h-4 w-4" />
-                        Share
-                    </Button>
-                ) : undefined,
-            });
         }
-        reset(); // To reset isDirty state
-        router.push("/orders");
-        router.refresh(); 
-    } catch(e) {
-        console.error("Failed to save order", e);
-        toast({
-            title: "Error",
-            description: "There was a problem saving the order.",
-            variant: "destructive"
-        })
+        
+        toast({ title: "Import Complete", description: `${createdCount} order(s) created from ${itemsToGroup.length} rows.` });
+        handleOrdersChange();
+
+    } catch (error: any) {
+         toast({ title: "Import Failed", description: error.message, variant: "destructive" });
     } finally {
-        setFormDataToSubmit(null);
-        setIsConfirmingUpdate(false);
-        setIsSubmitting(false);
+        setImportProgress(null);
+        setIsImporting(false);
     }
   };
 
