@@ -112,7 +112,7 @@ export default function ModulesPage() {
     return (
         <MainLayout>
         <div className="flex flex-col gap-8">
-            <div className="rounded-lg overflow-hidden shadow-lg border">
+            <div className="max-w-2xl mx-auto rounded-lg overflow-hidden shadow-lg border">
                 <video
                     src={videoUrl}
                     width="100%"
@@ -143,4 +143,3 @@ export default function ModulesPage() {
         </MainLayout>
     );
 }
-
