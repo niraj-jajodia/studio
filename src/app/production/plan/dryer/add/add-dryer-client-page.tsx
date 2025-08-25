@@ -96,20 +96,12 @@ export function AddDryerDesignClientPage() {
                         title="Add to Dryer Plan"
                         description={`Select a design for ${format(selectedDate, 'PPP')}`}
                     />
-                    <TooltipProvider>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button asChild variant="outline" size="icon" onClick={() => setIsNavigating(true)}>
-                                    <Link href={`/production/plan/dryer?date=${dateParam}`} aria-label="Back to Plan">
-                                        <ArrowLeft />
-                                    </Link>
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                <p>Back to Plan</p>
-                            </TooltipContent>
-                        </Tooltip>
-                    </TooltipProvider>
+                    <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
+                        <Link href={`/production/plan/dryer?date=${dateParam}`}>
+                            <ArrowLeft className="mr-2 h-4 w-4" />
+                            Back to Plan
+                        </Link>
+                    </Button>
                 </div>
                 
                 <Card>

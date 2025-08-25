@@ -64,20 +64,12 @@ export function DryerPlanClientPage() {
                 title="Dryer Production Plan"
                 description={`Planning for ${format(selectedDate, 'PPP')}`}
             />
-            <TooltipProvider>
-                <Tooltip>
-                    <TooltipTrigger asChild>
-                        <Button asChild variant="outline" size="icon" onClick={() => setIsNavigating(true)}>
-                            <Link href="/production/plan" aria-label="Back to Plan Selection">
-                                <ArrowLeft />
-                            </Link>
-                        </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                        <p>Back to Plan Selection</p>
-                    </TooltipContent>
-                </Tooltip>
-            </TooltipProvider>
+            <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
+                <Link href="/production/plan">
+                    <ArrowLeft className="mr-2 h-4 w-4" />
+                    Back to Plan Selection
+                </Link>
+            </Button>
         </div>
       <div className="grid grid-cols-1 gap-4 mt-4">
         <Card>
@@ -86,20 +78,12 @@ export function DryerPlanClientPage() {
                     <CardTitle className="text-sm font-medium flex items-center gap-2"><Flame className="h-4 w-4" />Dryer Schedule</CardTitle>
                     <CardDescription>Designs planned for the dryer on this date.</CardDescription>
                 </div>
-                <TooltipProvider>
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                            <Button asChild size="icon" onClick={() => setIsNavigating(true)}>
-                                <Link href={`/production/plan/dryer/add?date=${dateParam}`}>
-                                    <PlusCircle />
-                                </Link>
-                            </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>
-                            <p>Add Design</p>
-                        </TooltipContent>
-                    </Tooltip>
-                </TooltipProvider>
+                <Button asChild size="sm" onClick={() => setIsNavigating(true)}>
+                    <Link href={`/production/plan/dryer/add?date=${dateParam}`}>
+                        <PlusCircle className="mr-2 h-4 w-4" />
+                        Add Design
+                    </Link>
+                </Button>
             </CardHeader>
             <CardContent>
                 {loading ? (

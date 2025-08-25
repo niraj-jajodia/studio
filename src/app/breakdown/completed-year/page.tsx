@@ -110,20 +110,12 @@ export default function CompletedYearBreakdownPage() {
                         title="Dispatched Orders by Year"
                         description="A summary of all items from orders dispatched in the selected year."
                     />
-                    <TooltipProvider>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                 <Button asChild variant="outline" size="icon">
-                                    <Link href="/orders/dashboard" aria-label="Back to Dashboard">
-                                        <ArrowLeft />
-                                    </Link>
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                <p>Back to Dashboard</p>
-                            </TooltipContent>
-                        </Tooltip>
-                    </TooltipProvider>
+                    <Button asChild variant="outline">
+                        <Link href="/orders/dashboard">
+                            <ArrowLeft className="mr-2 h-4 w-4" />
+                            Back to Dashboard
+                        </Link>
+                    </Button>
                 </div>
                 <Card>
                     <CardHeader className="flex flex-row items-center justify-between">

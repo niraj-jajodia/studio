@@ -42,88 +42,44 @@ export function EmployeeFormActions({
 }: EmployeeFormActionsProps) {
     return (
         <div className="flex gap-2 flex-wrap justify-end">
-            <TooltipProvider>
-                 <Tooltip>
-                    <TooltipTrigger asChild>
-                        <Button asChild variant="outline" size="icon" onClick={onNavClick}>
-                            <Link href="/accounts/staff" aria-label="Back to Staff List">
-                                <ArrowLeft />
-                            </Link>
-                        </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                        <p>Back to Staff List</p>
-                    </TooltipContent>
-                </Tooltip>
-                {isEditMode && (
-                    <>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button type="button" variant="destructive" size="icon" onClick={onDelete} disabled={isDeleting || isLocked}>
-                                    {isDeleting ? <Loader2 className="animate-spin"/> : <Trash2/>}
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                <p>Delete Employee</p>
-                            </TooltipContent>
-                        </Tooltip>
-                         <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button type="button" variant="secondary" size="icon" onClick={onGenerateJoiningForm} disabled={isGeneratingForm || isLocked}>
-                                    {isGeneratingForm ? <Loader2 className="animate-spin"/> : <FileText />}
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                <p>Generate Joining Form</p>
-                            </TooltipContent>
-                        </Tooltip>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button type="button" variant="secondary" size="icon" onClick={onGenerateIdCard} disabled={isGeneratingCard || isLocked}>
-                                    {isGeneratingCard ? <Loader2 className="animate-spin"/> : <CreditCard />}
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                <p>Generate ID Card</p>
-                            </TooltipContent>
-                        </Tooltip>
-                    </>
-                )}
-                 {employeeStatus === 'Draft' && (
-                     <Tooltip>
-                        <TooltipTrigger asChild>
-                            <Button type="button" onClick={() => onStatusUpdate('Pending Approval to Join')} disabled={isSaving || isLocked || !isEditMode}>
-                                {isSaving ? <Loader2 className="animate-spin" /> : <Send />}
-                            </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>
-                            <p>Submit for Approval</p>
-                        </TooltipContent>
-                    </Tooltip>
-                )}
-                {employeeStatus === 'Pending Approval to Join' && userRole === 'Admin' && (
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                             <Button type="button" onClick={() => onStatusUpdate('Active')} disabled={isSaving} className="bg-green-600 hover:bg-green-700">
-                                {isSaving ? <Loader2 className="animate-spin" /> : <CheckCircle />}
-                            </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>
-                            <p>Approve</p>
-                        </TooltipContent>
-                    </Tooltip>
-                )}
-                <Tooltip>
-                    <TooltipTrigger asChild>
-                        <Button type="button" onClick={onSaveChanges} disabled={isSaving || isLocked}>
-                            {isSaving ? <Loader2 className="animate-spin" /> : <Save />}
-                        </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                        <p>Save Changes</p>
-                    </TooltipContent>
-                </Tooltip>
-            </TooltipProvider>
+            <Button asChild variant="outline" size="sm" onClick={onNavClick}>
+                <Link href="/accounts/staff">
+                    <ArrowLeft className="mr-2 h-4 w-4" />
+                    Back to Staff List
+                </Link>
+            </Button>
+            {isEditMode && (
+                <>
+                    <Button type="button" variant="destructive" onClick={onDelete} disabled={isDeleting || isLocked}>
+                        {isDeleting ? <Loader2 className="animate-spin"/> : <Trash2/>}
+                        Delete
+                    </Button>
+                    <Button type="button" variant="secondary" onClick={onGenerateJoiningForm} disabled={isGeneratingForm || isLocked}>
+                        {isGeneratingForm ? <Loader2 className="animate-spin"/> : <FileText />}
+                        Joining Form
+                    </Button>
+                    <Button type="button" variant="secondary" onClick={onGenerateIdCard} disabled={isGeneratingCard || isLocked}>
+                        {isGeneratingCard ? <Loader2 className="animate-spin"/> : <CreditCard />}
+                        ID Card
+                    </Button>
+                </>
+            )}
+             {employeeStatus === 'Draft' && (
+                 <Button type="button" onClick={() => onStatusUpdate('Pending Approval to Join')} disabled={isSaving || isLocked || !isEditMode}>
+                    {isSaving ? <Loader2 className="animate-spin" /> : <Send />}
+                    Submit for Approval
+                </Button>
+            )}
+            {employeeStatus === 'Pending Approval to Join' && userRole === 'Admin' && (
+                 <Button type="button" onClick={() => onStatusUpdate('Active')} disabled={isSaving} className="bg-green-600 hover:bg-green-700">
+                    {isSaving ? <Loader2 className="animate-spin" /> : <CheckCircle />}
+                    Approve
+                </Button>
+            )}
+            <Button type="button" onClick={onSaveChanges} disabled={isSaving || isLocked}>
+                {isSaving ? <Loader2 className="animate-spin" /> : <Save />}
+                Save Changes
+            </Button>
         </div>
     );
 }

@@ -18,6 +18,7 @@ import { useToast } from "@/hooks/use-toast";
 import { updateRawBoardStockItem } from "@/data/inventory-data";
 import { ImportProgressBar } from "@/components/orders/import-progress-bar";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 
 export default function DashboardPage() {
@@ -348,10 +349,13 @@ export default function DashboardPage() {
                 setImportProgress(prev => prev ? { ...prev, processed: createdCount } : prev);
 
                 for (const item of savedOrder.items) {
+                     if (itemsToPutOnHold.includes(item.id!) || item.isFulfilledFromStock) continue;
+                     
                      const thicknessString = String(item.thickness).replace(/\./g, '_');
-                     const stockKey = `${item.boardType}-${thicknessString}-${item.size}`;
+                     const key = `${item.boardType}-${thicknessString}-${item.size}`;
                      try {
-                         await updateRawBoardStockItem(stockKey, { totalOrder: item.quantity });
+                         await updateRawBoardStockItem(key, { totalOrder: item.quantity });
+                         await createReadyBoardStockForOrderItem(savedOrder, item);
                      } catch (stockError) {
                          console.error(`Failed to update stock for item ${stockKey}`, stockError);
                      }
@@ -396,14 +400,24 @@ export default function DashboardPage() {
                     accept=".csv"
                     onChange={handleImport}
                 />
-                 <Button variant="outline" size="icon" onClick={() => importInputRef.current?.click()} disabled={loading || isImporting}>
-                    {isImporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-                    <span className="sr-only">Import</span>
-                </Button>
-                <Button variant="outline" size="icon" onClick={handleExport} disabled={loading}>
-                    <Download className="h-4 w-4" />
-                    <span className="sr-only">Export</span>
-                </Button>
+                 <TooltipProvider>
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <Button variant="outline" size="icon" onClick={() => importInputRef.current?.click()} disabled={loading || isImporting}>
+                                {isImporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                            </Button>
+                        </TooltipTrigger>
+                        <TooltipContent><p>Import Orders</p></TooltipContent>
+                    </Tooltip>
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <Button variant="outline" size="icon" onClick={handleExport} disabled={loading}>
+                                <Download className="h-4 w-4" />
+                            </Button>
+                        </TooltipTrigger>
+                        <TooltipContent><p>Export Active Orders</p></TooltipContent>
+                    </Tooltip>
+                 </TooltipProvider>
                 <Button asChild>
                     <Link href="/orders/new" onClick={() => setIsNavigating(true)}>
                         <PlusCircle />

@@ -58,22 +58,12 @@ export default function StaffListPage() {
                         title="Staff Management"
                         description={`You have ${employees.length} employees.`}
                     />
-                    <div className="flex items-center gap-2">
-                        <TooltipProvider>
-                            <Tooltip>
-                                <TooltipTrigger asChild>
-                                     <Button asChild size="icon">
-                                        <Link href="/accounts/staff/add" onClick={() => setIsNavigating(true)}>
-                                            <PlusCircle />
-                                        </Link>
-                                    </Button>
-                                </TooltipTrigger>
-                                <TooltipContent>
-                                    <p>Add Employee</p>
-                                </TooltipContent>
-                            </Tooltip>
-                        </TooltipProvider>
-                    </div>
+                    <Button asChild onClick={() => setIsNavigating(true)}>
+                        <Link href="/accounts/staff/add">
+                            <PlusCircle className="mr-2 h-4 w-4" />
+                            Add Employee
+                        </Link>
+                    </Button>
                 </div>
                 {loading ? (
                     <div className="flex items-center justify-center p-8">

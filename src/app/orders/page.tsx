@@ -16,6 +16,8 @@ import { OrderFilters } from "@/components/orders/order-filters";
 import { isSameDay } from "date-fns";
 import { useAuth } from "@/context/auth-context";
 import { FilterValues, SortOption } from "@/lib/types-ui";
+import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+
 
 const relevantStatuses: OrderStatus[] = ['active', 'completed', 'on-hold'];
 const PAGE_SIZE = 10;
@@ -151,10 +153,16 @@ export default function OrdersPage() {
                     <div className="flex items-center gap-2">
                          <Dialog open={isFilterModalOpen} onOpenChange={setIsFilterModalOpen}>
                             <DialogTrigger asChild>
-                                <Button variant="outline" size="icon">
-                                    <Filter className="h-4 w-4"/>
-                                    <span className="sr-only">Filter / Sort</span>
-                                </Button>
+                                <TooltipProvider>
+                                    <Tooltip>
+                                        <TooltipTrigger asChild>
+                                            <Button variant="outline" size="icon">
+                                                <Filter className="h-4 w-4"/>
+                                            </Button>
+                                        </TooltipTrigger>
+                                        <TooltipContent><p>Filter & Sort</p></TooltipContent>
+                                    </Tooltip>
+                                </TooltipProvider>
                             </DialogTrigger>
                             <DialogContent>
                                 <DialogHeader>
