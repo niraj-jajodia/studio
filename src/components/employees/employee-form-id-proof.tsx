@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import Link from "next/link";
 import type { Control, useFieldArray } from "react-hook-form";
 import type { EmployeeFormValues } from "@/lib/employee-schema";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip";
 
 type IdProofField = ReturnType<typeof useFieldArray<EmployeeFormValues, "idProofs", "id">>['fields'][number];
 
@@ -30,9 +31,18 @@ export function EmployeeFormIdProof({ control, fields, onAppend, onRemove, isDis
                         <CardTitle>Identification Proof</CardTitle>
                         <CardDescription>Add one or more identification documents.</CardDescription>
                     </div>
-                    <Button type="button" size="sm" onClick={onAppend}>
-                        <PlusCircle className="mr-2 h-4 w-4" /> Add Document
-                    </Button>
+                     <TooltipProvider>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button type="button" size="icon" onClick={onAppend}>
+                                    <PlusCircle />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                                <p>Add Document</p>
+                            </TooltipContent>
+                        </Tooltip>
+                    </TooltipProvider>
                 </CardHeader>
                 <CardContent className="space-y-4">
                     {fields.length === 0 && (
@@ -40,9 +50,18 @@ export function EmployeeFormIdProof({ control, fields, onAppend, onRemove, isDis
                     )}
                     {fields.map((field, index) => (
                         <div key={field.id} className="p-4 border rounded-lg space-y-4 relative">
-                            <Button type="button" variant="ghost" size="icon" className="absolute top-1 right-1" onClick={() => onRemove(index)}>
-                                <Trash2 className="h-4 w-4 text-destructive" />
-                            </Button>
+                            <TooltipProvider>
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <Button type="button" variant="ghost" size="icon" className="absolute top-1 right-1" onClick={() => onRemove(index)}>
+                                            <Trash2 className="h-4 w-4 text-destructive" />
+                                        </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                        <p>Remove Document</p>
+                                    </TooltipContent>
+                                </Tooltip>
+                            </TooltipProvider>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <FormField
                                     control={control}

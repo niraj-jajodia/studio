@@ -25,6 +25,7 @@ import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { updateEmployee } from "@/data/employee-data";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 
 const formSchema = z.object({
@@ -314,9 +315,18 @@ export default function SalarySheetDetailPage() {
             <div className="flex flex-col gap-4">
                 <div className="flex items-start justify-between flex-wrap gap-4">
                     <PageHeader title="Salary Sheet" description={`${employee.firstName} ${employee.lastName}`} />
-                    <Button asChild variant="outline" size="sm" onClick={() => setIsNavigating(true)}>
-                        <Link href="/accounts/salary-sheet"><ArrowLeft className="mr-2 h-4 w-4" />Back to List</Link>
-                    </Button>
+                    <TooltipProvider>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button asChild variant="outline" size="icon" onClick={() => setIsNavigating(true)}>
+                                    <Link href="/accounts/salary-sheet" aria-label="Back to List"><ArrowLeft /></Link>
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                                <p>Back to List</p>
+                            </TooltipContent>
+                        </Tooltip>
+                    </TooltipProvider>
                 </div>
 
                 <Card>
@@ -469,10 +479,18 @@ export default function SalarySheetDetailPage() {
                                         </Table>
                                     </CardContent>
                                     <div className="p-6 pt-0 flex justify-end">
-                                        <Button type="submit" disabled={isSaving || breakdownMismatch || !!form.formState.errors.advanceDeductedThisMonth}>
-                                            {isSaving ? <Loader2 className="animate-spin" /> : <Save />}
-                                            <span>Save Changes</span>
-                                        </Button>
+                                        <TooltipProvider>
+                                            <Tooltip>
+                                                <TooltipTrigger asChild>
+                                                    <Button type="submit" disabled={isSaving || breakdownMismatch || !!form.formState.errors.advanceDeductedThisMonth}>
+                                                        {isSaving ? <Loader2 className="animate-spin" /> : <Save />}
+                                                    </Button>
+                                                </TooltipTrigger>
+                                                <TooltipContent>
+                                                    <p>Save Changes</p>
+                                                </TooltipContent>
+                                            </Tooltip>
+                                        </TooltipProvider>
                                     </div>
                                 </Card>
                             </div>

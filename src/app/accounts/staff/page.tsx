@@ -15,6 +15,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/auth-context";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 const statusColors: Record<EmployeeStatus, string> = {
     Active: "border-green-500 text-green-500",
@@ -58,12 +59,20 @@ export default function StaffListPage() {
                         description={`You have ${employees.length} employees.`}
                     />
                     <div className="flex items-center gap-2">
-                        <Button asChild>
-                            <Link href="/accounts/staff/add" onClick={() => setIsNavigating(true)}>
-                                <PlusCircle />
-                                <span>Add Employee</span>
-                            </Link>
-                        </Button>
+                        <TooltipProvider>
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                     <Button asChild size="icon">
+                                        <Link href="/accounts/staff/add" onClick={() => setIsNavigating(true)}>
+                                            <PlusCircle />
+                                        </Link>
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                    <p>Add Employee</p>
+                                </TooltipContent>
+                            </Tooltip>
+                        </TooltipProvider>
                     </div>
                 </div>
                 {loading ? (

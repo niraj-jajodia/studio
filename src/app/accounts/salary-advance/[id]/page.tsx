@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -44,6 +43,7 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious, type CarouselApi } from "@/components/ui/carousel";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 const advanceFormSchema = z.object({
   amount: z.coerce.number().min(1, "Amount must be greater than zero."),
@@ -286,12 +286,20 @@ export default function SalaryAdvanceDetailPage() {
                             description={pageDescription}
                         />
                          {isManagerOrAdmin && (
-                            <Button asChild variant="outline" size="sm" onClick={() => setIsNavigating(true)}>
-                                <Link href="/accounts/salary-advance">
-                                    <ArrowLeft className="mr-2 h-4 w-4" />
-                                    Back to List
-                                </Link>
-                            </Button>
+                            <TooltipProvider>
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <Button asChild variant="outline" size="icon" onClick={() => setIsNavigating(true)}>
+                                            <Link href="/accounts/salary-advance" aria-label="Back to List">
+                                                <ArrowLeft />
+                                            </Link>
+                                        </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                        <p>Back to List</p>
+                                    </TooltipContent>
+                                </Tooltip>
+                            </TooltipProvider>
                         )}
                     </div>
                      <Card>

@@ -19,6 +19,7 @@ import { Switch } from "@/components/ui/switch";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/auth-context";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 export default function AttendancePage() {
     const { toast } = useToast();
@@ -234,10 +235,18 @@ export default function AttendancePage() {
                                 )}
                                 {isManagerOrAdmin && (
                                     <div className="flex justify-end mt-4">
-                                        <Button onClick={handleSave} disabled={isSaving || loading || isShutdown}>
-                                            {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-                                            Save Attendance
-                                        </Button>
+                                        <TooltipProvider>
+                                            <Tooltip>
+                                                <TooltipTrigger asChild>
+                                                    <Button onClick={handleSave} disabled={isSaving || loading || isShutdown}>
+                                                        {isSaving ? <Loader2 className="animate-spin" /> : <Save />}
+                                                    </Button>
+                                                </TooltipTrigger>
+                                                <TooltipContent>
+                                                    <p>Save Attendance</p>
+                                                </TooltipContent>
+                                            </Tooltip>
+                                        </TooltipProvider>
                                     </div>
                                 )}
                             </CardContent>

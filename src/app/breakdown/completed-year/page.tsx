@@ -20,6 +20,7 @@ import { Order } from "@/lib/types";
 import { getOrdersFirebase } from "@/data/firebase-data";
 import { MainLayout } from "@/components/layout/main-layout";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 
 type BreakdownRow = {
@@ -109,12 +110,20 @@ export default function CompletedYearBreakdownPage() {
                         title="Dispatched Orders by Year"
                         description="A summary of all items from orders dispatched in the selected year."
                     />
-                     <Button asChild variant="outline">
-                        <Link href="/orders/dashboard">
-                            <ArrowLeft />
-                            <span>Back to Dashboard</span>
-                        </Link>
-                    </Button>
+                    <TooltipProvider>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                 <Button asChild variant="outline" size="icon">
+                                    <Link href="/orders/dashboard" aria-label="Back to Dashboard">
+                                        <ArrowLeft />
+                                    </Link>
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                                <p>Back to Dashboard</p>
+                            </TooltipContent>
+                        </Tooltip>
+                    </TooltipProvider>
                 </div>
                 <Card>
                     <CardHeader className="flex flex-row items-center justify-between">

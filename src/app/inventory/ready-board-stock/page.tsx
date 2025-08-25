@@ -17,6 +17,7 @@ import { getOrderByIdFirebase, getOrdersFirebase, getProductConfig } from "@/dat
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/context/auth-context";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 export default function ReadyBoardStockPage() {
     const { toast } = useToast();
@@ -256,12 +257,20 @@ export default function ReadyBoardStockPage() {
                 />
 
                 <div className="flex items-center justify-between gap-2">
-                    <Button asChild variant="outline" className="w-fit" onClick={() => setIsNavigating(true)}>
-                        <Link href="/inventory">
-                            <ArrowLeft className="mr-2 h-4 w-4" />
-                            <span>Back</span>
-                        </Link>
-                    </Button>
+                     <TooltipProvider>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button asChild variant="outline" size="icon" className="w-fit" onClick={() => setIsNavigating(true)}>
+                                    <Link href="/inventory" aria-label="Back to Inventory">
+                                        <ArrowLeft />
+                                    </Link>
+                                </Button>
+                            </TooltipTrigger>
+                             <TooltipContent>
+                                <p>Back to Inventory</p>
+                            </TooltipContent>
+                        </Tooltip>
+                    </TooltipProvider>
                     <div className="flex gap-2">
                          <input
                             type="file"
@@ -270,18 +279,38 @@ export default function ReadyBoardStockPage() {
                             accept=".csv"
                             onChange={handleImport}
                         />
-                        <Button variant="outline" size="icon" onClick={() => importInputRef.current?.click()}>
-                            <Upload className="h-4 w-4" />
-                             <span className="sr-only">Import</span>
-                        </Button>
-                        <Button variant="outline" size="icon" onClick={handleExport}>
-                            <Download className="h-4 w-4" />
-                             <span className="sr-only">Export</span>
-                        </Button>
-                         <Button onClick={handleSave} disabled={saving}>
-                            {saving ? <Loader2 className="animate-spin" /> : <Save />}
-                            <span>Save Changes</span>
-                        </Button>
+                        <TooltipProvider>
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <Button variant="outline" size="icon" onClick={() => importInputRef.current?.click()}>
+                                        <Upload />
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                    <p>Import</p>
+                                </TooltipContent>
+                            </Tooltip>
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <Button variant="outline" size="icon" onClick={handleExport}>
+                                        <Download />
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                    <p>Export</p>
+                                </TooltipContent>
+                            </Tooltip>
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <Button onClick={handleSave} disabled={saving}>
+                                        {saving ? <Loader2 className="animate-spin" /> : <Save />}
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                    <p>Save Changes</p>
+                                </TooltipContent>
+                            </Tooltip>
+                        </TooltipProvider>
                     </div>
                 </div>
 
@@ -295,14 +324,28 @@ export default function ReadyBoardStockPage() {
                                 </CardDescription>
                             </div>
                             <div className="flex items-center gap-2">
-                                <Button variant="outline" size="icon" onClick={fetchInitialData} disabled={loading}>
-                                    <RefreshCw className="h-4 w-4" />
-                                    <span className="sr-only">Refresh Data</span>
-                                </Button>
-                                <Button variant="outline" size="icon" onClick={handleToggleFilter}>
-                                    <Filter className="h-4 w-4" />
-                                    <span className="sr-only">Toggle Filter</span>
-                                </Button>
+                                <TooltipProvider>
+                                    <Tooltip>
+                                        <TooltipTrigger asChild>
+                                            <Button variant="outline" size="icon" onClick={fetchInitialData} disabled={loading}>
+                                                <RefreshCw />
+                                            </Button>
+                                        </TooltipTrigger>
+                                        <TooltipContent>
+                                            <p>Refresh Data</p>
+                                        </TooltipContent>
+                                    </Tooltip>
+                                    <Tooltip>
+                                        <TooltipTrigger asChild>
+                                            <Button variant="outline" size="icon" onClick={handleToggleFilter}>
+                                                <Filter />
+                                            </Button>
+                                        </TooltipTrigger>
+                                        <TooltipContent>
+                                            <p>Toggle Filter</p>
+                                        </TooltipContent>
+                                    </Tooltip>
+                                </TooltipProvider>
                             </div>
                         </div>
                          {isFilterVisible && (

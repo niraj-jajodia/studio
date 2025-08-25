@@ -15,6 +15,7 @@ import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/auth-context";
 import { useRouter } from "next/navigation";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 export default function SalaryAdvanceListPage() {
     const { userDetails, setIsNavigating } = useAuth();
@@ -88,12 +89,20 @@ export default function SalaryAdvanceListPage() {
                         title="Salary Advance"
                         description="Manage salary advance requests for active employees."
                     />
-                     <Button asChild variant="outline" size="sm">
-                        <Link href="/accounts/dashboard">
-                            <ArrowLeft className="mr-2 h-4 w-4" />
-                            Back to Dashboard
-                        </Link>
-                    </Button>
+                    <TooltipProvider>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button asChild variant="outline" size="icon">
+                                    <Link href="/accounts/dashboard" aria-label="Back to Dashboard">
+                                        <ArrowLeft />
+                                    </Link>
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                                <p>Back to Dashboard</p>
+                            </TooltipContent>
+                        </Tooltip>
+                    </TooltipProvider>
                 </div>
                 {loading ? (
                     <div className="flex items-center justify-center p-8">

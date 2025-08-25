@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -24,6 +23,7 @@ import { addDryerPlanEntry } from "@/data/production-plan-data";
 import { useRouter, useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { useAuth } from "@/context/auth-context";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 const dryerPlanSchema = z.object({
   design: z.string().min(1, "Design is required."),
@@ -96,12 +96,20 @@ export function AddDryerDesignClientPage() {
                         title="Add to Dryer Plan"
                         description={`Select a design for ${format(selectedDate, 'PPP')}`}
                     />
-                    <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
-                        <Link href={`/production/plan/dryer?date=${dateParam}`}>
-                            <ArrowLeft />
-                            <span>Back to Plan</span>
-                        </Link>
-                    </Button>
+                    <TooltipProvider>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button asChild variant="outline" size="icon" onClick={() => setIsNavigating(true)}>
+                                    <Link href={`/production/plan/dryer?date=${dateParam}`} aria-label="Back to Plan">
+                                        <ArrowLeft />
+                                    </Link>
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                                <p>Back to Plan</p>
+                            </TooltipContent>
+                        </Tooltip>
+                    </TooltipProvider>
                 </div>
                 
                 <Card>

@@ -9,6 +9,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { getOrdersFirebase } from "@/data/firebase-data";
 import { MainLayout } from "@/components/layout/main-layout";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 export const dynamic = 'force-dynamic';
 
@@ -65,12 +66,20 @@ export default async function ActiveOrdersBreakdownPage() {
                         title="Active Orders Breakdown"
                         description="A summary of all items from active orders."
                     />
-                    <Button asChild variant="outline">
-                        <Link href="/orders/dashboard">
-                            <ArrowLeft />
-                            <span>Back to Dashboard</span>
-                        </Link>
-                    </Button>
+                     <TooltipProvider>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button asChild variant="outline" size="icon">
+                                    <Link href="/orders/dashboard" aria-label="Back to Dashboard">
+                                        <ArrowLeft />
+                                    </Link>
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                                <p>Back to Dashboard</p>
+                            </TooltipContent>
+                        </Tooltip>
+                    </TooltipProvider>
                 </div>
                 <Card>
                     <CardHeader>

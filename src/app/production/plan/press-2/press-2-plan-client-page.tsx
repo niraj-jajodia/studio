@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -21,6 +20,7 @@ import { ItemSelectionCard } from "@/components/production/press/item-selection-
 import { addPress2PlanEntry, getPress2PlanEntries, deletePress2PlanEntry } from "@/data/production-plan-data";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuth } from "@/context/auth-context";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 
 type SelectedItemValue = {
@@ -147,12 +147,20 @@ export function Press2PlanClientPage() {
                         title="Press 2 Production Plan"
                         description={`Planning for ${format(selectedDate, 'PPP')}`}
                     />
-                    <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
-                        <Link href={`/production/plan?date=${dateParam}`}>
-                            <ArrowLeft />
-                            <span>Back to Plan</span>
-                        </Link>
-                    </Button>
+                    <TooltipProvider>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button asChild variant="outline" size="icon" onClick={() => setIsNavigating(true)}>
+                                    <Link href={`/production/plan?date=${dateParam}`} aria-label="Back to Plan">
+                                        <ArrowLeft />
+                                    </Link>
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                                <p>Back to Plan</p>
+                            </TooltipContent>
+                        </Tooltip>
+                    </TooltipProvider>
                 </div>
                 
                 <Card>
