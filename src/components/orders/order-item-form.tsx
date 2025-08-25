@@ -28,7 +28,7 @@ import { cn } from "@/lib/utils";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '../ui/card';
 import { ProductConfig, ThicknessOption, ProductVariable, RawBoardStockItem, Order, OrderItem } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
-import { getRawBoardStock, revertReadyStockAllocation, deleteReadyBoardStockForOrderItem } from '@/data/inventory-data';
+import { getRawBoardStock } from '@/data/inventory-data';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -158,25 +158,27 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
 
 
     const handleSave = form.handleSubmit(async (data) => {
-        // Validation for stock only applies to items that are not already part of an existing order
-        if (!initialData?.id || initialData.id.startsWith('new-')) {
-            const { boardType, thickness, size, quantity } = data;
-            const thicknessString = String(thickness).replace(/\./g, '_');
-            const key = `${boardType}-${thicknessString}-${size}`;
-            const stockItem = rawBoardStock[key];
-            
-            const totalProcured = stockItem?.totalProcured || 0;
-            const totalOrder = stockItem?.totalOrder || 0;
-            const totalReady = stockItem?.totalReady || 0;
-            const totalBGrade = stockItem?.totalBGrade || 0;
-            const netQuantity = totalProcured - totalOrder - totalReady - totalBGrade;
+        if (data.isFulfilledFromStock) {
+            proceedWithSave(data);
+            return;
+        }
 
-            if (quantity > netQuantity) {
-                setItemDataForAlert(data);
-                setStockInfoForAlert({ netQuantity });
-                setIsStockAlertOpen(true);
-                return;
-            }
+        const { boardType, thickness, size, quantity } = data;
+        const thicknessString = String(thickness).replace(/\./g, '_');
+        const key = `${boardType}-${thicknessString}-${size}`;
+        const stockItem = rawBoardStock[key];
+        
+        const totalProcured = stockItem?.totalProcured || 0;
+        const totalOrder = stockItem?.totalOrder || 0;
+        const totalReady = stockItem?.totalReady || 0;
+        const totalBGrade = stockItem?.totalBGrade || 0;
+        const netQuantity = totalProcured - totalOrder - totalReady - totalBGrade;
+
+        if (quantity > netQuantity) {
+            setItemDataForAlert(data);
+            setStockInfoForAlert({ netQuantity });
+            setIsStockAlertOpen(true);
+            return;
         }
 
         proceedWithSave(data);

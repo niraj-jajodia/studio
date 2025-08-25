@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -34,7 +33,7 @@ import { OrderDetailsModal } from "./order-details-modal";
 import { Badge } from "../ui/badge";
 import { cn } from "@/lib/utils";
 import { Accordion, AccordionContent, AccordionItem, AccordionHeader, AccordionTrigger } from "../ui/accordion";
-import { revertReadyStockAllocation, deleteReadyBoardStockForOrder, revertRawBoardStock } from "@/data/inventory-data";
+import { deleteReadyBoardStockForOrder, revertRawBoardStock } from "@/data/inventory-data";
 import { useAuth } from "@/context/auth-context";
 import { useRouter } from "next/navigation";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -76,7 +75,7 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
         if (status === 'cancelled') {
             for (const item of order.items) {
                 if (item.isFulfilledFromStock && item.fulfilledFromStockId) {
-                    await revertReadyStockAllocation(item, item.quantity, item.fulfilledFromStockId);
+                    // await revertReadyStockAllocation(item, item.quantity, item.fulfilledFromStockId);
                 } else {
                     await revertRawBoardStock(item);
                 }

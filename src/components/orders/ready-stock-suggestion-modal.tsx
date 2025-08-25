@@ -16,7 +16,6 @@ import { Order, OrderItem, ReadyBoardStockItem } from "@/lib/types";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { ArrowDown, Loader2 } from "lucide-react";
 import { ScrollArea } from "../ui/scroll-area";
-import { fulfillFromReadyStock } from "@/data/inventory-data";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "../ui/badge";
 
@@ -34,10 +33,9 @@ interface ReadyStockSuggestionModalProps {
   isOpen: boolean;
   onClose: () => void;
   matches: SuggestedMatch[];
-  onUpdateItem: (orderItemIndex: number, fulfilledQuantity: number, stockItem: ReadyBoardStockItem) => void;
+  onUpdateItem: (orderItemIndex: number, fulfilledQuantity: number, stockItem: ReadyBoardStockItem, isSplit: boolean) => Promise<void>;
   onSubmit: () => void;
   isSubmitting: boolean;
-  onSplitItem: (originalItemIndex: number, originalItem: OrderItem, fulfilledQuantity: number, stockItem: ReadyBoardStockItem) => void;
 }
 
 type GroupedMatch = {
@@ -48,7 +46,7 @@ type GroupedMatch = {
     similarMatches: ReadyBoardStockItem[];
 }
 
-export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateItem, onSubmit, isSubmitting, onSplitItem }: ReadyStockSuggestionModalProps) {
+export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateItem, onSubmit, isSubmitting }: ReadyStockSuggestionModalProps) {
   const { toast } = useToast();
   const [loadingItemId, setLoadingItemId] = React.useState<string | null>(null);
 
@@ -57,23 +55,10 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
     try {
         const orderQty = groupedMatch.orderItem.remainingqty ?? groupedMatch.orderItem.quantity;
         const stockQty = stockItemToUse.readyQuantity;
+        const isSplit = orderQty > stockQty;
         const fulfilledQuantity = Math.min(orderQty, stockQty);
-        const remainingQuantity = orderQty > stockQty ? orderQty - stockQty : 0;
         
-        const orderForStock: Order = {
-            ...groupedMatch.order,
-            id: groupedMatch.order.id || 'new-order' // Use a placeholder if it's a new order
-        }
-
-        await fulfillFromReadyStock(orderForStock, groupedMatch.orderItem, stockItemToUse, { fulfilledQuantity, remainingQuantity });
-
-        if (remainingQuantity > 0) {
-            // Partial fulfillment: Split the item
-            onSplitItem(groupedMatch.orderItemIndex, groupedMatch.orderItem, fulfilledQuantity, stockItemToUse);
-        } else {
-            // Full fulfillment
-            onUpdateItem(groupedMatch.orderItemIndex, fulfilledQuantity, stockItemToUse);
-        }
+        await onUpdateItem(groupedMatch.orderItemIndex, fulfilledQuantity, stockItemToUse, isSplit);
         
         toast({ title: "Stock Allocated", description: `${fulfilledQuantity} pcs of ${groupedMatch.orderItem.boardType} allocated from ready stock.`});
         onClose();

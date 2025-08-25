@@ -197,24 +197,20 @@ export async function updateReadyBoardStockForOrderEdit(oldOrder: Order, newOrde
     for (const [id, oldItem] of oldItemsMap.entries()) {
         const newItem = newItemsMap.get(id);
         
-        // Skip items that were fulfilled from stock, as they are managed separately
         if (oldItem.isFulfilledFromStock) continue;
 
         const stockItemId = `${oldOrder.id}-${id}`;
         const stockItemRef = ref(db, `inventory/readyBoardStock/${stockItemId}`);
         
         if (!newItem) {
-            // Item was deleted
             await remove(stockItemRef);
         } else if (newItem.quantity !== oldItem.quantity) {
-            // Item quantity was updated
             await update(stockItemRef, { orderQuantity: newItem.quantity });
         }
     }
 
     for (const [id, newItem] of newItemsMap.entries()) {
         if (!oldItemsMap.has(id)) {
-            // Item was added
             await createReadyBoardStockForOrderItem({ ...newOrder, id: oldOrder.id }, newItem);
         }
     }
@@ -231,79 +227,54 @@ export async function setReadyBoardStock(items: ReadyBoardStockItem[]): Promise<
     return set(readyBoardStockRef, dataToSave);
 }
 
-type FulfillFromStockParams = {
-    fulfilledQuantity: number;
-    remainingQuantity?: number;
-};
+export async function applyTemporaryStockChanges(sourceStockItem: ReadyBoardStockItem, fulfilledQuantity: number, order: Order | null, orderItem: OrderItem): Promise<{ tempSourceId: string, tempFulfilledId: string }> {
+    const tempSourceId = `temp_${sourceStockItem.id}_${Date.now()}`;
+    const tempFulfilledId = `temp_${order?.id || 'new-order'}-${orderItem.id}_${Date.now()}`;
 
-export async function fulfillFromReadyStock(order: Order, item: OrderItem, stockItemToUse: ReadyBoardStockItem, params: FulfillFromStockParams): Promise<void> {
-    const { fulfilledQuantity } = params;
-
-    // 1. Decrement the generic 'stock' item
-    const genericStockItemRef = ref(db, `inventory/readyBoardStock/${stockItemToUse.id}`);
-    const newStockQuantity = stockItemToUse.readyQuantity - fulfilledQuantity;
-
-    if (newStockQuantity <= 0) {
-        await remove(genericStockItemRef);
-    } else {
-        await update(genericStockItemRef, {
-            readyQuantity: newStockQuantity
-        });
-    }
+    const tempSourceStockItem: ReadyBoardStockItem = {
+        ...sourceStockItem,
+        id: tempSourceId,
+        readyQuantity: sourceStockItem.readyQuantity - fulfilledQuantity,
+    };
     
-    const newStockItemId = `${order.id}-${item.id}`;
-    const newStockItemRef = ref(db, `inventory/readyBoardStock/${newStockItemId}`);
-    
-    // 2. Create a new record linked to the order for the fulfilled portion
-    const newStockRecord: ReadyBoardStockItem = {
-        id: newStockItemId,
-        orderId: order.id,
-        orderItemId: item.id,
-        customerName: order.customerName,
-        boardType: item.boardType,
-        thickness: item.thickness,
-        size: item.size,
-        lamination: item.lamination,
-        side1Design: item.side1Design,
-        side2Design: item.side2Design,
-        laminateFinish: item.laminateFinish,
-        pvc: item.pvc,
+    const tempFulfilledStockItem: ReadyBoardStockItem = {
+        ...sourceStockItem, // Base it on the source for all properties
+        id: tempFulfilledId,
+        orderId: order?.id || 'new-order',
+        orderItemId: orderItem.id,
+        customerName: order?.customerName,
+        orderQuantity: fulfilledQuantity,
         readyQuantity: fulfilledQuantity,
-        orderQuantity: fulfilledQuantity, // The order qty for this record is what was fulfilled
         createdAt: new Date().toISOString(),
     };
-    await set(newStockItemRef, newStockRecord);
+
+    const updates: Record<string, any> = {};
+    updates[tempSourceId] = tempSourceStockItem;
+    updates[tempFulfilledId] = tempFulfilledStockItem;
+
+    await update(readyBoardStockRef, updates);
+    return { tempSourceId, tempFulfilledId };
 }
 
-export async function revertReadyStockAllocation(itemToRevert: OrderItem, quantityToRevert: number, sourceStockItemId: string): Promise<void> {
-    const stockItemRef = ref(db, `inventory/readyBoardStock/${sourceStockItemId}`);
-    
-    const snapshot = await get(stockItemRef);
+export async function revertTemporaryStockChanges(tempSourceId: string, tempFulfilledId: string): Promise<void> {
+    const updates: Record<string, null> = {};
+    updates[tempSourceId] = null;
+    updates[tempFulfilledId] = null;
+    await update(readyBoardStockRef, updates);
+}
 
-    if(snapshot.exists()){
-         // If it exists, just increment the quantity
-        await update(stockItemRef, {
-            readyQuantity: increment(quantityToRevert)
-        });
-    } else {
-        // If it was deleted (because its quantity became 0), recreate it.
-        const newStockItem: ReadyBoardStockItem = {
-            id: sourceStockItemId,
-            orderId: "Stock",
-            boardType: itemToRevert.boardType,
-            thickness: itemToRevert.thickness,
-            size: itemToRevert.size,
-            lamination: itemToRevert.lamination,
-            side1Design: itemToRevert.side1Design,
-            side2Design: itemToRevert.side2Design,
-            laminateFinish: itemToRevert.laminateFinish,
-            pvc: itemToRevert.pvc,
-            readyQuantity: quantityToRevert,
-            orderQuantity: 0,
-            createdAt: new Date().toISOString(),
-            // orderItemId is intentionally omitted for generic stock
-        };
-        await set(stockItemRef, newStockItem);
+export async function updateOriginalStock(originalStockId: string, quantityToDecrement: number): Promise<void> {
+    const stockItemRef = ref(db, `inventory/readyBoardStock/${originalStockId}/readyQuantity`);
+    await set(stockItemRef, increment(-quantityToDecrement));
+}
+
+export async function cleanupTemporaryStock(tempIds: string[]): Promise<void> {
+    const updates: Record<string, null> = {};
+    tempIds.forEach(id => {
+        updates[id] = null;
+    });
+    if (Object.keys(updates).length > 0) {
+        await update(readyBoardStockRef, updates);
     }
 }
 
@@ -378,5 +349,3 @@ export async function getPvcStock(): Promise<Record<string, PvcStockItem>> {
 export async function updatePvcStock(updates: Record<string, Partial<PvcStockItem>>): Promise<void> {
     return update(pvcStockRef, updates);
 }
-
-

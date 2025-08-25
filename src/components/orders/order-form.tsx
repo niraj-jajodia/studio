@@ -50,7 +50,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
-import { getRawBoardStock, updateRawBoardStockItem, getReadyBoardStock, revertReadyStockAllocation, deleteReadyBoardStockForOrderItem, revertRawBoardStock, updateFulfilledStockOrderId, fulfillFromReadyStock, createReadyBoardStockForOrderItem as createReadyStockEntry } from "@/data/inventory-data";
+import { getRawBoardStock, updateRawBoardStockItem, getReadyBoardStock, revertRawBoardStock, updateFulfilledStockOrderId, fulfillFromReadyStock, createReadyBoardStockForOrderItem as createReadyStockEntry, revertTemporaryStockChanges, applyTemporaryStockChanges, updateOriginalStock, cleanupTemporaryStock } from "@/data/inventory-data";
 import { ReadyStockSuggestionModal, SuggestedMatch } from "./ready-stock-suggestion-modal";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
 
@@ -123,11 +123,12 @@ type FailingItemInfo = {
     netQuantity: number;
 }
 
-type TempAllocation = {
+export type TempAllocation = {
     fulfilledOrderItemId: string;
     sourceStockItemId: string;
+    tempSourceStockId: string;
+    tempFulfilledStockId: string;
     quantity: number;
-    revertedItem: OrderItem;
 }
 
 export function OrderForm({ order }: OrderFormProps) {
@@ -196,7 +197,7 @@ export function OrderForm({ order }: OrderFormProps) {
         defaultValues: getDefaultValues(order),
     });
     
-    const { formState: { isDirty }, watch, getValues, setValue, reset } = form;
+    const { formState: { isDirty }, watch, getValues, setValue, reset, trigger } = form;
     const { showDialog, UnsavedChangesConfirmationDialog } = useUnsavedChanges(isDirty);
     
     React.useEffect(() => {
@@ -216,7 +217,7 @@ export function OrderForm({ order }: OrderFormProps) {
     const handleCancel = async () => {
         if (isDirty) {
              for(const allocation of tempAllocations) {
-                await revertReadyStockAllocation(allocation.revertedItem, allocation.quantity, allocation.sourceStockItemId);
+                await revertTemporaryStockChanges(allocation.tempSourceStockId, allocation.tempFulfilledStockId);
             }
             setTempAllocations([]);
             showDialog(isEditMode ? `/orders` : '/orders/dashboard');
@@ -334,7 +335,6 @@ export function OrderForm({ order }: OrderFormProps) {
         };
 
         let savedOrder: Order;
-        const placeholderId = 'new-order';
 
         if (isEditMode && order) {
             const updatedData: Partial<Order> = {
@@ -344,7 +344,14 @@ export function OrderForm({ order }: OrderFormProps) {
             await updateOrderFirebase(order.id, updatedData, order);
             savedOrder = { ...order, ...updatedData } as Order;
             
-            await updateFulfilledStockOrderId(order.id, savedOrder.id);
+            // Finalize temporary allocations
+            for (const alloc of tempAllocations) {
+                await updateOriginalStock(alloc.sourceStockItemId, alloc.quantity);
+                const orderSpecificStockId = `${savedOrder.id}-${alloc.fulfilledOrderItemId}`;
+                await updateFulfilledStockOrderId(alloc.tempFulfilledStockId, orderSpecificStockId, savedOrder.id);
+            }
+            await cleanupTemporaryStock(tempAllocations.map(a => a.tempSourceStockId));
+
 
             toast({
                 title: "Order Updated!",
@@ -370,7 +377,14 @@ export function OrderForm({ order }: OrderFormProps) {
             } as Omit<Order, 'id'>;
             savedOrder = await addOrderFirebase(newOrderData);
             
-            await updateFulfilledStockOrderId(placeholderId, savedOrder.id);
+             // Finalize temporary allocations
+            for (const alloc of tempAllocations) {
+                await updateOriginalStock(alloc.sourceStockItemId, alloc.quantity);
+                const orderSpecificStockId = `${savedOrder.id}-${alloc.fulfilledOrderItemId}`;
+                await updateFulfilledStockOrderId(alloc.tempFulfilledStockId, orderSpecificStockId, savedOrder.id);
+            }
+            await cleanupTemporaryStock(tempAllocations.map(a => a.tempSourceStockId));
+
 
             if (status !== 'draft') {
                 for (const item of savedOrder.items) {
@@ -420,6 +434,7 @@ export function OrderForm({ order }: OrderFormProps) {
         setFormDataToSubmit(null);
         setIsConfirmingUpdate(false);
         setIsSubmitting(false);
+        setTempAllocations([]);
     }
   };
 
@@ -504,7 +519,8 @@ export function OrderForm({ order }: OrderFormProps) {
     const currentOrderData = { ...data, id: order?.id || 'new-order' };
 
     currentOrderData.items.forEach((item, index) => {
-        if (item.remainingqty !== undefined && item.remainingqty <= 0) return;
+        // Only look for suggestions for items that are not already fulfilled and have a quantity to fulfill
+        if (item.isFulfilledFromStock || (item.remainingqty !== undefined && item.remainingqty <= 0)) return;
 
         const isExactMatch = (stockItem: ReadyBoardStockItem, orderItem: OrderItem) =>
             stockItem.boardType === orderItem.boardType &&
@@ -516,7 +532,7 @@ export function OrderForm({ order }: OrderFormProps) {
             stockItem.side1Design === orderItem.side1Design &&
             stockItem.side2Design === orderItem.side2Design;
         
-        const genericStock = readyStock.filter(si => si.orderId && si.orderId.toLowerCase() === 'stock' && si.readyQuantity > 0 && !si.id.startsWith('#new-'));
+        const genericStock = readyStock.filter(si => si.orderId && si.orderId.toLowerCase() === 'stock' && si.readyQuantity > 0 && !si.id.startsWith('temp_'));
         
         const exactMatches = genericStock.filter(stockItem => isExactMatch(stockItem, item));
 
@@ -547,7 +563,6 @@ export function OrderForm({ order }: OrderFormProps) {
         }
     });
     
-    // Always open the modal now
     setIsSubmitting(false); // Stop main form spinner before opening modal
     setSuggestedMatches(allMatches);
     setIsSuggestionModalOpen(true);
@@ -559,49 +574,58 @@ export function OrderForm({ order }: OrderFormProps) {
     setIsSuggestionModalOpen(false);
   };
 
-  const handleUpdateFromSuggestion = (orderItemIndex: number, fulfilledQuantity: number, stockItem: ReadyBoardStockItem) => {
+  const handleUpdateFromSuggestion = async (orderItemIndex: number, fulfilledQuantity: number, stockItem: ReadyBoardStockItem, isSplit: boolean) => {
       const originalItem = getValues(`items.${orderItemIndex}`);
-      // This is a full fulfillment, so we just update the original item
-      const updatedItem = {
-          ...originalItem,
-          orderItemStatus: "Fulfilled from Ready Stock",
-          isFulfilledFromStock: true,
-          fulfilledFromStockId: stockItem.id,
-          remainingqty: 0,
-      };
-      update(orderItemIndex, updatedItem);
+      
+      const { tempSourceId, tempFulfilledId } = await applyTemporaryStockChanges(stockItem, fulfilledQuantity, order, originalItem);
+      
+      setTempAllocations(prev => [...prev, {
+          fulfilledOrderItemId: originalItem.id!,
+          sourceStockItemId: stockItem.id,
+          tempSourceStockId: tempSourceId,
+          tempFulfilledStockId: tempFulfilledId,
+          quantity: fulfilledQuantity,
+      }]);
+
+      if (isSplit) {
+          const remainingQuantity = (originalItem.remainingqty ?? originalItem.quantity) - fulfilledQuantity;
+          const newItemFromStock: OrderItem = {
+              ...originalItem,
+              id: `fulfilled-${originalItem.id || Date.now()}`,
+              quantity: fulfilledQuantity,
+              remainingqty: 0,
+              orderItemStatus: "Fulfilled from Ready Stock",
+              isFulfilledFromStock: true,
+              fulfilledFromStockId: tempFulfilledId,
+          };
+          append(newItemFromStock, { shouldFocus: false });
+
+          const updatedOriginalItem: OrderItem = {
+              ...originalItem,
+              quantity: remainingQuantity,
+              remainingqty: remainingQuantity,
+              orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || "Draft",
+          };
+          update(orderItemIndex, updatedOriginalItem);
+      } else {
+          const updatedItem = {
+              ...originalItem,
+              orderItemStatus: "Fulfilled from Ready Stock",
+              isFulfilledFromStock: true,
+              fulfilledFromStockId: tempFulfilledId,
+              remainingqty: 0,
+          };
+          update(orderItemIndex, updatedItem);
+      }
+      trigger('items');
   };
-
-  const handleSplitFromSuggestion = (originalItemIndex: number, originalItem: OrderItem, fulfilledQuantity: number, stockItem: ReadyBoardStockItem) => {
-    const remainingQuantity = (originalItem.remainingqty ?? originalItem.quantity) - fulfilledQuantity;
-
-    // 1. Create the new item for the fulfilled portion
-    const newItemFromStock: OrderItem = {
-        ...originalItem,
-        id: `fulfilled-${originalItem.id || Date.now()}`, // New unique ID
-        quantity: fulfilledQuantity,
-        remainingqty: 0,
-        orderItemStatus: "Fulfilled from Ready Stock",
-        isFulfilledFromStock: true,
-        fulfilledFromStockId: stockItem.id,
-    };
-    append(newItemFromStock, { shouldFocus: false });
-
-    // 2. Update the original item to represent the remaining quantity
-    const updatedOriginalItem: OrderItem = {
-        ...originalItem,
-        quantity: remainingQuantity,
-        remainingqty: remainingQuantity,
-        orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || "Draft",
-    };
-    update(originalItemIndex, updatedOriginalItem);
-  }
 
   const handleAddNewItem = (itemData: z.infer<typeof orderItemSchema>) => {
     const currentItems = getValues('items');
     
     // Check if an identical item exists (excluding quantity and id)
     const existingItemIndex = currentItems.findIndex(item =>
+        !item.isFulfilledFromStock && // Don't merge with fulfilled items
         item.boardType === itemData.boardType &&
         item.thickness === itemData.thickness &&
         item.size === itemData.size &&
@@ -634,12 +658,18 @@ export function OrderForm({ order }: OrderFormProps) {
     setEditingItemIndex(null);
   };
   
-  const handleUpdateItem = (itemData: z.infer<typeof orderItemSchema>) => {
+  const handleUpdateItem = async (itemData: z.infer<typeof orderItemSchema>) => {
     if (editingItemIndex === null) return;
     
-    // Logic for editing an item has been simplified. Stock adjustments are now
-    // handled globally when the entire order is saved.
-    
+    const originalItem = fields[editingItemIndex];
+    if (originalItem.isFulfilledFromStock) {
+        const allocation = tempAllocations.find(a => a.fulfilledOrderItemId === originalItem.id);
+        if (allocation) {
+            await revertTemporaryStockChanges(allocation.tempSourceStockId, allocation.tempFulfilledStockId);
+            setTempAllocations(prev => prev.filter(a => a.fulfilledOrderItemId !== originalItem.id));
+        }
+    }
+
     const updatedItem = {
         ...itemData,
         remainingqty: itemData.quantity,
@@ -662,12 +692,12 @@ export function OrderForm({ order }: OrderFormProps) {
 
   const handleDeleteItem = async (index: number) => {
     const item = fields[index];
-    if (item.isFulfilledFromStock && item.fulfilledFromStockId) {
-        await revertReadyStockAllocation(item, item.quantity, item.fulfilledFromStockId);
-        
-        // Use the correct order ID for deletion, even for new orders
-        const orderIdForDeletion = order?.id || 'new-order';
-        await deleteReadyBoardStockForOrderItem(orderIdForDeletion, item.id!);
+    if (item.isFulfilledFromStock) {
+       const allocation = tempAllocations.find(a => a.fulfilledOrderItemId === item.id);
+        if (allocation) {
+            await revertTemporaryStockChanges(allocation.tempSourceStockId, allocation.tempFulfilledStockId);
+            setTempAllocations(prev => prev.filter(a => a.fulfilledOrderItemId !== item.id));
+        }
     }
     remove(index);
 };
@@ -829,7 +859,6 @@ export function OrderForm({ order }: OrderFormProps) {
         onUpdateItem={handleUpdateFromSuggestion}
         onSubmit={handleSubmitFromModal}
         isSubmitting={isSubmitting}
-        onSplitItem={handleSplitFromSuggestion}
       />
 
 
