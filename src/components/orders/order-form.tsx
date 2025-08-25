@@ -639,7 +639,7 @@ export function OrderForm({ order }: OrderFormProps) {
         const orderIdForDeletion = order?.id || 'new-order';
         await revertReadyStockAllocation(oldItem, oldItem.quantity, oldItem.fulfilledFromStockId);
         await deleteReadyBoardStockForOrderItem(orderIdForDeletion, oldItem.id!);
-        toast({ title: "Stock Reverted & Record Removed", description: "The allocated stock has been returned and the ready stock record deleted." });
+        toast({ title: "Stock Reverted", description: "The previously allocated stock has been returned." });
     }
 
     const quantityChanged = oldItem.quantity !== itemData.quantity;
@@ -693,18 +693,15 @@ export function OrderForm({ order }: OrderFormProps) {
     const orderIdForDeletion = order?.id || 'new-order';
 
     if (itemToDelete.isFulfilledFromStock && itemToDelete.fulfilledFromStockId) {
-        // This is a fulfilled item. Revert the generic stock and delete its specific ready stock record.
         await revertReadyStockAllocation(itemToDelete, itemToDelete.quantity, itemToDelete.fulfilledFromStockId);
         await deleteReadyBoardStockForOrderItem(orderIdForDeletion, itemToDelete.id!);
-        toast({ title: "Stock Reverted & Record Removed", description: "The allocated stock has been returned and the ready stock record for this item deleted." });
+        toast({ title: "Stock Reverted & Record Removed", description: "The allocated stock has been returned and the ready stock record deleted." });
     } else {
-        // This is a standard (unfulfilled) item. Revert the raw stock demand if the order is already saved.
         if (order?.id) {
             await revertRawBoardStock(itemToDelete);
         }
     }
     
-    // Finally, remove the item from the form state.
     remove(index);
 };
 
