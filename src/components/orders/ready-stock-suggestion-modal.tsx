@@ -51,7 +51,7 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
   const [loadingItemId, setLoadingItemId] = React.useState<string | null>(null);
 
   const handleUpdate = async (groupedMatch: GroupedMatch, stockItemToUse: ReadyBoardStockItem) => {
-    setLoadingItemId(stockItemToUse.id.replace(/\./g, '_'));
+    setLoadingItemId(stockItemToUse.id);
     try {
         const orderQty = groupedMatch.orderItem.remainingqty ?? groupedMatch.orderItem.quantity;
         const stockQty = stockItemToUse.readyQuantity;
@@ -61,7 +61,7 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
         await onUpdateItem(groupedMatch.orderItemIndex, fulfilledQuantity, stockItemToUse, isSplit);
         
         toast({ title: "Stock Allocated", description: `${fulfilledQuantity} pcs of ${groupedMatch.orderItem.boardType} allocated from ready stock.`});
-        onClose();
+        onClose(); // Close after one action to re-evaluate remaining needs
     } catch(e) {
         console.error("Failed to allocate from ready stock", e);
         toast({ title: "Error", description: "Could not allocate stock. Please try again.", variant: "destructive" });
@@ -163,8 +163,8 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
                                         <TableCell>{stockItem.pvc || "N/A"}</TableCell>
                                         <TableCell className="text-right font-bold text-green-600">{stockItem.readyQuantity}</TableCell>
                                         <TableCell className="text-right">
-                                            <Button size="sm" onClick={() => handleUpdate(groupedMatch, stockItem)} disabled={loadingItemId === stockItem.id.replace(/\./g, '_')}>
-                                                {loadingItemId === stockItem.id.replace(/\./g, '_') && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                                            <Button size="sm" onClick={() => handleUpdate(groupedMatch, stockItem)} disabled={loadingItemId === stockItem.id}>
+                                                {loadingItemId === stockItem.id && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
                                                 Fulfill With This
                                             </Button>
                                         </TableCell>
@@ -197,8 +197,8 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
                                         <TableCell>{stockItem.pvc || "N/A"}</TableCell>
                                         <TableCell className="text-right font-bold text-green-600">{stockItem.readyQuantity}</TableCell>
                                         <TableCell className="text-right">
-                                            <Button size="sm" onClick={() => handleUpdate(groupedMatch, stockItem)} disabled={loadingItemId === stockItem.id.replace(/\./g, '_')}>
-                                                {loadingItemId === stockItem.id.replace(/\./g, '_') && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                                            <Button size="sm" onClick={() => handleUpdate(groupedMatch, stockItem)} disabled={loadingItemId === stockItem.id}>
+                                                {loadingItemId === stockItem.id && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
                                                 Fulfill With This
                                             </Button>
                                         </TableCell>

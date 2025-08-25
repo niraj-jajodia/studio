@@ -227,75 +227,13 @@ export async function setReadyBoardStock(items: ReadyBoardStockItem[]): Promise<
     return set(readyBoardStockRef, dataToSave);
 }
 
-export async function applyTemporaryStockChanges(sourceStockItem: ReadyBoardStockItem, fulfilledQuantity: number, order: Partial<Order>, orderItem: OrderItem): Promise<{ tempSourceId: string, tempFulfilledId: string }> {
-    const tempSourceId = `temp_source_${sourceStockItem.id}_${Date.now()}`;
-    const tempFulfilledId = `temp_fulfilled_${order?.id || 'new-order'}-${orderItem.id}_${Date.now()}`;
-
-    const tempSourceStockItem: ReadyBoardStockItem = {
-        ...sourceStockItem,
-        id: tempSourceId,
-        readyQuantity: sourceStockItem.readyQuantity - fulfilledQuantity,
-    };
-    
-    const tempFulfilledStockItem: ReadyBoardStockItem = {
-        ...sourceStockItem, // Base it on the source for all properties
-        id: tempFulfilledId,
-        orderId: order?.id || 'new-order',
-        orderItemId: orderItem.id,
-        customerName: order?.customerName || '',
-        orderQuantity: fulfilledQuantity,
-        readyQuantity: fulfilledQuantity,
-        createdAt: new Date().toISOString(),
-    };
-
-    const updates: Record<string, any> = {};
-    updates[tempSourceId] = tempSourceStockItem;
-    updates[tempFulfilledId] = tempFulfilledStockItem;
-
-    await update(readyBoardStockRef, updates);
-    return { tempSourceId, tempFulfilledId };
-}
-
-export async function revertTemporaryStockChanges(tempSourceId: string, tempFulfilledId: string): Promise<void> {
-    const updates: Record<string, null> = {};
-    updates[tempSourceId] = null;
-    updates[tempFulfilledId] = null;
-    await update(readyBoardStockRef, updates);
-}
-
-export async function updateOriginalStock(originalStockId: string, quantityToDecrement: number): Promise<void> {
-    const stockItemRef = ref(db, `inventory/readyBoardStock/${originalStockId}/readyQuantity`);
-    await set(stockItemRef, increment(-quantityToDecrement));
-}
-
-export async function cleanupTemporaryStock(tempIds: string[]): Promise<void> {
-    const updates: Record<string, null> = {};
-    tempIds.forEach(id => {
-        updates[id] = null;
+// Atomically decrement the quantity of one or more stock items
+export async function updateReadyBoardStock(updates: Record<string, number>): Promise<void> {
+    const stockUpdates: Record<string, number> = {};
+    Object.entries(updates).forEach(([stockItemId, quantityChange]) => {
+        stockUpdates[`${stockItemId}/readyQuantity`] = increment(-quantityChange);
     });
-    if (Object.keys(updates).length > 0) {
-        await update(readyBoardStockRef, updates);
-    }
-}
-
-
-export async function updateFulfilledStockOrderId(placeholderId: string, finalOrderId: string): Promise<void> {
-    const snapshot = await get(readyBoardStockRef);
-    if (!snapshot.exists()) return;
-
-    const allStock: Record<string, ReadyBoardStockItem> = snapshot.val();
-    const updates: Record<string, any> = {};
-
-    const stockKey = Object.keys(allStock).find(key => allStock[key].id === placeholderId);
-
-    if (stockKey) {
-        updates[`/${stockKey}/id`] = finalOrderId;
-        updates[`/${stockKey}/orderId`] = finalOrderId.split('-')[0];
-    }
-    
-    if (Object.keys(updates).length > 0) {
-        await update(readyBoardStockRef, updates);
-    }
+    return update(readyBoardStockRef, stockUpdates);
 }
 
 
