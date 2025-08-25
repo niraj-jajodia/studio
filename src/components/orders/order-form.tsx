@@ -124,7 +124,8 @@ type FailingItemInfo = {
 }
 
 type TempAllocation = {
-    stockItemId: string;
+    fulfilledOrderItemId: string;
+    sourceStockItemId: string;
     quantity: number;
 }
 
@@ -213,13 +214,13 @@ export function OrderForm({ order }: OrderFormProps) {
 
     const handleCancel = async () => {
         if (isDirty) {
-            // Revert any temporary stock allocations made during this session
-            for(const allocation of tempAllocations) {
-                await revertReadyStockAllocation(null, allocation.quantity, allocation.stockItemId, true);
+             for(const allocation of tempAllocations) {
+                await revertReadyStockAllocation(null, allocation.quantity, allocation.sourceStockItemId, true);
             }
-            showDialog('/orders');
+            setTempAllocations([]);
+            showDialog(isEditMode ? `/orders` : '/orders/dashboard');
         } else {
-            router.push('/orders');
+            router.push(isEditMode ? `/orders` : '/orders/dashboard');
         }
     }
 
@@ -574,7 +575,7 @@ export function OrderForm({ order }: OrderFormProps) {
     append(newItemFromStock, { shouldFocus: false });
 
     // Track the temporary allocation for potential reversal on cancel
-    setTempAllocations(prev => [...prev, { stockItemId: stockItem.id, quantity: fulfilledQuantity }]);
+    setTempAllocations(prev => [...prev, { fulfilledOrderItemId: newItemFromStock.id!, sourceStockItemId: stockItem.id, quantity: fulfilledQuantity }]);
 
     const newOriginalQuantity = (originalItem.remainingqty ?? originalItem.quantity) - fulfilledQuantity;
     if (newOriginalQuantity > 0) {
@@ -706,7 +707,15 @@ export function OrderForm({ order }: OrderFormProps) {
 
   const handleDeleteItem = async (index: number) => {
     const itemToDelete = getValues(`items.${index}`);
-    if (itemToDelete.isFulfilledFromStock && itemToDelete.fulfilledFromStockId) {
+    
+    // Check if it's a temporary allocation that needs to be reverted
+    const tempAllocation = tempAllocations.find(a => a.fulfilledOrderItemId === itemToDelete.id);
+
+    if (tempAllocation) {
+        await revertReadyStockAllocation(null, tempAllocation.quantity, tempAllocation.sourceStockItemId, true);
+        setTempAllocations(prev => prev.filter(a => a.fulfilledOrderItemId !== itemToDelete.id));
+        toast({ title: "Stock Reverted", description: "Allocated stock has been returned." });
+    } else if (itemToDelete.isFulfilledFromStock && itemToDelete.fulfilledFromStockId) {
         await revertReadyStockAllocation(itemToDelete, itemToDelete.quantity, itemToDelete.fulfilledFromStockId, false);
         toast({ title: "Stock Reverted", description: "Allocated stock has been returned." });
     }

@@ -141,6 +141,8 @@ export async function revertReadyStockAllocation(itemToRevert: OrderItem | null,
             readyQuantity: increment(quantityToRevert)
         });
     } else if (itemToRevert) {
+        // This logic is crucial for reverting stock for items that might have been fully consumed
+        // from the generic stock, causing the original stock item to be deleted.
         const newStockItem: Omit<ReadyBoardStockItem, 'id' | 'createdAt'> = {
             orderId: 'stock',
             boardType: itemToRevert.boardType,
@@ -153,7 +155,8 @@ export async function revertReadyStockAllocation(itemToRevert: OrderItem | null,
             side2Design: itemToRevert.side2Design,
             readyQuantity: quantityToRevert,
         };
-        await set(genericStockItemRef, { ...newStockItem, id: originalStockId, createdAt: new Date().toISOString() });
+         // Use the original ID to "re-create" the item
+        await set(ref(db, `inventory/readyBoardStock/${originalStockId}`), { ...newStockItem, id: originalStockId, createdAt: new Date().toISOString() });
     }
 }
 
