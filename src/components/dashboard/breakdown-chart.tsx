@@ -13,12 +13,12 @@ import {
 import type { Order, OrderItem } from "@/lib/types";
 import { ChevronRight, Home } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { startOfMonth, endOfMonth, startOfYear, endOfYear, isWithinInterval } from "date-fns";
+import { startOfMonth, endOfMonth, startOfYear, endOfYear, isWithinInterval, getYear, getMonth, setYear, setMonth, addYears, subYears } from "date-fns";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartConfig } from "@/components/ui/chart";
 import { cn } from "@/lib/utils";
 
 type BreakdownLevel = "boardType" | "thickness" | "size";
-type FilterType = "active" | "completedMonth" | "completedYear" | "allTime";
+type FilterType = "active" | "completedMonth" | "completedYear" | "completedFY" | "allTime";
 
 type DrilldownState = {
   level: BreakdownLevel;
@@ -29,6 +29,7 @@ const filterTitles: Record<FilterType, string> = {
     active: "Active Orders",
     completedMonth: "Completed This Month",
     completedYear: "Completed This Year",
+    completedFY: "Current Financial Year",
     allTime: "All Time Orders"
 };
 
@@ -75,6 +76,17 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
                 .filter(o => o.status === 'dispatched' && o.createdAt && isWithinInterval(o.createdAt, { start: startOfYear(now), end: endOfYear(now) }))
                 .flatMap((o) => o.items);
             break;
+        case "completedFY": {
+            const currentMonth = getMonth(now);
+            const currentYear = getYear(now);
+            const fiscalYearStart = currentMonth >= 3 ? setMonth(setYear(now, currentYear), 3) : setMonth(setYear(now, currentYear - 1), 3);
+            const fiscalYearEnd = currentMonth >= 3 ? setMonth(setYear(now, currentYear + 1), 2) : setMonth(setYear(now, currentYear), 2);
+            
+            allItems = parsedOrders
+                .filter(o => o.status === 'dispatched' && o.createdAt && isWithinInterval(o.createdAt, { start: startOfFY(now), end: endOfFY(now) }))
+                .flatMap(o => o.items);
+            break;
+        }
         case "allTime":
             allItems = parsedOrders.filter(o => o.status !== 'cancelled' && o.status !== 'draft').flatMap(o => o.items);
             break;
@@ -120,6 +132,20 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
     return { chartData: data, chartConfig: config };
 
   }, [activeFilter, activeDrilldown, orders]);
+
+    const startOfFY = (date: Date) => {
+        const year = getYear(date);
+        const month = getMonth(date);
+        const startYear = month >= 3 ? year : year - 1;
+        return new Date(startYear, 3, 1);
+    };
+
+    const endOfFY = (date: Date) => {
+        const year = getYear(date);
+        const month = getMonth(date);
+        const endYear = month >= 3 ? year + 1 : year;
+        return new Date(endYear, 2, 31, 23, 59, 59, 999);
+    };
 
 
   const handleDrilldown = (data: any) => {
@@ -170,6 +196,7 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
               <TabsTrigger value="active">Active</TabsTrigger>
               <TabsTrigger value="completedMonth">Month</TabsTrigger>
               <TabsTrigger value="completedYear">Year</TabsTrigger>
+              <TabsTrigger value="completedFY">FY</TabsTrigger>
               <TabsTrigger value="allTime">All Time</TabsTrigger>
             </TabsList>
           </Tabs>

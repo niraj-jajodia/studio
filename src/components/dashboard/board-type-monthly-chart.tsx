@@ -11,12 +11,29 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import type { Order } from "@/lib/types";
-import { format, subMonths, startOfMonth, differenceInMonths } from "date-fns";
+import { format, subMonths, startOfMonth, differenceInMonths, getYear, getMonth, startOfISOWeek } from "date-fns";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const COLORS = ["#8884d8", "#82ca9d", "#ffc658", "#ff7300", "#0088FE", "#00C49F", "#FFBB28"];
 
-type Period = 1 | 3 | 6 | 12 | 24 | 'all';
+type Period = 3 | 6 | 12 | 24 | 'all' | 'currentFY' | 'lastFY';
+
+const startOfFY = (date: Date) => {
+    const year = getYear(date);
+    const month = getMonth(date);
+    // FY starts in April (month 3). If current month is before April, FY started last year.
+    const startYear = month >= 3 ? year : year - 1;
+    return new Date(startYear, 3, 1);
+};
+
+const endOfFY = (date: Date) => {
+    const year = getYear(date);
+    const month = getMonth(date);
+    // FY ends in March. If current month is before April, FY ends this year.
+    const endYear = month >= 3 ? year + 1 : year;
+    return new Date(endYear, 2, 31, 23, 59, 59, 999);
+};
+
 
 export function BoardTypeMonthlyChart({ orders }: { orders: Order[] }) {
     const [period, setPeriod] = React.useState<Period>(12);
@@ -32,24 +49,36 @@ export function BoardTypeMonthlyChart({ orders }: { orders: Order[] }) {
         const now = new Date();
         let startDate: Date;
 
-        if (period === 'all') {
-            const firstOrderDate = orders.reduce((earliest, order) => {
-                const orderDate = new Date(order.createdAt!);
-                return orderDate < earliest ? orderDate : earliest;
-            }, new Date());
-            startDate = startOfMonth(firstOrderDate);
-        } else {
-            startDate = startOfMonth(subMonths(now, period - 1));
+        switch (period) {
+            case 'all':
+                const firstOrderDate = orders.reduce((earliest, order) => {
+                    const orderDate = new Date(order.createdAt!);
+                    return orderDate < earliest ? orderDate : earliest;
+                }, new Date());
+                startDate = startOfMonth(firstOrderDate);
+                break;
+            case 'currentFY':
+                startDate = startOfFY(now);
+                break;
+            case 'lastFY':
+                const lastYear = new Date(now);
+                lastYear.setFullYear(now.getFullYear() - 1);
+                startDate = startOfFY(lastYear);
+                break;
+            default:
+                startDate = startOfMonth(subMonths(now, period - 1));
         }
+
 
         const relevantOrders = orders.filter(o => 
             o.createdAt && new Date(o.createdAt) >= startDate && o.status !== 'cancelled' && o.status !== 'draft'
         );
         
-        const totalMonths = differenceInMonths(now, startDate);
+        const endDate = period === 'lastFY' ? endOfFY(subMonths(now, 12)) : endOfFY(now);
+        const totalMonths = differenceInMonths(endDate, startDate);
 
         for (let i = 0; i <= totalMonths; i++) {
-            const date = startOfMonth(subMonths(now, i));
+            const date = startOfMonth(subMonths(endDate, i));
              if (date >= startDate) {
                 const monthKey = format(date, 'MMM-yy');
                 data[monthKey] = { monthDate: date };
@@ -97,12 +126,13 @@ export function BoardTypeMonthlyChart({ orders }: { orders: Order[] }) {
                     <SelectValue placeholder="Select period" />
                 </SelectTrigger>
                 <SelectContent>
-                    <SelectItem value="1">Last 1 Month</SelectItem>
                     <SelectItem value="3">Last 3 Months</SelectItem>
                     <SelectItem value="6">Last 6 Months</SelectItem>
                     <SelectItem value="12">Last 12 Months</SelectItem>
                     <SelectItem value="24">Last 24 Months</SelectItem>
-                    <SelectItem value="all">Since Inception</SelectItem>
+                    <SelectItem value="currentFY">Current FY</SelectItem>
+                    <SelectItem value="lastFY">Last FY</SelectItem>
+                    <SelectItem value="all">All Time</SelectItem>
                 </SelectContent>
             </Select>
         </div>
