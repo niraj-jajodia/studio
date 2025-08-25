@@ -27,7 +27,7 @@ import { cn } from "@/lib/utils";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '../ui/card';
 import { ProductConfig, ThicknessOption, ProductVariable, RawBoardStockItem, Order } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
-import { getRawBoardStock } from '@/data/inventory-data';
+import { getRawBoardStock, revertReadyStockAllocation, deleteReadyBoardStockForOrderItem } from '@/data/inventory-data';
 import {
   AlertDialog,
   AlertDialogAction,
