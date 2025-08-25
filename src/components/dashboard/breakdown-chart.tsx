@@ -35,6 +35,20 @@ const filterTitles: Record<FilterType, string> = {
 
 const STATIC_COLORS = ["#8884d8", "#82ca9d", "#ffc658", "#ff7300", "#0088FE", "#00C49F", "#FFBB28", "#FF8042"];
 
+const startOfFY = (date: Date) => {
+    const year = getYear(date);
+    const month = getMonth(date);
+    const startYear = month >= 3 ? year : year - 1;
+    return new Date(startYear, 3, 1);
+};
+
+const endOfFY = (date: Date) => {
+    const year = getYear(date);
+    const month = getMonth(date);
+    const endYear = month >= 3 ? year + 1 : year;
+    return new Date(endYear, 2, 31, 23, 59, 59, 999);
+};
+
 
 export function BreakdownChart({ orders }: { orders: Order[] }) {
   const [activeFilter, setActiveFilter] = React.useState<FilterType>("active");
@@ -77,11 +91,6 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
                 .flatMap((o) => o.items);
             break;
         case "completedFY": {
-            const currentMonth = getMonth(now);
-            const currentYear = getYear(now);
-            const fiscalYearStart = currentMonth >= 3 ? setMonth(setYear(now, currentYear), 3) : setMonth(setYear(now, currentYear - 1), 3);
-            const fiscalYearEnd = currentMonth >= 3 ? setMonth(setYear(now, currentYear + 1), 2) : setMonth(setYear(now, currentYear), 2);
-            
             allItems = parsedOrders
                 .filter(o => o.status === 'dispatched' && o.createdAt && isWithinInterval(o.createdAt, { start: startOfFY(now), end: endOfFY(now) }))
                 .flatMap(o => o.items);
@@ -132,21 +141,6 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
     return { chartData: data, chartConfig: config };
 
   }, [activeFilter, activeDrilldown, orders]);
-
-    const startOfFY = (date: Date) => {
-        const year = getYear(date);
-        const month = getMonth(date);
-        const startYear = month >= 3 ? year : year - 1;
-        return new Date(startYear, 3, 1);
-    };
-
-    const endOfFY = (date: Date) => {
-        const year = getYear(date);
-        const month = getMonth(date);
-        const endYear = month >= 3 ? year + 1 : year;
-        return new Date(endYear, 2, 31, 23, 59, 59, 999);
-    };
-
 
   const handleDrilldown = (data: any) => {
     const name = data.name;
