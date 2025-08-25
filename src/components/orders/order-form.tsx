@@ -569,7 +569,7 @@ export function OrderForm({ order }: OrderFormProps) {
       update(orderItemIndex, updatedItem);
   };
 
-  const handleSplitFromSuggestion = (originalItemIndex: number, originalItem: OrderItem, fulfilledQuantity: number) => {
+  const handleSplitFromSuggestion = (originalItemIndex: number, originalItem: OrderItem, fulfilledQuantity: number, stockItem: ReadyBoardStockItem) => {
     const remainingQuantity = (originalItem.remainingqty ?? originalItem.quantity) - fulfilledQuantity;
 
     // 1. Create the new item for the fulfilled portion
@@ -580,7 +580,7 @@ export function OrderForm({ order }: OrderFormProps) {
         remainingqty: 0,
         orderItemStatus: "Fulfilled from Ready Stock",
         isFulfilledFromStock: true,
-        fulfilledFromStockId: originalItem.fulfilledFromStockId, // The modal will pass this
+        fulfilledFromStockId: stockItem.id,
     };
     append(newItemFromStock, { shouldFocus: false });
 
@@ -589,6 +589,7 @@ export function OrderForm({ order }: OrderFormProps) {
         ...originalItem,
         quantity: remainingQuantity,
         remainingqty: remainingQuantity,
+        orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || "Draft",
     };
     update(originalItemIndex, updatedOriginalItem);
   }
@@ -691,18 +692,14 @@ export function OrderForm({ order }: OrderFormProps) {
   const handleDeleteItem = async (index: number) => {
     const itemToDelete = getValues(`items.${index}`);
     
-    const tempAllocation = tempAllocations.find(a => a.fulfilledOrderItemId === itemToDelete.id);
-
-    if (tempAllocation) {
-        await revertReadyStockAllocation(tempAllocation.revertedItem, tempAllocation.quantity, tempAllocation.sourceStockItemId);
-        setTempAllocations(prev => prev.filter(a => a.fulfilledOrderItemId !== itemToDelete.id));
-        toast({ title: "Stock Reverted", description: "Allocated stock has been returned." });
-    } else if (itemToDelete.isFulfilledFromStock && itemToDelete.fulfilledFromStockId) {
+    if (itemToDelete.isFulfilledFromStock && itemToDelete.fulfilledFromStockId && order?.id) {
         await revertReadyStockAllocation(itemToDelete, itemToDelete.quantity, itemToDelete.fulfilledFromStockId);
-        toast({ title: "Stock Reverted", description: "Allocated stock has been returned." });
-    } else {
-         await revertRawBoardStock(itemToDelete);
+        await deleteReadyBoardStockForOrderItem(order.id, itemToDelete.id);
+        toast({ title: "Stock Reverted & Record Removed", description: "The allocated stock has been returned and the ready stock record deleted." });
+    } else if (!itemToDelete.isFulfilledFromStock) {
+        await revertRawBoardStock(itemToDelete);
     }
+    
     remove(index);
   }
 
