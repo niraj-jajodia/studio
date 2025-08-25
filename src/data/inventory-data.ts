@@ -97,8 +97,6 @@ export async function setReadyBoardStock(items: ReadyBoardStockItem[]): Promise<
 }
 
 type FulfillFromStockParams = {
-    order: Order;
-    orderItem: OrderItem;
     readyStockItem: ReadyBoardStockItem;
     fulfilledQuantity: number;
 }
@@ -106,7 +104,6 @@ type FulfillFromStockParams = {
 export async function fulfillFromReadyStock(params: FulfillFromStockParams): Promise<void> {
     const { readyStockItem, fulfilledQuantity } = params;
 
-    // Just decrement the generic stock item
     const genericStockItemRef = ref(db, `inventory/readyBoardStock/${readyStockItem.id}`);
     const newQuantity = readyStockItem.readyQuantity - fulfilledQuantity;
 

@@ -358,7 +358,6 @@ export function OrderForm({ order }: OrderFormProps) {
             });
 
         } else {
-            const placeholderOrderId = `pending_${orderData.customerName.replace(/ /g, '_')}`;
             const newOrderData = {
                 ...orderData,
                 status,
@@ -368,9 +367,6 @@ export function OrderForm({ order }: OrderFormProps) {
             } as Omit<Order, 'id'>;
             savedOrder = await addOrderFirebase(newOrderData);
             
-            // Update placeholder order IDs in ready stock
-            await updateFulfilledStockOrderId(placeholderOrderId, savedOrder.id);
-
             // Update raw board stock for new items that are not on hold and not fulfilled from ready stock
             for (const item of savedOrder.items) {
                  if (itemsToPutOnHold.includes(item.id!) || item.isFulfilledFromStock) continue;
@@ -578,9 +574,7 @@ export function OrderForm({ order }: OrderFormProps) {
     append(newItemFromStock, { shouldFocus: false });
 
     // Track the temporary allocation for potential reversal on cancel
-    if (!isEditMode) {
-        setTempAllocations(prev => [...prev, { stockItemId: stockItem.id, quantity: fulfilledQuantity }]);
-    }
+    setTempAllocations(prev => [...prev, { stockItemId: stockItem.id, quantity: fulfilledQuantity }]);
 
     const newOriginalQuantity = (originalItem.remainingqty ?? originalItem.quantity) - fulfilledQuantity;
     if (newOriginalQuantity > 0) {
