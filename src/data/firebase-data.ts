@@ -377,6 +377,10 @@ export async function updateProductConfig(config: ProductConfig): Promise<void> 
 }
 
 async function deleteFolderContents(path: string) {
+    if (path === 'resources') {
+        console.log("Skipping deletion of resources folder.");
+        return;
+    }
     const folderRef = storageRef(storage, path);
     try {
         const res = await listAll(folderRef);
@@ -394,27 +398,33 @@ async function deleteFolderContents(path: string) {
 
 // --- Data Reset ---
 export async function resetAllData(): Promise<void> {
-    const dbUpdates: Record<string, null> = {
+    const dbNodesToDelete: Record<string, null> = {
         '/orders': null,
         '/customers': null,
         '/production-reports': null,
         '/productionPlan': null,
         '/sharedDocuments': null,
         '/inventory': null,
+        '/users': null,
+        '/employees': null,
+        '/attendance': null,
     };
 
-    try {
-        // Clear database
-        await update(ref(db), dbUpdates);
+    const storageFoldersToDelete = [
+        'orders',
+        'production-plan-attachments',
+        'production-reports',
+        'shared',
+        'users',
+        'employees'
+    ];
 
-        // Clear storage folders
-        await Promise.all([
-            deleteFolderContents('orders'),
-            deleteFolderContents('production-plan-attachments'),
-            deleteFolderContents('production-reports'),
-            deleteFolderContents('shared'),
-            deleteFolderContents('users'), // Note: this will delete user profile pictures
-        ]);
+    try {
+        // Clear specified database nodes, leaving productConfiguration intact
+        await update(ref(db), dbNodesToDelete);
+
+        // Clear specified storage folders, leaving resources intact
+        await Promise.all(storageFoldersToDelete.map(folder => deleteFolderContents(folder)));
         
     } catch (error) {
         console.error("Firebase data reset failed:", error);
