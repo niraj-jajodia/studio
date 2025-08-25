@@ -13,7 +13,7 @@ import {
   DropdownMenuSeparator,
 } from "../ui/dropdown-menu";
 import { Button } from "../ui/button";
-import { MoreHorizontal, Play, Pause, XCircle, Eye, Trash2, Pencil, CheckCircle, Copy, Weight, Truck } from "lucide-react";
+import { MoreHorizontal, Play, Pause, XCircle, Eye, Trash2, Pencil, CheckCircle, Copy, Weight, Truck, Share2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import {
   AlertDialog,
@@ -94,12 +94,20 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
         if (status === 'active') actionText = 'Resumed';
         if (status === 'on-hold') actionText = 'On Hold';
         
-        const message = generateWhatsAppMessage({...order, ...updates}, actionText);
-        sendWhatsAppMessage(null, message);
-        
+        const updatedOrderForMessage = { ...order, ...updates };
+
         toast({
           title: "Order Updated",
           description: `Order ${order.id.substring(0,6)}... has been moved to '${status}'.`,
+          action: (
+             <Button variant="outline" size="sm" onClick={() => {
+                const message = generateWhatsAppMessage(updatedOrderForMessage, actionText);
+                sendWhatsAppMessage(null, message);
+             }}>
+                <Share2 className="mr-2 h-4 w-4" />
+                Share
+            </Button>
+          )
         });
     } catch (error) {
         console.error("Failed to update status", error);
