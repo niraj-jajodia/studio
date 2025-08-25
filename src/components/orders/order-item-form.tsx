@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import React from 'react';
@@ -26,7 +25,7 @@ import { Check, ChevronsUpDown, Loader2 } from "lucide-react";
 import { orderItemSchema } from "./order-form";
 import { cn } from "@/lib/utils";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '../ui/card';
-import { ProductConfig, ThicknessOption, ProductVariable, RawBoardStockItem } from '@/lib/types';
+import { ProductConfig, ThicknessOption, ProductVariable, RawBoardStockItem, Order } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { getRawBoardStock } from '@/data/inventory-data';
 import {
@@ -44,6 +43,7 @@ interface OrderItemFormProps {
     onSave: (data: z.infer<typeof orderItemSchema>) => void;
     onCancel: () => void;
     initialData?: z.infer<typeof orderItemSchema>;
+    order?: Order | null;
     productConfig: ProductConfig | null;
     isEditing: boolean;
 }
@@ -59,7 +59,7 @@ type PopoverState = {
     side2Design: boolean;
 };
 
-export function OrderItemForm({ onSave, onCancel, initialData, productConfig, isEditing }: OrderItemFormProps) {
+export function OrderItemForm({ onSave, onCancel, initialData, order, productConfig, isEditing }: OrderItemFormProps) {
     const { toast } = useToast();
     const [rawBoardStock, setRawBoardStock] = React.useState<Record<string, RawBoardStockItem>>({});
     const [isStockAlertOpen, setIsStockAlertOpen] = React.useState(false);

@@ -49,7 +49,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
-import { getRawBoardStock, updateRawBoardStockItem, getReadyBoardStock, revertReadyStockAllocation, updateFulfilledStockOrderId, createReadyBoardStockForOrderItem } from "@/data/inventory-data";
+import { getRawBoardStock, updateRawBoardStockItem, getReadyBoardStock, revertReadyStockAllocation, updateFulfilledStockOrderId, createReadyBoardStockForOrderItem, deleteReadyBoardStockForOrderItem } from "@/data/inventory-data";
 import { ReadyStockSuggestionModal, SuggestedMatch } from "./ready-stock-suggestion-modal";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
 
@@ -353,7 +353,7 @@ export function OrderForm({ order }: OrderFormProps) {
                        sendWhatsAppMessage(null, message)
                     }}>
                         <Share2 className="mr-2 h-4 w-4" />
-                        Share via WhatsApp
+                        Share
                     </Button>
                 ) : undefined,
             });
@@ -395,7 +395,7 @@ export function OrderForm({ order }: OrderFormProps) {
                         sendWhatsAppMessage(null, message);
                     }}>
                         <Share2 className="mr-2 h-4 w-4" />
-                        Share via WhatsApp
+                        Share
                     </Button>
                 ) : undefined,
             });
@@ -648,12 +648,13 @@ export function OrderForm({ order }: OrderFormProps) {
   };
   
   const handleUpdateItem = async (itemData: z.infer<typeof orderItemSchema>) => {
-    if (editingItemIndex !== null) {
+    if (editingItemIndex !== null && order?.id) {
         const oldItem = watchedItems[editingItemIndex];
         
         if (oldItem.isFulfilledFromStock && oldItem.fulfilledFromStockId) {
             await revertReadyStockAllocation(oldItem, oldItem.quantity, oldItem.fulfilledFromStockId, false);
-            toast({ title: "Stock Reverted", description: "The previously allocated ready stock has been returned." });
+            await deleteReadyBoardStockForOrderItem(order.id, oldItem.id!);
+            toast({ title: "Stock Reverted & Record Removed", description: "The allocated stock has been returned and the ready stock record deleted." });
         }
 
         const quantityChanged = oldItem.quantity !== itemData.quantity;
@@ -1040,6 +1041,7 @@ export function OrderForm({ order }: OrderFormProps) {
                       setItemToDuplicate(null);
                   }}
                   initialData={itemToDuplicate ? itemToDuplicate : (editingItemIndex !== null ? watchedItems[editingItemIndex] : undefined)}
+                  order={order}
                   productConfig={productConfig}
                   isEditing={editingItemIndex !== null}
               />
