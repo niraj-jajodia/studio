@@ -641,8 +641,7 @@ export function OrderForm({ order }: OrderFormProps) {
     
     if (oldItem.isFulfilledFromStock && oldItem.fulfilledFromStockId) {
         const orderIdForDeletion = order?.id || 'new-order';
-        await revertReadyStockAllocation(oldItem, oldItem.quantity, oldItem.fulfilledFromStockId);
-        await deleteReadyBoardStockForOrderItem(orderIdForDeletion, oldItem.id!);
+        await revertReadyStockAllocation(oldItem, oldItem.quantity, oldItem.fulfilledFromStockId, `${orderIdForDeletion}-${oldItem.id!}`);
         toast({ title: "Stock Reverted", description: "The previously allocated stock has been returned." });
     }
 
@@ -697,8 +696,7 @@ export function OrderForm({ order }: OrderFormProps) {
     const orderIdForDeletion = order?.id || 'new-order';
 
     if (itemToDelete.isFulfilledFromStock && itemToDelete.fulfilledFromStockId) {
-        await revertReadyStockAllocation(itemToDelete, itemToDelete.quantity, itemToDelete.fulfilledFromStockId);
-        await deleteReadyBoardStockForOrderItem(orderIdForDeletion, itemToDelete.id!);
+        await revertReadyStockAllocation(itemToDelete, itemToDelete.quantity, itemToDelete.fulfilledFromStockId, `${orderIdForDeletion}-${itemToDelete.id!}`);
         toast({ title: "Stock Reverted & Record Removed", description: "The allocated stock has been returned and the ready stock record deleted." });
     } else {
         if (order?.id) {
