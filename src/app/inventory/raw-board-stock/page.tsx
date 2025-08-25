@@ -193,7 +193,17 @@ export default function RawBoardStockPage() {
                 setImportProgress({ processed: 0, total: lines.length - 1 });
 
                 const newStockData: Record<string, RawBoardStockItem> = {};
-                 const validKeys = new Set(displayData.map(d => d.key));
+                
+                const validKeys = new Set<string>();
+                productConfig.boardTypes.forEach(bt => {
+                    bt.thicknesses?.forEach(t => {
+                        t.sizes?.forEach(s => {
+                             const thicknessString = String(t.value).replace(/\./g, '_');
+                             validKeys.add(`${bt.value}-${thicknessString}-${s.value}`);
+                        });
+                    });
+                });
+
                 const uniqueKeys = new Set<string>();
 
                 for (let i = 1; i < lines.length; i++) {
