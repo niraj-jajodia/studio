@@ -237,7 +237,7 @@ type FulfillFromStockParams = {
 };
 
 export async function fulfillFromReadyStock(order: Order, item: OrderItem, stockItemToUse: ReadyBoardStockItem, params: FulfillFromStockParams): Promise<void> {
-    const { fulfilledQuantity, remainingQuantity } = params;
+    const { fulfilledQuantity } = params;
 
     // 1. Decrement the generic 'stock' item
     const genericStockItemRef = ref(db, `inventory/readyBoardStock/${stockItemToUse.id}`);
@@ -273,12 +273,6 @@ export async function fulfillFromReadyStock(order: Order, item: OrderItem, stock
         createdAt: new Date().toISOString(),
     };
     await set(newStockItemRef, newStockRecord);
-
-    // 3. If there's a remaining quantity, update raw board stock demand
-    if (remainingQuantity && remainingQuantity > 0) {
-        const rawStockKey = `${item.boardType}-${String(item.thickness).replace('.','_')}-${item.size}`;
-        await updateRawBoardStockItem(rawStockKey, { totalOrder: remainingQuantity });
-    }
 }
 
 export async function revertReadyStockAllocation(itemToRevert: OrderItem, quantityToRevert: number, sourceStockItemId: string): Promise<void> {
