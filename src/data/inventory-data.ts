@@ -242,7 +242,7 @@ export async function applyTemporaryStockChanges(sourceStockItem: ReadyBoardStoc
         id: tempFulfilledId,
         orderId: order?.id || 'new-order',
         orderItemId: orderItem.id,
-        customerName: order?.customerName,
+        customerName: order?.customerName || '',
         orderQuantity: fulfilledQuantity,
         readyQuantity: fulfilledQuantity,
         createdAt: new Date().toISOString(),
