@@ -1,8 +1,4 @@
 
-
-
-
-
 import type { ThemeName } from "./themes";
 import { SortOption, FilterValues } from "./types-ui";
 
@@ -144,6 +140,7 @@ export type RawBoardStockItem = {
     totalOrder?: number;
     totalReady?: number;
     totalBGrade?: number;
+    totalDispatched?: number;
 };
 
 export type PaperRollStockItem = {

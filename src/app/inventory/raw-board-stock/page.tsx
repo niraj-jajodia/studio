@@ -82,9 +82,10 @@ export default function RawBoardStockPage() {
             const totalOrder = data.totalOrder || 0;
             const totalReady = data.totalReady || 0;
             const totalBGrade = data.totalBGrade || 0;
+            const totalDispatched = data.totalDispatched || 0;
 
-            const grossQuantity = totalProcured - totalReady - totalBGrade;
-            const netQuantity = totalProcured - totalOrder - totalReady - totalBGrade;
+            const grossQuantity = totalProcured - totalReady - totalBGrade - totalDispatched;
+            const netQuantity = totalProcured - totalOrder - totalReady - totalBGrade - totalDispatched;
 
             return {
                 ...combo,
@@ -93,7 +94,7 @@ export default function RawBoardStockPage() {
                 netQuantity
             };
         }).filter(item => {
-            const hasStockValue = item.totalProcured || item.totalOrder || item.totalReady || item.totalBGrade;
+            const hasStockValue = item.totalProcured || item.totalOrder || item.totalReady || item.totalBGrade || item.totalDispatched;
             if (!hasStockValue) return false;
             
             if (boardTypeFilter) {
@@ -108,12 +109,13 @@ export default function RawBoardStockPage() {
         setSaving(true);
         try {
             const updatesToSave = Object.entries(stockData).reduce((acc, [key, data]) => {
-                if (data.totalProcured || data.totalOrder || data.totalReady || data.totalBGrade) {
+                if (data.totalProcured || data.totalOrder || data.totalReady || data.totalBGrade || data.totalDispatched) {
                     acc[key] = {
                         totalProcured: data.totalProcured || 0,
                         totalOrder: data.totalOrder || 0,
                         totalReady: data.totalReady || 0,
-                        totalBGrade: data.totalBGrade || 0
+                        totalBGrade: data.totalBGrade || 0,
+                        totalDispatched: data.totalDispatched || 0,
                     };
                 }
                 return acc;
@@ -145,7 +147,7 @@ export default function RawBoardStockPage() {
             });
         });
         
-        const headers = ["Board Type", "Thickness (mm)", "Size (ft)", "Total Procured", "Total Order", "Total Ready", "Total B-Grade"];
+        const headers = ["Board Type", "Thickness (mm)", "Size (ft)", "Total Procured", "Total Order", "Total Ready", "Total B-Grade", "Total Dispatched"];
         const rows = allCombinations.map(item => {
             const currentData = stockData[item.key] || {};
              return [
@@ -156,6 +158,7 @@ export default function RawBoardStockPage() {
                 currentData.totalOrder || 0,
                 currentData.totalReady || 0,
                 currentData.totalBGrade || 0,
+                currentData.totalDispatched || 0,
             ];
         });
 
@@ -185,7 +188,7 @@ export default function RawBoardStockPage() {
                 if (lines.length < 2) throw new Error("CSV file is empty or has no data rows.");
                 
                 const headers = lines[0].trim().split(',').map(h => h.replace(/"/g, ''));
-                const expectedHeaders = ["Board Type", "Thickness (mm)", "Size (ft)", "Total Procured", "Total Order", "Total Ready", "Total B-Grade"];
+                const expectedHeaders = ["Board Type", "Thickness (mm)", "Size (ft)", "Total Procured", "Total Order", "Total Ready", "Total B-Grade", "Total Dispatched"];
                 if (headers.length !== expectedHeaders.length || !headers.every((h, i) => h === expectedHeaders[i])) {
                      throw new Error("Invalid CSV headers. Expected: " + expectedHeaders.join(', '));
                 }
@@ -208,7 +211,7 @@ export default function RawBoardStockPage() {
 
                 for (let i = 1; i < lines.length; i++) {
                     const values = lines[i].trim().split(',').map(v => v.replace(/"/g, ''));
-                    const [boardType, thickness, size, totalProcured, totalOrder, totalReady, totalBGrade] = values.map(v => v.trim());
+                    const [boardType, thickness, size, totalProcured, totalOrder, totalReady, totalBGrade, totalDispatched] = values.map(v => v.trim());
                     
                     const thicknessString = String(thickness).replace(/\./g, '_');
                     const key = `${boardType}-${thicknessString}-${size}`;
@@ -230,7 +233,8 @@ export default function RawBoardStockPage() {
                         totalProcured: Number(totalProcured),
                         totalOrder: Number(totalOrder),
                         totalReady: Number(totalReady),
-                        totalBGrade: Number(totalBGrade)
+                        totalBGrade: Number(totalBGrade),
+                        totalDispatched: Number(totalDispatched),
                     };
                     setImportProgress(prev => prev ? { ...prev, processed: i } : prev);
                 }
@@ -390,6 +394,7 @@ export default function RawBoardStockPage() {
                                         <TableHead>Total Order</TableHead>
                                         <TableHead>Total Ready</TableHead>
                                         <TableHead>Total B-Grade</TableHead>
+                                        <TableHead>Total Dispatched</TableHead>
                                         <TableHead>Gross Qty</TableHead>
                                         <TableHead>Net Qty</TableHead>
                                     </TableRow>
@@ -404,13 +409,14 @@ export default function RawBoardStockPage() {
                                             <TableCell>{item.totalOrder || 0}</TableCell>
                                             <TableCell>{item.totalReady || 0}</TableCell>
                                             <TableCell>{item.totalBGrade || 0}</TableCell>
+                                            <TableCell>{item.totalDispatched || 0}</TableCell>
                                             <TableCell className="font-semibold">{item.grossQuantity}</TableCell>
                                             <TableCell className="font-semibold text-primary">{item.netQuantity}</TableCell>
                                         </TableRow>
                                     ))}
                                     {displayData.length === 0 && (
                                         <TableRow>
-                                            <TableCell colSpan={9} className="text-center text-muted-foreground h-24">
+                                            <TableCell colSpan={10} className="text-center text-muted-foreground h-24">
                                                 {boardTypeFilter ? 'No stock found for this filter.' : 'No stock data available.'}
                                             </TableCell>
                                         </TableRow>
