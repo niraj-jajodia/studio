@@ -16,7 +16,7 @@ import { Order, OrderItem, ReadyBoardStockItem } from "@/lib/types";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { ArrowDown, Loader2 } from "lucide-react";
 import { ScrollArea } from "../ui/scroll-area";
-import { fulfillFromReadyStock, updateRawBoardStockItem } from "@/data/inventory-data";
+import { fulfillFromReadyStock } from "@/data/inventory-data";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "../ui/badge";
 
@@ -58,21 +58,18 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
         const orderQty = groupedMatch.orderItem.remainingqty ?? groupedMatch.orderItem.quantity;
         const stockQty = stockItemToUse.readyQuantity;
         const fulfilledQuantity = Math.min(orderQty, stockQty);
+        const remainingQuantity = orderQty > stockQty ? orderQty - stockQty : 0;
         
         const orderForStock: Order = {
             ...groupedMatch.order,
             id: groupedMatch.order.id || 'new-order' // Use a placeholder if it's a new order
         }
 
-        await fulfillFromReadyStock(orderForStock, groupedMatch.orderItem, stockItemToUse, { fulfilledQuantity });
+        await fulfillFromReadyStock(orderForStock, groupedMatch.orderItem, stockItemToUse, { fulfilledQuantity, remainingQuantity });
 
-        if (fulfilledQuantity < orderQty) {
+        if (remainingQuantity > 0) {
             // Partial fulfillment: Split the item
             onSplitItem(groupedMatch.orderItemIndex, groupedMatch.orderItem, fulfilledQuantity);
-            const remainingQty = orderQty - fulfilledQuantity;
-            const key = `${groupedMatch.orderItem.boardType}-${String(groupedMatch.orderItem.thickness).replace('.','_')}-${groupedMatch.orderItem.size}`;
-            await updateRawBoardStockItem(key, { totalOrder: remainingQty });
-            
         } else {
             // Full fulfillment
             onUpdateItem(groupedMatch.orderItemIndex, fulfilledQuantity, stockItemToUse);

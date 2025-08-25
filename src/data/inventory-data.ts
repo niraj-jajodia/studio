@@ -42,6 +42,7 @@ export async function updateRawBoardStockItem(key: string, updates: { totalOrder
 }
 
 export async function revertRawBoardStock(item: OrderItem): Promise<void> {
+    if (item.isFulfilledFromStock) return; // Don't revert raw stock for fulfilled items
     const key = `${item.boardType}-${String(item.thickness).replace('.', '_')}-${item.size}`;
     const itemRef = ref(db, `inventory/rawBoardStock/${key}`);
     await update(itemRef, {
@@ -229,30 +230,31 @@ export async function setReadyBoardStock(items: ReadyBoardStockItem[]): Promise<
 
 type FulfillFromStockParams = {
     fulfilledQuantity: number;
+    remainingQuantity?: number;
 };
 
 export async function fulfillFromReadyStock(order: Order, item: OrderItem, stockItemToUse: ReadyBoardStockItem, params: FulfillFromStockParams): Promise<void> {
-    const { fulfilledQuantity } = params;
+    const { fulfilledQuantity, remainingQuantity } = params;
 
     // 1. Decrement the generic 'stock' item
     const genericStockItemRef = ref(db, `inventory/readyBoardStock/${stockItemToUse.id}`);
-    const newQuantity = stockItemToUse.readyQuantity - fulfilledQuantity;
+    const newStockQuantity = stockItemToUse.readyQuantity - fulfilledQuantity;
 
-    if (newQuantity <= 0) {
+    if (newStockQuantity <= 0) {
         await remove(genericStockItemRef);
     } else {
         await update(genericStockItemRef, {
-            readyQuantity: newQuantity
+            readyQuantity: newStockQuantity
         });
     }
     
-    // 2. Create a new record linked to the order
+    // 2. Create a new record linked to the order for the fulfilled portion
     const newStockItemId = `${order.id}-${item.id}`;
     const newStockItemRef = ref(db, `inventory/readyBoardStock/${newStockItemId}`);
     const newStockRecord: ReadyBoardStockItem = {
         id: newStockItemId,
-        orderId: order.id!,
-        orderItemId: item.id!,
+        orderId: order.id,
+        orderItemId: item.id,
         customerName: order.customerName,
         boardType: item.boardType,
         thickness: item.thickness,
@@ -263,10 +265,16 @@ export async function fulfillFromReadyStock(order: Order, item: OrderItem, stock
         laminateFinish: item.laminateFinish,
         pvc: item.pvc,
         readyQuantity: fulfilledQuantity,
-        orderQuantity: item.quantity,
+        orderQuantity: fulfilledQuantity, // The order qty for this record is what was fulfilled
         createdAt: new Date().toISOString(),
     };
     await set(newStockItemRef, newStockRecord);
+
+    // 3. If there's a remaining quantity, update raw board stock demand
+    if (remainingQuantity && remainingQuantity > 0) {
+        const rawStockKey = `${item.boardType}-${String(item.thickness).replace('.','_')}-${item.size}`;
+        await updateRawBoardStockItem(rawStockKey, { totalOrder: remainingQuantity });
+    }
 }
 
 export async function revertReadyStockAllocation(itemToRevert: OrderItem, quantityToRevert: number, sourceStockItemId: string): Promise<void> {

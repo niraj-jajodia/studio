@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -556,62 +557,41 @@ export function OrderForm({ order }: OrderFormProps) {
   };
 
   const handleUpdateFromSuggestion = (orderItemIndex: number, fulfilledQuantity: number, stockItem: ReadyBoardStockItem) => {
-    const originalItem = getValues(`items.${orderItemIndex}`);
+      const originalItem = getValues(`items.${orderItemIndex}`);
+      // This is a full fulfillment, so we just update the original item
+      const updatedItem = {
+          ...originalItem,
+          orderItemStatus: "Fulfilled from Ready Stock",
+          isFulfilledFromStock: true,
+          fulfilledFromStockId: stockItem.id,
+          remainingqty: 0,
+      };
+      update(orderItemIndex, updatedItem);
+  };
 
+  const handleSplitFromSuggestion = (originalItemIndex: number, originalItem: OrderItem, fulfilledQuantity: number) => {
+    const remainingQuantity = (originalItem.remainingqty ?? originalItem.quantity) - fulfilledQuantity;
+
+    // 1. Create the new item for the fulfilled portion
     const newItemFromStock: OrderItem = {
-      id: `fulfilled-${stockItem.id.replace(/\./g, "_")}-${Date.now()}`,
-      boardType: stockItem.boardType,
-      thickness: stockItem.thickness,
-      size: stockItem.size,
-      quantity: fulfilledQuantity,
-      lamination: stockItem.lamination,
-      laminateFinish: stockItem.laminateFinish,
-      pvc: stockItem.pvc,
-      side1Design: stockItem.side1Design,
-      side2Design: stockItem.side2Design,
-      orderItemStatus: "Fulfilled from Ready Stock",
-      weight: (originalItem.weight || 0) / originalItem.quantity * fulfilledQuantity,
-      remainingqty: 0,
-      isFulfilledFromStock: true,
-      fulfilledFromStockId: stockItem.id, // Store a reference to the source stock item
+        ...originalItem,
+        id: `fulfilled-${originalItem.id || Date.now()}`, // New unique ID
+        quantity: fulfilledQuantity,
+        remainingqty: 0,
+        orderItemStatus: "Fulfilled from Ready Stock",
+        isFulfilledFromStock: true,
+        fulfilledFromStockId: originalItem.fulfilledFromStockId, // The modal will pass this
     };
-    
     append(newItemFromStock, { shouldFocus: false });
 
-    // Track the temporary allocation for potential reversal on cancel
-    setTempAllocations(prev => [...prev, { fulfilledOrderItemId: newItemFromStock.id!, sourceStockItemId: stockItem.id, quantity: fulfilledQuantity, revertedItem: newItemFromStock }]);
-
-    const newOriginalQuantity = (originalItem.remainingqty ?? originalItem.quantity) - fulfilledQuantity;
-    if (newOriginalQuantity > 0) {
-      const updatedOriginalItem = { ...originalItem, remainingqty: newOriginalQuantity, quantity: newOriginalQuantity };
-      update(orderItemIndex, updatedOriginalItem);
-    } else {
-      remove(orderItemIndex);
-    }
-
-    setSuggestedMatches(prev => {
-        const newMatches = prev.map(match => {
-            if (match.orderItem.id === originalItem.id) {
-                const updatedStockItems = match.readyStockItems.map(si =>
-                    si.id === stockItem.id
-                        ? { ...si, readyQuantity: si.readyQuantity - fulfilledQuantity }
-                        : si
-                ).filter(si => si.readyQuantity > 0);
-
-                const newRemaining = (match.orderItem.remainingqty ?? match.orderItem.quantity) - fulfilledQuantity;
-                return { ...match, orderItem: { ...match.orderItem, remainingqty: newRemaining, quantity: newRemaining }, readyStockItems: updatedStockItems };
-            }
-            return match;
-        }).filter(match => match.readyStockItems.length > 0 && (match.orderItem.remainingqty ?? match.orderItem.quantity) > 0);
-
-        if (newMatches.length === 0) {
-            handleSuggestionModalClose();
-        }
-
-        return newMatches;
-    });
-};
-
+    // 2. Update the original item to represent the remaining quantity
+    const updatedOriginalItem: OrderItem = {
+        ...originalItem,
+        quantity: remainingQuantity,
+        remainingqty: remainingQuantity,
+    };
+    update(originalItemIndex, updatedOriginalItem);
+  }
 
   const handleAddNewItem = (itemData: z.infer<typeof orderItemSchema>) => {
     const currentItems = getValues('items');
@@ -882,7 +862,7 @@ export function OrderForm({ order }: OrderFormProps) {
         onUpdateItem={handleUpdateFromSuggestion}
         onSubmit={handleSubmitFromModal}
         isSubmitting={isSubmitting}
-        onSplitItem={() => {}}
+        onSplitItem={handleSplitFromSuggestion}
       />
 
 
