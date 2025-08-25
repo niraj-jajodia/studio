@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -15,7 +16,7 @@ import { Order, OrderItem, ReadyBoardStockItem } from "@/lib/types";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { ArrowDown, Loader2 } from "lucide-react";
 import { ScrollArea } from "../ui/scroll-area";
-import { fulfillFromReadyStock } from "@/data/inventory-data";
+import { fulfillFromReadyStock, updateRawBoardStockItem } from "@/data/inventory-data";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "../ui/badge";
 
@@ -36,6 +37,7 @@ interface ReadyStockSuggestionModalProps {
   onUpdateItem: (orderItemIndex: number, fulfilledQuantity: number, stockItem: ReadyBoardStockItem) => void;
   onSubmit: () => void;
   isSubmitting: boolean;
+  onSplitItem: (originalItemIndex: number, originalItem: OrderItem, fulfilledQuantity: number) => void;
 }
 
 type GroupedMatch = {
@@ -46,25 +48,30 @@ type GroupedMatch = {
     similarMatches: ReadyBoardStockItem[];
 }
 
-export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateItem, onSubmit, isSubmitting }: ReadyStockSuggestionModalProps) {
+export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateItem, onSubmit, isSubmitting, onSplitItem }: ReadyStockSuggestionModalProps) {
   const { toast } = useToast();
   const [loadingItemId, setLoadingItemId] = React.useState<string | null>(null);
 
-  const handleUpdate = async (groupedMatch: GroupedMatch, stockItemToUse: ReadyBoardStockItem, matchType: MatchType) => {
+  const handleUpdate = async (groupedMatch: GroupedMatch, stockItemToUse: ReadyBoardStockItem) => {
     setLoadingItemId(stockItemToUse.id.replace(/\./g, '_'));
     try {
         const orderQty = groupedMatch.orderItem.remainingqty ?? groupedMatch.orderItem.quantity;
         const stockQty = stockItemToUse.readyQuantity;
         const fulfilledQuantity = Math.min(orderQty, stockQty);
 
-        await fulfillFromReadyStock({
-            order: groupedMatch.order,
-            orderItem: groupedMatch.orderItem,
-            readyStockItem: stockItemToUse,
-            fulfilledQuantity: fulfilledQuantity
-        });
+        await fulfillFromReadyStock(stockItemToUse, { fulfilledQuantity });
 
-        onUpdateItem(groupedMatch.orderItemIndex, fulfilledQuantity, stockItemToUse);
+        if (fulfilledQuantity < orderQty) {
+            // Partial fulfillment: Split the item
+            onSplitItem(groupedMatch.orderItemIndex, groupedMatch.orderItem, fulfilledQuantity);
+            const remainingQty = orderQty - fulfilledQuantity;
+            const key = `${groupedMatch.orderItem.boardType}-${String(groupedMatch.orderItem.thickness).replace('.','_')}-${groupedMatch.orderItem.size}`;
+            await updateRawBoardStockItem(key, { totalOrder: remainingQty });
+            
+        } else {
+            // Full fulfillment
+            onUpdateItem(groupedMatch.orderItemIndex, fulfilledQuantity, stockItemToUse);
+        }
         
         toast({ title: "Stock Allocated", description: `${fulfilledQuantity} pcs of ${groupedMatch.orderItem.boardType} allocated from ready stock.`});
     } catch(e) {
@@ -102,11 +109,9 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
     return Array.from(map.values());
   }, [matches]);
   
-  // Close the modal if there are no more matches left to show.
   React.useEffect(() => {
     if (isOpen && groupedMatches.length === 0) {
         // We no longer automatically close. The user must explicitly submit or cancel.
-        // onClose();
     }
   }, [groupedMatches, isOpen, onClose]);
 
@@ -175,7 +180,7 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
                                         <TableCell>{stockItem.pvc || "N/A"}</TableCell>
                                         <TableCell className="text-right font-bold text-green-600">{stockItem.readyQuantity}</TableCell>
                                         <TableCell className="text-right">
-                                            <Button size="sm" onClick={() => handleUpdate(groupedMatch, stockItem, 'exact')} disabled={loadingItemId === stockItem.id}>
+                                            <Button size="sm" onClick={() => handleUpdate(groupedMatch, stockItem)} disabled={loadingItemId === stockItem.id}>
                                                 {loadingItemId === stockItem.id && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
                                                 Fulfill With This
                                             </Button>
@@ -209,7 +214,7 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
                                         <TableCell>{stockItem.pvc || "N/A"}</TableCell>
                                         <TableCell className="text-right font-bold text-green-600">{stockItem.readyQuantity}</TableCell>
                                         <TableCell className="text-right">
-                                            <Button size="sm" onClick={() => handleUpdate(groupedMatch, stockItem, 'similar')} disabled={loadingItemId === stockItem.id}>
+                                            <Button size="sm" onClick={() => handleUpdate(groupedMatch, stockItem)} disabled={loadingItemId === stockItem.id}>
                                                 {loadingItemId === stockItem.id && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
                                                 Fulfill With This
                                             </Button>

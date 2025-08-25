@@ -34,7 +34,7 @@ import { OrderDetailsModal } from "./order-details-modal";
 import { Badge } from "../ui/badge";
 import { cn } from "@/lib/utils";
 import { Accordion, AccordionContent, AccordionItem, AccordionHeader, AccordionTrigger } from "../ui/accordion";
-import { revertReadyStockAllocation, deleteReadyBoardStockForOrder } from "@/data/inventory-data";
+import { revertReadyStockAllocation, deleteReadyBoardStockForOrder, revertRawBoardStock } from "@/data/inventory-data";
 import { useAuth } from "@/context/auth-context";
 import { useRouter } from "next/navigation";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -74,10 +74,12 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
         let updates: Partial<Order> = { status };
 
         if (status === 'cancelled') {
-             // Revert any allocated ready stock back to the pool
+             // Revert stock for all items
             for (const item of order.items) {
                 if (item.isFulfilledFromStock && item.fulfilledFromStockId) {
-                    await revertReadyStockAllocation(item, item.quantity, item.fulfilledFromStockId, false);
+                    await revertReadyStockAllocation(item, item.quantity, item.fulfilledFromStockId);
+                } else {
+                    await revertRawBoardStock(item);
                 }
             }
              
@@ -157,15 +159,22 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
       onOrdersChange();
       const completedOrder = orders.find(o => o.id === orderId);
       if(completedOrder) {
-        const message = generateWhatsAppMessage({ ...completedOrder, ...updates } as Order, "Completed");
-        sendWhatsAppMessage(null, message);
+        toast({
+            title: "Order Completed",
+            description: `Order has been successfully marked as completed.`,
+            action: (
+                 <Button variant="outline" size="sm" onClick={() => {
+                    const message = generateWhatsAppMessage({ ...completedOrder, ...updates } as Order, "Completed");
+                    sendWhatsAppMessage(null, message);
+                 }}>
+                    <Share2 className="mr-2 h-4 w-4" />
+                    Share
+                </Button>
+            )
+        });
       }
       setOrderToComplete(null);
       
-      toast({
-        title: "Order Completed",
-        description: `Order has been successfully marked as completed.`,
-      });
 
     } catch (error) {
        console.error("Failed to complete order", error);

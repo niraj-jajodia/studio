@@ -32,10 +32,23 @@ export async function updateRawBoardStock(updates: Record<string, Partial<RawBoa
 
 export async function updateRawBoardStockItem(key: string, updates: { totalOrder: number }): Promise<void> {
     const itemRef = ref(db, `inventory/rawBoardStock/${key}`);
+    const snapshot = await get(itemRef);
+    if (!snapshot.exists()) {
+        await set(itemRef, { totalOrder: 0 }); // Initialize if not present
+    }
     return update(itemRef, {
         totalOrder: increment(updates.totalOrder),
     });
 }
+
+export async function revertRawBoardStock(item: OrderItem): Promise<void> {
+    const key = `${item.boardType}-${String(item.thickness).replace('.', '_')}-${item.size}`;
+    const itemRef = ref(db, `inventory/rawBoardStock/${key}`);
+    await update(itemRef, {
+        totalOrder: increment(-item.quantity),
+    });
+}
+
 
 export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[], newItems: OrderItem[]): Promise<void> {
     const updates: Record<string, any> = {};
@@ -64,7 +77,7 @@ export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[], new
         const diff = newQty - oldQty;
         
         if (diff !== 0) {
-            updates[key] = { totalOrder: increment(diff) };
+            updates[`${key}/totalOrder`] = increment(diff);
         }
     });
 
@@ -123,6 +136,9 @@ export async function addReadyBoardStock(item: Omit<ReadyBoardStockItem, 'id' | 
 }
 
 export async function createReadyBoardStockForOrderItem(order: Order, item: OrderItem): Promise<void> {
+    // Only create if not fulfilled from stock
+    if (item.isFulfilledFromStock) return;
+    
     const stockItemId = `${order.id}-${item.id}`;
     const stockItemRef = ref(db, `inventory/readyBoardStock/${stockItemId}`);
     const newStockItem: ReadyBoardStockItem = {
@@ -176,6 +192,10 @@ export async function updateReadyBoardStockForOrderEdit(oldOrder: Order, newOrde
 
     for (const [id, oldItem] of oldItemsMap.entries()) {
         const newItem = newItemsMap.get(id);
+        
+        // Skip items that were fulfilled from stock, as they are managed separately
+        if (oldItem.isFulfilledFromStock) continue;
+
         const stockItemId = `${oldOrder.id}-${id}`;
         const stockItemRef = ref(db, `inventory/readyBoardStock/${stockItemId}`);
         
@@ -208,18 +228,15 @@ export async function setReadyBoardStock(items: ReadyBoardStockItem[]): Promise<
 }
 
 type FulfillFromStockParams = {
-    order: Order;
-    orderItem: OrderItem;
-    readyStockItem: ReadyBoardStockItem;
     fulfilledQuantity: number;
-}
+};
 
-export async function fulfillFromReadyStock(params: FulfillFromStockParams): Promise<void> {
-    const { order, orderItem, readyStockItem, fulfilledQuantity } = params;
+export async function fulfillFromReadyStock(stockItemToUse: ReadyBoardStockItem, params: FulfillFromStockParams): Promise<void> {
+    const { fulfilledQuantity } = params;
 
-    // 1. Decrement the generic 'stock' item
-    const genericStockItemRef = ref(db, `inventory/readyBoardStock/${readyStockItem.id}`);
-    const newQuantity = readyStockItem.readyQuantity - fulfilledQuantity;
+    // Decrement the generic 'stock' item
+    const genericStockItemRef = ref(db, `inventory/readyBoardStock/${stockItemToUse.id}`);
+    const newQuantity = stockItemToUse.readyQuantity - fulfilledQuantity;
 
     if (newQuantity <= 0) {
         await remove(genericStockItemRef);
@@ -228,57 +245,36 @@ export async function fulfillFromReadyStock(params: FulfillFromStockParams): Pro
             readyQuantity: newQuantity
         });
     }
-
-    // 2. Decrement the corresponding raw board 'totalOrder' since it's fulfilled from stock
-    const thicknessString = String(readyStockItem.thickness).replace(/\./g, '_');
-    const rawStockKey = `${readyStockItem.boardType}-${thicknessString}-${readyStockItem.size}`;
-    const rawStockItemRef = ref(db, `inventory/rawBoardStock/${rawStockKey}`);
-    await update(rawStockItemRef, {
-        totalOrder: increment(-fulfilledQuantity)
-    });
-
-    // 3. Create a new ready stock item linked to the order
-    // Use a placeholder for the order ID if it's a new order
-    const orderId = order.id || `new-order-${Date.now()}`;
-    const newStockItemId = `${orderId}-${orderItem.id}`;
-    const newStockItemRef = ref(db, `inventory/readyBoardStock/${newStockItemId}`);
-    const newStockItem: ReadyBoardStockItem = {
-        id: newStockItemId,
-        orderId: orderId,
-        orderItemId: orderItem.id,
-        customerName: order.customerName,
-        boardType: orderItem.boardType,
-        thickness: orderItem.thickness,
-        size: orderItem.size,
-        lamination: orderItem.lamination,
-        side1Design: orderItem.side1Design,
-        side2Design: orderItem.side2Design,
-        laminateFinish: orderItem.laminateFinish,
-        pvc: orderItem.pvc,
-        orderQuantity: fulfilledQuantity,
-        readyQuantity: fulfilledQuantity, // It's fulfilled, so ready quantity matches
-        createdAt: new Date().toISOString(),
-        fulfilledFromStockId: readyStockItem.id, // Reference to the source generic stock
-    };
-    await set(newStockItemRef, newStockItem);
 }
 
-export async function revertReadyStockAllocation(itemToRevert: OrderItem, quantityToRevert: number, sourceStockItemId: string, isTemporary: boolean): Promise<void> {
+export async function revertReadyStockAllocation(itemToRevert: OrderItem, quantityToRevert: number, sourceStockItemId: string): Promise<void> {
     const stockItemRef = ref(db, `inventory/readyBoardStock/${sourceStockItemId}`);
     
-    // Increment the generic stock item back
-    await update(stockItemRef, {
-        readyQuantity: increment(quantityToRevert)
-    });
+    const snapshot = await get(stockItemRef);
 
-    if (!isTemporary) {
-        // Increment the raw board order back as the demand is now on production
-        const thicknessString = String(itemToRevert.thickness).replace(/\./g, '_');
-        const rawStockKey = `${itemToRevert.boardType}-${thicknessString}-${itemToRevert.size}`;
-        const rawStockItemRef = ref(db, `inventory/rawBoardStock/${rawStockKey}`);
-        await update(rawStockItemRef, {
-            totalOrder: increment(quantityToRevert)
+    if(snapshot.exists()){
+         // If it exists, just increment the quantity
+        await update(stockItemRef, {
+            readyQuantity: increment(quantityToRevert)
         });
+    } else {
+        // If it was deleted (because its quantity became 0), recreate it.
+        const newStockItem: ReadyBoardStockItem = {
+            id: sourceStockItemId,
+            orderId: "Stock",
+            boardType: itemToRevert.boardType,
+            thickness: itemToRevert.thickness,
+            size: itemToRevert.size,
+            lamination: itemToRevert.lamination,
+            side1Design: itemToRevert.side1Design,
+            side2Design: itemToRevert.side2Design,
+            laminateFinish: itemToRevert.laminateFinish,
+            pvc: itemToRevert.pvc,
+            readyQuantity: quantityToRevert,
+            orderQuantity: 0,
+            createdAt: new Date().toISOString(),
+        };
+        await set(stockItemRef, newStockItem);
     }
 }
 
