@@ -18,9 +18,10 @@ interface OrderItemCardProps {
 export function OrderItemCard({ item, index, onEdit, onDelete, onDuplicate }: OrderItemCardProps) {
     const shouldShowSide2 = item.side2Design && !(item.lamination === 'BSL' && item.side1Design === item.side2Design);
     const showsRemaining = item.remainingqty !== undefined && item.remainingqty < item.quantity;
+    const isFulfilled = item.isFulfilledFromStock || item.orderItemStatus === 'Fulfilled from Ready Stock';
 
     return (
-        <Card>
+        <Card className={isFulfilled ? "border-green-500" : ""}>
             <CardContent className="p-4 flex justify-between items-center">
                 <div className="space-y-1 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -29,7 +30,7 @@ export function OrderItemCard({ item, index, onEdit, onDelete, onDuplicate }: Or
                             {showsRemaining && <span className="text-destructive font-normal"> ({item.remainingqty} rem)</span>}
                              x {item.boardType} {item.thickness}mm {item.size}ft
                         </p>
-                        {item.orderItemStatus && <Badge variant="secondary">{item.orderItemStatus}</Badge>}
+                        {item.orderItemStatus && <Badge variant={isFulfilled ? "default" : "secondary"}>{item.orderItemStatus}</Badge>}
                         {typeof item.weight === 'number' && (
                              <Badge variant="outline">
                                 <Weight className="mr-1 h-3 w-3" />

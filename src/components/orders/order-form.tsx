@@ -49,7 +49,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
-import { getRawBoardStock, updateRawBoardStockItem, getReadyBoardStock, revertReadyStockAllocation, deleteReadyBoardStockForOrderItem, revertRawBoardStock, updateFulfilledStockOrderId, fulfillFromReadyStock } from "@/data/inventory-data";
+import { getRawBoardStock, updateRawBoardStockItem, getReadyBoardStock, revertReadyStockAllocation, deleteReadyBoardStockForOrderItem, revertRawBoardStock, updateFulfilledStockOrderId, fulfillFromReadyStock, createReadyBoardStockForOrderItem as createReadyStockEntry } from "@/data/inventory-data";
 import { ReadyStockSuggestionModal, SuggestedMatch } from "./ready-stock-suggestion-modal";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
 
@@ -378,7 +378,7 @@ export function OrderForm({ order }: OrderFormProps) {
                  const key = `${item.boardType}-${thicknessString}-${item.size}`;
                  try {
                      await updateRawBoardStockItem(key, { totalOrder: item.quantity });
-                     await createReadyBoardStockForOrderItem(savedOrder, item);
+                     await createReadyStockEntry(savedOrder, item);
                  } catch (stockError) {
                      console.error(`Failed to update stock for item ${key}`, stockError);
                      toast({
@@ -691,15 +691,19 @@ export function OrderForm({ order }: OrderFormProps) {
     const itemToDelete = getValues(`items.${index}`);
     
     if (itemToDelete.isFulfilledFromStock && itemToDelete.fulfilledFromStockId && order?.id) {
+        // This is a fulfilled item. Revert the generic stock and delete its specific ready stock record.
         await revertReadyStockAllocation(itemToDelete, itemToDelete.quantity, itemToDelete.fulfilledFromStockId);
-        await deleteReadyBoardStockForOrderItem(order.id, itemToDelete.id);
-        toast({ title: "Stock Reverted & Record Removed", description: "The allocated stock has been returned and the ready stock record deleted." });
-    } else if (!itemToDelete.isFulfilledFromStock) {
+        await deleteReadyBoardStockForOrderItem(order.id, itemToDelete.id!);
+        toast({ title: "Stock Reverted & Record Removed", description: "The allocated stock has been returned and the ready stock record for this item deleted." });
+    } else {
+        // This is a standard (unfulfilled) item. Revert the raw stock demand.
         await revertRawBoardStock(itemToDelete);
     }
     
+    // Finally, remove the item from the form state.
     remove(index);
-  };
+};
+
 
   const handleDuplicateItem = (index: number) => {
     const item = watchedItems[index];
