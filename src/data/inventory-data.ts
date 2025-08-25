@@ -231,10 +231,10 @@ type FulfillFromStockParams = {
     fulfilledQuantity: number;
 };
 
-export async function fulfillFromReadyStock(stockItemToUse: ReadyBoardStockItem, params: FulfillFromStockParams): Promise<void> {
+export async function fulfillFromReadyStock(order: Order, item: OrderItem, stockItemToUse: ReadyBoardStockItem, params: FulfillFromStockParams): Promise<void> {
     const { fulfilledQuantity } = params;
 
-    // Decrement the generic 'stock' item
+    // 1. Decrement the generic 'stock' item
     const genericStockItemRef = ref(db, `inventory/readyBoardStock/${stockItemToUse.id}`);
     const newQuantity = stockItemToUse.readyQuantity - fulfilledQuantity;
 
@@ -245,6 +245,28 @@ export async function fulfillFromReadyStock(stockItemToUse: ReadyBoardStockItem,
             readyQuantity: newQuantity
         });
     }
+    
+    // 2. Create a new record linked to the order
+    const newStockItemId = `${order.id}-${item.id}`;
+    const newStockItemRef = ref(db, `inventory/readyBoardStock/${newStockItemId}`);
+    const newStockRecord: ReadyBoardStockItem = {
+        id: newStockItemId,
+        orderId: order.id,
+        orderItemId: item.id,
+        customerName: order.customerName,
+        boardType: item.boardType,
+        thickness: item.thickness,
+        size: item.size,
+        lamination: item.lamination,
+        side1Design: item.side1Design,
+        side2Design: item.side2Design,
+        laminateFinish: item.laminateFinish,
+        pvc: item.pvc,
+        readyQuantity: fulfilledQuantity,
+        orderQuantity: item.quantity,
+        createdAt: new Date().toISOString(),
+    };
+    await set(newStockItemRef, newStockRecord);
 }
 
 export async function revertReadyStockAllocation(itemToRevert: OrderItem, quantityToRevert: number, sourceStockItemId: string): Promise<void> {
