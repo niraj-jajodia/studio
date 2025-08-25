@@ -372,22 +372,24 @@ export function OrderForm({ order }: OrderFormProps) {
             
             await updateFulfilledStockOrderId(placeholderId, savedOrder.id);
 
-            for (const item of savedOrder.items) {
-                 if (itemsToPutOnHold.includes(item.id!) || item.isFulfilledFromStock) continue;
-                 
-                 const thicknessString = String(item.thickness).replace(/\./g, '_');
-                 const key = `${item.boardType}-${thicknessString}-${item.size}`;
-                 try {
-                     await updateRawBoardStockItem(key, { totalOrder: item.quantity });
-                     await createReadyStockEntry(savedOrder, item);
-                 } catch (stockError) {
-                     console.error(`Failed to update stock for item ${key}`, stockError);
-                     toast({
-                        title: "Stock Update Failed",
-                        description: `Could not update inventory for ${item.boardType}. Please check manually.`,
-                        variant: "destructive"
-                     })
-                 }
+            if (status !== 'draft') {
+                for (const item of savedOrder.items) {
+                    if (itemsToPutOnHold.includes(item.id!) || item.isFulfilledFromStock) continue;
+                    
+                    const thicknessString = String(item.thickness).replace(/\./g, '_');
+                    const key = `${item.boardType}-${thicknessString}-${item.size}`;
+                    try {
+                        await updateRawBoardStockItem(key, { totalOrder: item.quantity });
+                        await createReadyStockEntry(savedOrder, item);
+                    } catch (stockError) {
+                        console.error(`Failed to update stock for item ${key}`, stockError);
+                        toast({
+                            title: "Stock Update Failed",
+                            description: `Could not update inventory for ${item.boardType}. Please check manually.`,
+                            variant: "destructive"
+                        })
+                    }
+                }
             }
             
             toast({
@@ -438,7 +440,8 @@ export function OrderForm({ order }: OrderFormProps) {
         const totalOrder = stockItem?.totalOrder || 0;
         const totalReady = stockItem?.totalReady || 0;
         const totalBGrade = stockItem?.totalBGrade || 0;
-        const netQuantity = totalProcured - totalOrder - totalReady - totalBGrade;
+        const totalDispatched = stockItem?.totalDispatched || 0;
+        const netQuantity = totalProcured - totalOrder - totalReady - totalBGrade - totalDispatched;
         
         if (item.quantity > netQuantity) {
             itemsFailingStockCheck.push({
