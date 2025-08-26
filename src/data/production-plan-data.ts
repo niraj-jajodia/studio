@@ -1,11 +1,13 @@
 
+
 import { db } from "@/lib/firebase";
-import { DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PaperRollStockItem } from "@/lib/types";
+import { DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PaperRollStockItem, PackingPlanEntry } from "@/lib/types";
 import { get, ref, remove, set, push, update, increment } from "firebase/database";
 
 const getDryerPlanRefForDate = (date: string) => ref(db, `productionPlan/${date}/dryer`);
 const getPress1PlanRefForDate = (date: string) => ref(db, `productionPlan/${date}/press1`);
 const getPress2PlanRefForDate = (date: string) => ref(db, `productionPlan/${date}/press2`);
+const getPackingPlanRefForDate = (date: string) => ref(db, `productionPlan/${date}/packing`);
 const paperRollStockRef = ref(db, 'inventory/paperRollStock');
 
 
@@ -266,6 +268,55 @@ export async function deletePress2PlanEntry(date: string, entryId: string): Prom
         const entryKey = Object.keys(data).find(key => data[key].id === entryId);
         if (entryKey) {
             const entryToDeleteRef = ref(db, `productionPlan/${date}/press2/${entryKey}`);
+            return remove(entryToDeleteRef);
+        }
+    }
+}
+
+// --- Packing Plan ---
+
+export async function addPackingPlanEntry(date: string, entry: Omit<PackingPlanEntry, 'id' | 'createdAt' | 'date'>): Promise<PackingPlanEntry> {
+    const packingPlanRef = getPackingPlanRefForDate(date);
+    const newEntryRef = push(packingPlanRef);
+    const newId = newEntryRef.key;
+    if (!newId) throw new Error("Failed to generate a new Packing plan entry ID.");
+
+    const newEntry: PackingPlanEntry = {
+        ...entry,
+        id: newId,
+        date: date,
+        createdAt: new Date().toISOString(),
+    };
+    
+    await set(newEntryRef, newEntry);
+    return newEntry;
+}
+
+export async function getPackingPlanEntries(date: string): Promise<PackingPlanEntry[]> {
+    const packingPlanRef = getPackingPlanRefForDate(date);
+    try {
+        const snapshot = await get(packingPlanRef);
+        if (snapshot.exists()) {
+            const data = snapshot.val();
+            const entries = Object.values(data) as PackingPlanEntry[];
+            return entries.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        } else {
+            return [];
+        }
+    } catch (error) {
+        console.error("Firebase read failed for Packing plan:", error);
+        return [];
+    }
+}
+
+export async function deletePackingPlanEntry(date: string, entryId: string): Promise<void> {
+    const packingPlanRef = getPackingPlanRefForDate(date);
+     const snapshot = await get(packingPlanRef);
+    if(snapshot.exists()){
+        const data = snapshot.val();
+        const entryKey = Object.keys(data).find(key => data[key].id === entryId);
+        if (entryKey) {
+            const entryToDeleteRef = ref(db, `productionPlan/${date}/packing/${entryKey}`);
             return remove(entryToDeleteRef);
         }
     }

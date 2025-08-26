@@ -117,13 +117,13 @@ export type PressPlanEntry = {
     customerName: string;
     item: OrderItem;
     plannedQuantity: number;
-    plannedLamination: string;
     createdAt: string;
     date: string;
 }
 
-export type Press1PlanEntry = PressPlanEntry;
-export type Press2PlanEntry = PressPlanEntry;
+export type Press1PlanEntry = PressPlanEntry & { plannedLamination: string };
+export type Press2PlanEntry = PressPlanEntry & { plannedLamination: string };
+export type PackingPlanEntry = PressPlanEntry;
 
 
 export type PlanAttachment = {

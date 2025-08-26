@@ -48,8 +48,8 @@ const productionSections = [
   {
     title: "Packing Machine",
     icon: Package,
-    link: "#",
-    disabled: true
+    link: "/production/plan/packing",
+    disabled: false
   },
 ];
 
