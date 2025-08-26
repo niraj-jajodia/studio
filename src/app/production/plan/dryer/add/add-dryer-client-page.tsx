@@ -155,7 +155,7 @@ export function AddDryerDesignClientPage() {
     
     const acRoomStockDisplay = React.useMemo(() => {
         if (!watchedDesign || !watchedPaperSize || !acRoomPaperStock) return null;
-    
+
         const safeDesignValue = watchedDesign.replace(/\./g, '_');
         
         const [selectedLengthStr, selectedWidthStr] = watchedPaperSize.split('x');
@@ -163,23 +163,25 @@ export function AddDryerDesignClientPage() {
         const selectedWidth = Number(selectedWidthStr);
 
         const allPossibleLengths = [8, 7, 6, 5];
-        const allPossibleWidths = [4, 3];
-
+        
         const usableLengths = allPossibleLengths.filter(len => len >= selectedLength);
         
         const parts: string[] = [];
 
         usableLengths.forEach(len => {
-            const widthsToCheck = selectedWidth === 4 ? [4] : allPossibleWidths;
-            widthsToCheck.forEach(w => {
-                const sizeString = `${len}x${w}`;
-                const key = `${safeDesignValue}-${sizeString}`;
-                const quantity = acRoomPaperStock[key]?.quantity || 0;
+            const sizeStringFor3Ft = `${len}x3`;
+            const key3Ft = `${safeDesignValue}-${sizeStringFor3Ft.replace(/\*/g, 'x')}`;
+            const quantity3Ft = acRoomPaperStock[key3Ft]?.quantity || 0;
+            if (quantity3Ft > 0) {
+                parts.push(`${sizeStringFor3Ft} - ${quantity3Ft.toLocaleString()} pcs`);
+            }
 
-                if (quantity > 0) {
-                    parts.push(`${sizeString} - ${quantity.toLocaleString()} pcs`);
-                }
-            });
+            const sizeStringFor4Ft = `${len}x4`;
+            const key4Ft = `${safeDesignValue}-${sizeStringFor4Ft.replace(/\*/g, 'x')}`;
+            const quantity4Ft = acRoomPaperStock[key4Ft]?.quantity || 0;
+            if (quantity4Ft > 0) {
+                parts.push(`${sizeStringFor4Ft} - ${quantity4Ft.toLocaleString()} pcs`);
+            }
         });
 
         if (parts.length === 0) return null;
@@ -189,9 +191,22 @@ export function AddDryerDesignClientPage() {
 
 
     const requiredWeight = React.useMemo(() => {
-        if (!watchedQuantity) return 0;
-        return watchedQuantity * 0.2;
-    }, [watchedQuantity]);
+        if (!watchedQuantity || !watchedPaperSize) return 0;
+        
+        const parts = watchedPaperSize.split('x');
+        if (parts.length !== 2) return 0;
+        
+        const length = parseFloat(parts[0]);
+        const width = parseFloat(parts[1]);
+
+        if (isNaN(length) || isNaN(width)) return 0;
+        
+        const areaPerPiece = length * width;
+        const weightPerSqFt = 0.00625;
+        
+        return watchedQuantity * areaPerPiece * weightPerSqFt;
+
+    }, [watchedQuantity, watchedPaperSize]);
 
     const onSubmit = async (data: DryerPlanFormValues) => {
         if (netWeight - 5 < requiredWeight) {
