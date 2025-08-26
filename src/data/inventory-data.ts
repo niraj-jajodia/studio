@@ -1,7 +1,7 @@
 
 
 import { db } from "@/lib/firebase";
-import { AcRoomPaperStockItem, ChemicalStockItem, Order, OrderItem, PvcStockItem, RawBoardStockItem, ReadyBoardStockItem } from "@/lib/types";
+import { AcRoomPaperStockItem, ChemicalStockItem, OrderItem, PvcStockItem, RawBoardStockItem, ReadyBoardStockItem } from "@/lib/types";
 import { get, ref, update, push, set, increment, remove } from "firebase/database";
 
 const inventoryRef = ref(db, 'inventory');

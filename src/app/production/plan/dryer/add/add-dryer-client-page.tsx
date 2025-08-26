@@ -16,14 +16,14 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { getProductConfig } from "@/data/firebase-data";
-import { ProductConfig } from "@/lib/types";
+import { PaperRollStockItem, ProductConfig } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { addDryerPlanEntry } from "@/data/production-plan-data";
 import { useRouter, useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { useAuth } from "@/context/auth-context";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { getPaperRollStock } from "@/data/inventory-data";
 
 const dryerPlanSchema = z.object({
   design: z.string().min(1, "Design is required."),
@@ -41,24 +41,11 @@ export function AddDryerDesignClientPage() {
     const selectedDate = dateParam ? parseISO(dateParam) : new Date();
 
     const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
+    const [paperRollStock, setPaperRollStock] = React.useState<Record<string, PaperRollStockItem>>({});
     const [loadingConfig, setLoadingConfig] = React.useState(true);
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const [isPopoverOpen, setIsPopoverOpen] = React.useState(false);
     
-    React.useEffect(() => {
-        const fetchConfig = async () => {
-            try {
-                const config = await getProductConfig();
-                setProductConfig(config);
-            } catch (error) {
-                toast({ title: "Error", description: "Could not load design options.", variant: "destructive" });
-            } finally {
-                setLoadingConfig(false);
-            }
-        };
-        fetchConfig();
-    }, [toast]);
-
     const form = useForm<DryerPlanFormValues>({
         resolver: zodResolver(dryerPlanSchema),
         defaultValues: {
@@ -66,6 +53,28 @@ export function AddDryerDesignClientPage() {
             quantity: undefined,
         },
     });
+    
+    const watchedDesign = form.watch('design');
+    const watchedQuantity = form.watch('quantity');
+
+    React.useEffect(() => {
+        const fetchInitialData = async () => {
+            try {
+                const [config, stock] = await Promise.all([
+                    getProductConfig(),
+                    getPaperRollStock()
+                ]);
+                setProductConfig(config);
+                setPaperRollStock(stock);
+            } catch (error) {
+                toast({ title: "Error", description: "Could not load design options or stock.", variant: "destructive" });
+            } finally {
+                setLoadingConfig(false);
+            }
+        };
+        fetchInitialData();
+    }, [toast]);
+
 
     const onSubmit = async (data: DryerPlanFormValues) => {
         if (!dateParam) {
@@ -87,6 +96,33 @@ export function AddDryerDesignClientPage() {
             setIsSubmitting(false);
         }
     };
+    
+    const availableWeight = React.useMemo(() => {
+        if (!watchedDesign || !paperRollStock) return 0;
+        
+        const safeDesignValue = watchedDesign.replace(/\./g, '_');
+        const key4ft = `${safeDesignValue}-4`;
+        const key3ft = `${safeDesignValue}-3`;
+        
+        const stock4ft = paperRollStock[key4ft];
+        const stock3ft = paperRollStock[key3ft];
+        
+        let totalNetWeight = 0;
+        if(stock4ft) {
+            totalNetWeight += (stock4ft.totalProcured || 0) - (stock4ft.usedWeight || 0) - (stock4ft.damagedWeight || 0) - (stock4ft.blockedWeight || 0);
+        }
+        if(stock3ft) {
+            totalNetWeight += (stock3ft.totalProcured || 0) - (stock3ft.usedWeight || 0) - (stock3ft.damagedWeight || 0) - (stock3ft.blockedWeight || 0);
+        }
+        
+        return totalNetWeight;
+
+    }, [watchedDesign, paperRollStock]);
+    
+    const requiredWeight = React.useMemo(() => {
+        if (!watchedQuantity) return 0;
+        return watchedQuantity * 0.2;
+    }, [watchedQuantity]);
 
     return (
         <MainLayout>
@@ -153,6 +189,11 @@ export function AddDryerDesignClientPage() {
                                                             </Command>
                                                         </PopoverContent>
                                                     </Popover>
+                                                    {watchedDesign && (
+                                                         <p className="text-xs text-muted-foreground mt-1">
+                                                            (Available Weight - {availableWeight.toFixed(2)} kgs)
+                                                        </p>
+                                                    )}
                                                     <FormMessage />
                                                 </FormItem>
                                             )}
@@ -166,6 +207,11 @@ export function AddDryerDesignClientPage() {
                                                     <FormControl>
                                                         <Input type="number" placeholder="Enter quantity" {...field} value={field.value ?? ""} />
                                                     </FormControl>
+                                                     {watchedQuantity > 0 && (
+                                                        <p className="text-xs text-muted-foreground mt-1">
+                                                            (Required Weight ~ {requiredWeight.toFixed(2)} kgs)
+                                                        </p>
+                                                    )}
                                                     <FormMessage />
                                                 </FormItem>
                                             )}
