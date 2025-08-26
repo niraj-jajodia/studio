@@ -91,8 +91,7 @@ export default function PaperRollStockPage() {
                 grossWeight,
                 netWeight
             };
-        }).filter(item => item.totalProcured && item.totalProcured > 0)
-          .filter(item => designFilter ? item.designName.toLowerCase().includes(designFilter.toLowerCase()) : true);
+        }).filter(item => designFilter ? item.designName.toLowerCase().includes(designFilter.toLowerCase()) : true);
 
     }, [productConfig, stockData, designFilter]);
     
