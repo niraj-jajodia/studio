@@ -4,7 +4,7 @@
 import { useState, useEffect } from 'react';
 import { Customer, ProductConfig, ReadyBoardStockItem } from '@/lib/types';
 import { getCustomersFirebase, getProductConfig } from '@/data/firebase-data';
-import { getReadyStock } from '@/data/inventory-data';
+import { getReadyBoardStock } from '@/data/inventory-data';
 import { useToast } from './use-toast';
 
 type OrderFormData = {
@@ -28,7 +28,7 @@ export function useOrderFormData(): OrderFormData {
                 const [fetchedCustomers, pConfig, fetchedReadyStock] = await Promise.all([
                     getCustomersFirebase(),
                     getProductConfig(),
-                    getReadyStock(),
+                    getReadyBoardStock(),
                 ]);
                 setCustomers(fetchedCustomers);
                 setProductConfig(pConfig);
