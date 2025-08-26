@@ -155,27 +155,41 @@ export function AddDryerDesignClientPage() {
     
     const acRoomStockDisplay = React.useMemo(() => {
         if (!watchedDesign || !watchedPaperSize || !acRoomPaperStock) return null;
-
+    
         const safeDesignValue = watchedDesign.replace(/\./g, '_');
+        
+        const [selectedLengthStr, selectedWidthStr] = watchedPaperSize.split('x');
+        const selectedLength = Number(selectedLengthStr);
+        const selectedWidth = Number(selectedWidthStr);
+
+        const allPossibleLengths = [8, 7, 6, 5];
+        const allPossibleWidths = [4, 3];
+
+        const usableLengths = allPossibleLengths.filter(len => len >= selectedLength);
+        
         const parts: string[] = [];
-        
-        const sizePrefix = watchedPaperSize.split('x')[0];
-        const size3ft = `${sizePrefix}x3`;
-        const size4ft = `${sizePrefix}x4`;
-        
-        const key3ft = `${safeDesignValue}-${size3ft.replace(/\*/g, 'x')}`;
-        const key4ft = `${safeDesignValue}-${size4ft.replace(/\*/g, 'x')}`;
-        
-        const qty4ft = acRoomPaperStock[key4ft]?.quantity || 0;
-        const qty3ft = acRoomPaperStock[key3ft]?.quantity || 0;
-        
-        if (qty4ft > 0) parts.push(`${size4ft} - ${qty4ft.toLocaleString()} pcs`);
-        if (qty3ft > 0) parts.push(`${size3ft} - ${qty3ft.toLocaleString()} pcs`);
+
+        usableLengths.forEach(len => {
+            allPossibleWidths.forEach(w => {
+                 // If selected width is 4, only check 4ft stock for that length.
+                if (selectedWidth === 4 && w === 3) {
+                    return;
+                }
+
+                const sizeString = `${len}x${w}`;
+                const key = `${safeDesignValue}-${sizeString}`;
+                const quantity = acRoomPaperStock[key]?.quantity || 0;
+
+                if (quantity > 0) {
+                    parts.push(`${sizeString} - ${quantity.toLocaleString()} pcs`);
+                }
+            });
+        });
 
         if (parts.length === 0) return null;
 
-        return `(AC Room: ${parts.join(', ')})`;
-    }, [watchedDesign, watchedPaperSize, acRoomPaperStock]);
+        return `(AC Room: ${parts.join('; ')})`;
+    }, [watchedDesign, watchedPaperSize, acRoomPaperStock, watchedWidth]);
 
 
     const requiredWeight = React.useMemo(() => {
