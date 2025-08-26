@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -175,12 +174,11 @@ export default function ProductionPlanPage() {
             />
             <div className="grid grid-cols-1 gap-4 mt-4">
                 <Card>
-                    <CardContent className="p-0">
+                    <CardContent className="p-0 flex justify-center">
                         <Calendar
                             mode="single"
                             selected={selectedDate}
                             onSelect={handleDateSelect}
-                            className="w-full"
                             disabled={(date) => isAfter(date, startOfTomorrow()) || loadingReports || loading}
                             loading={loadingReports}
                             modifiers={{ hasShutdown: datesWithShutdown }}
