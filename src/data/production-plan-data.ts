@@ -1,4 +1,5 @@
 
+
 import { db } from "@/lib/firebase";
 import { DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PaperRollStockItem } from "@/lib/types";
 import { get, ref, remove, set, push, update, increment } from "firebase/database";
@@ -60,44 +61,26 @@ export async function deleteDryerPlanEntry(date: string, entryId: string): Promi
 }
 
 
-export async function updateBlockedWeightForDesign(designName: string, weightToBlock: number): Promise<void> {
+export async function updateBlockedWeightForDesign(designName: string, weightToBlock: number, width: number): Promise<void> {
     const safeDesignValue = designName.replace(/\./g, '_');
-    const key4ft = `${safeDesignValue}-4`;
-    const key3ft = `${safeDesignValue}-3`;
+    const key = `${safeDesignValue}-${width}`;
 
-    const stock4ftRef = ref(db, `inventory/paperRollStock/${key4ft}`);
-    const stock3ftRef = ref(db, `inventory/paperRollStock/${key3ft}`);
+    const stockRef = ref(db, `inventory/paperRollStock/${key}`);
 
-    const [snap4ft, snap3ft] = await Promise.all([get(stock4ftRef), get(stock3ftRef)]);
+    const snap = await get(stockRef);
     
-    const stock4ft: PaperRollStockItem | null = snap4ft.exists() ? snap4ft.val() : null;
-    const stock3ft: PaperRollStockItem | null = snap3ft.exists() ? snap3ft.val() : null;
-    
-    const net4ft = stock4ft ? (stock4ft.totalProcured || 0) - (stock4ft.usedWeight || 0) - (stock4ft.damagedWeight || 0) - (stock4ft.blockedWeight || 0) : 0;
-    const net3ft = stock3ft ? (stock3ft.totalProcured || 0) - (stock3ft.usedWeight || 0) - (stock3ft.damagedWeight || 0) - (stock3ft.blockedWeight || 0) : 0;
-    
-    let remainingToBlock = weightToBlock;
-
-    if (net4ft > 0) {
-        const blockFrom4ft = Math.min(remainingToBlock, net4ft);
-        await update(stock4ftRef, { blockedWeight: increment(blockFrom4ft) });
-        remainingToBlock -= blockFrom4ft;
-    }
-    
-    if (remainingToBlock > 0 && net3ft > 0) {
-         const blockFrom3ft = Math.min(remainingToBlock, net3ft);
-        await update(stock3ftRef, { blockedWeight: increment(blockFrom3ft) });
-        remainingToBlock -= blockFrom3ft;
-    }
-
-    // If there's still weight to block and neither had enough net stock,
-    // we just add it to the one with the most gross stock available as a fallback.
-    if (remainingToBlock > 0) {
-        if (net4ft >= net3ft) {
-            await update(stock4ftRef, { blockedWeight: increment(remainingToBlock) });
-        } else {
-            await update(stock3ftRef, { blockedWeight: increment(remainingToBlock) });
-        }
+    if (snap.exists()) {
+        await update(stockRef, { blockedWeight: increment(weightToBlock) });
+    } else {
+        // If the specific roll doesn't exist, create it and block the weight
+        await set(stockRef, {
+            designName: designName,
+            width: width,
+            totalProcured: 0,
+            usedWeight: 0,
+            damagedWeight: 0,
+            blockedWeight: weightToBlock,
+        });
     }
 }
 

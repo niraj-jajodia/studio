@@ -104,6 +104,8 @@ export type SimpleConfigKey = keyof Omit<ProductConfig, 'boardTypes' | 'rawBoard
 export type DryerPlanEntry = {
     id: string;
     design: string;
+    width: number;
+    paperSize: string;
     quantity: number;
     createdAt: string;
     date: string;
