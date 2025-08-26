@@ -19,7 +19,7 @@ const modules = [
     {
         title: "Orders",
         icon: Boxes,
-        href: "/orders/dashboard",
+        href: "/orders",
         adminOnly: false,
     },
     {
@@ -63,7 +63,6 @@ const mainLinks = [
 ];
 
 const orderLinks = [
-  { href: "/orders/dashboard", label: "Orders Dashboard"},
   { href: "/orders", label: "Active Orders" },
   { href: "/orders/draft", label: "Drafts" },
   { href: "/orders/past", label: "Dispatched" },
@@ -151,12 +150,8 @@ export function NavMenu() {
             if (href.endsWith('/dashboard')) {
                 isActive = pathname === href;
             } else {
-                isActive = pathname.startsWith(href);
+                isActive = pathname === href;
             }
-        }
-
-        if (href === "/orders" && pathname !== "/orders") {
-            isActive = false;
         }
 
         if ((pathname.startsWith('/orders/new') || pathname.includes('/orders/[id]/edit')) && href === '/orders') {
