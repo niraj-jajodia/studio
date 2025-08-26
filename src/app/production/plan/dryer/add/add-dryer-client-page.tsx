@@ -161,16 +161,21 @@ export function AddDryerDesignClientPage() {
 
         if (watchedWidth === 3) {
             const sizeString = watchedPaperSize.split('x')[0];
-            const key4ft = `${designKey}-${sizeString}x4`;
-            const key3ft = `${designKey}-${sizeString}x3`;
-            const qty4ft = acRoomPaperStock[key4ft]?.quantity || 0;
+            const size3ft = `${sizeString}x3`;
+            const size4ft = `${sizeString}x4`;
+            const key3ft = `${designKey}-${size3ft}`;
+            const key4ft = `${designKey}-${size4ft}`;
             const qty3ft = acRoomPaperStock[key3ft]?.quantity || 0;
-            if (qty4ft > 0) parts.push(`${sizeString}x4 - ${qty4ft.toLocaleString()} pcs`);
-            if (qty3ft > 0) parts.push(`${sizeString}x3 - ${qty3ft.toLocaleString()} pcs`);
-        } else if (watchedWidth === 4) {
-            const key4ft = `${designKey}-${watchedPaperSize.replace(/\*/g, 'x')}`;
             const qty4ft = acRoomPaperStock[key4ft]?.quantity || 0;
-            if (qty4ft > 0) parts.push(`${watchedPaperSize} - ${qty4ft.toLocaleString()} pcs`);
+            
+            if (qty4ft > 0) parts.push(`${size4ft} - ${qty4ft.toLocaleString()} pcs`);
+            if (qty3ft > 0) parts.push(`${size3ft} - ${qty3ft.toLocaleString()} pcs`);
+
+        } else if (watchedWidth === 4) {
+            const size4ft = watchedPaperSize.replace(/\*/g, 'x');
+            const key4ft = `${designKey}-${size4ft}`;
+            const qty4ft = acRoomPaperStock[key4ft]?.quantity || 0;
+            if (qty4ft > 0) parts.push(`${size4ft} - ${qty4ft.toLocaleString()} pcs`);
         }
         
         if (parts.length === 0) return null;
@@ -359,5 +364,3 @@ export function AddDryerDesignClientPage() {
         </MainLayout>
     );
 }
-
-    
