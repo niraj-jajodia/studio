@@ -21,7 +21,7 @@ export function OrderItemCard({ item, index, onEdit, onDelete, onDuplicate }: Or
     const isFulfilled = item.isFulfilledFromStock || item.orderItemStatus === 'Fulfilled from Ready Stock';
 
     return (
-        <Card className={isFulfilled ? "border-green-500" : ""}>
+        <Card id={`item-card-${index}`} className={isFulfilled ? "border-green-500" : ""}>
             <CardContent className="p-4 flex justify-between items-center">
                 <div className="space-y-1 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">

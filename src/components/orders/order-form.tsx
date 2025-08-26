@@ -2,7 +2,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useFieldArray, useForm } from "react-hook-form";
+import { useFieldArray, useForm, FieldErrors } from "react-hook-form";
 import * as z from "zod";
 import {
   Form,
@@ -200,7 +200,7 @@ export function OrderForm({ order }: OrderFormProps) {
         defaultValues: getDefaultValues(order),
     });
     
-    const { formState: { isDirty }, watch, getValues, setValue, reset, trigger } = form;
+    const { formState: { isDirty, errors }, watch, getValues, setValue, reset, trigger } = form;
     const { showDialog, UnsavedChangesConfirmationDialog } = useUnsavedChanges(isDirty);
     
     React.useEffect(() => {
@@ -279,7 +279,52 @@ export function OrderForm({ order }: OrderFormProps) {
         }
     }, [stickerState, form, specialNotes]);
 
-  
+  const onFormError = (errors: FieldErrors<OrderFormValues>) => {
+    // Find the first field with an error
+    const errorKeys = Object.keys(errors);
+    if (errorKeys.length > 0) {
+        let firstErrorKey: string | null = null;
+        if (errorKeys.includes('customerName') || errorKeys.includes('expectedDispatchDate')) {
+            firstErrorKey = errorKeys.find(k => k === 'customerName' || k === 'expectedDispatchDate')!;
+        } else if (errors.items?.message) {
+            // Handle array-level error (e.g. "must contain at least 1 item")
+            const element = document.getElementById("order-items-section");
+            if(element) element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } else {
+             // Find first error inside items array
+            const itemsErrors = errors.items as FieldErrors<OrderItem>[];
+            const firstItemErrorIndex = itemsErrors?.findIndex(item => item && Object.keys(item).length > 0);
+            
+            if (firstItemErrorIndex !== -1 && firstItemErrorIndex !== undefined) {
+                const itemCard = document.getElementById(`item-card-${firstItemErrorIndex}`);
+                if (itemCard) {
+                    itemCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    toast({
+                        title: "Item Incomplete",
+                        description: "Please fix the errors in the highlighted item.",
+                        variant: "destructive"
+                    });
+                    return;
+                }
+            }
+        }
+
+        if (firstErrorKey) {
+            const element = document.getElementsByName(firstErrorKey)[0];
+            if (element) {
+                element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }
+        
+         toast({
+            title: "Invalid Order",
+            description: "Please fill out all required fields.",
+            variant: "destructive"
+        });
+    }
+  };
+
+
   const proceedWithSubmit = async (data: OrderFormValues, status: OrderStatus, itemsToPutOnHold: string[] = []) => {
     setIsSubmitting(true);
     try {
@@ -744,7 +789,7 @@ export function OrderForm({ order }: OrderFormProps) {
     const text = isEditMode ? "Submit" : "Submit";
     const status = isEditMode && order?.status === 'draft' ? 'active' : (isEditMode && order ? order.status : 'active');
     return (
-        <Button type="button" onClick={form.handleSubmit(onSubmit(status))} disabled={isSubmitting}>
+        <Button type="button" onClick={form.handleSubmit(onSubmit(status), onFormError)} disabled={isSubmitting}>
             {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {text}
         </Button>
@@ -962,7 +1007,8 @@ export function OrderForm({ order }: OrderFormProps) {
             </CardContent>
           </Card>
           
-          {fields.length > 0 && (
+          <div id="order-items-section">
+            {fields.length > 0 && (
              <Card>
                 <CardHeader>
                   <CardTitle>Order Items</CardTitle>
@@ -980,7 +1026,8 @@ export function OrderForm({ order }: OrderFormProps) {
                    ))}
                 </CardContent>
              </Card>
-          )}
+            )}
+          </div>
 
           {(showNewItemForm) && productConfig && (
               <OrderItemForm 
@@ -1059,7 +1106,7 @@ export function OrderForm({ order }: OrderFormProps) {
               
               {isEditMode && order?.status === 'draft' && (
                 <>
-                    <Button type="button" variant="outline" onClick={form.handleSubmit(onSubmit('draft'))} disabled={isSubmitting}>
+                    <Button type="button" variant="outline" onClick={form.handleSubmit(onSubmit('draft'), onFormError)} disabled={isSubmitting}>
                         {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         Save as Draft
                     </Button>
@@ -1068,7 +1115,7 @@ export function OrderForm({ order }: OrderFormProps) {
               )}
               
               {!isEditMode && (
-                <Button type="button" variant="outline" onClick={form.handleSubmit(onSubmit('draft'))} disabled={showNewItemForm || editingItemIndex !== null || fields.length === 0 || isSubmitting}>
+                <Button type="button" variant="outline" onClick={form.handleSubmit(onSubmit('draft'), onFormError)} disabled={showNewItemForm || editingItemIndex !== null || fields.length === 0 || isSubmitting}>
                     {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Save as Draft
                 </Button>

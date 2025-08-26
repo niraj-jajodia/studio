@@ -2,7 +2,7 @@
 "use client";
 
 import * as React from "react";
-import { useForm, useFieldArray } from "react-hook-form";
+import { useForm, useFieldArray, FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
@@ -140,6 +140,22 @@ export default function EmployeeFormPage() {
     }
 
 
+    const onFormError = (errors: FieldErrors<EmployeeFormValues>) => {
+        const firstErrorField = Object.keys(errors)[0];
+        if (firstErrorField) {
+            const element = document.getElementsByName(firstErrorField)[0];
+            if (element) {
+                element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                toast({
+                    title: "Invalid Form",
+                    description: "Please correct the highlighted errors.",
+                    variant: "destructive",
+                });
+            }
+        }
+    };
+
+
     const onSubmit = async (data: EmployeeFormValues) => {
         setIsSaving(true);
         try {
@@ -194,14 +210,15 @@ export default function EmployeeFormPage() {
         setIsSaving(true);
         try {
             // First, ensure the latest form data is saved before changing status
-            await form.trigger(); // Manually trigger validation
-            if (!form.formState.isValid) {
+            const isValid = await form.trigger();
+            if (!isValid) {
                  toast({ title: "Invalid Form", description: "Please correct the errors before submitting.", variant: "destructive" });
+                 onFormError(form.formState.errors);
                  setIsSaving(false);
                  return;
             }
             
-            await form.handleSubmit(onSubmit)();
+            await onSubmit(form.getValues());
 
             // Then, update the status
             await updateEmployee(id, { employeeStatus: newStatus });
@@ -480,18 +497,6 @@ export default function EmployeeFormPage() {
             ctx.fillText(data.employeeNumber, cardWidth / 2, textYStart);
             textYStart += 80;
 
-            // Contact Info
-            ctx.font = '24px Arial';
-            ctx.fillStyle = '#333333';
-            if(data.contactNumber) {
-                 ctx.fillText(data.contactNumber, cardWidth / 2, textYStart);
-                 textYStart += 35;
-            }
-            if(data.email) {
-                 ctx.fillText(data.email, cardWidth / 2, textYStart);
-                 textYStart += 35;
-            }
-
             const dataUri = canvas.toDataURL('image/png');
             const { downloadUrl } = await uploadIdCard(id, dataUri);
 
@@ -573,7 +578,7 @@ export default function EmployeeFormPage() {
                             onGenerateIdCard={handleGenerateIdCard}
                             onGenerateJoiningForm={handleGenerateJoiningForm}
                             onStatusUpdate={handleStatusUpdate}
-                            onSaveChanges={form.handleSubmit(onSubmit)}
+                            onSaveChanges={form.handleSubmit(onSubmit, onFormError)}
                             onNavClick={() => setIsNavigating(true)}
                         />
                     </div>
