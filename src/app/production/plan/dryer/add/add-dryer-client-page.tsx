@@ -155,25 +155,29 @@ export function AddDryerDesignClientPage() {
     
     const acRoomStockDisplay = React.useMemo(() => {
         if (!watchedDesign || !watchedPaperSize || !acRoomPaperStock) return null;
-        
+
         const sizeString = watchedPaperSize.split('x')[0]; // e.g. "8" from "8x4"
         const designValue = watchedDesign.replace(/\./g, '_');
-
-        const key4ft = `${designValue}-${sizeString}x4`;
-        const key3ft = `${designValue}-${sizeString}x3`;
-        
-        const qty4ft = acRoomPaperStock[key4ft]?.quantity || 0;
-        const qty3ft = acRoomPaperStock[key3ft]?.quantity || 0;
-        
         const parts = [];
-        if (qty4ft > 0) parts.push(`${sizeString}x4 - ${qty4ft.toLocaleString()} pcs`);
-        if (qty3ft > 0) parts.push(`${sizeString}x3 - ${qty3ft.toLocaleString()} pcs`);
 
-        if(parts.length === 0) return null;
-        
+        if (watchedWidth === 3) {
+            const key4ft = `${designValue}-${sizeString}x4`;
+            const key3ft = `${designValue}-${sizeString}x3`;
+            const qty4ft = acRoomPaperStock[key4ft]?.quantity || 0;
+            const qty3ft = acRoomPaperStock[key3ft]?.quantity || 0;
+
+            if (qty4ft > 0) parts.push(`${sizeString}x4 - ${qty4ft.toLocaleString()} pcs`);
+            if (qty3ft > 0) parts.push(`${sizeString}x3 - ${qty3ft.toLocaleString()} pcs`);
+        } else if (watchedWidth === 4) {
+            const key4ft = `${designValue}-${watchedPaperSize}`;
+            const qty4ft = acRoomPaperStock[key4ft]?.quantity || 0;
+            if (qty4ft > 0) parts.push(`${watchedPaperSize} - ${qty4ft.toLocaleString()} pcs`);
+        }
+
+        if (parts.length === 0) return null;
+
         return `(AC Room: ${parts.join(', ')})`;
-            
-    }, [watchedDesign, watchedPaperSize, acRoomPaperStock]);
+    }, [watchedDesign, watchedPaperSize, watchedWidth, acRoomPaperStock]);
 
 
     const requiredWeight = React.useMemo(() => {
