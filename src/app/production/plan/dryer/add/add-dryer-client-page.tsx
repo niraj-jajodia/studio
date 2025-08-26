@@ -153,19 +153,25 @@ export function AddDryerDesignClientPage() {
 
     }, [watchedDesign, watchedWidth, paperRollStock]);
     
-    const acRoomStockQuantity = React.useMemo(() => {
-        if (!watchedDesign || !watchedPaperSize || !acRoomPaperStock) return 0;
+    const acRoomStockDisplay = React.useMemo(() => {
+        if (!watchedDesign || !watchedPaperSize || !acRoomPaperStock) return null;
         
         const sizeString = watchedPaperSize.split('x')[0]; // e.g. "8" from "8x4"
         const designValue = watchedDesign.replace(/\./g, '_');
 
-        const key3ft = `${designValue}-${sizeString}x3`;
         const key4ft = `${designValue}-${sizeString}x4`;
+        const key3ft = `${designValue}-${sizeString}x3`;
         
-        const qty3ft = acRoomPaperStock[key3ft]?.quantity || 0;
         const qty4ft = acRoomPaperStock[key4ft]?.quantity || 0;
+        const qty3ft = acRoomPaperStock[key3ft]?.quantity || 0;
         
-        return qty3ft + qty4ft;
+        const parts = [];
+        if (qty4ft > 0) parts.push(`${sizeString}x4 - ${qty4ft.toLocaleString()} pcs`);
+        if (qty3ft > 0) parts.push(`${sizeString}x3 - ${qty3ft.toLocaleString()} pcs`);
+
+        if(parts.length === 0) return null;
+        
+        return `(AC Room: ${parts.join(', ')})`;
             
     }, [watchedDesign, watchedPaperSize, acRoomPaperStock]);
 
@@ -307,8 +313,8 @@ export function AddDryerDesignClientPage() {
                                                                 {(paperSizeOptions[watchedWidth] || []).map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
                                                             </SelectContent>
                                                         </Select>
-                                                         {watchedPaperSize && (
-                                                             <p className="text-xs text-muted-foreground mt-1">(AC Room Stock - {acRoomStockQuantity.toLocaleString()} pcs)</p>
+                                                         {acRoomStockDisplay && (
+                                                             <p className="text-xs text-muted-foreground mt-1">{acRoomStockDisplay}</p>
                                                         )}
                                                         <FormMessage />
                                                     </FormItem>
