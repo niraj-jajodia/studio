@@ -54,6 +54,30 @@ export async function deleteDryerPlanEntry(date: string, entryId: string): Promi
         const data = snapshot.val();
         const entryKey = Object.keys(data).find(key => data[key].id === entryId);
         if (entryKey) {
+            const entryToDelete = data[entryKey] as DryerPlanEntry;
+            const { quantity, paperSize, width, design } = entryToDelete;
+
+            // Decrement blocked weight from inventory
+            if (quantity && paperSize && width && design) {
+                 const parts = paperSize.split('x');
+                 if (parts.length === 2) {
+                    const length = parseFloat(parts[0]);
+                    const paperWidth = parseFloat(parts[1]);
+                    if (!isNaN(length) && !isNaN(paperWidth)) {
+                        const areaPerPiece = length * paperWidth;
+                        const weightToRevert = quantity * areaPerPiece * 0.00625;
+                        
+                        const safeDesignValue = design.replace(/\./g, '_');
+                        const stockKey = `${safeDesignValue}-${width}`;
+                        const stockRef = ref(db, `inventory/paperRollStock/${stockKey}`);
+                        
+                        // Decrement the blocked weight
+                        await update(stockRef, { blockedWeight: increment(-weightToRevert) });
+                    }
+                }
+            }
+
+            // Delete the plan entry
             const entryToDeleteRef = ref(db, `productionPlan/${date}/dryer/${entryKey}`);
             return remove(entryToDeleteRef);
         }
