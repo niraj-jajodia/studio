@@ -16,10 +16,10 @@ function EditDryerDesignLoading() {
     );
 }
 
-export default function EditDryerDesignPage({ params }: { params: { id: string } }) {
+export default function EditDryerDesignPage() {
     return (
         <Suspense fallback={<EditDryerDesignLoading />}>
-            <EditDryerDesignClientPage id={params.id} />
+            <EditDryerDesignClientPage />
         </Suspense>
     );
 }

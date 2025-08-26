@@ -20,7 +20,7 @@ import { PaperRollStockItem, ProductConfig, AcRoomPaperStockItem, DryerPlanEntry
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { updateDryerPlanEntry, getDryerPlanEntry } from "@/data/production-plan-data";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams, useParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { useAuth } from "@/context/auth-context";
 import { getPaperRollStock, getAcRoomPaperStock } from "@/data/inventory-data";
@@ -52,10 +52,12 @@ const paperSizeOptions: Record<number, string[]> = {
     4: ["8x4", "7x4", "6x4", "5x4"],
 };
 
-export function EditDryerDesignClientPage({ id }: { id: string }) {
+export function EditDryerDesignClientPage() {
     const { toast } = useToast();
     const router = useRouter();
     const searchParams = useSearchParams();
+    const params = useParams();
+    const id = params.id as string;
     const { setIsNavigating } = useAuth();
     const dateParam = searchParams.get('date');
     const selectedDate = dateParam ? parseISO(dateParam) : new Date();
