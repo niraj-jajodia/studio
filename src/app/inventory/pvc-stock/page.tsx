@@ -220,20 +220,12 @@ export default function PvcStockPage() {
                 />
                 
                 <div className="flex items-center justify-between gap-2">
-                     <TooltipProvider>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button asChild variant="outline" size="icon" className="w-fit" onClick={() => setIsNavigating(true)}>
-                                    <Link href="/inventory" aria-label="Back to Inventory">
-                                        <ArrowLeft />
-                                    </Link>
-                                </Button>
-                            </TooltipTrigger>
-                             <TooltipContent>
-                                <p>Back to Inventory</p>
-                            </TooltipContent>
-                        </Tooltip>
-                    </TooltipProvider>
+                     <Button asChild variant="outline" className="w-fit" onClick={() => setIsNavigating(true)}>
+                        <Link href="/inventory" aria-label="Back to Inventory">
+                            <ArrowLeft className="mr-2" />
+                            Back
+                        </Link>
+                    </Button>
                     <div className="flex gap-2">
                         <input
                             type="file"
