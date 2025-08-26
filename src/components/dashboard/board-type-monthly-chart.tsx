@@ -11,7 +11,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import type { Order } from "@/lib/types";
-import { format, subMonths, startOfMonth, differenceInMonths, getYear, getMonth, startOfISOWeek } from "date-fns";
+import { format, subMonths, startOfMonth, differenceInMonths, getYear, getMonth, startOfISOWeek, endOfMonth } from "date-fns";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const COLORS = ["#8884d8", "#82ca9d", "#ffc658", "#ff7300", "#0088FE", "#00C49F", "#FFBB28"];
@@ -48,6 +48,7 @@ export function BoardTypeMonthlyChart({ orders }: { orders: Order[] }) {
         
         const now = new Date();
         let startDate: Date;
+        let endDate: Date;
 
         switch (period) {
             case 'all':
@@ -56,17 +57,21 @@ export function BoardTypeMonthlyChart({ orders }: { orders: Order[] }) {
                     return orderDate < earliest ? orderDate : earliest;
                 }, new Date());
                 startDate = startOfMonth(firstOrderDate);
+                endDate = endOfMonth(now);
                 break;
             case 'currentFY':
                 startDate = startOfFY(now);
+                endDate = endOfMonth(now);
                 break;
             case 'lastFY':
                 const lastYear = new Date(now);
                 lastYear.setFullYear(now.getFullYear() - 1);
                 startDate = startOfFY(lastYear);
+                endDate = endOfFY(lastYear);
                 break;
             default:
                 startDate = startOfMonth(subMonths(now, period - 1));
+                endDate = endOfMonth(now);
         }
 
 
@@ -74,7 +79,6 @@ export function BoardTypeMonthlyChart({ orders }: { orders: Order[] }) {
             o.createdAt && new Date(o.createdAt) >= startDate && o.status !== 'cancelled' && o.status !== 'draft'
         );
         
-        const endDate = period === 'lastFY' ? endOfFY(subMonths(now, 12)) : endOfFY(now);
         const totalMonths = differenceInMonths(endDate, startDate);
 
         for (let i = 0; i <= totalMonths; i++) {
