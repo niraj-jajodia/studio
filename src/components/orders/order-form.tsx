@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -580,50 +581,63 @@ export function OrderForm({ order }: OrderFormProps) {
   };
 
   const handleUpdateFromSuggestion = async (orderItemIndex: number, fulfilledQuantity: number, stockItem: ReadyBoardStockItem, isSplit: boolean) => {
-      const originalItem = getValues(`items.${orderItemIndex}`);
+    const originalItem = getValues(`items.${orderItemIndex}`);
 
-      setStockAllocations(prev => [...prev, {
-        orderItemId: originalItem.id!,
-        stockItemId: stockItem.id,
-        quantity: fulfilledQuantity,
-      }]);
-      
-      const newStockItems = readyStock.map(rs => 
-        rs.id === stockItem.id ? { ...rs, readyQuantity: rs.readyQuantity - fulfilledQuantity } : rs
-      );
-      setReadyStock(newStockItems);
+    setStockAllocations(prev => [...prev, {
+      orderItemId: originalItem.id!,
+      stockItemId: stockItem.id,
+      quantity: fulfilledQuantity,
+    }]);
+    
+    const newStockItems = readyStock.map(rs => 
+      rs.id === stockItem.id ? { ...rs, readyQuantity: rs.readyQuantity - fulfilledQuantity } : rs
+    );
+    setReadyStock(newStockItems);
 
-      if (isSplit) {
-          const remainingQuantity = (originalItem.remainingqty ?? originalItem.quantity) - fulfilledQuantity;
-          const newItemFromStock: OrderItem = {
-              ...originalItem,
-              id: `fulfilled-${originalItem.id || Date.now()}`,
-              quantity: fulfilledQuantity,
-              remainingqty: 0,
-              orderItemStatus: "Fulfilled from Ready Stock",
-              isFulfilledFromStock: true,
-              fulfilledFromStockId: stockItem.id,
-          };
-          append(newItemFromStock, { shouldFocus: false });
+    const updatedSpecs = {
+        lamination: stockItem.lamination,
+        laminateFinish: stockItem.laminateFinish,
+        side1Design: stockItem.side1Design,
+        side2Design: stockItem.side2Design,
+        // Conditional PVC logic
+        pvc: (originalItem.pvc && originalItem.pvc !== 'No PVC' && stockItem.pvc === 'No PVC') 
+            ? originalItem.pvc 
+            : stockItem.pvc,
+    };
 
-          const updatedOriginalItem: OrderItem = {
-              ...originalItem,
-              quantity: remainingQuantity,
-              remainingqty: remainingQuantity,
-              orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || "Draft",
-          };
-          update(orderItemIndex, updatedOriginalItem);
-      } else {
-          const updatedItem = {
-              ...originalItem,
-              orderItemStatus: "Fulfilled from Ready Stock",
-              isFulfilledFromStock: true,
-              fulfilledFromStockId: stockItem.id,
-              remainingqty: 0,
-          };
-          update(orderItemIndex, updatedItem);
-      }
-      trigger('items');
+    if (isSplit) {
+        const remainingQuantity = (originalItem.remainingqty ?? originalItem.quantity) - fulfilledQuantity;
+        const newItemFromStock: OrderItem = {
+            ...originalItem,
+            ...updatedSpecs,
+            id: `fulfilled-${originalItem.id || Date.now()}`,
+            quantity: fulfilledQuantity,
+            remainingqty: 0,
+            orderItemStatus: "Fulfilled from Ready Stock",
+            isFulfilledFromStock: true,
+            fulfilledFromStockId: stockItem.id,
+        };
+        append(newItemFromStock, { shouldFocus: false });
+
+        const updatedOriginalItem: OrderItem = {
+            ...originalItem,
+            quantity: remainingQuantity,
+            remainingqty: remainingQuantity,
+            orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || "Draft",
+        };
+        update(orderItemIndex, updatedOriginalItem);
+    } else {
+        const updatedItem = {
+            ...originalItem,
+            ...updatedSpecs,
+            orderItemStatus: "Fulfilled from Ready Stock",
+            isFulfilledFromStock: true,
+            fulfilledFromStockId: stockItem.id,
+            remainingqty: 0,
+        };
+        update(orderItemIndex, updatedItem);
+    }
+    trigger('items');
   };
 
   const handleAddNewItem = (itemData: z.infer<typeof orderItemSchema>) => {
