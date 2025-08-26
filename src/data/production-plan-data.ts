@@ -1,5 +1,4 @@
 
-
 import { db } from "@/lib/firebase";
 import { DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PaperRollStockItem } from "@/lib/types";
 import { get, ref, remove, set, push, update, increment } from "firebase/database";
@@ -47,6 +46,25 @@ export async function getDryerPlanEntries(date: string): Promise<DryerPlanEntry[
     }
 }
 
+export async function getDryerPlanEntry(date: string, entryId: string): Promise<DryerPlanEntry | null> {
+    const dryerPlanRef = getDryerPlanRefForDate(date);
+    try {
+        const snapshot = await get(dryerPlanRef);
+        if (snapshot.exists()) {
+            const data = snapshot.val();
+            const entryKey = Object.keys(data).find(key => data[key].id === entryId);
+            if (entryKey) {
+                return data[entryKey] as DryerPlanEntry;
+            }
+        }
+        return null;
+    } catch (error) {
+        console.error("Firebase read failed for single dryer plan entry:", error);
+        return null;
+    }
+}
+
+
 export async function deleteDryerPlanEntry(date: string, entryId: string): Promise<void> {
     const dryerPlanRef = getDryerPlanRefForDate(date);
     const snapshot = await get(dryerPlanRef);
@@ -82,6 +100,52 @@ export async function deleteDryerPlanEntry(date: string, entryId: string): Promi
             return remove(entryToDeleteRef);
         }
     }
+}
+
+const calculateWeight = (entry: { quantity?: number; paperSize?: string }): number => {
+    if (!entry.quantity || !entry.paperSize) return 0;
+    const parts = entry.paperSize.split('x');
+    if (parts.length !== 2) return 0;
+    const length = parseFloat(parts[0]);
+    const width = parseFloat(parts[1]);
+    if (isNaN(length) || isNaN(width)) return 0;
+    const areaPerPiece = length * width;
+    return entry.quantity * areaPerPiece * 0.00625;
+};
+
+export async function updateDryerPlanEntry(date: string, originalEntry: DryerPlanEntry, newEntryData: Omit<DryerPlanEntry, 'id' | 'createdAt' | 'date'>): Promise<void> {
+    const dryerPlanRef = getDryerPlanRefForDate(date);
+    const snapshot = await get(dryerPlanRef);
+    if (!snapshot.exists()) throw new Error("Plan not found for the given date.");
+    
+    const data = snapshot.val();
+    const entryKey = Object.keys(data).find(key => data[key].id === originalEntry.id);
+    if (!entryKey) throw new Error("Original plan entry not found.");
+
+    const originalWeight = calculateWeight(originalEntry);
+    const newWeight = calculateWeight(newEntryData);
+    const weightDifference = newWeight - originalWeight;
+
+    // Adjust blocked weight if design or width has changed
+    const designOrWidthChanged = originalEntry.design !== newEntryData.design || originalEntry.width !== newEntryData.width;
+
+    const updates: Promise<any>[] = [];
+
+    if (designOrWidthChanged) {
+        // Revert old blocked weight
+        updates.push(updateBlockedWeightForDesign(originalEntry.design, -originalWeight, originalEntry.width));
+        // Add new blocked weight
+        updates.push(updateBlockedWeightForDesign(newEntryData.design, newWeight, newEntryData.width));
+    } else if (weightDifference !== 0) {
+        // If only quantity/paperSize changed, just adjust the difference
+        updates.push(updateBlockedWeightForDesign(newEntryData.design, weightDifference, newEntryData.width));
+    }
+
+    // Update the plan entry itself
+    const entryToUpdateRef = ref(db, `productionPlan/${date}/dryer/${entryKey}`);
+    updates.push(update(entryToUpdateRef, newEntryData));
+
+    await Promise.all(updates);
 }
 
 

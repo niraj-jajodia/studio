@@ -6,7 +6,7 @@ import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Flame, PlusCircle, Trash2, Loader2, ArrowLeft } from "lucide-react";
+import { Flame, PlusCircle, Trash2, Loader2, ArrowLeft, Pencil } from "lucide-react";
 import Link from "next/link";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getDryerPlanEntries, deleteDryerPlanEntry } from "@/data/production-plan-data";
@@ -95,19 +95,28 @@ export function DryerPlanClientPage() {
                         <TableHeader>
                             <TableRow>
                                 <TableHead>Design Name</TableHead>
+                                <TableHead>Paper Size</TableHead>
                                 <TableHead className="text-right">Quantity (pcs)</TableHead>
-                                <TableHead className="w-[50px]"></TableHead>
+                                <TableHead className="w-[100px] text-right">Actions</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {dryerEntries.map(entry => (
                                 <TableRow key={entry.id}>
                                     <TableCell className="font-medium">{entry.design}</TableCell>
+                                    <TableCell>{entry.paperSize}</TableCell>
                                     <TableCell className="text-right">{entry.quantity.toLocaleString()}</TableCell>
-                                    <TableCell>
-                                        <Button variant="ghost" size="icon" onClick={() => handleDeleteEntry(entry.id)}>
-                                            <Trash2 className="h-4 w-4 text-destructive" />
-                                        </Button>
+                                    <TableCell className="text-right">
+                                        <div className="flex items-center justify-end gap-2">
+                                            <Button asChild variant="ghost" size="icon">
+                                                <Link href={`/production/plan/dryer/${entry.id}/edit?date=${dateParam}`}>
+                                                    <Pencil className="h-4 w-4" />
+                                                </Link>
+                                            </Button>
+                                            <Button variant="ghost" size="icon" onClick={() => handleDeleteEntry(entry.id)}>
+                                                <Trash2 className="h-4 w-4 text-destructive" />
+                                            </Button>
+                                        </div>
                                     </TableCell>
                                 </TableRow>
                             ))}
