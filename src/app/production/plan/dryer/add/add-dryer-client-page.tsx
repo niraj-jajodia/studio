@@ -170,12 +170,8 @@ export function AddDryerDesignClientPage() {
         const parts: string[] = [];
 
         usableLengths.forEach(len => {
-            allPossibleWidths.forEach(w => {
-                 // If selected width is 4, only check 4ft stock for that length.
-                if (selectedWidth === 4 && w === 3) {
-                    return;
-                }
-
+            const widthsToCheck = selectedWidth === 4 ? [4] : allPossibleWidths;
+            widthsToCheck.forEach(w => {
                 const sizeString = `${len}x${w}`;
                 const key = `${safeDesignValue}-${sizeString}`;
                 const quantity = acRoomPaperStock[key]?.quantity || 0;
@@ -189,7 +185,7 @@ export function AddDryerDesignClientPage() {
         if (parts.length === 0) return null;
 
         return `(AC Room: ${parts.join('; ')})`;
-    }, [watchedDesign, watchedPaperSize, acRoomPaperStock, watchedWidth]);
+    }, [watchedDesign, watchedPaperSize, acRoomPaperStock]);
 
 
     const requiredWeight = React.useMemo(() => {
