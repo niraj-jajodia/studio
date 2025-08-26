@@ -6,9 +6,60 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/auth-context";
+import { Boxes, Factory, Truck, GanttChartSquare, Receipt, Users, FileText, ChevronDown } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Button } from "../ui/button";
+
+const modules = [
+    {
+        title: "Orders",
+        icon: Boxes,
+        href: "/orders/dashboard",
+        adminOnly: false,
+    },
+    {
+        title: "Production",
+        icon: Factory,
+        href: "/production/dashboard",
+        adminOnly: false,
+    },
+    {
+        title: "Dispatch",
+        icon: Truck,
+        href: "#",
+        disabled: true,
+        adminOnly: false,
+    },
+    {
+        title: "Inventory",
+        icon: GanttChartSquare,
+        href: "/inventory",
+        disabled: false,
+        adminOnly: false,
+    },
+    {
+        title: "Accounts",
+        icon: Receipt,
+        href: "/accounts/dashboard",
+        disabled: false,
+        adminOnly: false,
+    },
+    {
+        title: "Documents",
+        icon: FileText,
+        href: "/share",
+        disabled: false,
+        adminOnly: false,
+    },
+];
 
 const mainLinks = [
-  { href: "/", label: "Home" },
+  // Home link is handled separately now with the dropdown
 ];
 
 const orderLinks = [
@@ -72,28 +123,42 @@ export function NavMenu() {
 
 
   return (
-    <nav className="hidden items-center space-x-4 md:flex md:px-6">
+    <nav className="hidden items-center space-x-1 md:flex md:px-6">
+       <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+            <Button variant="ghost" className={cn("text-xs font-medium transition-colors hover:text-primary", pathname === "/" ? "text-primary underline underline-offset-4" : "text-muted-foreground")}>
+                Home
+                <ChevronDown className="relative top-[1px] ml-1 h-3 w-3 transition duration-200 group-data-[state=open]:rotate-180" />
+            </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+            <DropdownMenuItem asChild>
+                 <Link href="/" onClick={() => setIsNavigating(true)}>Dashboard</Link>
+            </DropdownMenuItem>
+            {modules.map((module) => (
+                <DropdownMenuItem key={module.title} disabled={module.disabled} asChild>
+                    <Link href={module.href} onClick={() => setIsNavigating(true)}>{module.title}</Link>
+                </DropdownMenuItem>
+            ))}
+        </DropdownMenuContent>
+       </DropdownMenu>
+
       {navLinks.map(({ href, label }) => {
         let isActive: boolean;
-        // Exact match for the homepage
         if (href === "/") {
             isActive = pathname === "/";
         } else {
-            // Dashboard pages should match exactly.
             if (href.endsWith('/dashboard')) {
                 isActive = pathname === href;
             } else {
-                // Other pages can match if the path starts with their href
                 isActive = pathname.startsWith(href);
             }
         }
 
-        // Special case for "/orders" to not be active on sub-routes like "/orders/dashboard"
         if (href === "/orders" && pathname !== "/orders") {
             isActive = false;
         }
 
-        // Active state for order lists when editing or creating new orders.
         if ((pathname.startsWith('/orders/new') || pathname.includes('/orders/[id]/edit')) && href === '/orders') {
             isActive = true;
         }
@@ -104,7 +169,7 @@ export function NavMenu() {
             href={href}
             onClick={() => setIsNavigating(true)}
             className={cn(
-              "text-xs font-medium transition-colors hover:text-primary",
+              "text-xs font-medium transition-colors hover:text-primary px-3 py-2 rounded-md",
               isActive
                 ? "text-primary underline underline-offset-4"
                 : "text-muted-foreground"
