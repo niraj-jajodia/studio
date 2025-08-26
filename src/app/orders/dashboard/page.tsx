@@ -16,7 +16,7 @@ import { getOrdersFirebase, addOrderFirebase, getProductConfig, addCustomerFireb
 import { useAuth } from "@/context/auth-context";
 import { isWithinInterval, startOfMonth, endOfMonth, startOfYear, endOfYear, parse, format as formatDate, isBefore } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
-import { updateRawBoardStockItem, createReadyBoardStockForOrderItem as createReadyStockEntry } from "@/data/inventory-data";
+import { updateRawBoardStockForOrderEdit, createReadyBoardStockForOrderItem } from "@/data/inventory-data";
 import { ImportProgressBar } from "@/components/orders/import-progress-bar";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -407,7 +407,7 @@ export default function DashboardPage() {
                         <TooltipContent><p>Export Active Orders</p></TooltipContent>
                     </Tooltip>
                  </TooltipProvider>
-                <Button asChild>
+                <Button asChild className="rounded-full">
                     <Link href="/orders/new" onClick={() => setIsNavigating(true)}>
                         <PlusCircle />
                         <span>New Order</span>
@@ -463,5 +463,6 @@ export default function DashboardPage() {
     </MainLayout>
   );
 }
+
 
 
