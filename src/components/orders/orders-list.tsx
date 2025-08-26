@@ -33,7 +33,7 @@ import { OrderDetailsModal } from "./order-details-modal";
 import { Badge } from "../ui/badge";
 import { cn } from "@/lib/utils";
 import { Accordion, AccordionContent, AccordionItem, AccordionHeader, AccordionTrigger } from "../ui/accordion";
-import { deleteReadyBoardStockForOrder, revertRawBoardStock } from "@/data/inventory-data";
+import { revertRawBoardStock } from "@/data/inventory-data";
 import { useAuth } from "@/context/auth-context";
 import { useRouter } from "next/navigation";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -84,7 +84,6 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
              // Also update the status of all items in the order
              const updatedItems = order.items.map(item => ({...item, orderItemStatus: 'Cancelled'}));
              updates.items = updatedItems;
-             await deleteReadyBoardStockForOrder(order.id);
         }
 
         await updateOrderFirebase(order.id, updates);
@@ -123,7 +122,6 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
     if (!orderToDelete) return;
     try {
         await deleteOrderFirebase(orderToDelete.id);
-        await deleteReadyBoardStockForOrder(orderToDelete.id);
         onOrdersChange();
         toast({
           title: "Order Deleted",
