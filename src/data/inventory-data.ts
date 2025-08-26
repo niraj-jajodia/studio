@@ -109,7 +109,7 @@ export async function updatePaperRollStock(updates: Record<string, Partial<Paper
 }
 
 
-export async function getReadyBoardStock(): Promise<ReadyBoardStockItem[]> {
+export async function getReadyStock(): Promise<ReadyBoardStockItem[]> {
     try {
         const snapshot = await get(readyBoardStockRef);
         if (snapshot.exists()) {
@@ -139,83 +139,17 @@ export async function addReadyBoardStock(item: Omit<ReadyBoardStockItem, 'id' | 
     return newEntry;
 }
 
-export async function createReadyBoardStockForOrderItem(order: Order, item: OrderItem): Promise<void> {
-    // Only create if not fulfilled from stock
-    if (item.isFulfilledFromStock) return;
+export async function updateReadyBoardStock(updates: Record<string, number>): Promise<void> {
+    const stockUpdates: Record<string, any> = {};
+    for (const stockItemId in updates) {
+        const quantityChange = updates[stockItemId];
+        stockUpdates[`${stockItemId}/readyQuantity`] = increment(quantityChange > 0 ? -quantityChange : quantityChange);
+    }
     
-    const stockItemId = `${order.id}-${item.id}`;
-    const stockItemRef = ref(db, `inventory/readyBoardStock/${stockItemId}`);
-    const newStockItem: ReadyBoardStockItem = {
-        id: stockItemId,
-        orderId: order.id,
-        orderItemId: item.id,
-        customerName: order.customerName,
-        boardType: item.boardType,
-        thickness: item.thickness,
-        size: item.size,
-        lamination: item.lamination,
-        side1Design: item.side1Design,
-        side2Design: item.side2Design,
-        laminateFinish: item.laminateFinish,
-        pvc: item.pvc,
-        orderQuantity: item.quantity,
-        readyQuantity: 0,
-        createdAt: new Date().toISOString(),
-    };
-    await set(stockItemRef, newStockItem);
-}
-
-export async function deleteReadyBoardStockForOrderItem(orderId: string, itemId: string): Promise<void> {
-    const stockItemId = `${orderId}-${itemId}`;
-    const stockItemRef = ref(db, `inventory/readyBoardStock/${stockItemId}`);
-    return remove(stockItemRef);
-}
-
-export async function deleteReadyBoardStockForOrder(orderId: string): Promise<void> {
-    const snapshot = await get(readyBoardStockRef);
-    if (!snapshot.exists()) return;
-
-    const allStock: Record<string, ReadyBoardStockItem> = snapshot.val();
-    const updates: Record<string, null> = {};
-
-    for (const key in allStock) {
-        if (allStock[key].orderId === orderId) {
-            updates[key] = null;
-        }
-    }
-
-    if (Object.keys(updates).length > 0) {
-        await update(readyBoardStockRef, updates);
+    if (Object.keys(stockUpdates).length > 0) {
+        return update(readyBoardStockRef, stockUpdates);
     }
 }
-
-
-export async function updateReadyBoardStockForOrderEdit(oldOrder: Order, newOrder: Order): Promise<void> {
-    const oldItemsMap = new Map(oldOrder.items.map(item => [item.id, item]));
-    const newItemsMap = new Map(newOrder.items.map(item => [item.id, item]));
-
-    for (const [id, oldItem] of oldItemsMap.entries()) {
-        const newItem = newItemsMap.get(id);
-        
-        if (oldItem.isFulfilledFromStock) continue;
-
-        const stockItemId = `${oldOrder.id}-${id}`;
-        const stockItemRef = ref(db, `inventory/readyBoardStock/${stockItemId}`);
-        
-        if (!newItem) {
-            await remove(stockItemRef);
-        } else if (newItem.quantity !== oldItem.quantity) {
-            await update(stockItemRef, { orderQuantity: newItem.quantity });
-        }
-    }
-
-    for (const [id, newItem] of newItemsMap.entries()) {
-        if (!oldItemsMap.has(id)) {
-            await createReadyBoardStockForOrderItem({ ...newOrder, id: oldOrder.id }, newItem);
-        }
-    }
-}
-
 
 export async function setReadyBoardStock(items: ReadyBoardStockItem[]): Promise<void> {
     const dataToSave = items.reduce((acc, item) => {
@@ -226,16 +160,6 @@ export async function setReadyBoardStock(items: ReadyBoardStockItem[]): Promise<
 
     return set(readyBoardStockRef, dataToSave);
 }
-
-// Atomically decrement the quantity of one or more stock items
-export async function updateReadyBoardStock(updates: Record<string, number>): Promise<void> {
-    const stockUpdates: Record<string, number> = {};
-    Object.entries(updates).forEach(([stockItemId, quantityChange]) => {
-        stockUpdates[`${stockItemId}/readyQuantity`] = increment(-quantityChange);
-    });
-    return update(readyBoardStockRef, stockUpdates);
-}
-
 
 export async function getAcRoomPaperStock(): Promise<Record<string, AcRoomPaperStockItem>> {
     try {

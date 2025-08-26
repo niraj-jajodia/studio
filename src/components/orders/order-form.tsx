@@ -32,7 +32,7 @@ import type { Order, Customer, OrderStatus, ProductConfig, RawBoardStockItem, Or
 import React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { OrderItemForm } from "./order-item-form";
-import { addOrderFirebase, updateOrderFirebase, getCustomersFirebase, addCustomerFirebase, updateCustomerFirebase, getProductConfig } from "@/data/firebase-data";
+import { addOrderFirebase, updateOrderFirebase, addCustomerFirebase, updateCustomerFirebase } from "@/data/firebase-data";
 import { OrderItemCard } from "./order-item-card";
 import { Checkbox } from "../ui/checkbox";
 import { Label } from "../ui/label";
@@ -49,9 +49,10 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
-import { getRawBoardStock, getReadyBoardStock, updateRawBoardStock, createReadyBoardStockForOrderItem as createReadyStockEntry, updateReadyBoardStock, deleteReadyBoardStockForOrder } from "@/data/inventory-data";
+import { getRawBoardStock, updateRawBoardStock, updateReadyBoardStock, revertRawBoardStock } from "@/data/inventory-data";
 import { ReadyStockSuggestionModal, SuggestedMatch } from "./ready-stock-suggestion-modal";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
+import { useOrderFormData } from "@/hooks/use-order-form-data";
 
 
 export const orderItemSchema = z.object({
@@ -132,15 +133,15 @@ export type StockAllocation = {
 export function OrderForm({ order }: OrderFormProps) {
     const { toast } = useToast();
     const router = useRouter();
+    const { customers, productConfig, readyStock: initialReadyStock, loading: dataLoading } = useOrderFormData();
+    
     const [editingItemIndex, setEditingItemIndex] = React.useState<number | null>(null);
     const [showNewItemForm, setShowNewItemForm] = React.useState(false);
     const [isDatePickerOpen, setIsDatePickerOpen] = React.useState(false);
-    const [customers, setCustomers] = React.useState<Customer[]>([]);
     const [isCustomerPopoverOpen, setIsCustomerPopoverOpen] = React.useState(false);
     const [isConfirmingUpdate, setIsConfirmingUpdate] = React.useState(false);
     const [formDataToSubmit, setFormDataToSubmit] = React.useState<OrderFormValues | null>(null);
     const [statusToSubmit, setStatusToSubmit] = React.useState<OrderStatus>('active');
-    const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
     const [isStockAlertOpen, setIsStockAlertOpen] = React.useState(false);
     const [failingItems, setFailingItems] = React.useState<FailingItemInfo[]>([]);
     const [readyStock, setReadyStock] = React.useState<ReadyBoardStockItem[]>([]);
@@ -149,6 +150,10 @@ export function OrderForm({ order }: OrderFormProps) {
     const [itemToDuplicate, setItemToDuplicate] = React.useState<OrderItem | null>(null);
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const [stockAllocations, setStockAllocations] = React.useState<StockAllocation[]>([]);
+
+    React.useEffect(() => {
+        setReadyStock(initialReadyStock);
+    }, [initialReadyStock]);
 
     // Refs for autofocus
     const contactNumberRef = React.useRef<HTMLInputElement>(null);
@@ -219,21 +224,6 @@ export function OrderForm({ order }: OrderFormProps) {
             router.push(isEditMode ? `/orders` : '/orders/dashboard');
         }
     }
-
-
-    React.useEffect(() => {
-        const fetchInitialData = async () => {
-            const [fetchedCustomers, pConfig, fetchedReadyStock] = await Promise.all([
-                getCustomersFirebase(),
-                getProductConfig(),
-                getReadyStock(),
-            ]);
-            setCustomers(fetchedCustomers);
-            setProductConfig(pConfig);
-            setReadyStock(fetchedReadyStock);
-        };
-        fetchInitialData();
-    }, []);
 
     const { fields, append, remove, update } = useFieldArray({
         control: form.control,
@@ -330,22 +320,29 @@ export function OrderForm({ order }: OrderFormProps) {
 
         let savedOrder: Order;
 
-        // --- ATOMIC STOCK UPDATE ---
-        const stockUpdates: Record<string, number> = {};
-        stockAllocations.forEach(alloc => {
-            stockUpdates[alloc.stockItemId] = (stockUpdates[alloc.stockItemId] || 0) + alloc.quantity;
-        });
-        
-        if (Object.keys(stockUpdates).length > 0) {
+        // Atomically update stock based on allocations
+        if (stockAllocations.length > 0) {
+            const stockUpdates: Record<string, number> = {};
+            stockAllocations.forEach(alloc => {
+                stockUpdates[alloc.stockItemId] = (stockUpdates[alloc.stockItemId] || 0) + alloc.quantity;
+            });
             await updateReadyBoardStock(stockUpdates);
         }
-        // --- END ATOMIC STOCK UPDATE ---
 
+        // Now save the order
         if (isEditMode && order) {
             const updatedData: Partial<Order> = {
                 ...orderData,
                 status,
             };
+            // Revert stock for any items that were fulfilled but are now not
+            for (const oldItem of order.items) {
+                const newItem = itemsWithId.find(i => i.id === oldItem.id);
+                if (oldItem.isFulfilledFromStock && (!newItem || !newItem.isFulfilledFromStock)) {
+                    await revertRawBoardStock(oldItem); // Revert raw stock logic needs to be robust
+                }
+            }
+
             await updateOrderFirebase(order.id, updatedData, order);
             savedOrder = { ...order, ...updatedData } as Order;
 
@@ -372,19 +369,33 @@ export function OrderForm({ order }: OrderFormProps) {
                 contactNumber: orderData.contactNumber || '',
             } as Omit<Order, 'id'>;
             savedOrder = await addOrderFirebase(newOrderData);
-            createdCount++;
-            setImportProgress(prev => prev ? { ...prev, processed: createdCount } : prev);
-
+            
+            toast({
+                title: "Order Saved!",
+                description: `New order for ${savedOrder.customerName} has been created.`,
+                action: status !== 'draft' ? (
+                    <Button variant="outline" size="sm" onClick={() => {
+                       const message = generateWhatsAppMessage(savedOrder, "Created");
+                       sendWhatsAppMessage(null, message);
+                    }}>
+                        <Share2 className="mr-2 h-4 w-4" />
+                        Share
+                    </Button>
+                ) : undefined,
+            });
         }
         
-        toast({ title: "Import Complete", description: `${createdCount} order(s) created from ${itemsToGroup.length} rows.` });
-        handleOrdersChange();
-
-    } catch (error: any) {
-         toast({ title: "Import Failed", description: error.message, variant: "destructive" });
+        form.reset({}, { keepValues: false });
+        router.push('/orders');
+    } catch (error) {
+        console.error("Failed to save order", error);
+        toast({
+            title: "Error Saving Order",
+            description: "There was a problem saving the order.",
+            variant: "destructive"
+        });
     } finally {
-        setImportProgress(null);
-        setIsImporting(false);
+        setIsSubmitting(false);
     }
   };
 
@@ -610,12 +621,13 @@ export function OrderForm({ order }: OrderFormProps) {
     
     const originalItem = fields[editingItemIndex];
     if (originalItem.isFulfilledFromStock) {
-        // Revert client-side stock allocation
+       // Find the allocation and revert the client-side stock quantity
         const allocation = stockAllocations.find(a => a.orderItemId === originalItem.id);
         if (allocation) {
             setReadyStock(prevStock => prevStock.map(rs => 
                 rs.id === allocation.stockItemId ? { ...rs, readyQuantity: rs.readyQuantity + allocation.quantity } : rs
             ));
+            // Remove the allocation from state
             setStockAllocations(prev => prev.filter(a => a.orderItemId !== originalItem.id));
         }
     }
@@ -737,6 +749,14 @@ export function OrderForm({ order }: OrderFormProps) {
             {text}
         </Button>
     )
+  }
+
+  if (dataLoading) {
+      return (
+          <div className="flex h-64 w-full items-center justify-center">
+              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          </div>
+      )
   }
 
   return (

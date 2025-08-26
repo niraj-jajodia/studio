@@ -5,7 +5,7 @@ import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType
 import { get, ref, remove, set, update, push, increment } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, listAll, deleteObject } from "firebase/storage";
 import { designOptions as defaultDesignOptions } from "./design-options";
-import { updateRawBoardStockForOrderEdit, createReadyBoardStockForOrderItem, updateReadyBoardStockForOrderEdit } from "./inventory-data";
+import { updateRawBoardStockForOrderEdit, revertRawBoardStock } from "./inventory-data";
 
 const ordersRef = ref(db, 'orders');
 const customersRef = ref(db, 'customers');
@@ -93,7 +93,6 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
     // If an old order is provided, calculate and apply stock changes
     if (oldOrder && updates.items) {
         await updateRawBoardStockForOrderEdit(oldOrder.items, updates.items);
-        await updateReadyBoardStockForOrderEdit(oldOrder, updates as Order);
     }
 
 
