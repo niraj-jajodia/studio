@@ -153,14 +153,14 @@ export function AddDryerDesignClientPage() {
 
     }, [watchedDesign, watchedWidth, paperRollStock]);
     
-     const acRoomStockDisplay = React.useMemo(() => {
+    const acRoomStockDisplay = React.useMemo(() => {
         if (!watchedDesign || !watchedPaperSize || !acRoomPaperStock) return null;
         
         const designKey = watchedDesign.replace(/\./g, '_');
         const parts = [];
 
         if (watchedWidth === 3) {
-            const sizeString = watchedPaperSize.split('x')[0]; // e.g., "8" from "8x3"
+            const sizeString = watchedPaperSize.split('x')[0];
             const key4ft = `${designKey}-${sizeString}x4`;
             const key3ft = `${designKey}-${sizeString}x3`;
             const qty4ft = acRoomPaperStock[key4ft]?.quantity || 0;
@@ -359,3 +359,5 @@ export function AddDryerDesignClientPage() {
         </MainLayout>
     );
 }
+
+    
