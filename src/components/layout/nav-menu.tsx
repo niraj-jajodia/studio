@@ -19,7 +19,7 @@ const modules = [
     {
         title: "Orders",
         icon: Boxes,
-        href: "/orders",
+        href: "/orders/dashboard",
         adminOnly: false,
     },
     {
@@ -63,6 +63,7 @@ const mainLinks = [
 ];
 
 const orderLinks = [
+  { href: "/orders/dashboard", label: "Dashboard" },
   { href: "/orders", label: "Active Orders" },
   { href: "/orders/draft", label: "Drafts" },
   { href: "/orders/past", label: "Dispatched" },
