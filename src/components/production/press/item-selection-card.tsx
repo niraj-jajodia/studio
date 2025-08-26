@@ -16,11 +16,12 @@ type SelectedItemValue = {
 };
 interface ItemSelectionCardProps {
     item: OrderItem;
+    remainingQuantity: number;
     onValueChange: (itemId: string, values: SelectedItemValue) => void;
     laminationOptions: ProductVariable[];
 }
 
-export function ItemSelectionCard({ item, onValueChange, laminationOptions }: ItemSelectionCardProps) {
+export function ItemSelectionCard({ item, remainingQuantity, onValueChange, laminationOptions }: ItemSelectionCardProps) {
     const [isSelected, setIsSelected] = React.useState(false);
     const [quantity, setQuantity] = React.useState<number | undefined>(undefined);
     const [lamination, setLamination] = React.useState<string | undefined>(undefined);
@@ -35,9 +36,9 @@ export function ItemSelectionCard({ item, onValueChange, laminationOptions }: It
 
         if (nextSelectedState) {
             // If selecting, set defaults
-            setQuantity(item.quantity)
+            setQuantity(remainingQuantity)
             setLamination(item.lamination);
-            onValueChange(item.id, { quantity: item.quantity, lamination: item.lamination });
+            onValueChange(item.id, { quantity: remainingQuantity, lamination: item.lamination });
         } else {
              // If deselecting, clear values
             setQuantity(undefined);
@@ -71,7 +72,7 @@ export function ItemSelectionCard({ item, onValueChange, laminationOptions }: It
                                 {item.side1Design} {shouldShowSide2 ? `/ ${item.side2Design}` : ''}
                             </p>
                         )}
-                         <p className="text-xs font-bold text-primary">Order Qty: {item.quantity} pcs</p>
+                         <p className="text-xs font-bold text-primary">Order Qty: {item.quantity} pcs / Rem: {remainingQuantity} pcs</p>
                     </div>
                     <Button 
                         type="button" 
@@ -92,10 +93,10 @@ export function ItemSelectionCard({ item, onValueChange, laminationOptions }: It
                                 placeholder="Enter quantity"
                                 value={quantity ?? ''}
                                 onChange={handleQuantityChange}
-                                max={item.quantity}
+                                max={remainingQuantity}
                             />
-                            {quantity !== undefined && quantity > item.quantity && (
-                                <p className="text-xs text-destructive">Cannot exceed order quantity.</p>
+                            {quantity !== undefined && quantity > remainingQuantity && (
+                                <p className="text-xs text-destructive">Cannot exceed remaining quantity.</p>
                             )}
                         </div>
                          <div className="grid gap-2">

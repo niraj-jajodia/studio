@@ -17,7 +17,7 @@ import { getOrdersFirebase, getProductConfig } from "@/data/firebase-data";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { ItemSelectionCard } from "@/components/production/press/item-selection-card";
-import { addPress2PlanEntry, getPress2PlanEntries, deletePress2PlanEntry } from "@/data/production-plan-data";
+import { addPress2PlanEntry, getPress2PlanEntries, deletePress2PlanEntry, getPress1PlanEntries } from "@/data/production-plan-data";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuth } from "@/context/auth-context";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -50,10 +50,32 @@ export function Press2PlanClientPage() {
     const fetchPlannedItems = React.useCallback(async () => {
         if (!dateParam) return;
         try {
-            const items = await getPress2PlanEntries(dateParam);
-            setPlannedItems(items);
+            // Fetch plans for both presses to calculate remaining quantities accurately
+            const [press1Items, press2Items] = await Promise.all([
+                getPress1PlanEntries(dateParam),
+                getPress2PlanEntries(dateParam)
+            ]);
+            
+            const allPlanned = [...press1Items, ...press2Items];
+            
+            const plannedQtyMap = allPlanned.reduce((acc, entry) => {
+                acc[entry.item.id] = (acc[entry.item.id] || 0) + entry.plannedQuantity;
+                return acc;
+            }, {} as Record<string, number>);
+
+            setPlannedItems(press2Items); // Only set press 2 items for display on this page
+            
+            // Update remaining quantities for all orders
+            setOrders(prevOrders => prevOrders.map(order => ({
+                ...order,
+                items: order.items.map(item => ({
+                    ...item,
+                    remainingqty: item.quantity - (plannedQtyMap[item.id] || 0)
+                }))
+            })));
+
         } catch (error) {
-            toast({ title: "Error", description: "Could not load existing plan for Press 2.", variant: "destructive" });
+            toast({ title: "Error", description: "Could not load existing plan for production.", variant: "destructive" });
         }
     }, [dateParam, toast]);
     
@@ -205,10 +227,11 @@ export function Press2PlanClientPage() {
                             <CardDescription>Choose items from order #{selectedOrder.id.substring(0,6)}... and specify the quantity to produce.</CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-4">
-                            {selectedOrder.items.filter(item => item.lamination !== 'Plain' && item.orderItemStatus !== 'Fulfilled from Ready Stock').map((item) => (
+                            {selectedOrder.items.filter(item => item.lamination !== 'Plain' && item.orderItemStatus !== 'Fulfilled from Ready Stock' && (item.remainingqty ?? item.quantity) > 0).map((item) => (
                                 <ItemSelectionCard 
                                     key={item.id}
                                     item={item}
+                                    remainingQuantity={item.remainingqty ?? item.quantity}
                                     onValueChange={handleItemValueChange}
                                     laminationOptions={productConfig?.laminationOptions || []}
                                 />
@@ -248,7 +271,7 @@ export function Press2PlanClientPage() {
                                             <TableCell className="font-medium">{entry.customerName}</TableCell>
                                             <TableCell>
                                                 <div className="font-medium">{entry.item.boardType} {entry.item.thickness}mm {entry.item.size}ft</div>
-                                                <div className="text-muted-foreground text-xs">{entry.item.lamination} - {entry.item.side1Design} {entry.item.side2Design && `/ ${entry.item.side2Design}`}</div>
+                                                <div className="text-muted-foreground text-xs">{entry.item.lamination} - {entry.item.side1Design} {entry.item.side2Design && ` / ${entry.item.side2Design}`}</div>
                                             </TableCell>
                                             <TableCell className="font-medium">{entry.plannedLamination}</TableCell>
                                             <TableCell className="text-right font-bold">{entry.plannedQuantity.toLocaleString()}</TableCell>
