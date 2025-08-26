@@ -232,7 +232,7 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
                                 <div className="flex items-center gap-2 flex-wrap">
                                     <DropdownMenu>
                                         <DropdownMenuTrigger asChild>
-                                        <Button variant="ghost" size="icon" className="h-9 w-9">
+                                        <Button variant="ghost" size="icon">
                                             <MoreHorizontal />
                                         </Button>
                                         </DropdownMenuTrigger>
