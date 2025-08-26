@@ -16,14 +16,14 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { getProductConfig } from "@/data/firebase-data";
-import { PaperRollStockItem, ProductConfig } from "@/lib/types";
+import { PaperRollStockItem, ProductConfig, AcRoomPaperStockItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { addDryerPlanEntry } from "@/data/production-plan-data";
 import { useRouter, useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { useAuth } from "@/context/auth-context";
-import { getPaperRollStock } from "@/data/inventory-data";
+import { getPaperRollStock, getAcRoomPaperStock } from "@/data/inventory-data";
 
 const dryerPlanSchema = z.object({
   design: z.string().min(1, "Design is required."),
@@ -42,6 +42,7 @@ export function AddDryerDesignClientPage() {
 
     const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
     const [paperRollStock, setPaperRollStock] = React.useState<Record<string, PaperRollStockItem>>({});
+    const [acRoomPaperStock, setAcRoomPaperStock] = React.useState<Record<string, AcRoomPaperStockItem>>({});
     const [loadingConfig, setLoadingConfig] = React.useState(true);
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const [isPopoverOpen, setIsPopoverOpen] = React.useState(false);
@@ -60,12 +61,14 @@ export function AddDryerDesignClientPage() {
     React.useEffect(() => {
         const fetchInitialData = async () => {
             try {
-                const [config, stock] = await Promise.all([
+                const [config, rollStock, acStock] = await Promise.all([
                     getProductConfig(),
-                    getPaperRollStock()
+                    getPaperRollStock(),
+                    getAcRoomPaperStock(),
                 ]);
                 setProductConfig(config);
-                setPaperRollStock(stock);
+                setPaperRollStock(rollStock);
+                setAcRoomPaperStock(acStock);
             } catch (error) {
                 toast({ title: "Error", description: "Could not load design options or stock.", variant: "destructive" });
             } finally {
@@ -119,6 +122,15 @@ export function AddDryerDesignClientPage() {
 
     }, [watchedDesign, paperRollStock]);
     
+    const acRoomStockQuantity = React.useMemo(() => {
+        if (!watchedDesign || !acRoomPaperStock) return 0;
+        
+        return Object.values(acRoomPaperStock)
+            .filter(item => item.designName === watchedDesign)
+            .reduce((sum, item) => sum + (item.quantity || 0), 0);
+            
+    }, [watchedDesign, acRoomPaperStock]);
+
     const requiredWeight = React.useMemo(() => {
         if (!watchedQuantity) return 0;
         return watchedQuantity * 0.2;
@@ -190,9 +202,10 @@ export function AddDryerDesignClientPage() {
                                                         </PopoverContent>
                                                     </Popover>
                                                     {watchedDesign && (
-                                                         <p className="text-xs text-muted-foreground mt-1">
-                                                            (Available Weight - {availableWeight.toFixed(2)} kgs)
-                                                        </p>
+                                                         <div className="text-xs text-muted-foreground mt-1 space-y-1">
+                                                            <p>(Available Weight - {availableWeight.toFixed(2)} kgs)</p>
+                                                            <p>(AC Room Stock - {acRoomStockQuantity.toLocaleString()} pcs)</p>
+                                                         </div>
                                                     )}
                                                     <FormMessage />
                                                 </FormItem>
