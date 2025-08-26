@@ -168,7 +168,7 @@ export function AddDryerDesignClientPage() {
             if (qty4ft > 0) parts.push(`${sizeString}x4 - ${qty4ft.toLocaleString()} pcs`);
             if (qty3ft > 0) parts.push(`${sizeString}x3 - ${qty3ft.toLocaleString()} pcs`);
         } else if (watchedWidth === 4) {
-            const key4ft = `${designKey}-${watchedPaperSize}`;
+            const key4ft = `${designKey}-${watchedPaperSize.replace(/\*/g, 'x')}`;
             const qty4ft = acRoomPaperStock[key4ft]?.quantity || 0;
             if (qty4ft > 0) parts.push(`${watchedPaperSize} - ${qty4ft.toLocaleString()} pcs`);
         }
