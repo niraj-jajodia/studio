@@ -120,8 +120,8 @@ export function AddDryerDesignClientPage() {
         }
     };
     
-    const availableWeight = React.useMemo(() => {
-        if (!watchedDesign || !paperRollStock) return 0;
+    const { netWeight, grossWeight } = React.useMemo(() => {
+        if (!watchedDesign || !paperRollStock) return { netWeight: 0, grossWeight: 0 };
         
         const safeDesignValue = watchedDesign.replace(/\./g, '_');
         const key4ft = `${safeDesignValue}-4`;
@@ -131,14 +131,20 @@ export function AddDryerDesignClientPage() {
         const stock3ft = paperRollStock[key3ft];
         
         let totalNetWeight = 0;
+        let totalGrossWeight = 0;
+
         if(stock4ft) {
-            totalNetWeight += (stock4ft.totalProcured || 0) - (stock4ft.usedWeight || 0) - (stock4ft.damagedWeight || 0) - (stock4ft.blockedWeight || 0);
+            const gross = (stock4ft.totalProcured || 0) - (stock4ft.usedWeight || 0) - (stock4ft.damagedWeight || 0);
+            totalGrossWeight += gross;
+            totalNetWeight += gross - (stock4ft.blockedWeight || 0);
         }
         if(stock3ft) {
-            totalNetWeight += (stock3ft.totalProcured || 0) - (stock3ft.usedWeight || 0) - (stock3ft.damagedWeight || 0) - (stock3ft.blockedWeight || 0);
+            const gross = (stock3ft.totalProcured || 0) - (stock3ft.usedWeight || 0) - (stock3ft.damagedWeight || 0);
+            totalGrossWeight += gross;
+            totalNetWeight += gross - (stock3ft.blockedWeight || 0);
         }
         
-        return totalNetWeight;
+        return { netWeight: totalNetWeight, grossWeight: totalGrossWeight };
 
     }, [watchedDesign, paperRollStock]);
     
@@ -157,7 +163,7 @@ export function AddDryerDesignClientPage() {
     }, [watchedQuantity]);
 
     const onSubmit = async (data: DryerPlanFormValues) => {
-        if (availableWeight - 5 < requiredWeight) {
+        if (netWeight - 5 < requiredWeight) {
             setFormDataToSubmit(data);
             setIsWarningAlertOpen(true);
         } else {
@@ -248,7 +254,7 @@ export function AddDryerDesignClientPage() {
                                                     </Popover>
                                                     {watchedDesign && (
                                                          <div className="text-xs text-muted-foreground mt-1 space-y-1">
-                                                            <p>(Available Weight - {availableWeight.toFixed(2)} kgs)</p>
+                                                            <p>(Gross Wt: {grossWeight.toFixed(2)} kgs / Net Wt: {netWeight.toFixed(2)} kgs)</p>
                                                             <p>(AC Room Stock - {acRoomStockQuantity.toLocaleString()} pcs)</p>
                                                          </div>
                                                     )}
