@@ -24,6 +24,16 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { useAuth } from "@/context/auth-context";
 import { getPaperRollStock, getAcRoomPaperStock } from "@/data/inventory-data";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 const dryerPlanSchema = z.object({
   design: z.string().min(1, "Design is required."),
@@ -46,6 +56,9 @@ export function AddDryerDesignClientPage() {
     const [loadingConfig, setLoadingConfig] = React.useState(true);
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const [isPopoverOpen, setIsPopoverOpen] = React.useState(false);
+    const [isWarningAlertOpen, setIsWarningAlertOpen] = React.useState(false);
+    const [formDataToSubmit, setFormDataToSubmit] = React.useState<DryerPlanFormValues | null>(null);
+
     
     const form = useForm<DryerPlanFormValues>({
         resolver: zodResolver(dryerPlanSchema),
@@ -79,10 +92,10 @@ export function AddDryerDesignClientPage() {
     }, [toast]);
 
 
-    const onSubmit = async (data: DryerPlanFormValues) => {
+    const proceedWithSubmit = async (data: DryerPlanFormValues) => {
         if (!dateParam) {
-             toast({ title: "Error", description: "No date selected for the plan.", variant: "destructive" });
-             return;
+            toast({ title: "Error", description: "No date selected for the plan.", variant: "destructive" });
+            return;
         }
         setIsSubmitting(true);
         try {
@@ -97,6 +110,8 @@ export function AddDryerDesignClientPage() {
             toast({ title: "Error", description: "Failed to save plan entry.", variant: "destructive" });
         } finally {
             setIsSubmitting(false);
+            setFormDataToSubmit(null);
+            setIsWarningAlertOpen(false);
         }
     };
     
@@ -136,8 +151,33 @@ export function AddDryerDesignClientPage() {
         return watchedQuantity * 0.2;
     }, [watchedQuantity]);
 
+    const onSubmit = async (data: DryerPlanFormValues) => {
+        if (availableWeight - 5 < requiredWeight) {
+            setFormDataToSubmit(data);
+            setIsWarningAlertOpen(true);
+        } else {
+            await proceedWithSubmit(data);
+        }
+    };
+
     return (
         <MainLayout>
+             <AlertDialog open={isWarningAlertOpen} onOpenChange={setIsWarningAlertOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Insufficient Weight</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Available weight may not be enough for the planned quantity. Do you want to proceed anyway?
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel onClick={() => setFormDataToSubmit(null)}>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => formDataToSubmit && proceedWithSubmit(formDataToSubmit)}>
+                            Ignore and Proceed
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
             <div className="flex flex-col gap-8">
                 <div className="flex items-center justify-between">
                     <PageHeader 
