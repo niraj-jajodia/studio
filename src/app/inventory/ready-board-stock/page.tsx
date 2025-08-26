@@ -302,8 +302,9 @@ export default function ReadyBoardStockPage() {
                             </Tooltip>
                             <Tooltip>
                                 <TooltipTrigger asChild>
-                                    <Button onClick={handleSave} disabled={saving}>
+                                    <Button onClick={handleSave} disabled={saving} className="rounded-full">
                                         {saving ? <Loader2 className="animate-spin" /> : <Save />}
+                                        <span>Save Changes</span>
                                     </Button>
                                 </TooltipTrigger>
                                 <TooltipContent>

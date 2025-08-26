@@ -109,7 +109,7 @@ export async function updatePaperRollStock(updates: Record<string, Partial<Paper
 }
 
 
-export async function getReadyStock(): Promise<ReadyBoardStockItem[]> {
+export async function getReadyBoardStock(): Promise<ReadyBoardStockItem[]> {
     try {
         const snapshot = await get(readyBoardStockRef);
         if (snapshot.exists()) {
