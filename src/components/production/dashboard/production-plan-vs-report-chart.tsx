@@ -111,8 +111,8 @@ export function ProductionPlanVsReportChart({
                                 }}
                             />
                             <Legend wrapperStyle={{ fontSize: "12px" }} />
-                            <Bar dataKey="planned" fill="var(--chart-2)" radius={[4, 4, 0, 0]} />
-                            <Bar dataKey="produced" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
+                            <Bar dataKey="planned" fill="hsl(var(--chart-2))" radius={[4, 4, 0, 0]} />
+                            <Bar dataKey="produced" fill="hsl(var(--chart-1))" radius={[4, 4, 0, 0]} />
                         </BarChart>
                     </ResponsiveContainer>
                 </div>
@@ -120,3 +120,5 @@ export function ProductionPlanVsReportChart({
         </Card>
     );
 }
+
+    

@@ -92,256 +92,179 @@ export default function ProductionDashboardPage() {
         <div className="flex items-center justify-between">
            <PageHeader title="Production Dashboard" description={`Summary for ${format(today, "PPP")}`} />
         </div>
-
-        <ProductionPlanVsReportChart 
-          dryerPlan={dryerPlan}
-          press1Plan={press1Plan}
-          press2Plan={press2Plan}
-          dryerReports={dryerReports}
-          press1Reports={press1Reports}
-          press2Reports={press2Reports}
-        />
         
-        <div className="space-y-4">
-            <h3 className="text-lg font-semibold tracking-tight">Today's Plan</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {/* Dryer Plan Card */}
-            <Card>
-                <CardHeader>
-                <div className="flex items-center gap-2">
-                    <Flame className="h-5 w-5 text-primary" />
-                    <CardTitle>Dryer Plan</CardTitle>
-                </div>
-                </CardHeader>
-                <CardContent>
-                {loading ? (
-                    <div className="flex items-center justify-center p-8">
-                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                    </div>
-                ) : dryerPlan.length > 0 ? (
-                    <div className="max-h-96 overflow-y-auto border rounded-md">
-                    <Table>
-                        <TableHeader className="sticky top-0 bg-background">
-                        <TableRow>
-                            <TableHead>Design</TableHead>
-                            <TableHead>Size</TableHead>
-                            <TableHead className="text-right">Qty</TableHead>
-                        </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                        {dryerPlan.map(entry => (
-                            <TableRow key={entry.id}>
-                            <TableCell className="font-medium text-xs">{entry.design}</TableCell>
-                            <TableCell className="text-xs">{entry.paperSize}</TableCell>
-                            <TableCell className="text-right text-xs">{entry.quantity.toLocaleString()}</TableCell>
-                            </TableRow>
-                        ))}
-                        </TableBody>
-                        <TableFooter>
-                            <TableRow>
-                                <TableCell colSpan={2} className="font-bold text-right">Total</TableCell>
-                                <TableCell className="font-bold text-right">{dryerPlanTotal.toLocaleString()}</TableCell>
-                            </TableRow>
-                        </TableFooter>
-                    </Table>
-                    </div>
-                ) : (
-                    <div className="flex flex-col items-center justify-center text-center gap-1 p-8 rounded-lg border border-dashed h-full">
-                        <h3 className="text-sm font-bold tracking-tight">
-                        No Dryer Plan
-                        </h3>
-                    </div>
-                )}
-                </CardContent>
-            </Card>
-
-            {/* Press 1 Plan Card */}
-            <Card>
-                <CardHeader>
-                <div className="flex items-center gap-2">
-                    <Layers className="h-5 w-5 text-primary" />
-                    <CardTitle>Press 1 Plan</CardTitle>
-                </div>
-                </CardHeader>
-                <CardContent>
-                {loading ? (
-                    <div className="flex items-center justify-center p-8">
-                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                    </div>
-                ) : press1Plan.length > 0 ? (
-                    <div className="max-h-96 overflow-y-auto border rounded-md">
-                    <Table>
-                        <TableHeader className="sticky top-0 bg-background">
-                        <TableRow>
-                            <TableHead>Design</TableHead>
-                            <TableHead>Lamination</TableHead>
-                            <TableHead className="text-right">Qty</TableHead>
-                        </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                        {press1Plan.map(entry => (
-                            <TableRow key={entry.id}>
-                            <TableCell className="font-medium text-xs">{entry.item.side1Design}{entry.item.side2Design && ` / ${entry.item.side2Design}`}</TableCell>
-                            <TableCell className="text-xs">{entry.plannedLamination}</TableCell>
-                            <TableCell className="text-right text-xs">{entry.plannedQuantity.toLocaleString()}</TableCell>
-                            </TableRow>
-                        ))}
-                        </TableBody>
-                         <TableFooter>
-                            <TableRow>
-                                <TableCell colSpan={2} className="font-bold text-right">Total</TableCell>
-                                <TableCell className="font-bold text-right">{press1PlanTotal.toLocaleString()}</TableCell>
-                            </TableRow>
-                        </TableFooter>
-                    </Table>
-                    </div>
-                ) : (
-                    <div className="flex flex-col items-center justify-center text-center gap-1 p-8 rounded-lg border border-dashed h-full">
-                        <h3 className="text-sm font-bold tracking-tight">
-                        No Press 1 Plan
-                        </h3>
-                    </div>
-                )}
-                </CardContent>
-            </Card>
-
-            {/* Press 2 Plan Card */}
-            <Card>
-                <CardHeader>
-                <div className="flex items-center gap-2">
-                    <Layers className="h-5 w-5 text-primary" />
-                    <CardTitle>Press 2 Plan</CardTitle>
-                </div>
-                </CardHeader>
-                <CardContent>
-                {loading ? (
-                    <div className="flex items-center justify-center p-8">
-                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                    </div>
-                ) : press2Plan.length > 0 ? (
-                    <div className="max-h-96 overflow-y-auto border rounded-md">
-                    <Table>
-                        <TableHeader className="sticky top-0 bg-background">
-                        <TableRow>
-                            <TableHead>Design</TableHead>
-                            <TableHead>Lamination</TableHead>
-                            <TableHead className="text-right">Qty</TableHead>
-                        </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                        {press2Plan.map(entry => (
-                            <TableRow key={entry.id}>
-                            <TableCell className="font-medium text-xs">{entry.item.side1Design}{entry.item.side2Design && ` / ${entry.item.side2Design}`}</TableCell>
-                            <TableCell className="text-xs">{entry.plannedLamination}</TableCell>
-                            <TableCell className="text-right text-xs">{entry.plannedQuantity.toLocaleString()}</TableCell>
-                            </TableRow>
-                        ))}
-                        </TableBody>
-                         <TableFooter>
-                            <TableRow>
-                                <TableCell colSpan={2} className="font-bold text-right">Total</TableCell>
-                                <TableCell className="font-bold text-right">{press2PlanTotal.toLocaleString()}</TableCell>
-                            </TableRow>
-                        </TableFooter>
-                    </Table>
-                    </div>
-                ) : (
-                    <div className="flex flex-col items-center justify-center text-center gap-1 p-8 rounded-lg border border-dashed h-full">
-                        <h3 className="text-sm font-bold tracking-tight">
-                        No Press 2 Plan
-                        </h3>
-                    </div>
-                )}
-                </CardContent>
-            </Card>
-            </div>
-        </div>
-
-        <div className="space-y-4 mt-8">
-            <h3 className="text-lg font-semibold tracking-tight">Today's Report</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                 {/* Dryer Report Card */}
-                <Card>
-                    <CardHeader>
+        {loading ? (
+             <div className="flex justify-center items-center h-48"><Loader2 className="h-8 w-8 animate-spin" /></div>
+        ) : (
+            <>
+                <ProductionPlanVsReportChart 
+                  dryerPlan={dryerPlan}
+                  press1Plan={press1Plan}
+                  press2Plan={press2Plan}
+                  dryerReports={dryerReports}
+                  press1Reports={press1Reports}
+                  press2Reports={press2Reports}
+                />
+                
+                <div className="space-y-4">
+                    <h3 className="text-lg font-semibold tracking-tight">Today's Plan</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {/* Dryer Plan Card */}
+                    <Card>
+                        <CardHeader>
                         <div className="flex items-center gap-2">
                             <Flame className="h-5 w-5 text-primary" />
-                            <CardTitle>Dryer Report</CardTitle>
+                            <CardTitle>Dryer Plan</CardTitle>
                         </div>
-                    </CardHeader>
-                    <CardContent>
-                        {loading ? (
-                             <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-                        ) : dryerReports.length > 0 ? (
+                        </CardHeader>
+                        <CardContent>
+                        {dryerPlan.length > 0 ? (
                             <Table>
                                 <TableBody>
-                                    <TableRow><TableCell>Production</TableCell><TableCell className="text-right font-bold">{dryerReportTotals.produced.toLocaleString()} pcs</TableCell></TableRow>
-                                    <TableRow><TableCell>Paper Used</TableCell><TableCell className="text-right">{dryerReportTotals.paperUsed.toFixed(2)} kgs</TableCell></TableRow>
-                                    <TableRow><TableCell>Wastage</TableCell><TableCell className="text-right">{dryerReportTotals.paperWastage.toFixed(2)} kgs</TableCell></TableRow>
+                                    <TableRow><TableCell>Total Items Planned</TableCell><TableCell className="text-right font-bold">{dryerPlan.length}</TableCell></TableRow>
+                                    <TableRow><TableCell>Total Quantity Planned</TableCell><TableCell className="text-right font-bold">{dryerPlanTotal.toLocaleString()} pcs</TableCell></TableRow>
                                 </TableBody>
                             </Table>
                         ) : (
                             <div className="flex flex-col items-center justify-center text-center gap-1 p-8 rounded-lg border border-dashed h-full">
-                                <h3 className="text-sm font-bold tracking-tight">No Dryer Report</h3>
+                                <h3 className="text-sm font-bold tracking-tight">No Dryer Plan</h3>
                             </div>
                         )}
-                    </CardContent>
-                </Card>
+                        </CardContent>
+                    </Card>
 
-                 {/* Press 1 Report Card */}
-                <Card>
-                    <CardHeader>
+                    {/* Press 1 Plan Card */}
+                    <Card>
+                        <CardHeader>
                         <div className="flex items-center gap-2">
                             <Layers className="h-5 w-5 text-primary" />
-                            <CardTitle>Press 1 Report</CardTitle>
+                            <CardTitle>Press 1 Plan</CardTitle>
                         </div>
-                    </CardHeader>
-                    <CardContent>
-                        {loading ? (
-                            <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-                        ) : press1Reports.length > 0 ? (
-                            <Table>
+                        </CardHeader>
+                        <CardContent>
+                         {press1Plan.length > 0 ? (
+                             <Table>
                                 <TableBody>
-                                    <TableRow><TableCell>Production</TableCell><TableCell className="text-right font-bold">{press1ReportTotals.produced.toLocaleString()} pcs</TableCell></TableRow>
-                                    <TableRow><TableCell>B-Grade</TableCell><TableCell className="text-right text-destructive">{press1ReportTotals.bGrade.toLocaleString()} pcs</TableCell></TableRow>
+                                    <TableRow><TableCell>Total Items Planned</TableCell><TableCell className="text-right font-bold">{press1Plan.length}</TableCell></TableRow>
+                                    <TableRow><TableCell>Total Quantity Planned</TableCell><TableCell className="text-right font-bold">{press1PlanTotal.toLocaleString()} pcs</TableCell></TableRow>
                                 </TableBody>
                             </Table>
-                        ) : (
+                         ) : (
                             <div className="flex flex-col items-center justify-center text-center gap-1 p-8 rounded-lg border border-dashed h-full">
-                                <h3 className="text-sm font-bold tracking-tight">No Press 1 Report</h3>
+                                <h3 className="text-sm font-bold tracking-tight">No Press 1 Plan</h3>
                             </div>
-                        )}
-                    </CardContent>
-                </Card>
+                         )}
+                        </CardContent>
+                    </Card>
 
-                {/* Press 2 Report Card */}
-                <Card>
-                    <CardHeader>
+                    {/* Press 2 Plan Card */}
+                    <Card>
+                        <CardHeader>
                         <div className="flex items-center gap-2">
                             <Layers className="h-5 w-5 text-primary" />
-                            <CardTitle>Press 2 Report</CardTitle>
+                            <CardTitle>Press 2 Plan</CardTitle>
                         </div>
-                    </CardHeader>
-                    <CardContent>
-                        {loading ? (
-                            <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-                        ) : press2Reports.length > 0 ? (
+                        </CardHeader>
+                        <CardContent>
+                        {press2Plan.length > 0 ? (
                             <Table>
                                 <TableBody>
-                                    <TableRow><TableCell>Production</TableCell><TableCell className="text-right font-bold">{press2ReportTotals.produced.toLocaleString()} pcs</TableCell></TableRow>
-                                    <TableRow><TableCell>B-Grade</TableCell><TableCell className="text-right text-destructive">{press2ReportTotals.bGrade.toLocaleString()} pcs</TableCell></TableRow>
+                                    <TableRow><TableCell>Total Items Planned</TableCell><TableCell className="text-right font-bold">{press2Plan.length}</TableCell></TableRow>
+                                    <TableRow><TableCell>Total Quantity Planned</TableCell><TableCell className="text-right font-bold">{press2PlanTotal.toLocaleString()} pcs</TableCell></TableRow>
                                 </TableBody>
                             </Table>
                         ) : (
                             <div className="flex flex-col items-center justify-center text-center gap-1 p-8 rounded-lg border border-dashed h-full">
-                                <h3 className="text-sm font-bold tracking-tight">No Press 2 Report</h3>
+                                <h3 className="text-sm font-bold tracking-tight">No Press 2 Plan</h3>
                             </div>
                         )}
-                    </CardContent>
-                </Card>
-            </div>
-        </div>
+                        </CardContent>
+                    </Card>
+                    </div>
+                </div>
 
+                <div className="space-y-4 mt-8">
+                    <h3 className="text-lg font-semibold tracking-tight">Today's Report</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {/* Dryer Report Card */}
+                        <Card>
+                            <CardHeader>
+                                <div className="flex items-center gap-2">
+                                    <Flame className="h-5 w-5 text-primary" />
+                                    <CardTitle>Dryer Report</CardTitle>
+                                </div>
+                            </CardHeader>
+                            <CardContent>
+                                {dryerReports.length > 0 ? (
+                                    <Table>
+                                        <TableBody>
+                                            <TableRow><TableCell>Production</TableCell><TableCell className="text-right font-bold">{dryerReportTotals.produced.toLocaleString()} pcs</TableCell></TableRow>
+                                            <TableRow><TableCell>Paper Used</TableCell><TableCell className="text-right">{dryerReportTotals.paperUsed.toFixed(2)} kgs</TableCell></TableRow>
+                                            <TableRow><TableCell>Wastage</TableCell><TableCell className="text-right">{dryerReportTotals.paperWastage.toFixed(2)} kgs</TableCell></TableRow>
+                                        </TableBody>
+                                    </Table>
+                                ) : (
+                                    <div className="flex flex-col items-center justify-center text-center gap-1 p-8 rounded-lg border border-dashed h-full">
+                                        <h3 className="text-sm font-bold tracking-tight">No Dryer Report</h3>
+                                    </div>
+                                )}
+                            </CardContent>
+                        </Card>
+
+                        {/* Press 1 Report Card */}
+                        <Card>
+                            <CardHeader>
+                                <div className="flex items-center gap-2">
+                                    <Layers className="h-5 w-5 text-primary" />
+                                    <CardTitle>Press 1 Report</CardTitle>
+                                </div>
+                            </CardHeader>
+                            <CardContent>
+                                {press1Reports.length > 0 ? (
+                                    <Table>
+                                        <TableBody>
+                                            <TableRow><TableCell>Production</TableCell><TableCell className="text-right font-bold">{press1ReportTotals.produced.toLocaleString()} pcs</TableCell></TableRow>
+                                            <TableRow><TableCell>B-Grade</TableCell><TableCell className="text-right text-destructive">{press1ReportTotals.bGrade.toLocaleString()} pcs</TableCell></TableRow>
+                                        </TableBody>
+                                    </Table>
+                                ) : (
+                                    <div className="flex flex-col items-center justify-center text-center gap-1 p-8 rounded-lg border border-dashed h-full">
+                                        <h3 className="text-sm font-bold tracking-tight">No Press 1 Report</h3>
+                                    </div>
+                                )}
+                            </CardContent>
+                        </Card>
+
+                        {/* Press 2 Report Card */}
+                        <Card>
+                            <CardHeader>
+                                <div className="flex items-center gap-2">
+                                    <Layers className="h-5 w-5 text-primary" />
+                                    <CardTitle>Press 2 Report</CardTitle>
+                                </div>
+                            </CardHeader>
+                            <CardContent>
+                                {press2Reports.length > 0 ? (
+                                    <Table>
+                                        <TableBody>
+                                            <TableRow><TableCell>Production</TableCell><TableCell className="text-right font-bold">{press2ReportTotals.produced.toLocaleString()} pcs</TableCell></TableRow>
+                                            <TableRow><TableCell>B-Grade</TableCell><TableCell className="text-right text-destructive">{press2ReportTotals.bGrade.toLocaleString()} pcs</TableCell></TableRow>
+                                        </TableBody>
+                                    </Table>
+                                ) : (
+                                    <div className="flex flex-col items-center justify-center text-center gap-1 p-8 rounded-lg border border-dashed h-full">
+                                        <h3 className="text-sm font-bold tracking-tight">No Press 2 Report</h3>
+                                    </div>
+                                )}
+                            </CardContent>
+                        </Card>
+                    </div>
+                </div>
+            </>
+        )}
        </div>
     </MainLayout>
   );
 }
+
+    
