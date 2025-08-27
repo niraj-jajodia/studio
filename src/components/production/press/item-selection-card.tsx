@@ -61,13 +61,15 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
                 const reqs: DesignRequirement[] = Array.from(requiredDesignsMap.entries()).map(([design, requiredQty]) => {
                     const usableStock = Object.values(allStock)
                         .filter(stock => {
-                            if (stock.designName !== design) return false;
-                            const [stockLength, stockWidth] = stock.size.split('x').map(Number);
+                            if (stock.designName !== design || !stock.quantity || stock.quantity <= 0) return false;
                             
+                            const [stockLength, stockWidth] = stock.size.split('x').map(Number);
+                            if (isNaN(stockLength) || isNaN(stockWidth)) return false;
+
                             const canFitAsIs = stockLength >= itemLength && stockWidth >= itemWidth;
                             const canFitRotated = stockLength >= itemWidth && stockWidth >= itemLength;
 
-                            return (canFitAsIs || canFitRotated) && stock.quantity && stock.quantity > 0;
+                            return canFitAsIs || canFitRotated;
                         })
                         .sort((a, b) => {
                             const [aLength, aWidth] = a.size.split('x').map(Number);
