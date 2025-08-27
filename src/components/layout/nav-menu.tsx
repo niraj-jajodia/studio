@@ -116,7 +116,11 @@ export function NavMenu() {
   } else if (inInventoryModule) {
     navLinks = [...mainLinks, ...inventoryLinks];
   } else if (inAccountsModule) {
-    navLinks = [...mainLinks, ...accountsLinks];
+    if (pathname === '/accounts/dashboard') {
+        navLinks = [...mainLinks, { href: "/accounts/dashboard", label: "Accounts Dashboard" }];
+    } else {
+        navLinks = [...mainLinks, ...accountsLinks];
+    }
   } else if (inEmployeeModule) {
     navLinks = [...mainLinks, ...employeeLinks];
   }
