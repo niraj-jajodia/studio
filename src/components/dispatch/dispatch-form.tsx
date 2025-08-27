@@ -67,6 +67,7 @@ export function DispatchForm() {
     defaultValues: {
       dispatchDate: new Date(),
       selectedItems: [],
+      ownerContactNumber: '',
       ownerBankDetails: {
           accountHolderName: '',
           bankName: '',
@@ -142,8 +143,13 @@ export function DispatchForm() {
     form.setValue('vehicleType', vehicle.vehicleType);
     form.setValue('ownerType', vehicle.ownerType);
     form.setValue('ownerName', vehicle.ownerName);
-    form.setValue('ownerContactNumber', vehicle.ownerContactNumber);
-    form.setValue('ownerBankDetails', vehicle.ownerBankDetails);
+    form.setValue('ownerContactNumber', vehicle.ownerContactNumber || '');
+    form.setValue('ownerBankDetails', {
+        accountHolderName: vehicle.ownerBankDetails?.accountHolderName || '',
+        bankName: vehicle.ownerBankDetails?.bankName || '',
+        ifscCode: vehicle.ownerBankDetails?.ifscCode || '',
+        accountNumber: vehicle.ownerBankDetails?.accountNumber || '',
+    });
     setIsVehiclePopoverOpen(false);
   }
 
