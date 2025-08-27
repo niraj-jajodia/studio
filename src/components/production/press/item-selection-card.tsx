@@ -34,7 +34,6 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
     const [isSelected, setIsSelected] = React.useState(false);
     const [quantity, setQuantity] = React.useState<number | undefined>(undefined);
     const [lamination, setLamination] = React.useState<string | undefined>(undefined);
-    const [acRoomStock, setAcRoomStock] = React.useState<AcRoomPaperStockItem[]>([]);
     const [loadingStock, setLoadingStock] = React.useState(false);
     const [designRequirements, setDesignRequirements] = React.useState<DesignRequirement[]>([]);
     const [selectedPaper, setSelectedPaper] = React.useState<Record<string, Record<string, number>>>({}); // { designName: { stockKey: qty } }
@@ -55,7 +54,8 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
                 if (item.side1Design) {
                     requiredDesignsMap.set(item.side1Design, (requiredDesignsMap.get(item.side1Design) || 0) + quantity);
                 }
-                if (item.side2Design) {
+                // Only add side 2 if it's different from side 1
+                if (item.side2Design && item.side1Design !== item.side2Design) {
                     requiredDesignsMap.set(item.side2Design, (requiredDesignsMap.get(item.side2Design) || 0) + quantity);
                 }
                 
@@ -65,6 +65,7 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
                             if (stock.designName !== design) return false;
                             const [stockLength, stockWidth] = stock.size.split('x').map(Number);
                             
+                             // Check if stock can fit the item, allowing for rotation
                             const canFitAsIs = stockLength >= itemLength && stockWidth >= itemWidth;
                             const canFitRotated = stockLength >= itemWidth && stockWidth >= itemLength;
 
