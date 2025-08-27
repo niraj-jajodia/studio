@@ -122,16 +122,18 @@ export function DispatchPlanCard({ plan, onPlanChange }: DispatchPlanCardProps) 
                         </CardDescription>
                     </div>
                      <div className="flex items-center gap-1">
-                         <Button asChild variant="ghost" size="icon" disabled={plan.status === 'Dispatched'}>
-                            <Link href={`/dispatch/${plan.id}/edit?date=${plan.dispatchDate}`} onClick={(e) => { e.stopPropagation(); setIsNavigating(true); }}>
-                                <Pencil className="h-4 w-4" />
-                            </Link>
-                        </Button>
-                        {plan.status !== 'Dispatched' && (
-                            <Button variant="ghost" size="icon" onClick={(e) => {e.stopPropagation(); setIsAlertOpen(true)}}>
-                                <Trash2 className="h-4 w-4 text-destructive" />
-                            </Button>
-                        )}
+                         {plan.status !== 'Dispatched' && (
+                            <>
+                                <Button asChild variant="ghost" size="icon">
+                                    <Link href={`/dispatch/${plan.id}/edit?date=${plan.dispatchDate}`} onClick={(e) => { e.stopPropagation(); setIsNavigating(true); }}>
+                                        <Pencil className="h-4 w-4" />
+                                    </Link>
+                                </Button>
+                                <Button variant="ghost" size="icon" onClick={(e) => {e.stopPropagation(); setIsAlertOpen(true)}}>
+                                    <Trash2 className="h-4 w-4 text-destructive" />
+                                </Button>
+                            </>
+                         )}
                     </div>
                 </CardHeader>
                 <CardContent>
