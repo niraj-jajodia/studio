@@ -10,12 +10,22 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Loader2 } from "lucide-react";
+import { Loader2, Trash2, Pencil } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { addProductionReportEntry, getProductionReportEntry } from "@/data/production-reports-data";
+import { addProductionReportEntry, getProductionReportEntry, deleteProductionReportEntry } from "@/data/production-reports-data";
 import { getPaperRollStock } from "@/data/inventory-data";
 import { format } from "date-fns";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 type ItemType = DryerPlanEntry | Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
 type MachineType = 'dryer' | 'press1' | 'press2' | 'packing';
@@ -51,37 +61,56 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
     const [existingReport, setExistingReport] = React.useState<ProductionReportEntry | null>(null);
     const [openingWeight, setOpeningWeight] = React.useState(0);
     const [closingWeight, setClosingWeight] = React.useState(0);
+    const [isDeleteAlertOpen, setIsDeleteAlertOpen] = React.useState(false);
+
 
     const dateString = format(date, "yyyy-MM-dd");
     
-    React.useEffect(() => {
-        const fetchReportAndStock = async () => {
-            const report = await getProductionReportEntry(dateString, machine, item.id);
-            if(report) {
-                setExistingReport(report);
-                setProducedQty(report.producedQty || "");
-                if (machine === 'dryer') {
-                    setPaperUsed(report.paperUsed || "");
-                    setPaperWastage(report.paperWastage || "");
-                } else {
-                    setBGradeQty(report.bGradeQty || "");
-                }
-                setNotes(report.notes || "");
-            }
-
+    const fetchReport = React.useCallback(async () => {
+        setIsLoading(true);
+        const report = await getProductionReportEntry(dateString, machine, item.id);
+        if (report) {
+            setExistingReport(report);
+            setProducedQty(report.producedQty || "");
             if (machine === 'dryer') {
-                const dryerItem = item as DryerPlanEntry;
-                const stock = await getPaperRollStock();
-                const stockKey = `${dryerItem.design}-${dryerItem.width}`;
-                const paperStock = stock[stockKey];
-                if (paperStock) {
-                    const gross = (paperStock.totalProcured || 0) - (paperStock.usedWeight || 0) - (paperStock.damagedWeight || 0);
-                    setOpeningWeight(gross + (report?.paperUsed || 0) + (report?.paperWastage || 0)); // Add back reported values in case of edit
-                }
+                setPaperUsed(report.paperUsed || "");
+                setPaperWastage(report.paperWastage || "");
+            } else {
+                setBGradeQty(report.bGradeQty || "");
+            }
+            setNotes(report.notes || "");
+        } else {
+            setExistingReport(null);
+            setProducedQty("");
+            setBGradeQty("");
+            setPaperUsed("");
+            setPaperWastage("");
+            setNotes("");
+        }
+
+        if (machine === 'dryer') {
+            const dryerItem = item as DryerPlanEntry;
+            const stock = await getPaperRollStock();
+            const stockKey = `${dryerItem.design}-${dryerItem.width}`;
+            const paperStock = stock[stockKey];
+            if (paperStock) {
+                const gross = (paperStock.totalProcured || 0) - (paperStock.usedWeight || 0) - (paperStock.damagedWeight || 0);
+                setOpeningWeight(gross + (report?.paperUsed || 0) + (report?.paperWastage || 0)); 
             }
         }
-        fetchReportAndStock();
-    }, [dateString, machine, item, isModalOpen]); // Re-fetch when modal opens
+        setIsLoading(false);
+    }, [dateString, machine, item]);
+
+
+    React.useEffect(() => {
+        fetchReport();
+    }, [fetchReport]);
+
+    React.useEffect(() => {
+        if(isModalOpen) {
+            fetchReport();
+        }
+    }, [isModalOpen, fetchReport])
 
     React.useEffect(() => {
         const used = Number(paperUsed) || 0;
@@ -125,12 +154,27 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
             await addProductionReportEntry(dateString, machine, item.id, reportEntry);
             toast({ title: "Success", description: "Production report has been saved." });
             setIsModalOpen(false);
+            fetchReport(); // Refetch to update the card display
         } catch (error) {
             toast({ title: "Error", description: "Could not save production report.", variant: "destructive" });
         } finally {
             setIsLoading(false);
         }
     }
+    
+    const handleDelete = async () => {
+        setIsLoading(true);
+        try {
+            await deleteProductionReportEntry(dateString, machine, item.id);
+            toast({ title: "Report Deleted", description: "The production entry has been removed." });
+            fetchReport(); // Refetch to reset the card
+        } catch(error) {
+             toast({ title: "Error", description: "Failed to delete report entry.", variant: "destructive" });
+        } finally {
+            setIsLoading(false);
+            setIsDeleteAlertOpen(false);
+        }
+    };
     
     const getTitle = () => {
         if ('design' in item) return `${item.design} - ${item.paperSize}`;
@@ -215,6 +259,20 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
 
     return (
         <>
+            <AlertDialog open={isDeleteAlertOpen} onOpenChange={setIsDeleteAlertOpen}>
+                <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                    This action will permanently delete the production report entry for this item. This cannot be undone.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction>
+                </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
             <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
                 <DialogContent>
                     <DialogHeader>
@@ -256,8 +314,14 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                         )}
                     </div>
                 </CardContent>
-                <CardFooter className="flex justify-end">
+                <CardFooter className="flex justify-end gap-2">
+                     {existingReport && (
+                        <Button variant="destructive" size="icon" onClick={() => setIsDeleteAlertOpen(true)} disabled={isLoading}>
+                            <Trash2 className="h-4 w-4" />
+                        </Button>
+                    )}
                     <Button onClick={() => setIsModalOpen(true)}>
+                        <Pencil className="mr-2 h-4 w-4" />
                         {existingReport ? "Edit Production" : "Add Production"}
                     </Button>
                 </CardFooter>

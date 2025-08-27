@@ -152,3 +152,12 @@ export async function getProductionReportEntry(
     return null;
   }
 }
+
+export async function deleteProductionReportEntry(
+  date: string,
+  machine: 'dryer' | 'press1' | 'press2' | 'packing',
+  planId: string
+): Promise<void> {
+  const reportEntryRef = ref(db, `production-reports/${date}/${machine}/${planId}`);
+  return remove(reportEntryRef);
+}
