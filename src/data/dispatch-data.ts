@@ -50,6 +50,29 @@ export async function addDispatchPlan(date: Date, planData: Omit<DispatchPlan, '
     return newPlan;
 }
 
+export async function updateDispatchPlan(date: string, planId: string, planData: Omit<DispatchPlan, 'id' | 'createdAt' | 'dispatchDate'>): Promise<void> {
+    const planRef = ref(db, `dispatchPlans/${date}/${planId}`);
+
+    const vehicleData: Omit<Vehicle, 'createdAt' | 'updatedAt'> = {
+        vehicleNumber: planData.vehicleNumber,
+        vehicleType: planData.vehicleType,
+        permittedWeight: planData.permittedWeight,
+        ownerType: planData.ownerType,
+        ownerName: planData.ownerName,
+        ownerContactNumber: planData.ownerContactNumber,
+        ownerBankDetails: planData.ownerBankDetails,
+    };
+    await addOrUpdateVehicle(vehicleData.vehicleNumber, vehicleData);
+
+    const updates = { ...planData, updatedAt: new Date().toISOString() };
+    if (updates.permittedWeight === undefined) {
+        delete updates.permittedWeight;
+    }
+
+    return update(planRef, updates);
+}
+
+
 export async function getDispatchPlansForDate(date: string): Promise<DispatchPlan[]> {
     const dispatchPlanRef = getDispatchPlanRefForDate(date);
     try {

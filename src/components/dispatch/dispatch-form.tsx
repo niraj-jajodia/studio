@@ -23,7 +23,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "../ui/command";
 import { CalendarIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { addDispatchPlan } from "@/data/dispatch-data";
+import { addDispatchPlan, updateDispatchPlan } from "@/data/dispatch-data";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/auth-context";
 import { Badge } from "../ui/badge";
@@ -69,6 +69,8 @@ export function DispatchForm({ plan }: DispatchFormProps) {
   const [vehicles, setVehicles] = React.useState<Vehicle[]>([]);
   const [isVehiclePopoverOpen, setIsVehiclePopoverOpen] = React.useState(false);
   const [isDetailsExpanded, setIsDetailsExpanded] = React.useState(false);
+
+  const isEditMode = !!plan?.id;
 
   const form = useForm<DispatchFormValues>({
     resolver: zodResolver(dispatchFormSchema),
@@ -148,19 +150,27 @@ export function DispatchForm({ plan }: DispatchFormProps) {
                 item: { ...originalItem }
             };
         });
-        
-        await addDispatchPlan(data.dispatchDate, {
+
+        const planPayload = {
             ...data,
             items: planItems,
-        });
+        };
 
-        toast({ title: "Success", description: "Dispatch plan created successfully." });
+        if (isEditMode && plan) {
+            await updateDispatchPlan(format(data.dispatchDate, "yyyy-MM-dd"), plan.id, planPayload);
+            toast({ title: "Success", description: "Dispatch plan updated successfully." });
+        } else {
+            await addDispatchPlan(data.dispatchDate, planPayload);
+            toast({ title: "Success", description: "Dispatch plan created successfully." });
+        }
+        
         setIsNavigating(true);
         router.push("/dispatch/dashboard");
 
     } catch (error) {
         console.error(error);
-        toast({ title: "Error", description: "Failed to create dispatch plan.", variant: "destructive" });
+        const action = isEditMode ? 'update' : 'create';
+        toast({ title: "Error", description: `Failed to ${action} dispatch plan.`, variant: "destructive" });
     } finally {
         setIsSaving(false);
     }
@@ -425,7 +435,7 @@ export function DispatchForm({ plan }: DispatchFormProps) {
             <Button type="submit" disabled={isSaving}>
                 {isSaving && <Loader2 className="mr-2 animate-spin" />}
                 <Save className="mr-2" />
-                {plan ? 'Update Dispatch Plan' : 'Create Dispatch Plan'}
+                {isEditMode ? 'Update Dispatch Plan' : 'Create Dispatch Plan'}
             </Button>
         </div>
       </form>
