@@ -11,20 +11,22 @@ import { Input } from "../ui/input";
 import { Button } from "../ui/button";
 import { RadioGroup, RadioGroupItem } from "../ui/radio-group";
 import { getOrdersFirebase } from "@/data/firebase-data";
-import { OrderItem, Order, DispatchPlanItem } from "@/lib/types";
+import { OrderItem, Order, DispatchPlanItem, Vehicle } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Save, Weight } from "lucide-react";
+import { Loader2, Save, Weight, Check, ChevronsUpDown } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { Checkbox } from "../ui/checkbox";
 import { format } from "date-fns";
 import { Calendar } from "../ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "../ui/command";
 import { CalendarIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { addDispatchPlan } from "@/data/dispatch-data";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/auth-context";
 import { Badge } from "../ui/badge";
+import { getVehicles } from "@/data/vehicle-data";
 
 const dispatchFormSchema = z.object({
   dispatchDate: z.date({ required_error: "A dispatch date is required." }),
@@ -57,6 +59,8 @@ export function DispatchForm() {
   const [loading, setLoading] = React.useState(true);
   const [isSaving, setIsSaving] = React.useState(false);
   const [items, setItems] = React.useState<ItemForDispatch[]>([]);
+  const [vehicles, setVehicles] = React.useState<Vehicle[]>([]);
+  const [isVehiclePopoverOpen, setIsVehiclePopoverOpen] = React.useState(false);
 
   const form = useForm<DispatchFormValues>({
     resolver: zodResolver(dispatchFormSchema),
@@ -73,10 +77,14 @@ export function DispatchForm() {
   });
 
   React.useEffect(() => {
-    const fetchItems = async () => {
+    const fetchInitialData = async () => {
       setLoading(true);
       try {
-        const orders = await getOrdersFirebase();
+        const [orders, fetchedVehicles] = await Promise.all([
+          getOrdersFirebase(),
+          getVehicles()
+        ]);
+        
         const dispatchableItems: ItemForDispatch[] = orders.flatMap(order => 
             order.items
                 .filter(item => item.orderItemStatus === 'Completed' || item.orderItemStatus === 'Fulfilled from Ready Stock')
@@ -88,13 +96,15 @@ export function DispatchForm() {
                 }))
         );
         setItems(dispatchableItems);
+        setVehicles(fetchedVehicles);
+
       } catch (error) {
-        toast({ title: "Error", description: "Could not fetch dispatchable items.", variant: "destructive" });
+        toast({ title: "Error", description: "Could not fetch dispatchable items or vehicles.", variant: "destructive" });
       } finally {
         setLoading(false);
       }
     };
-    fetchItems();
+    fetchInitialData();
   }, [toast]);
   
   const onSubmit = async (data: DispatchFormValues) => {
@@ -126,6 +136,16 @@ export function DispatchForm() {
         setIsSaving(false);
     }
   };
+
+  const handleVehicleSelect = (vehicle: Vehicle) => {
+    form.setValue('vehicleNumber', vehicle.vehicleNumber);
+    form.setValue('vehicleType', vehicle.vehicleType);
+    form.setValue('ownerType', vehicle.ownerType);
+    form.setValue('ownerName', vehicle.ownerName);
+    form.setValue('ownerContactNumber', vehicle.ownerContactNumber);
+    form.setValue('ownerBankDetails', vehicle.ownerBankDetails);
+    setIsVehiclePopoverOpen(false);
+  }
 
   return (
     <Form {...form}>
@@ -160,12 +180,58 @@ export function DispatchForm() {
             />
             <FormField
               control={form.control}
+              name="vehicleNumber"
+              render={({ field }) => (
+                <FormItem className="flex flex-col">
+                  <FormLabel>Vehicle Number</FormLabel>
+                   <Popover open={isVehiclePopoverOpen} onOpenChange={setIsVehiclePopoverOpen}>
+                        <PopoverTrigger asChild>
+                            <FormControl>
+                                <Button variant="outline" role="combobox" className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>
+                                    {field.value || "Select or type vehicle number"}
+                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                </Button>
+                            </FormControl>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                            <Command>
+                                <CommandInput
+                                    placeholder="Search vehicle..."
+                                    onValueChange={(search) => field.onChange(search)}
+                                    value={field.value}
+                                />
+                                <CommandList>
+                                    <CommandEmpty>No vehicle found. Add new.</CommandEmpty>
+                                    <CommandGroup>
+                                        {vehicles
+                                            .filter(v => v.vehicleNumber.toLowerCase().includes(field.value?.toLowerCase() || ''))
+                                            .map((vehicle) => (
+                                            <CommandItem
+                                                value={vehicle.vehicleNumber}
+                                                key={vehicle.vehicleNumber}
+                                                onSelect={() => handleVehicleSelect(vehicle)}
+                                            >
+                                                <Check className={cn("mr-2 h-4 w-4", vehicle.vehicleNumber === field.value ? "opacity-100" : "opacity-0")} />
+                                                {vehicle.vehicleNumber}
+                                            </CommandItem>
+                                        ))}
+                                    </CommandGroup>
+                                </CommandList>
+                            </Command>
+                        </PopoverContent>
+                    </Popover>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
               name="vehicleType"
               render={({ field }) => (
                 <FormItem className="space-y-3">
                   <FormLabel>Vehicle Type</FormLabel>
                   <FormControl>
-                    <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex space-x-4">
+                    <RadioGroup onValueChange={field.onChange} value={field.value} className="flex space-x-4">
                       <FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="Truck" /></FormControl><FormLabel className="font-normal">Truck</FormLabel></FormItem>
                       <FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="DI" /></FormControl><FormLabel className="font-normal">DI</FormLabel></FormItem>
                     </RadioGroup>
@@ -174,7 +240,6 @@ export function DispatchForm() {
                 </FormItem>
               )}
             />
-            <FormField control={form.control} name="vehicleNumber" render={({ field }) => (<FormItem><FormLabel>Vehicle Number</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
             <FormField
               control={form.control}
               name="ownerType"
@@ -182,7 +247,7 @@ export function DispatchForm() {
                 <FormItem className="space-y-3">
                   <FormLabel>Owner Type</FormLabel>
                   <FormControl>
-                    <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex space-x-4">
+                    <RadioGroup onValueChange={field.onChange} value={field.value} className="flex space-x-4">
                       <FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="Transport" /></FormControl><FormLabel className="font-normal">Transport</FormLabel></FormItem>
                       <FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="Individual" /></FormControl><FormLabel className="font-normal">Individual</FormLabel></FormItem>
                     </RadioGroup>

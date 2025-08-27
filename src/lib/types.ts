@@ -302,6 +302,25 @@ export type ProductionReportEntry = {
     notes?: string;
 }
 
+export type BankDetails = {
+    accountHolderName?: string;
+    bankName?: string;
+    ifscCode?: string;
+    accountNumber?: string;
+};
+
+export type Vehicle = {
+    vehicleNumber: string; // This will be the key/ID
+    vehicleType: "Truck" | "DI";
+    ownerType: "Transport" | "Individual";
+    ownerName: string;
+    ownerContactNumber?: string;
+    ownerBankDetails?: BankDetails;
+    createdAt: string;
+    updatedAt: string;
+};
+
+
 export type DispatchPlanItem = {
     orderId: string;
     customerName: string;
@@ -311,17 +330,12 @@ export type DispatchPlanItem = {
 export type DispatchPlan = {
     id: string;
     dispatchDate: string; // YYYY-MM-DD
-    vehicleType: "Truck" | "DI";
     vehicleNumber: string;
+    vehicleType: "Truck" | "DI";
     ownerType: "Transport" | "Individual";
     ownerName: string;
     ownerContactNumber?: string;
-    ownerBankDetails?: {
-        accountHolderName?: string;
-        bankName?: string;
-        ifscCode?: string;
-        accountNumber?: string;
-    }
+    ownerBankDetails?: BankDetails;
     items: DispatchPlanItem[];
     createdAt: string;
 }
