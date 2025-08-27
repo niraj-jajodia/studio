@@ -30,12 +30,6 @@ type DesignRequirement = {
     availableStock: AcRoomPaperStockItem[];
 };
 
-const createStockKey = (design: string, size: string): string => {
-    const safeDesign = design.replace(/\./g, '_');
-    return `${safeDesign}-${size}`;
-};
-
-
 export function ItemSelectionCard({ item, remainingQuantity, onValueChange, laminationOptions }: ItemSelectionCardProps) {
     const [isSelected, setIsSelected] = React.useState(false);
     const [quantity, setQuantity] = React.useState<number | undefined>(undefined);
@@ -60,9 +54,7 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
                 if (item.side1Design) {
                     requiredDesignsMap.set(item.side1Design, (requiredDesignsMap.get(item.side1Design) || 0) + quantity);
                 }
-                
-                if (item.side2Design) {
-                    // This is the corrected logic: add quantity for side2 even if it's the same as side1
+                if (shouldShowSide2 && item.side2Design) {
                     requiredDesignsMap.set(item.side2Design, (requiredDesignsMap.get(item.side2Design) || 0) + quantity);
                 }
                 
@@ -100,7 +92,7 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
         };
 
         fetchStock();
-    }, [isSelected, quantity, item]);
+    }, [isSelected, quantity, item, shouldShowSide2]);
     
      React.useEffect(() => {
         setDesignRequirements(prev => prev.map(req => {
