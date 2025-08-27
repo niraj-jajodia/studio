@@ -1,9 +1,10 @@
 
+
 import { db, storage } from "@/lib/firebase";
 import { DispatchPlan, Vehicle, Attachment, Order } from "@/lib/types";
 import { get, ref, push, set, remove, update, serverTimestamp } from "firebase/database";
 import { format } from "date-fns";
-import { addOrUpdateVehicle } from "./vehicle-data";
+import { addOrUpdateVehicle, addPendingPaymentToVehicle } from "./vehicle-data";
 import { uploadBytes, ref as storageRef, getDownloadURL } from "firebase/storage";
 import { getOrderByIdFirebase, updateOrderFirebase } from "./firebase-data";
 
@@ -102,6 +103,12 @@ export async function updateDispatchPlanAttachments(plan: DispatchPlan, updates:
 
     // First, update the dispatch plan itself
     await update(planRef, dbUpdates);
+    
+    // Check for and add pending payments
+    const pendingAmount = (updates.totalFare || 0) - (updates.advancePaid || 0);
+    if (pendingAmount > 0) {
+        await addPendingPaymentToVehicle(plan.vehicleNumber, plan.id, pendingAmount);
+    }
 
     // Then, update the status of all items in the plan and their parent orders
     const orderUpdatePromises: Promise<void>[] = [];

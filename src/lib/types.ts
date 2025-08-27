@@ -317,6 +317,7 @@ export type Vehicle = {
     ownerName: string;
     ownerContactNumber?: string;
     ownerBankDetails?: BankDetails;
+    pendingPayments?: Record<string, number>; // { dispatchId: pendingAmount }
     createdAt: string;
     updatedAt: string;
 };

@@ -53,3 +53,14 @@ export async function addOrUpdateVehicle(vehicleNumber: string, vehicleData: Omi
         throw error;
     }
 }
+
+export async function addPendingPaymentToVehicle(vehicleNumber: string, dispatchId: string, pendingAmount: number): Promise<void> {
+    const safeVehicleNumber = vehicleNumber.replace(/[.#$[\]/]/g, "_");
+    const pendingPaymentRef = ref(db, `vehicles/${safeVehicleNumber}/pendingPayments/${dispatchId}`);
+    try {
+        await set(pendingPaymentRef, pendingAmount);
+    } catch (error) {
+        console.error(`Firebase: Could not add pending payment for vehicle ${vehicleNumber}`, error);
+        throw error;
+    }
+}
