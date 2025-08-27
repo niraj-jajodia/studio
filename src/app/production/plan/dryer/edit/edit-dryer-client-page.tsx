@@ -143,7 +143,7 @@ export function EditDryerDesignClientPage() {
     const { netWeight, grossWeight } = React.useMemo(() => {
         if (!watchedValues.design || !watchedValues.width || !paperRollStock) return { netWeight: 0, grossWeight: 0 };
         
-        const safeDesignValue = watchedValues.design.replace(/\./g, '_').replace(/ /g, '_');
+        const safeDesignValue = watchedValues.design.replace(/[.$#\[\]\/]/g, '_');
         const key = `${safeDesignValue}-${watchedValues.width}`;
         
         const stock = paperRollStock[key];
@@ -160,39 +160,34 @@ export function EditDryerDesignClientPage() {
     
     const acRoomStockDisplay = React.useMemo(() => {
         if (!watchedValues.design || !watchedValues.paperSize || !acRoomPaperStock) return null;
-
-        const safeDesignValue = watchedValues.design.replace(/\./g, '_').replace(/ /g, '_');
         
-        const [selectedLengthStr] = watchedValues.paperSize.split('x');
-        const selectedLength = Number(selectedLengthStr);
+        const [itemLength, itemWidth] = watchedValues.paperSize.split('x').map(Number);
+        if (isNaN(itemLength) || isNaN(itemWidth)) return null;
 
-        if (isNaN(selectedLength)) return null;
+        const usableStock = Object.values(acRoomPaperStock)
+            .filter(stock => {
+                if (stock.designName !== watchedValues.design) return false;
 
-        const allPossibleLengths = [8, 7, 6, 5];
-        const usableLengths = allPossibleLengths.filter(len => len >= selectedLength);
-        
-        const parts: string[] = [];
+                const netQty = (stock.quantity || 0) - (stock.blocked || 0);
+                if (netQty <= 0) return false;
 
-        usableLengths.forEach(len => {
-            const sizeStringFor3Ft = `${len}x3`;
-            const key3Ft = `${safeDesignValue}-${sizeStringFor3Ft.replace(/\*/g, 'x')}`;
-            const stock3ft = acRoomPaperStock[key3Ft];
-            const netQuantity3Ft = (stock3ft?.quantity || 0) - (stock3ft?.blocked || 0);
+                const [stockLength, stockWidth] = stock.size.split('x').map(Number);
+                if (isNaN(stockLength) || isNaN(stockWidth)) return false;
 
-            if (netQuantity3Ft > 0) {
-                parts.push(`${sizeStringFor3Ft} - ${netQuantity3Ft.toLocaleString()} pcs`);
-            }
+                const canFitAsIs = stockLength >= itemLength && stockWidth >= itemWidth;
+                const canFitRotated = stockLength >= itemWidth && stockWidth >= itemLength;
 
-            const sizeStringFor4Ft = `${len}x4`;
-            const key4Ft = `${safeDesignValue}-${sizeStringFor4Ft.replace(/\*/g, 'x')}`;
-            const stock4ft = acRoomPaperStock[key4Ft];
-            const netQuantity4Ft = (stock4ft?.quantity || 0) - (stock4ft?.blocked || 0);
-            if (netQuantity4Ft > 0) {
-                parts.push(`${sizeStringFor4Ft} - ${netQuantity4Ft.toLocaleString()} pcs`);
-            }
-        });
+                return canFitAsIs || canFitRotated;
+            })
+            .map(stock => ({
+                ...stock,
+                netQuantity: (stock.quantity || 0) - (stock.blocked || 0),
+            }))
+            .sort((a,b) => a.size.localeCompare(b.size));
 
-        if (parts.length === 0) return null;
+        if (usableStock.length === 0) return null;
+
+        const parts = usableStock.map(stock => `${stock.size} - ${stock.netQuantity.toLocaleString()} pcs`);
 
         return `(Net AC Room: ${parts.join('; ')})`;
     }, [watchedValues.design, watchedValues.paperSize, acRoomPaperStock]);
