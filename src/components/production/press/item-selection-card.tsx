@@ -30,6 +30,13 @@ type DesignRequirement = {
     availableStock: AcRoomPaperStockItem[];
 };
 
+const createStockKey = (design: string, size: string): string => {
+    // Replace periods with underscores, but leave spaces as is.
+    const safeDesign = design.replace(/\./g, '_');
+    return `${safeDesign}-${size}`;
+};
+
+
 export function ItemSelectionCard({ item, remainingQuantity, onValueChange, laminationOptions }: ItemSelectionCardProps) {
     const [isSelected, setIsSelected] = React.useState(false);
     const [quantity, setQuantity] = React.useState<number | undefined>(undefined);
@@ -54,7 +61,7 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
                 if (item.side1Design) {
                     requiredDesignsMap.set(item.side1Design, (requiredDesignsMap.get(item.side1Design) || 0) + quantity);
                 }
-                // Only add side 2 if it's different from side 1
+                
                 if (item.side2Design && item.side1Design !== item.side2Design) {
                     requiredDesignsMap.set(item.side2Design, (requiredDesignsMap.get(item.side2Design) || 0) + quantity);
                 }
@@ -65,7 +72,6 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
                             if (stock.designName !== design) return false;
                             const [stockLength, stockWidth] = stock.size.split('x').map(Number);
                             
-                             // Check if stock can fit the item, allowing for rotation
                             const canFitAsIs = stockLength >= itemLength && stockWidth >= itemWidth;
                             const canFitRotated = stockLength >= itemWidth && stockWidth >= itemLength;
 
@@ -81,7 +87,7 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
                     return {
                         designName: design,
                         requiredQty: requiredQty,
-                        selectedQty: 0, // This will be updated later
+                        selectedQty: 0, 
                         availableStock: usableStock
                     };
                 });
@@ -133,17 +139,17 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
     };
 
     const handlePaperSelection = (designName: string, stockItem: AcRoomPaperStockItem) => {
+        const stockKey = createStockKey(stockItem.designName, stockItem.size);
+
         setSelectedPaper(prev => {
             const newSelection = { ...prev };
             if (!newSelection[designName]) newSelection[designName] = {};
 
-            const currentSelection = newSelection[designName][stockItem.key];
+            const currentSelection = newSelection[designName][stockKey];
             if (currentSelection) {
-                // Deselect
-                delete newSelection[designName][stockItem.key];
+                delete newSelection[designName][stockKey];
             } else {
-                // Select
-                newSelection[designName][stockItem.key] = stockItem.quantity || 0;
+                newSelection[designName][stockKey] = stockItem.quantity || 0;
             }
             return newSelection;
         });
@@ -231,7 +237,7 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
                                                             key={stock.key}
                                                             type="button"
                                                             size="sm"
-                                                            variant={selectedPaper[req.designName]?.[stock.key] ? 'default' : 'outline'}
+                                                            variant={selectedPaper[req.designName]?.[createStockKey(stock.designName, stock.size)] ? 'default' : 'outline'}
                                                             onClick={() => handlePaperSelection(req.designName, stock)}
                                                             className="text-xs h-auto py-1 px-2"
                                                         >
