@@ -153,6 +153,24 @@ export async function getProductionReportEntry(
   }
 }
 
+export async function getProductionReportsForMachine(
+  date: string,
+  machine: 'dryer' | 'press1' | 'press2' | 'packing'
+): Promise<ProductionReportEntry[]> {
+    const machineReportRef = ref(db, `production-reports/${date}/${machine}`);
+    try {
+        const snapshot = await get(machineReportRef);
+        if (snapshot.exists()) {
+            return Object.values(snapshot.val()) as ProductionReportEntry[];
+        }
+        return [];
+    } catch (error) {
+        console.error(`Error fetching all report entries for ${machine} on ${date}:`, error);
+        return [];
+    }
+}
+
+
 export async function deleteProductionReportEntry(
   date: string,
   machine: 'dryer' | 'press1' | 'press2' | 'packing',
