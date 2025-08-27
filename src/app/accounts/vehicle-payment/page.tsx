@@ -29,6 +29,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { cn } from "@/lib/utils";
 
 export default function VehiclePaymentPage() {
     const { setIsNavigating } = useAuth();
@@ -128,9 +129,12 @@ export default function VehiclePaymentPage() {
                                             <AccordionTrigger className="hover:no-underline">
                                                 <div className="flex justify-between items-center w-full">
                                                     <div className="flex items-center gap-2">
-                                                         <Button variant="link" className="p-0 h-auto" onClick={(e) => { e.stopPropagation(); setSelectedVehicle(vehicle);}}>
-                                                            <span className="font-semibold">{vehicle.vehicleNumber}</span>
-                                                        </Button>
+                                                         <span 
+                                                            className={cn("p-0 h-auto font-semibold text-primary underline-offset-4 hover:underline")}
+                                                            onClick={(e) => { e.stopPropagation(); setSelectedVehicle(vehicle);}}
+                                                          >
+                                                            {vehicle.vehicleNumber}
+                                                         </span>
                                                         <span className="text-sm text-muted-foreground">{vehicle.ownerName}</span>
                                                     </div>
                                                     <span className="font-bold text-destructive pr-4">₹{totalPending.toLocaleString()}</span>
@@ -165,4 +169,3 @@ export default function VehiclePaymentPage() {
         </MainLayout>
     );
 }
-
