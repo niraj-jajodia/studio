@@ -91,18 +91,6 @@ export default function AcRoomPaperStockPage() {
 
     }, [productConfig, stockData, designFilter]);
     
-     const handleValueChange = (key: string, field: 'quantity' | 'blocked', value: string) => {
-        const numericValue = value === '' ? 0 : Number(value);
-        if (isNaN(numericValue)) return;
-        
-        setStockData(prev => ({
-            ...prev,
-            [key]: {
-                ...(prev[key] || { key, designName: '', size: '' }), // Initialize if not present
-                [field]: numericValue,
-            }
-        }));
-    };
 
     const handleSave = async () => {
         setSaving(true);
@@ -381,22 +369,8 @@ export default function AcRoomPaperStockPage() {
                                         <TableRow key={item.key}>
                                             <TableCell className="font-medium">{item.designName}</TableCell>
                                             <TableCell>{item.size}</TableCell>
-                                            <TableCell>
-                                                 <Input
-                                                    type="number"
-                                                    placeholder="0"
-                                                    value={item.quantity || ''}
-                                                    onChange={(e) => handleValueChange(item.key, 'quantity', e.target.value)}
-                                                />
-                                            </TableCell>
-                                            <TableCell>
-                                                <Input
-                                                    type="number"
-                                                    placeholder="0"
-                                                    value={item.blocked || ''}
-                                                    onChange={(e) => handleValueChange(item.key, 'blocked', e.target.value)}
-                                                />
-                                            </TableCell>
+                                            <TableCell>{item.quantity?.toLocaleString() || 0}</TableCell>
+                                            <TableCell>{item.blocked?.toLocaleString() || 0}</TableCell>
                                             <TableCell className="font-semibold">{item.netQuantity.toLocaleString()}</TableCell>
                                         </TableRow>
                                     ))}
