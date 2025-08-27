@@ -75,7 +75,7 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
                             const canFitAsIs = stockLength >= itemLength && stockWidth >= itemWidth;
                             const canFitRotated = stockLength >= itemWidth && stockWidth >= itemLength;
 
-                            return canFitAsIs || canFitRotated;
+                            return (canFitAsIs || canFitRotated) && stock.quantity && stock.quantity > 0;
                         })
                         .sort((a, b) => {
                             const [aLength, aWidth] = a.size.split('x').map(Number);
@@ -139,7 +139,7 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
     };
 
     const handlePaperSelection = (designName: string, stockItem: AcRoomPaperStockItem) => {
-        const stockKey = createStockKey(stockItem.designName, stockItem.size);
+        const stockKey = stockItem.key;
 
         setSelectedPaper(prev => {
             const newSelection = { ...prev };
@@ -237,7 +237,7 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
                                                             key={stock.key}
                                                             type="button"
                                                             size="sm"
-                                                            variant={selectedPaper[req.designName]?.[createStockKey(stock.designName, stock.size)] ? 'default' : 'outline'}
+                                                            variant={selectedPaper[req.designName]?.[stock.key] ? 'default' : 'outline'}
                                                             onClick={() => handlePaperSelection(req.designName, stock)}
                                                             className="text-xs h-auto py-1 px-2"
                                                         >
@@ -259,7 +259,3 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
         </Card>
     );
 }
-
-    
-
-    
