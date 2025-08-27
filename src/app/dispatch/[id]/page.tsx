@@ -141,6 +141,14 @@ export default function ViewDispatchPage() {
                                     <TableCell className="font-semibold">Contact</TableCell>
                                     <TableCell>{plan.ownerContactNumber || 'N/A'}</TableCell>
                                 </TableRow>
+                                <TableRow>
+                                    <TableCell className="font-semibold">Total Fare</TableCell>
+                                    <TableCell>₹{plan.totalFare?.toLocaleString() || 'N/A'}</TableCell>
+                                </TableRow>
+                                <TableRow>
+                                    <TableCell className="font-semibold">Advance Paid</TableCell>
+                                    <TableCell>₹{plan.advancePaid?.toLocaleString() || 'N/A'}</TableCell>
+                                </TableRow>
                             </TableBody>
                         </Table>
                     </CardContent>
