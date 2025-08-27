@@ -47,6 +47,8 @@ const endOfFY = (date: Date) => {
     return new Date(endYear, 2, 31, 23, 59, 59, 999);
 };
 
+const COLORS = ["#8884d8", "#82ca9d", "#ffc658", "#ff7300", "#0088FE", "#00C49F", "#FFBB28"];
+
 
 export function BreakdownChart({ orders }: { orders: Order[] }) {
   const [activeFilter, setActiveFilter] = React.useState<FilterType>("active");
@@ -129,11 +131,9 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
         if(activeDrilldown.level === 'thickness') label = `${item.name}mm`;
         if(activeDrilldown.level === 'size') label = `${item.name}ft`;
         
-        // Use dynamic theme colors instead of static ones
-        const colorIndex = (index % 5) + 1; // Cycle through chart-1 to chart-5
         acc[item.name] = {
             label,
-            color: `hsl(var(--chart-${colorIndex}))`
+            color: COLORS[index % COLORS.length]
         };
         return acc;
     }, {} as ChartConfig);
