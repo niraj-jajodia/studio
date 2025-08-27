@@ -6,15 +6,17 @@ import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { DryerPlanEntry } from "@/lib/types";
-import { getDryerPlanEntries } from "@/data/production-plan-data";
+import { DryerPlanEntry, Press1PlanEntry, Press2PlanEntry } from "@/lib/types";
+import { getDryerPlanEntries, getPress1PlanEntries, getPress2PlanEntries } from "@/data/production-plan-data";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
-import { Loader2, Flame } from "lucide-react";
+import { Loader2, Flame, Layers } from "lucide-react";
 
 export default function ProductionDashboardPage() {
   const { toast } = useToast();
   const [dryerPlan, setDryerPlan] = React.useState<DryerPlanEntry[]>([]);
+  const [press1Plan, setPress1Plan] = React.useState<Press1PlanEntry[]>([]);
+  const [press2Plan, setPress2Plan] = React.useState<Press2PlanEntry[]>([]);
   const [loading, setLoading] = React.useState(true);
   const today = new Date();
   const dateString = format(today, "yyyy-MM-dd");
@@ -23,10 +25,16 @@ export default function ProductionDashboardPage() {
     const fetchPlan = async () => {
       setLoading(true);
       try {
-        const entries = await getDryerPlanEntries(dateString);
-        setDryerPlan(entries);
+        const [dryerEntries, press1Entries, press2Entries] = await Promise.all([
+          getDryerPlanEntries(dateString),
+          getPress1PlanEntries(dateString),
+          getPress2PlanEntries(dateString),
+        ]);
+        setDryerPlan(dryerEntries);
+        setPress1Plan(press1Entries);
+        setPress2Plan(press2Entries);
       } catch (error) {
-        toast({ title: "Error", description: "Could not fetch today's dryer plan.", variant: "destructive" });
+        toast({ title: "Error", description: "Could not fetch today's production plans.", variant: "destructive" });
       } finally {
         setLoading(false);
       }
@@ -43,7 +51,8 @@ export default function ProductionDashboardPage() {
         </div>
         
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          <Card className="md:col-span-2 lg:col-span-1">
+          {/* Dryer Plan Card */}
+          <Card>
             <CardHeader>
               <div className="flex items-center gap-2">
                 <Flame className="h-5 w-5 text-primary" />
@@ -62,8 +71,8 @@ export default function ProductionDashboardPage() {
                     <TableHeader className="sticky top-0 bg-background">
                       <TableRow>
                         <TableHead>Design Name</TableHead>
-                        <TableHead>Paper Size</TableHead>
-                        <TableHead className="text-right">Quantity (pcs)</TableHead>
+                        <TableHead>Size</TableHead>
+                        <TableHead className="text-right">Qty</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -89,8 +98,97 @@ export default function ProductionDashboardPage() {
               )}
             </CardContent>
           </Card>
-        </div>
 
+          {/* Press 1 Plan Card */}
+           <Card>
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <Layers className="h-5 w-5 text-primary" />
+                <CardTitle>Today's Press 1 Plan</CardTitle>
+              </div>
+              <CardDescription>Items scheduled for Press 1 machine today.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {loading ? (
+                <div className="flex items-center justify-center p-8">
+                  <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                </div>
+              ) : press1Plan.length > 0 ? (
+                <div className="max-h-96 overflow-y-auto border rounded-md">
+                  <Table>
+                    <TableHeader className="sticky top-0 bg-background">
+                      <TableRow>
+                        <TableHead>Design Name</TableHead>
+                        <TableHead>Lamination</TableHead>
+                        <TableHead className="text-right">Qty</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {press1Plan.map(entry => (
+                        <TableRow key={entry.id}>
+                          <TableCell className="font-medium">{entry.item.side1Design}{entry.item.side2Design && ` / ${entry.item.side2Design}`}</TableCell>
+                          <TableCell>{entry.plannedLamination}</TableCell>
+                          <TableCell className="text-right">{entry.plannedQuantity.toLocaleString()}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center text-center gap-1 p-8 rounded-lg border border-dashed">
+                    <h3 className="text-lg font-bold tracking-tight">
+                      No Press 1 Plan for Today
+                    </h3>
+                  </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Press 2 Plan Card */}
+           <Card>
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <Layers className="h-5 w-5 text-primary" />
+                <CardTitle>Today's Press 2 Plan</CardTitle>
+              </div>
+              <CardDescription>Items scheduled for Press 2 machine today.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {loading ? (
+                <div className="flex items-center justify-center p-8">
+                  <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                </div>
+              ) : press2Plan.length > 0 ? (
+                <div className="max-h-96 overflow-y-auto border rounded-md">
+                  <Table>
+                    <TableHeader className="sticky top-0 bg-background">
+                      <TableRow>
+                        <TableHead>Design Name</TableHead>
+                        <TableHead>Lamination</TableHead>
+                        <TableHead className="text-right">Qty</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {press2Plan.map(entry => (
+                        <TableRow key={entry.id}>
+                          <TableCell className="font-medium">{entry.item.side1Design}{entry.item.side2Design && ` / ${entry.item.side2Design}`}</TableCell>
+                          <TableCell>{entry.plannedLamination}</TableCell>
+                          <TableCell className="text-right">{entry.plannedQuantity.toLocaleString()}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center text-center gap-1 p-8 rounded-lg border border-dashed">
+                    <h3 className="text-lg font-bold tracking-tight">
+                      No Press 2 Plan for Today
+                    </h3>
+                  </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
        </div>
     </MainLayout>
   );
