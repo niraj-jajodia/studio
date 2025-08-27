@@ -314,7 +314,14 @@ export type DispatchPlan = {
     vehicleType: "Truck" | "DI";
     vehicleNumber: string;
     ownerType: "Transport" | "Individual";
-    ownerDetails: string;
+    ownerName: string;
+    ownerContactNumber?: string;
+    ownerBankDetails?: {
+        accountHolderName?: string;
+        bankName?: string;
+        ifscCode?: string;
+        accountNumber?: string;
+    }
     items: DispatchPlanItem[];
     createdAt: string;
 }

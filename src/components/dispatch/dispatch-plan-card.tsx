@@ -66,14 +66,14 @@ export function DispatchPlanCard({ plan, onPlanChange }: DispatchPlanCardProps) 
         </AlertDialog>
 
         <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
+            <CardHeader className="flex flex-row items-start justify-between">
                 <div>
                     <CardTitle className="flex items-center gap-2">
                         <Truck className="h-5 w-5 text-primary" />
                         {plan.vehicleNumber}
                     </CardTitle>
                     <CardDescription>
-                        {plan.vehicleType} - {plan.ownerType}: {plan.ownerDetails}
+                        {plan.vehicleType} - {plan.ownerType}: {plan.ownerName}
                     </CardDescription>
                 </div>
                  <Button variant="ghost" size="icon" onClick={() => setIsAlertOpen(true)}>
@@ -85,24 +85,40 @@ export function DispatchPlanCard({ plan, onPlanChange }: DispatchPlanCardProps) 
                     <AccordionItem value="items">
                         <AccordionTrigger>{plan.items.length} item(s) included</AccordionTrigger>
                         <AccordionContent>
-                             <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Customer</TableHead>
-                                        <TableHead>Item</TableHead>
-                                        <TableHead>Qty</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {plan.items.map((dispatchItem) => (
-                                        <TableRow key={dispatchItem.item.id}>
-                                            <TableCell>{dispatchItem.customerName}</TableCell>
-                                            <TableCell>{dispatchItem.item.boardType} {dispatchItem.item.thickness}mm {dispatchItem.item.size}ft</TableCell>
-                                            <TableCell>{dispatchItem.item.quantity}</TableCell>
+                             <div className="space-y-4">
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead>Customer</TableHead>
+                                            <TableHead>Item</TableHead>
+                                            <TableHead>Qty</TableHead>
                                         </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {plan.items.map((dispatchItem) => (
+                                            <TableRow key={dispatchItem.item.id}>
+                                                <TableCell>{dispatchItem.customerName}</TableCell>
+                                                <TableCell>{dispatchItem.item.boardType} {dispatchItem.item.thickness}mm {dispatchItem.item.size}ft</TableCell>
+                                                <TableCell>{dispatchItem.item.quantity}</TableCell>
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                                {plan.ownerContactNumber && (
+                                     <p className="text-xs"><span className="font-semibold">Contact:</span> {plan.ownerContactNumber}</p>
+                                )}
+                                {plan.ownerBankDetails && (
+                                    <div>
+                                        <p className="text-xs font-semibold mb-1">Bank Details:</p>
+                                        <p className="text-xs text-muted-foreground">
+                                           {plan.ownerBankDetails.accountHolderName && `${plan.ownerBankDetails.accountHolderName}, `}
+                                           {plan.ownerBankDetails.bankName && `${plan.ownerBankDetails.bankName}, `}
+                                           {plan.ownerBankDetails.accountNumber && `Acc: ${plan.ownerBankDetails.accountNumber}, `}
+                                           {plan.ownerBankDetails.ifscCode && `IFSC: ${plan.ownerBankDetails.ifscCode}`}
+                                        </p>
+                                    </div>
+                                )}
+                             </div>
                         </AccordionContent>
                     </AccordionItem>
                 </Accordion>

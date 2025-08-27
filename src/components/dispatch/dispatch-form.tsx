@@ -30,7 +30,14 @@ const dispatchFormSchema = z.object({
   vehicleType: z.enum(["Truck", "DI"], { required_error: "Vehicle type is required." }),
   vehicleNumber: z.string().min(1, "Vehicle number is required."),
   ownerType: z.enum(["Transport", "Individual"], { required_error: "Owner type is required." }),
-  ownerDetails: z.string().min(1, "Owner details are required."),
+  ownerName: z.string().min(1, "Owner/Transport name is required."),
+  ownerContactNumber: z.string().optional(),
+  ownerBankDetails: z.object({
+    accountHolderName: z.string().optional(),
+    bankName: z.string().optional(),
+    ifscCode: z.string().optional(),
+    accountNumber: z.string().optional(),
+  }).optional(),
   selectedItems: z.array(z.string()).min(1, "You must select at least one item to dispatch."),
 });
 
@@ -55,6 +62,12 @@ export function DispatchForm() {
     defaultValues: {
       dispatchDate: new Date(),
       selectedItems: [],
+      ownerBankDetails: {
+          accountHolderName: '',
+          bankName: '',
+          ifscCode: '',
+          accountNumber: '',
+      }
     },
   });
 
@@ -177,8 +190,21 @@ export function DispatchForm() {
                 </FormItem>
               )}
             />
-            <FormField control={form.control} name="ownerDetails" render={({ field }) => (<FormItem><FormLabel>Owner/Transport Details</FormLabel><FormControl><Input {...field} placeholder="Name, Contact, etc." /></FormControl><FormMessage /></FormItem>)} />
+            <FormField control={form.control} name="ownerName" render={({ field }) => (<FormItem><FormLabel>Owner/Transport Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
+            <FormField control={form.control} name="ownerContactNumber" render={({ field }) => (<FormItem><FormLabel>Contact Number</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
           </CardContent>
+        </Card>
+
+        <Card>
+            <CardHeader>
+                <CardTitle>Owner/Transport Bank Details</CardTitle>
+            </CardHeader>
+            <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                 <FormField control={form.control} name="ownerBankDetails.accountHolderName" render={({ field }) => (<FormItem><FormLabel>Name as per Bank</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
+                 <FormField control={form.control} name="ownerBankDetails.bankName" render={({ field }) => (<FormItem><FormLabel>Bank Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
+                 <FormField control={form.control} name="ownerBankDetails.accountNumber" render={({ field }) => (<FormItem><FormLabel>Account Number</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
+                 <FormField control={form.control} name="ownerBankDetails.ifscCode" render={({ field }) => (<FormItem><FormLabel>IFSC Code</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
+            </CardContent>
         </Card>
         
         <Card>
