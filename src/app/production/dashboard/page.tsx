@@ -14,9 +14,14 @@ import { Loader2, Flame, Layers } from "lucide-react";
 import { getProductionReports, getProductionReportsForMachine } from "@/data/production-reports-data";
 import { ProductionPlanVsReportChart } from "@/components/production/dashboard/production-plan-vs-report-chart";
 import { ProductionTrendsChart } from "@/components/production/dashboard/production-trends-chart";
+import { useAuth } from "@/context/auth-context";
+import { useRouter } from "next/navigation";
+import { cn } from "@/lib/utils";
 
 export default function ProductionDashboardPage() {
   const { toast } = useToast();
+  const { setIsNavigating } = useAuth();
+  const router = useRouter();
   const [dryerPlan, setDryerPlan] = React.useState<DryerPlanEntry[]>([]);
   const [press1Plan, setPress1Plan] = React.useState<Press1PlanEntry[]>([]);
   const [press2Plan, setPress2Plan] = React.useState<Press2PlanEntry[]>([]);
@@ -89,6 +94,11 @@ export default function ProductionDashboardPage() {
           return acc;
       }, { produced: 0, bGrade: 0 });
   }, [press2Reports]);
+  
+  const handleCardClick = (link: string) => {
+    setIsNavigating(true);
+    router.push(link);
+  }
 
 
   return (
@@ -119,76 +129,82 @@ export default function ProductionDashboardPage() {
                     <h3 className="text-lg font-semibold tracking-tight">Today's Plan</h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {/* Dryer Plan Card */}
-                    <Card>
-                        <CardHeader>
-                        <div className="flex items-center gap-2">
-                            <Flame className="h-5 w-5 text-primary" />
-                            <CardTitle>Dryer Plan</CardTitle>
-                        </div>
-                        </CardHeader>
-                        <CardContent>
-                        {dryerPlan.length > 0 ? (
-                            <Table>
-                                <TableBody>
-                                    <TableRow><TableCell>Total Items Planned</TableCell><TableCell className="text-right font-bold">{dryerPlan.length}</TableCell></TableRow>
-                                    <TableRow><TableCell>Total Quantity Planned</TableCell><TableCell className="text-right font-bold">{dryerPlanTotal.toLocaleString()} pcs</TableCell></TableRow>
-                                </TableBody>
-                            </Table>
-                        ) : (
-                            <div className="flex flex-col items-center justify-center text-center gap-1 p-8 rounded-lg border border-dashed h-full">
-                                <h3 className="text-sm font-bold tracking-tight">No Dryer Plan</h3>
+                    <div onClick={() => handleCardClick(`/production/plan/dryer?date=${dateString}`)} className={cn("hover:border-primary transition-colors cursor-pointer")}>
+                        <Card>
+                            <CardHeader>
+                            <div className="flex items-center gap-2">
+                                <Flame className="h-5 w-5 text-primary" />
+                                <CardTitle>Dryer Plan</CardTitle>
                             </div>
-                        )}
-                        </CardContent>
-                    </Card>
+                            </CardHeader>
+                            <CardContent>
+                            {dryerPlan.length > 0 ? (
+                                <Table>
+                                    <TableBody>
+                                        <TableRow><TableCell>Total Items Planned</TableCell><TableCell className="text-right font-bold">{dryerPlan.length}</TableCell></TableRow>
+                                        <TableRow><TableCell>Total Quantity Planned</TableCell><TableCell className="text-right font-bold">{dryerPlanTotal.toLocaleString()} pcs</TableCell></TableRow>
+                                    </TableBody>
+                                </Table>
+                            ) : (
+                                <div className="flex flex-col items-center justify-center text-center gap-1 p-8 rounded-lg border border-dashed h-full">
+                                    <h3 className="text-sm font-bold tracking-tight">No Dryer Plan</h3>
+                                </div>
+                            )}
+                            </CardContent>
+                        </Card>
+                    </div>
 
                     {/* Press 1 Plan Card */}
-                    <Card>
-                        <CardHeader>
-                        <div className="flex items-center gap-2">
-                            <Layers className="h-5 w-5 text-primary" />
-                            <CardTitle>Press 1 Plan</CardTitle>
-                        </div>
-                        </CardHeader>
-                        <CardContent>
-                         {press1Plan.length > 0 ? (
-                             <Table>
-                                <TableBody>
-                                    <TableRow><TableCell>Total Items Planned</TableCell><TableCell className="text-right font-bold">{press1Plan.length}</TableCell></TableRow>
-                                    <TableRow><TableCell>Total Quantity Planned</TableCell><TableCell className="text-right font-bold">{press1PlanTotal.toLocaleString()} pcs</TableCell></TableRow>
-                                </TableBody>
-                            </Table>
-                         ) : (
-                            <div className="flex flex-col items-center justify-center text-center gap-1 p-8 rounded-lg border border-dashed h-full">
-                                <h3 className="text-sm font-bold tracking-tight">No Press 1 Plan</h3>
+                     <div onClick={() => handleCardClick(`/production/plan/press-1?date=${dateString}`)} className={cn("hover:border-primary transition-colors cursor-pointer")}>
+                        <Card>
+                            <CardHeader>
+                            <div className="flex items-center gap-2">
+                                <Layers className="h-5 w-5 text-primary" />
+                                <CardTitle>Press 1 Plan</CardTitle>
                             </div>
-                         )}
-                        </CardContent>
-                    </Card>
+                            </CardHeader>
+                            <CardContent>
+                            {press1Plan.length > 0 ? (
+                                <Table>
+                                    <TableBody>
+                                        <TableRow><TableCell>Total Items Planned</TableCell><TableCell className="text-right font-bold">{press1Plan.length}</TableCell></TableRow>
+                                        <TableRow><TableCell>Total Quantity Planned</TableCell><TableCell className="text-right font-bold">{press1PlanTotal.toLocaleString()} pcs</TableCell></TableRow>
+                                    </TableBody>
+                                </Table>
+                            ) : (
+                                <div className="flex flex-col items-center justify-center text-center gap-1 p-8 rounded-lg border border-dashed h-full">
+                                    <h3 className="text-sm font-bold tracking-tight">No Press 1 Plan</h3>
+                                </div>
+                            )}
+                            </CardContent>
+                        </Card>
+                    </div>
 
                     {/* Press 2 Plan Card */}
-                    <Card>
-                        <CardHeader>
-                        <div className="flex items-center gap-2">
-                            <Layers className="h-5 w-5 text-primary" />
-                            <CardTitle>Press 2 Plan</CardTitle>
-                        </div>
-                        </CardHeader>
-                        <CardContent>
-                        {press2Plan.length > 0 ? (
-                            <Table>
-                                <TableBody>
-                                    <TableRow><TableCell>Total Items Planned</TableCell><TableCell className="text-right font-bold">{press2Plan.length}</TableCell></TableRow>
-                                    <TableRow><TableCell>Total Quantity Planned</TableCell><TableCell className="text-right font-bold">{press2PlanTotal.toLocaleString()} pcs</TableCell></TableRow>
-                                </TableBody>
-                            </Table>
-                        ) : (
-                            <div className="flex flex-col items-center justify-center text-center gap-1 p-8 rounded-lg border border-dashed h-full">
-                                <h3 className="text-sm font-bold tracking-tight">No Press 2 Plan</h3>
+                     <div onClick={() => handleCardClick(`/production/plan/press-2?date=${dateString}`)} className={cn("hover:border-primary transition-colors cursor-pointer")}>
+                        <Card>
+                            <CardHeader>
+                            <div className="flex items-center gap-2">
+                                <Layers className="h-5 w-5 text-primary" />
+                                <CardTitle>Press 2 Plan</CardTitle>
                             </div>
-                        )}
-                        </CardContent>
-                    </Card>
+                            </CardHeader>
+                            <CardContent>
+                            {press2Plan.length > 0 ? (
+                                <Table>
+                                    <TableBody>
+                                        <TableRow><TableCell>Total Items Planned</TableCell><TableCell className="text-right font-bold">{press2Plan.length}</TableCell></TableRow>
+                                        <TableRow><TableCell>Total Quantity Planned</TableCell><TableCell className="text-right font-bold">{press2PlanTotal.toLocaleString()} pcs</TableCell></TableRow>
+                                    </TableBody>
+                                </Table>
+                            ) : (
+                                <div className="flex flex-col items-center justify-center text-center gap-1 p-8 rounded-lg border border-dashed h-full">
+                                    <h3 className="text-sm font-bold tracking-tight">No Press 2 Plan</h3>
+                                </div>
+                            )}
+                            </CardContent>
+                        </Card>
+                    </div>
                     </div>
                 </div>
 
@@ -196,77 +212,83 @@ export default function ProductionDashboardPage() {
                     <h3 className="text-lg font-semibold tracking-tight">Today's Report</h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                         {/* Dryer Report Card */}
-                        <Card>
-                            <CardHeader>
-                                <div className="flex items-center gap-2">
-                                    <Flame className="h-5 w-5 text-primary" />
-                                    <CardTitle>Dryer Report</CardTitle>
-                                </div>
-                            </CardHeader>
-                            <CardContent>
-                                {dryerReports.length > 0 ? (
-                                    <Table>
-                                        <TableBody>
-                                            <TableRow><TableCell>Production</TableCell><TableCell className="text-right font-bold">{dryerReportTotals.produced.toLocaleString()} pcs</TableCell></TableRow>
-                                            <TableRow><TableCell>Paper Used</TableCell><TableCell className="text-right">{dryerReportTotals.paperUsed.toFixed(2)} kgs</TableCell></TableRow>
-                                            <TableRow><TableCell>Wastage</TableCell><TableCell className="text-right">{dryerReportTotals.paperWastage.toFixed(2)} kgs</TableCell></TableRow>
-                                        </TableBody>
-                                    </Table>
-                                ) : (
-                                    <div className="flex flex-col items-center justify-center text-center gap-1 p-8 rounded-lg border border-dashed h-full">
-                                        <h3 className="text-sm font-bold tracking-tight">No Dryer Report</h3>
+                         <div onClick={() => handleCardClick(`/production/report/dryer?date=${dateString}`)} className={cn("hover:border-primary transition-colors cursor-pointer")}>
+                            <Card>
+                                <CardHeader>
+                                    <div className="flex items-center gap-2">
+                                        <Flame className="h-5 w-5 text-primary" />
+                                        <CardTitle>Dryer Report</CardTitle>
                                     </div>
-                                )}
-                            </CardContent>
-                        </Card>
+                                </CardHeader>
+                                <CardContent>
+                                    {dryerReports.length > 0 ? (
+                                        <Table>
+                                            <TableBody>
+                                                <TableRow><TableCell>Production</TableCell><TableCell className="text-right font-bold">{dryerReportTotals.produced.toLocaleString()} pcs</TableCell></TableRow>
+                                                <TableRow><TableCell>Paper Used</TableCell><TableCell className="text-right">{dryerReportTotals.paperUsed.toFixed(2)} kgs</TableCell></TableRow>
+                                                <TableRow><TableCell>Wastage</TableCell><TableCell className="text-right">{dryerReportTotals.paperWastage.toFixed(2)} kgs</TableCell></TableRow>
+                                            </TableBody>
+                                        </Table>
+                                    ) : (
+                                        <div className="flex flex-col items-center justify-center text-center gap-1 p-8 rounded-lg border border-dashed h-full">
+                                            <h3 className="text-sm font-bold tracking-tight">No Dryer Report</h3>
+                                        </div>
+                                    )}
+                                </CardContent>
+                            </Card>
+                        </div>
 
                         {/* Press 1 Report Card */}
-                        <Card>
-                            <CardHeader>
-                                <div className="flex items-center gap-2">
-                                    <Layers className="h-5 w-5 text-primary" />
-                                    <CardTitle>Press 1 Report</CardTitle>
-                                </div>
-                            </CardHeader>
-                            <CardContent>
-                                {press1Reports.length > 0 ? (
-                                    <Table>
-                                        <TableBody>
-                                            <TableRow><TableCell>Production</TableCell><TableCell className="text-right font-bold">{press1ReportTotals.produced.toLocaleString()} pcs</TableCell></TableRow>
-                                            <TableRow><TableCell>B-Grade</TableCell><TableCell className="text-right text-destructive">{press1ReportTotals.bGrade.toLocaleString()} pcs</TableCell></TableRow>
-                                        </TableBody>
-                                    </Table>
-                                ) : (
-                                    <div className="flex flex-col items-center justify-center text-center gap-1 p-8 rounded-lg border border-dashed h-full">
-                                        <h3 className="text-sm font-bold tracking-tight">No Press 1 Report</h3>
+                         <div onClick={() => handleCardClick(`/production/report/press-1?date=${dateString}`)} className={cn("hover:border-primary transition-colors cursor-pointer")}>
+                            <Card>
+                                <CardHeader>
+                                    <div className="flex items-center gap-2">
+                                        <Layers className="h-5 w-5 text-primary" />
+                                        <CardTitle>Press 1 Report</CardTitle>
                                     </div>
-                                )}
-                            </CardContent>
-                        </Card>
+                                </CardHeader>
+                                <CardContent>
+                                    {press1Reports.length > 0 ? (
+                                        <Table>
+                                            <TableBody>
+                                                <TableRow><TableCell>Production</TableCell><TableCell className="text-right font-bold">{press1ReportTotals.produced.toLocaleString()} pcs</TableCell></TableRow>
+                                                <TableRow><TableCell>B-Grade</TableCell><TableCell className="text-right text-destructive">{press1ReportTotals.bGrade.toLocaleString()} pcs</TableCell></TableRow>
+                                            </TableBody>
+                                        </Table>
+                                    ) : (
+                                        <div className="flex flex-col items-center justify-center text-center gap-1 p-8 rounded-lg border border-dashed h-full">
+                                            <h3 className="text-sm font-bold tracking-tight">No Press 1 Report</h3>
+                                        </div>
+                                    )}
+                                </CardContent>
+                            </Card>
+                        </div>
 
                         {/* Press 2 Report Card */}
-                        <Card>
-                            <CardHeader>
-                                <div className="flex items-center gap-2">
-                                    <Layers className="h-5 w-5 text-primary" />
-                                    <CardTitle>Press 2 Report</CardTitle>
-                                </div>
-                            </CardHeader>
-                            <CardContent>
-                                {press2Reports.length > 0 ? (
-                                    <Table>
-                                        <TableBody>
-                                            <TableRow><TableCell>Production</TableCell><TableCell className="text-right font-bold">{press2ReportTotals.produced.toLocaleString()} pcs</TableCell></TableRow>
-                                            <TableRow><TableCell>B-Grade</TableCell><TableCell className="text-right text-destructive">{press2ReportTotals.bGrade.toLocaleString()} pcs</TableCell></TableRow>
-                                        </TableBody>
-                                    </Table>
-                                ) : (
-                                    <div className="flex flex-col items-center justify-center text-center gap-1 p-8 rounded-lg border border-dashed h-full">
-                                        <h3 className="text-sm font-bold tracking-tight">No Press 2 Report</h3>
+                         <div onClick={() => handleCardClick(`/production/report/press-2?date=${dateString}`)} className={cn("hover:border-primary transition-colors cursor-pointer")}>
+                            <Card>
+                                <CardHeader>
+                                    <div className="flex items-center gap-2">
+                                        <Layers className="h-5 w-5 text-primary" />
+                                        <CardTitle>Press 2 Report</CardTitle>
                                     </div>
-                                )}
-                            </CardContent>
-                        </Card>
+                                </CardHeader>
+                                <CardContent>
+                                    {press2Reports.length > 0 ? (
+                                        <Table>
+                                            <TableBody>
+                                                <TableRow><TableCell>Production</TableCell><TableCell className="text-right font-bold">{press2ReportTotals.produced.toLocaleString()} pcs</TableCell></TableRow>
+                                                <TableRow><TableCell>B-Grade</TableCell><TableCell className="text-right text-destructive">{press2ReportTotals.bGrade.toLocaleString()} pcs</TableCell></TableRow>
+                                            </TableBody>
+                                        </Table>
+                                    ) : (
+                                        <div className="flex flex-col items-center justify-center text-center gap-1 p-8 rounded-lg border border-dashed h-full">
+                                            <h3 className="text-sm font-bold tracking-tight">No Press 2 Report</h3>
+                                        </div>
+                                    )}
+                                </CardContent>
+                            </Card>
+                        </div>
                     </div>
                 </div>
             </>
