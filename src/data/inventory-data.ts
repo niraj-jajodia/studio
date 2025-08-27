@@ -178,7 +178,7 @@ export async function getAcRoomPaperStock(): Promise<Record<string, AcRoomPaperS
                 processedData[key] = {
                     key: key,
                     designName: designName,
-                    size: size,
+                    size: size.replace(/x/g, '*'),
                     quantity: data[key].quantity || 0,
                     blocked: data[key].blocked || 0,
                 };
@@ -195,7 +195,6 @@ export async function getAcRoomPaperStock(): Promise<Record<string, AcRoomPaperS
 export async function updateAcRoomPaperStock(updates: Record<string, Partial<AcRoomPaperStockItem>>): Promise<void> {
     const updatesToSave: Record<string, any> = {};
     for(const key in updates) {
-        // Ensure we only write the quantity and blocked fields back to the database
         updatesToSave[key] = { 
             quantity: updates[key]?.quantity || 0,
             blocked: updates[key]?.blocked || 0,

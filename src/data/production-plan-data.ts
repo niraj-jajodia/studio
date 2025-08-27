@@ -87,7 +87,7 @@ export async function deleteDryerPlanEntry(date: string, entryId: string): Promi
                         const areaPerPiece = length * paperWidth;
                         const weightToRevert = quantity * areaPerPiece * 0.00625;
                         
-                        const safeDesignValue = design.replace(/\./g, '_').replace(/ /g, '_');
+                        const safeDesignValue = design.replace(/[.$#\[\]\/]/g, '_');
                         const stockKey = `${safeDesignValue}-${width}`;
                         const stockRef = ref(db, `inventory/paperRollStock/${stockKey}`);
                         
@@ -152,7 +152,7 @@ export async function updateDryerPlanEntry(date: string, originalEntry: DryerPla
 
 
 export async function updateBlockedWeightForDesign(designName: string, weightToBlock: number, width: number): Promise<void> {
-    const safeDesignValue = designName.replace(/\./g, '_').replace(/ /g, '_');
+    const safeDesignValue = designName.replace(/[.$#\[\]\/]/g, '_');
     const key = `${safeDesignValue}-${width}`;
 
     const stockRef = ref(db, `inventory/paperRollStock/${key}`);
