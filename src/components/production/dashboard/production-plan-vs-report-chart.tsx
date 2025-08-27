@@ -113,7 +113,14 @@ export function ProductionPlanVsReportChart({
                     <ChartContainer config={chartConfig} className="w-full h-full">
                         <BarChart data={chartData} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
                             <CartesianGrid strokeDasharray="3 3" />
-                            <XAxis dataKey="name" tick={{ fontSize: 10 }} interval={0} angle={-30} textAnchor="end" height={60} />
+                            <XAxis 
+                                dataKey="name" 
+                                tick={{ fontSize: 10 }} 
+                                interval={0} 
+                                angle={-30} 
+                                textAnchor="end" 
+                                height={60} 
+                            />
                             <YAxis tick={{ fontSize: 10 }} />
                             <ChartTooltip
                                 cursor={false}
@@ -121,7 +128,10 @@ export function ProductionPlanVsReportChart({
                                     formatter={(value, name) => [value, (name as string).charAt(0).toUpperCase() + (name as string).slice(1)]}
                                 />}
                             />
-                            <Legend wrapperStyle={{ fontSize: "12px" }} />
+                            <Legend 
+                                wrapperStyle={{ fontSize: "12px" }} 
+                                formatter={(value, entry) => chartConfig[value as keyof typeof chartConfig]?.label || value}
+                            />
                             <Bar dataKey="planned" fill="var(--color-planned)" radius={[4, 4, 0, 0]} />
                             <Bar dataKey="produced" fill="var(--color-produced)" radius={[4, 4, 0, 0]} />
                         </BarChart>
