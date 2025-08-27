@@ -1,4 +1,5 @@
 
+
 import type { ThemeName } from "./themes";
 import { SortOption, FilterValues } from "./types-ui";
 
@@ -291,6 +292,13 @@ export type ProductionReportEntry = {
     id: string; // This will be the same as the planId for easy mapping
     planId: string; // ID of the DryerPlanEntry, PressPlanEntry, etc.
     producedQty: number;
+    // For Press/Packing
     bGradeQty?: number;
+    // For Dryer
+    paperUsed?: number;
+    paperWastage?: number;
+    openingWeight?: number;
+    closingWeight?: number;
+    // Common
     notes?: string;
 }

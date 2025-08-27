@@ -4,7 +4,7 @@
 import * as React from "react";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { DryerPlanEntry, PackingPlanEntry, Press1PlanEntry, Press2PlanEntry, ProductionReportEntry } from "@/lib/types";
+import { DryerPlanEntry, PackingPlanEntry, Press1PlanEntry, Press2PlanEntry, ProductionReportEntry, PaperRollStockItem } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -13,7 +13,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { addProductionReportEntry, getProductionReportEntry } from "@/data/production-reports-data";
+import { getPaperRollStock } from "@/data/inventory-data";
 import { format } from "date-fns";
+import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 
 type ItemType = DryerPlanEntry | Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
 type MachineType = 'dryer' | 'press1' | 'press2' | 'packing';
@@ -29,43 +31,83 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
     const [isModalOpen, setIsModalOpen] = React.useState(false);
     const [producedQty, setProducedQty] = React.useState<number | string>("");
     const [bGradeQty, setBGradeQty] = React.useState<number | string>("");
+    const [paperUsed, setPaperUsed] = React.useState<number | string>("");
+    const [paperWastage, setPaperWastage] = React.useState<number | string>("");
     const [notes, setNotes] = React.useState("");
     const [isLoading, setIsLoading] = React.useState(false);
     const [existingReport, setExistingReport] = React.useState<ProductionReportEntry | null>(null);
+    const [openingWeight, setOpeningWeight] = React.useState(0);
+    const [closingWeight, setClosingWeight] = React.useState(0);
 
-    const dateString = format(date, 'yyyy-MM-dd');
+    const dateString = format(date, "yyyy-MM-dd");
     
     React.useEffect(() => {
-        const fetchReport = async () => {
+        const fetchReportAndStock = async () => {
             const report = await getProductionReportEntry(dateString, machine, item.id);
             if(report) {
                 setExistingReport(report);
-                setProducedQty(report.producedQty);
-                setBGradeQty(report.bGradeQty || "");
+                setProducedQty(report.producedQty || "");
+                if (machine === 'dryer') {
+                    setPaperUsed(report.paperUsed || "");
+                    setPaperWastage(report.paperWastage || "");
+                } else {
+                    setBGradeQty(report.bGradeQty || "");
+                }
                 setNotes(report.notes || "");
             }
+
+            if (machine === 'dryer') {
+                const dryerItem = item as DryerPlanEntry;
+                const stock = await getPaperRollStock();
+                const stockKey = `${dryerItem.design}-${dryerItem.width}`;
+                const paperStock = stock[stockKey];
+                if (paperStock) {
+                    const gross = (paperStock.totalProcured || 0) - (paperStock.usedWeight || 0) - (paperStock.damagedWeight || 0);
+                    setOpeningWeight(gross + (report?.paperUsed || 0) + (report?.paperWastage || 0)); // Add back reported values in case of edit
+                }
+            }
         }
-        fetchReport();
-    }, [dateString, machine, item.id]);
+        fetchReportAndStock();
+    }, [dateString, machine, item, isModalOpen]); // Re-fetch when modal opens
+
+    React.useEffect(() => {
+        const used = Number(paperUsed) || 0;
+        const wastage = Number(paperWastage) || 0;
+        setClosingWeight(openingWeight - used - wastage);
+    }, [openingWeight, paperUsed, paperWastage]);
 
 
     const handleSubmit = async () => {
-        const numericProduced = Number(producedQty);
-        const numericBGrade = Number(bGradeQty) || 0;
-
-        if (isNaN(numericProduced) || numericProduced <= 0) {
-            toast({ title: "Invalid Quantity", description: "Please enter a valid production quantity.", variant: "destructive"});
-            return;
-        }
-
         setIsLoading(true);
         try {
-            const reportEntry: Omit<ProductionReportEntry, 'id'> = {
-                planId: item.id,
-                producedQty: numericProduced,
-                bGradeQty: numericBGrade,
-                notes: notes,
-            };
+            const reportEntry: Omit<ProductionReportEntry, 'id'> = { planId: item.id };
+            
+            if(machine === 'dryer') {
+                 const numericProduced = Number(producedQty) || 0;
+                 const numericPaperUsed = Number(paperUsed) || 0;
+                 const numericPaperWastage = Number(paperWastage) || 0;
+                 if (numericProduced <= 0 || numericPaperUsed <= 0) {
+                     toast({ title: "Invalid Input", description: "Produced Quantity and Paper Used must be greater than zero.", variant: "destructive"});
+                     setIsLoading(false);
+                     return;
+                 }
+                reportEntry.producedQty = numericProduced;
+                reportEntry.paperUsed = numericPaperUsed;
+                reportEntry.paperWastage = numericPaperWastage;
+                reportEntry.openingWeight = openingWeight;
+                reportEntry.closingWeight = closingWeight;
+                reportEntry.notes = notes;
+            } else {
+                const numericProduced = Number(producedQty);
+                if (isNaN(numericProduced) || numericProduced <= 0) {
+                    toast({ title: "Invalid Quantity", description: "Please enter a valid production quantity.", variant: "destructive"});
+                    setIsLoading(false);
+                    return;
+                }
+                reportEntry.producedQty = numericProduced;
+                reportEntry.bGradeQty = Number(bGradeQty) || 0;
+                reportEntry.notes = notes;
+            }
 
             await addProductionReportEntry(dateString, machine, item.id, reportEntry);
             toast({ title: "Success", description: "Production report has been saved." });
@@ -94,6 +136,60 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
     const plannedQty = 'plannedQuantity' in item ? item.plannedQuantity : item.quantity;
     const isCompleted = existingReport && existingReport.producedQty >= plannedQty;
 
+    const renderDryerModalContent = () => (
+        <div className="space-y-4 py-4">
+             <Table>
+                <TableBody>
+                    <TableRow>
+                        <TableCell className="font-medium">Opening Weight</TableCell>
+                        <TableCell className="text-right">{openingWeight.toFixed(2)} kgs</TableCell>
+                    </TableRow>
+                     <TableRow>
+                        <TableCell className="font-medium">Closing Weight</TableCell>
+                        <TableCell className="text-right">{closingWeight.toFixed(2)} kgs</TableCell>
+                    </TableRow>
+                </TableBody>
+            </Table>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="space-y-2">
+                    <Label htmlFor="produced-qty">Production (pcs)</Label>
+                    <Input id="produced-qty" type="number" value={producedQty} onChange={(e) => setProducedQty(e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="paper-used">Paper Used (kgs)</Label>
+                    <Input id="paper-used" type="number" value={paperUsed} onChange={(e) => setPaperUsed(e.target.value)} />
+                </div>
+                 <div className="space-y-2">
+                    <Label htmlFor="paper-wastage">Paper Wastage (kgs)</Label>
+                    <Input id="paper-wastage" type="number" value={paperWastage} onChange={(e) => setPaperWastage(e.target.value)} />
+                </div>
+            </div>
+            <div className="space-y-2">
+                <Label htmlFor="notes">Notes</Label>
+                <Textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
+            </div>
+        </div>
+    );
+
+    const renderDefaultModalContent = () => (
+        <div className="space-y-4 py-4">
+            <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                    <Label htmlFor="produced-qty">Production Quantity (pcs)</Label>
+                    <Input id="produced-qty" type="number" value={producedQty} onChange={(e) => setProducedQty(e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="b-grade-qty">B-Grade Quantity (pcs)</Label>
+                    <Input id="b-grade-qty" type="number" value={bGradeQty} onChange={(e) => setBGradeQty(e.target.value)} />
+                </div>
+            </div>
+            <div className="space-y-2">
+                <Label htmlFor="notes">Notes</Label>
+                <Textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
+            </div>
+        </div>
+    );
+
     return (
         <>
             <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
@@ -102,22 +198,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                         <DialogTitle>Add Production Report</DialogTitle>
                         <DialogDescription>{getTitle()}</DialogDescription>
                     </DialogHeader>
-                    <div className="space-y-4 py-4">
-                        <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="produced-qty">Production Quantity (pcs)</Label>
-                                <Input id="produced-qty" type="number" value={producedQty} onChange={(e) => setProducedQty(e.target.value)} />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="b-grade-qty">B-Grade Quantity (pcs)</Label>
-                                <Input id="b-grade-qty" type="number" value={bGradeQty} onChange={(e) => setBGradeQty(e.target.value)} />
-                            </div>
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="notes">Notes</Label>
-                            <Textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
-                        </div>
-                    </div>
+                    {machine === 'dryer' ? renderDryerModalContent() : renderDefaultModalContent()}
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button>
                         <Button onClick={handleSubmit} disabled={isLoading}>
