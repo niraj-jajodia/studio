@@ -54,14 +54,14 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
                 
                 const requiredDesignsMap = new Map<string, number>();
 
-                 if (item.side1Design) {
-                    const currentQty = requiredDesignsMap.get(item.side1Design) || 0;
-                    requiredDesignsMap.set(item.side1Design, currentQty + quantity);
+                if (item.side1Design) {
+                    const currentQty1 = requiredDesignsMap.get(item.side1Design) || 0;
+                    requiredDesignsMap.set(item.side1Design, currentQty1 + quantity);
                 }
                 
                 if (item.side2Design) {
-                    const currentQty = requiredDesignsMap.get(item.side2Design) || 0;
-                    requiredDesignsMap.set(item.side2Design, currentQty + quantity);
+                    const currentQty2 = requiredDesignsMap.get(item.side2Design) || 0;
+                    requiredDesignsMap.set(item.side2Design, currentQty2 + quantity);
                 }
 
 
@@ -75,7 +75,6 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
                             const [stockLength, stockWidth] = stock.size.split('x').map(Number);
                             if (isNaN(stockLength) || isNaN(stockWidth)) return false;
 
-                            // Check if the order item can be cut from the stock item, considering rotation
                             const canFitAsIs = stockLength >= itemLength && stockWidth >= itemWidth;
                             const canFitRotated = stockLength >= itemWidth && stockWidth >= itemLength;
 
@@ -146,22 +145,21 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
 
     const handlePaperSelection = (designName: string, stockItem: AcRoomPaperStockItem) => {
         const stockKey = stockItem.key;
-
+    
         setSelectedPaper(prev => {
-            const newSelection = { ...prev };
-            if (!newSelection[designName]) newSelection[designName] = {};
-
-            const isCurrentlySelected = newSelection[designName]?.[stockKey] !== undefined;
-            
+            const newDesignSelection = { ...(prev[designName] || {}) };
+            const isCurrentlySelected = newDesignSelection[stockKey] !== undefined;
+    
             if (isCurrentlySelected) {
-                // Deselect by deleting the key
-                delete newSelection[designName][stockKey];
+                delete newDesignSelection[stockKey];
             } else {
-                // Select by adding the key
-                newSelection[designName][stockKey] = stockItem.quantity || 0;
+                newDesignSelection[stockKey] = stockItem.quantity || 0;
             }
-
-            return newSelection;
+    
+            return {
+                ...prev,
+                [designName]: newDesignSelection,
+            };
         });
     };
 
