@@ -1,14 +1,16 @@
 
-"use client";
+      "use client";
 
 import * as React from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { OrderItem, ProductVariable } from "@/lib/types";
+import { AcRoomPaperStockItem, OrderItem, ProductVariable } from "@/lib/types";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-
+import { getAcRoomPaperStock } from "@/data/inventory-data";
+import { Loader2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 
 type SelectedItemValue = {
     quantity?: number;
@@ -21,28 +23,95 @@ interface ItemSelectionCardProps {
     laminationOptions: ProductVariable[];
 }
 
+type DesignRequirement = {
+    designName: string;
+    requiredQty: number;
+    selectedQty: number;
+    availableStock: AcRoomPaperStockItem[];
+};
+
 export function ItemSelectionCard({ item, remainingQuantity, onValueChange, laminationOptions }: ItemSelectionCardProps) {
     const [isSelected, setIsSelected] = React.useState(false);
     const [quantity, setQuantity] = React.useState<number | undefined>(undefined);
     const [lamination, setLamination] = React.useState<string | undefined>(undefined);
-    
-    const availableLaminations = laminationOptions.filter(opt => opt.value !== "Plain");
+    const [acRoomStock, setAcRoomStock] = React.useState<AcRoomPaperStockItem[]>([]);
+    const [loadingStock, setLoadingStock] = React.useState(false);
+    const [designRequirements, setDesignRequirements] = React.useState<DesignRequirement[]>([]);
+    const [selectedPaper, setSelectedPaper] = React.useState<Record<string, Record<string, number>>>({}); // { designName: { stockKey: qty } }
 
+    const availableLaminations = laminationOptions.filter(opt => opt.value !== "Plain");
     const shouldShowSide2 = item.side2Design && !(item.lamination === 'BSL' && item.side1Design === item.side2Design);
+    
+    React.useEffect(() => {
+        const fetchStock = async () => {
+            if (isSelected && quantity && quantity > 0) {
+                setLoadingStock(true);
+                const allStock = await getAcRoomPaperStock();
+                
+                const [itemLength, itemWidth] = item.size.split('x').map(Number);
+                
+                const requiredDesigns: { name: string, qty: number }[] = [];
+                if (item.side1Design) {
+                    const requiredQty = (item.side1Design === item.side2Design) ? quantity * 2 : quantity;
+                    requiredDesigns.push({ name: item.side1Design, qty: requiredQty });
+                }
+                if (item.side2Design && item.side1Design !== item.side2Design) {
+                    requiredDesigns.push({ name: item.side2Design, qty: quantity });
+                }
+                
+                const reqs: DesignRequirement[] = requiredDesigns.map(design => {
+                    const usableStock = Object.values(allStock)
+                        .filter(stock => {
+                            if (stock.designName !== design.name) return false;
+                            const [stockLength, stockWidth] = stock.size.split('x').map(Number);
+                            return stockLength >= itemLength && stockWidth >= itemWidth;
+                        })
+                        .sort((a, b) => {
+                            const [aLength, aWidth] = a.size.split('x').map(Number);
+                            const [bLength, bWidth] = b.size.split('x').map(Number);
+                            if(aLength !== bLength) return aLength - bLength;
+                            return aWidth - bWidth;
+                        });
+                    
+                    return {
+                        designName: design.name,
+                        requiredQty: design.qty,
+                        selectedQty: 0, // This will be updated later
+                        availableStock: usableStock
+                    };
+                });
+                setDesignRequirements(reqs);
+
+                setLoadingStock(false);
+            } else {
+                setDesignRequirements([]);
+            }
+        };
+
+        fetchStock();
+    }, [isSelected, quantity, item]);
+    
+     React.useEffect(() => {
+        setDesignRequirements(prev => prev.map(req => {
+            const selectedForDesign = selectedPaper[req.designName] || {};
+            const totalSelected = Object.values(selectedForDesign).reduce((sum, qty) => sum + qty, 0);
+            return { ...req, selectedQty: totalSelected };
+        }));
+    }, [selectedPaper]);
+
 
     const handleSelect = () => {
         const nextSelectedState = !isSelected;
         setIsSelected(nextSelectedState);
 
         if (nextSelectedState) {
-            // If selecting, set defaults
-            setQuantity(remainingQuantity)
+            setQuantity(remainingQuantity);
             setLamination(item.lamination);
             onValueChange(item.id, { quantity: remainingQuantity, lamination: item.lamination });
         } else {
-             // If deselecting, clear values
             setQuantity(undefined);
             setLamination(undefined);
+            setSelectedPaper({});
             onValueChange(item.id, { quantity: undefined, lamination: undefined });
         }
     };
@@ -51,12 +120,29 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
         const value = e.target.value === '' ? undefined : Number(e.target.value);
         setQuantity(value);
         onValueChange(item.id, { quantity: value, lamination });
-    }
+    };
     
     const handleLaminationChange = (value: string) => {
         setLamination(value);
         onValueChange(item.id, { lamination: value, quantity });
-    }
+    };
+
+    const handlePaperSelection = (designName: string, stockItem: AcRoomPaperStockItem) => {
+        setSelectedPaper(prev => {
+            const newSelection = { ...prev };
+            if (!newSelection[designName]) newSelection[designName] = {};
+
+            const currentSelection = newSelection[designName][stockItem.key];
+            if (currentSelection) {
+                // Deselect
+                delete newSelection[designName][stockItem.key];
+            } else {
+                // Select
+                newSelection[designName][stockItem.key] = stockItem.quantity || 0;
+            }
+            return newSelection;
+        });
+    };
 
     return (
         <Card className={isSelected ? 'border-primary' : ''}>
@@ -84,34 +170,78 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
                 </div>
 
                 {isSelected && (
-                    <div className="grid grid-cols-2 gap-4">
-                        <div className="grid gap-2">
-                            <Label htmlFor={`quantity-${item.id}`} className="text-xs">Production Quantity</Label>
-                            <Input
-                                id={`quantity-${item.id}`}
-                                type="number"
-                                placeholder="Enter quantity"
-                                value={quantity ?? ''}
-                                onChange={handleQuantityChange}
-                                max={remainingQuantity}
-                            />
-                            {quantity !== undefined && quantity > remainingQuantity && (
-                                <p className="text-xs text-destructive">Cannot exceed remaining quantity.</p>
-                            )}
+                    <div className="space-y-4">
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="grid gap-2">
+                                <Label htmlFor={`quantity-${item.id}`} className="text-xs">Production Quantity</Label>
+                                <Input
+                                    id={`quantity-${item.id}`}
+                                    type="number"
+                                    placeholder="Enter quantity"
+                                    value={quantity ?? ''}
+                                    onChange={handleQuantityChange}
+                                    max={remainingQuantity}
+                                />
+                                {quantity !== undefined && quantity > remainingQuantity && (
+                                    <p className="text-xs text-destructive">Cannot exceed remaining quantity.</p>
+                                )}
+                            </div>
+                             <div className="grid gap-2">
+                                 <Label htmlFor={`lamination-${item.id}`} className="text-xs">Planned Lamination</Label>
+                                 <Select onValueChange={handleLaminationChange} value={lamination}>
+                                    <SelectTrigger id={`lamination-${item.id}`}>
+                                        <SelectValue placeholder="Select Lamination" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {availableLaminations.map(opt => (
+                                            <SelectItem key={opt.id} value={opt.value}>{opt.value}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
                         </div>
-                         <div className="grid gap-2">
-                             <Label htmlFor={`lamination-${item.id}`} className="text-xs">Planned Lamination</Label>
-                             <Select onValueChange={handleLaminationChange} value={lamination}>
-                                <SelectTrigger id={`lamination-${item.id}`}>
-                                    <SelectValue placeholder="Select Lamination" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {availableLaminations.map(opt => (
-                                        <SelectItem key={opt.id} value={opt.value}>{opt.value}</SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
+
+                        {loadingStock ? (
+                             <div className="flex items-center justify-center p-4">
+                                <Loader2 className="h-5 w-5 animate-spin" />
+                                <span className="ml-2 text-sm text-muted-foreground">Loading AC Room Stock...</span>
+                             </div>
+                        ) : designRequirements.length > 0 && (
+                            <div className="space-y-4 p-4 border rounded-md bg-muted/30">
+                               <h3 className="font-semibold text-sm">AC Room Paper Requirement</h3>
+                               {designRequirements.map(req => {
+                                   const isRequirementMet = req.selectedQty >= req.requiredQty;
+                                   return (
+                                       <div key={req.designName} className="space-y-2">
+                                           <div className="flex justify-between items-center">
+                                                <p className="font-medium text-xs">{req.designName}</p>
+                                                <Badge variant={isRequirementMet ? "default" : "destructive"}>
+                                                    Required: {req.requiredQty}, Selected: {req.selectedQty}
+                                                </Badge>
+                                           </div>
+                                            {req.availableStock.length > 0 ? (
+                                                <div className="flex flex-wrap gap-2">
+                                                    {req.availableStock.map(stock => (
+                                                        <Button
+                                                            key={stock.key}
+                                                            type="button"
+                                                            size="sm"
+                                                            variant={selectedPaper[req.designName]?.[stock.key] ? 'default' : 'outline'}
+                                                            onClick={() => handlePaperSelection(req.designName, stock)}
+                                                            className="text-xs h-auto py-1 px-2"
+                                                        >
+                                                            {stock.size} - {stock.quantity} pcs
+                                                        </Button>
+                                                    ))}
+                                                </div>
+                                            ) : (
+                                                <p className="text-xs text-center text-destructive py-2">No usable stock found in AC Room.</p>
+                                            )}
+                                       </div>
+                                   )
+                               })}
+                            </div>
+                        )}
                     </div>
                 )}
             </CardContent>
