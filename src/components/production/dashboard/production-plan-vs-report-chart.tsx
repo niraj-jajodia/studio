@@ -31,23 +31,14 @@ type ChartData = {
     produced: number;
 };
 
-interface ProductionPlanVsReportChartProps {
-    dryerPlan: DryerPlanEntry[];
-    press1Plan: Press1PlanEntry[];
-    press2Plan: Press2PlanEntry[];
-    dryerReports: ProductionReportEntry[];
-    press1Reports: ProductionReportEntry[];
-    press2Reports: ProductionReportEntry[];
-}
-
 const chartConfig = {
     planned: {
         label: "Planned",
-        color: "hsl(var(--chart-2))",
+        color: "#82ca9d",
     },
     produced: {
         label: "Produced",
-        color: "hsl(var(--chart-1))",
+        color: "#8884d8",
     },
 } satisfies ChartConfig
 
@@ -122,18 +113,18 @@ export function ProductionPlanVsReportChart({
                                 height={60} 
                             />
                             <YAxis tick={{ fontSize: 10 }} />
-                            <ChartTooltip
+                             <ChartTooltip
                                 cursor={false}
                                 content={<ChartTooltipContent 
-                                    formatter={(value, name) => [value, (name as string).charAt(0).toUpperCase() + (name as string).slice(1)]}
+                                    formatter={(value, name) => [(value as number).toLocaleString(), (name as string).charAt(0).toUpperCase() + (name as string).slice(1)]}
                                 />}
                             />
                             <Legend 
                                 wrapperStyle={{ fontSize: "12px" }} 
-                                formatter={(value, entry) => chartConfig[value as keyof typeof chartConfig]?.label || value}
+                                formatter={(value) => chartConfig[value as keyof typeof chartConfig]?.label || value}
                             />
-                            <Bar dataKey="planned" fill="var(--color-planned)" radius={[4, 4, 0, 0]} />
-                            <Bar dataKey="produced" fill="var(--color-produced)" radius={[4, 4, 0, 0]} />
+                            <Bar dataKey="planned" fill={chartConfig.planned.color} radius={[4, 4, 0, 0]} />
+                            <Bar dataKey="produced" fill={chartConfig.produced.color} radius={[4, 4, 0, 0]} />
                         </BarChart>
                     </ChartContainer>
                 </div>
