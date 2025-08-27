@@ -20,13 +20,7 @@ import { ItemSelectionCard } from "@/components/production/press/item-selection-
 import { addPress1PlanEntry, getPress1PlanEntries, deletePress1PlanEntry, getPress2PlanEntries } from "@/data/production-plan-data";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuth } from "@/context/auth-context";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
-
-type SelectedItemValue = {
-    quantity?: number;
-    lamination?: string;
-};
 
 export function Press1PlanClientPage() {
     const router = useRouter();
@@ -38,11 +32,9 @@ export function Press1PlanClientPage() {
     const selectedDate = dateParam ? parseISO(dateParam) : new Date();
 
     const [loading, setLoading] = React.useState(true);
-    const [isSaving, setIsSaving] = React.useState(false);
     const [orders, setOrders] = React.useState<Order[]>([]);
     const [selectedOrder, setSelectedOrder] = React.useState<Order | null>(null);
     const [isOrderPopoverOpen, setOrderPopoverOpen] = React.useState(false);
-    const [selectedItems, setSelectedItems] = React.useState<Record<string, SelectedItemValue>>({});
     const [plannedItems, setPlannedItems] = React.useState<Press1PlanEntry[]>([]);
     const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
 
@@ -100,52 +92,14 @@ export function Press1PlanClientPage() {
         fetchInitialData();
     }, [toast, fetchPlannedItems]);
     
-    const handleItemValueChange = (itemId: string, values: SelectedItemValue) => {
-        setSelectedItems(prev => ({
-            ...prev,
-            [itemId]: { ...prev[itemId], ...values }
-        }));
-    }
-
-    const handleSavePlan = async () => {
-        if (!dateParam || !selectedOrder) return;
-        
-        const itemsToSave = Object.entries(selectedItems)
-            .filter(([, value]) => value.quantity !== undefined && value.quantity > 0 && value.lamination)
-            .map(([itemId, value]) => {
-                const originalItem = selectedOrder.items.find(i => i.id === itemId);
-                if (!originalItem) return null;
-                return {
-                    orderId: selectedOrder.id,
-                    customerName: selectedOrder.customerName,
-                    item: originalItem,
-                    plannedQuantity: value.quantity!,
-                    plannedLamination: value.lamination!,
-                }
-            }).filter(Boolean);
-
-        if (itemsToSave.length === 0) {
-            toast({ title: "No Items to Save", description: "Please select items and enter a quantity and lamination.", variant: "destructive" });
-            return;
-        }
-        
-        setIsSaving(true);
+    const handleAddItemToPlan = async (itemData: { orderId: string; customerName: string; item: any; plannedQuantity: number; plannedLamination: string; }) => {
+        if (!dateParam) return;
         try {
-            for (const entry of itemsToSave) {
-                if (entry) {
-                    await addPress1PlanEntry(dateParam, entry);
-                }
-            }
-            toast({ title: "Plan Saved", description: "Press 1 production plan has been updated." });
-            // Reset selection
-            setSelectedOrder(null);
-            setSelectedItems({});
-            // Refresh the list of planned items
-            await fetchPlannedItems();
-        } catch (error) {
-            toast({ title: "Error", description: "Failed to save plan.", variant: "destructive" });
-        } finally {
-            setIsSaving(false);
+            await addPress1PlanEntry(dateParam, itemData);
+            toast({ title: "Item Added", description: `Added ${itemData.item.boardType} to the plan.` });
+            await fetchPlannedItems(); // Refresh the list of planned items and remaining quantities
+        } catch(error) {
+            toast({ title: "Error", description: "Could not add item to plan.", variant: "destructive" });
         }
     };
     
@@ -204,7 +158,6 @@ export function Press1PlanClientPage() {
                                                 {orders.map((order) => (
                                                     <CommandItem value={`${order.id} ${order.customerName}`} key={order.id} onSelect={() => {
                                                         setSelectedOrder(order);
-                                                        setSelectedItems({});
                                                         setOrderPopoverOpen(false);
                                                     }}>
                                                         <Check className={cn("mr-2 h-4 w-4", order.id === selectedOrder?.id ? "opacity-100" : "opacity-0")} />
@@ -230,19 +183,15 @@ export function Press1PlanClientPage() {
                             {selectedOrder.items.filter(item => item.lamination !== 'Plain' && item.orderItemStatus !== 'Fulfilled from Ready Stock' && (item.remainingqty ?? item.quantity) > 0).map((item) => (
                                 <ItemSelectionCard 
                                     key={item.id}
+                                    orderId={selectedOrder.id}
+                                    customerName={selectedOrder.customerName}
                                     item={item}
                                     remainingQuantity={item.remainingqty ?? item.quantity}
-                                    onValueChange={handleItemValueChange}
                                     laminationOptions={productConfig?.laminationOptions || []}
+                                    onAddItemToPlan={handleAddItemToPlan}
                                 />
                             ))}
                         </CardContent>
-                         <div className="p-6 pt-0 flex justify-end">
-                            <Button onClick={handleSavePlan} disabled={isSaving}>
-                                {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                Save Press 1 Plan
-                            </Button>
-                        </div>
                     </Card>
                 )}
 

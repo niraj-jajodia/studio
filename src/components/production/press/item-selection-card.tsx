@@ -2,7 +2,7 @@
 "use client";
 
 import * as React from "react";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { AcRoomPaperStockItem, OrderItem, ProductVariable } from "@/lib/types";
 import { Input } from "@/components/ui/input";
@@ -12,15 +12,20 @@ import { getAcRoomPaperStock } from "@/data/inventory-data";
 import { Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
-type SelectedItemValue = {
-    quantity?: number;
-    lamination?: string;
-};
+type ItemData = {
+    orderId: string;
+    customerName: string;
+    item: OrderItem;
+    plannedQuantity: number;
+    plannedLamination: string;
+}
 interface ItemSelectionCardProps {
+    orderId: string;
+    customerName: string;
     item: OrderItem;
     remainingQuantity: number;
-    onValueChange: (itemId: string, values: SelectedItemValue) => void;
     laminationOptions: ProductVariable[];
+    onAddItemToPlan: (data: ItemData) => Promise<void>;
 }
 
 type DesignRequirement = {
@@ -30,11 +35,12 @@ type DesignRequirement = {
     availableStock: AcRoomPaperStockItem[];
 };
 
-export function ItemSelectionCard({ item, remainingQuantity, onValueChange, laminationOptions }: ItemSelectionCardProps) {
+export function ItemSelectionCard({ orderId, customerName, item, remainingQuantity, laminationOptions, onAddItemToPlan }: ItemSelectionCardProps) {
     const [isSelected, setIsSelected] = React.useState(false);
     const [quantity, setQuantity] = React.useState<number | undefined>(undefined);
     const [lamination, setLamination] = React.useState<string | undefined>(undefined);
     const [loadingStock, setLoadingStock] = React.useState(false);
+    const [isSaving, setIsSaving] = React.useState(false);
     const [designRequirements, setDesignRequirements] = React.useState<DesignRequirement[]>([]);
     const [selectedPaper, setSelectedPaper] = React.useState<Record<string, Record<string, number>>>({}); // { designName: { stockKey: qty } }
 
@@ -68,10 +74,11 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
                 const reqs: DesignRequirement[] = Array.from(requiredDesignsMap.entries()).map(([designName, requiredQty]) => {
                     const usableStock = Object.values(allStock)
                         .filter(stock => {
-                            if (stock.designName !== designName || !stock.quantity || stock.quantity <= 0) {
-                                return false;
-                            }
+                            if (stock.designName !== designName) return false;
                             
+                            const netQuantity = (stock.quantity || 0) - (stock.blocked || 0);
+                            if (netQuantity <= 0) return false;
+
                             const [stockLength, stockWidth] = stock.size.split('x').map(Number);
                             if (isNaN(stockLength) || isNaN(stockWidth)) return false;
 
@@ -80,6 +87,10 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
 
                             return canFitAsIs || canFitRotated;
                         })
+                        .map(stock => ({
+                            ...stock,
+                            quantity: (stock.quantity || 0) - (stock.blocked || 0) // Use net quantity for display
+                        }))
                         .sort((a, b) => {
                             const [aLength, aWidth] = a.size.split('x').map(Number);
                             const [bLength, bWidth] = b.size.split('x').map(Number);
@@ -123,24 +134,20 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
         if (nextSelectedState) {
             setQuantity(remainingQuantity);
             setLamination(item.lamination);
-            onValueChange(item.id, { quantity: remainingQuantity, lamination: item.lamination });
         } else {
             setQuantity(undefined);
             setLamination(undefined);
             setSelectedPaper({});
-            onValueChange(item.id, { quantity: undefined, lamination: undefined });
         }
     };
     
     const handleQuantityChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const value = e.target.value === '' ? undefined : Number(e.target.value);
         setQuantity(value);
-        onValueChange(item.id, { quantity: value, lamination });
     };
     
     const handleLaminationChange = (value: string) => {
         setLamination(value);
-        onValueChange(item.id, { lamination: value, quantity });
     };
 
     const handlePaperSelection = (designName: string, stockItem: AcRoomPaperStockItem) => {
@@ -163,7 +170,29 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
         });
     };
 
+    const handleAddToPlan = async () => {
+        if (!quantity || !lamination) return;
+        
+        setIsSaving(true);
+        const itemData = {
+            orderId: orderId,
+            customerName: customerName,
+            item: item,
+            plannedQuantity: quantity,
+            plannedLamination: lamination,
+        };
+        await onAddItemToPlan(itemData);
+        setIsSaving(false);
+        // Reset the card state after adding
+        setIsSelected(false);
+        setQuantity(undefined);
+        setLamination(undefined);
+        setSelectedPaper({});
+    };
+
     const shouldShowSide2 = item.side2Design && !(item.lamination === 'BSL' && item.side1Design === item.side2Design);
+
+    const areAllRequirementsMet = designRequirements.length > 0 && designRequirements.every(req => req.selectedQty >= req.requiredQty);
 
     return (
         <Card className={isSelected ? 'border-primary' : ''}>
@@ -266,6 +295,14 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
                     </div>
                 )}
             </CardContent>
+            {isSelected && (
+                <CardFooter className="flex justify-end">
+                    <Button onClick={handleAddToPlan} disabled={isSaving || !areAllRequirementsMet}>
+                        {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Add to Press Plan
+                    </Button>
+                </CardFooter>
+            )}
         </Card>
     );
 }
