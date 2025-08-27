@@ -101,9 +101,10 @@ export default function ProductionDashboardPage() {
     router.push(link);
   }
 
-  const totalPlanned = dryerPlanTotal + press1PlanTotal + press2PlanTotal;
-  const totalProduced = dryerReportTotals.produced + press1ReportTotals.produced + press2ReportTotals.produced;
-  const progressPercentage = totalPlanned > 0 ? (totalProduced / totalPlanned) * 100 : 0;
+  const dryerProgressPercentage = dryerPlanTotal > 0 ? (dryerReportTotals.produced / dryerPlanTotal) * 100 : 0;
+  const totalPressPlan = press1PlanTotal + press2PlanTotal;
+  const totalPressProduced = press1ReportTotals.produced + press2ReportTotals.produced;
+  const pressProgressPercentage = totalPressPlan > 0 ? (totalPressProduced / totalPressPlan) * 100 : 0;
 
 
   return (
@@ -117,19 +118,34 @@ export default function ProductionDashboardPage() {
              <div className="flex justify-center items-center h-48"><Loader2 className="h-8 w-8 animate-spin" /></div>
         ) : (
             <>
-                <Card>
-                    <CardHeader className="p-4">
-                        <CardTitle className="text-sm font-medium">Today's Production Progress</CardTitle>
-                    </CardHeader>
-                    <CardContent className="p-4 pt-0">
-                         <Progress value={progressPercentage} className="h-2" />
-                         <div className="flex justify-between text-xs text-muted-foreground mt-1.5">
-                            <span>{totalProduced.toLocaleString()} pcs</span>
-                            <span className="font-semibold">{progressPercentage.toFixed(1)}%</span>
-                            <span>{totalPlanned.toLocaleString()} pcs</span>
-                         </div>
-                    </CardContent>
-                </Card>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <Card>
+                        <CardHeader className="p-4">
+                            <CardTitle className="text-sm font-medium">Dryer Progress</CardTitle>
+                        </CardHeader>
+                        <CardContent className="p-4 pt-0">
+                             <Progress value={dryerProgressPercentage} className="h-2" />
+                             <div className="flex justify-between text-xs text-muted-foreground mt-1.5">
+                                <span>{dryerReportTotals.produced.toLocaleString()} pcs</span>
+                                <span className="font-semibold">{dryerProgressPercentage.toFixed(1)}%</span>
+                                <span>{dryerPlanTotal.toLocaleString()} pcs</span>
+                             </div>
+                        </CardContent>
+                    </Card>
+                     <Card>
+                        <CardHeader className="p-4">
+                            <CardTitle className="text-sm font-medium">Press Progress</CardTitle>
+                        </CardHeader>
+                        <CardContent className="p-4 pt-0">
+                             <Progress value={pressProgressPercentage} className="h-2" />
+                             <div className="flex justify-between text-xs text-muted-foreground mt-1.5">
+                                <span>{totalPressProduced.toLocaleString()} pcs</span>
+                                 <span className="font-semibold">{pressProgressPercentage.toFixed(1)}%</span>
+                                <span>{totalPressPlan.toLocaleString()} pcs</span>
+                             </div>
+                        </CardContent>
+                    </Card>
+                </div>
                 <ProductionPlanVsReportChart 
                   dryerPlan={dryerPlan}
                   press1Plan={press1Plan}
@@ -315,5 +331,3 @@ export default function ProductionDashboardPage() {
     </MainLayout>
   );
 }
-
-    
