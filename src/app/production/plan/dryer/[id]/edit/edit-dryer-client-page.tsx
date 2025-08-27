@@ -378,7 +378,7 @@ export function EditDryerDesignClientPage() {
                                                 </FormControl>
                                                  {watchedValues.quantity > 0 && (
                                                     <p className="text-xs text-muted-foreground mt-1">
-                                                        (Required Weight ~ {requiredWeight.toFixed(2)} kgs)
+                                                        (Approx Required Weight ~ {requiredWeight.toFixed(2)} kgs)
                                                     </p>
                                                 )}
                                                 <FormMessage />
