@@ -185,7 +185,7 @@ export default function ProductionPlanPage() {
                             modifiersClassNames={{ hasShutdown: 'has-shutdown' }}
                             captionLayout="dropdown-nav"
                             fromYear={2010}
-                            toYear={new Date().getFullYear()}
+                            toYear={new Date().getFullYear() + 1}
                         />
                     </CardContent>
                 </Card>
