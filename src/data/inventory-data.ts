@@ -169,21 +169,18 @@ export async function getAcRoomPaperStock(): Promise<Record<string, AcRoomPaperS
             const processedData: Record<string, AcRoomPaperStockItem> = {};
 
             for (const key in data) {
-                // Example key: "N_ Teak-8x4"
                 const lastHyphenIndex = key.lastIndexOf('-');
-                if (lastHyphenIndex === -1) continue; // Skip invalid keys
+                if (lastHyphenIndex === -1) continue;
 
-                const designNameWithUnderscore = key.substring(0, lastHyphenIndex);
+                const designName = key.substring(0, lastHyphenIndex);
                 const size = key.substring(lastHyphenIndex + 1);
-
-                // Replace the first underscore found back to a period for logic, but keep original for the key
-                const designName = designNameWithUnderscore.replace('_', '.');
-
+                
                 processedData[key] = {
                     key: key,
                     designName: designName,
                     size: size,
-                    quantity: data[key].quantity
+                    quantity: data[key].quantity || 0,
+                    blocked: data[key].blocked || 0,
                 };
             }
             return processedData;
@@ -198,8 +195,11 @@ export async function getAcRoomPaperStock(): Promise<Record<string, AcRoomPaperS
 export async function updateAcRoomPaperStock(updates: Record<string, Partial<AcRoomPaperStockItem>>): Promise<void> {
     const updatesToSave: Record<string, any> = {};
     for(const key in updates) {
-        // Ensure we only write the quantity field back to the database
-        updatesToSave[key] = { quantity: updates[key]?.quantity || 0 };
+        // Ensure we only write the quantity and blocked fields back to the database
+        updatesToSave[key] = { 
+            quantity: updates[key]?.quantity || 0,
+            blocked: updates[key]?.blocked || 0,
+        };
     }
     return update(acRoomPaperStockRef, updatesToSave);
 }

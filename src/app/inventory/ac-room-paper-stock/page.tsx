@@ -20,7 +20,6 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 
 const createStockKey = (design: string, size: string) => {
     // Firebase keys can't contain ., $, #, [, ], /, or ASCII control characters.
-    // Let's replace the common problematic ones, but keep spaces.
     const safeDesign = design.replace(/[.$#\[\]\/]/g, '_');
     const safeSize = size.replace(/\*/g, 'x');
     return `${safeDesign}-${safeSize}`;
