@@ -26,6 +26,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 
 type ItemType = DryerPlanEntry | Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
 type MachineType = 'dryer' | 'press1' | 'press2' | 'packing';
@@ -291,39 +292,54 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
             </Dialog>
 
             <Card>
-                <CardHeader>
-                    <CardTitle className="text-base">{getTitle()}</CardTitle>
-                    <CardDescription>{getDetails()}</CardDescription>
+                <CardHeader className="p-3">
+                    <CardTitle className="text-sm">{getTitle()}</CardTitle>
+                    <CardDescription className="text-xs">{getDetails()}</CardDescription>
                 </CardHeader>
-                <CardContent>
-                    <div className="flex justify-between items-center">
+                <CardContent className="p-3 pt-0">
+                    <div className="flex justify-between items-center text-xs">
                         <Badge variant={isCompleted ? 'default' : 'secondary'}>
-                            Planned: {plannedQty} pcs
+                            Plan: {plannedQty}
                         </Badge>
                         <Badge variant="outline">
-                            Produced: {existingReport?.producedQty || 0} pcs
+                            Prod: {existingReport?.producedQty || 0}
                         </Badge>
                         {machine === 'dryer' ? (
                             <Badge variant="outline" className="text-blue-600">
-                                Paper Used: {totalPaperUsed.toFixed(2)} kgs
+                                Used: {totalPaperUsed.toFixed(1)}kg
                             </Badge>
                         ) : (
                             <Badge variant="outline" className="text-destructive">
-                                B-Grade: {existingReport?.bGradeQty || 0} pcs
+                                B-Grade: {existingReport?.bGradeQty || 0}
                             </Badge>
                         )}
                     </div>
                 </CardContent>
-                <CardFooter className="flex justify-end gap-2">
-                     {existingReport && (
-                        <Button variant="destructive" size="icon" onClick={() => setIsDeleteAlertOpen(true)} disabled={isLoading}>
-                            <Trash2 className="h-4 w-4" />
-                        </Button>
-                    )}
-                    <Button onClick={() => setIsModalOpen(true)}>
-                        <Pencil className="mr-2 h-4 w-4" />
-                        {existingReport ? "Edit Production" : "Add Production"}
-                    </Button>
+                <CardFooter className="flex justify-end gap-2 p-3 pt-0">
+                     <TooltipProvider>
+                        {existingReport && (
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <Button variant="destructive" size="icon" onClick={() => setIsDeleteAlertOpen(true)} disabled={isLoading}>
+                                        <Trash2 className="h-4 w-4" />
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                    <p>Delete Report</p>
+                                </TooltipContent>
+                            </Tooltip>
+                        )}
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button size="icon" onClick={() => setIsModalOpen(true)}>
+                                    <Pencil className="h-4 w-4" />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                                <p>{existingReport ? "Edit Report" : "Add Report"}</p>
+                            </TooltipContent>
+                        </Tooltip>
+                     </TooltipProvider>
                 </CardFooter>
             </Card>
         </>
