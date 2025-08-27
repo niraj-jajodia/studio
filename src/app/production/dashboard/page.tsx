@@ -42,52 +42,54 @@ export default function ProductionDashboardPage() {
            <PageHeader title="Production Dashboard" description={`Summary for ${format(today, "PPP")}`} />
         </div>
         
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <Flame className="h-5 w-5 text-primary" />
-              <CardTitle>Today's Dryer Plan</CardTitle>
-            </div>
-             <CardDescription>Items scheduled for the dryer machine today.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {loading ? (
-              <div className="flex items-center justify-center p-8">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <Card className="md:col-span-2 lg:col-span-1">
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <Flame className="h-5 w-5 text-primary" />
+                <CardTitle>Today's Dryer Plan</CardTitle>
               </div>
-            ) : dryerPlan.length > 0 ? (
-              <div className="max-h-96 overflow-y-auto border rounded-md">
-                <Table>
-                  <TableHeader className="sticky top-0 bg-background">
-                    <TableRow>
-                      <TableHead>Design Name</TableHead>
-                      <TableHead>Paper Size</TableHead>
-                      <TableHead className="text-right">Quantity (pcs)</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {dryerPlan.map(entry => (
-                      <TableRow key={entry.id}>
-                        <TableCell className="font-medium">{entry.design}</TableCell>
-                        <TableCell>{entry.paperSize}</TableCell>
-                        <TableCell className="text-right">{entry.quantity.toLocaleString()}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            ) : (
-               <div className="flex flex-col items-center justify-center text-center gap-1 p-8 rounded-lg border border-dashed">
-                  <h3 className="text-lg font-bold tracking-tight">
-                    No Dryer Plan for Today
-                  </h3>
-                  <p className="text-sm text-muted-foreground">
-                    Create a plan to see it here.
-                  </p>
+              <CardDescription>Items scheduled for the dryer machine today.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {loading ? (
+                <div className="flex items-center justify-center p-8">
+                  <Loader2 className="h-8 w-8 animate-spin text-primary" />
                 </div>
-            )}
-          </CardContent>
-        </Card>
+              ) : dryerPlan.length > 0 ? (
+                <div className="max-h-96 overflow-y-auto border rounded-md">
+                  <Table>
+                    <TableHeader className="sticky top-0 bg-background">
+                      <TableRow>
+                        <TableHead>Design Name</TableHead>
+                        <TableHead>Paper Size</TableHead>
+                        <TableHead className="text-right">Quantity (pcs)</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {dryerPlan.map(entry => (
+                        <TableRow key={entry.id}>
+                          <TableCell className="font-medium">{entry.design}</TableCell>
+                          <TableCell>{entry.paperSize}</TableCell>
+                          <TableCell className="text-right">{entry.quantity.toLocaleString()}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center text-center gap-1 p-8 rounded-lg border border-dashed">
+                    <h3 className="text-lg font-bold tracking-tight">
+                      No Dryer Plan for Today
+                    </h3>
+                    <p className="text-sm text-muted-foreground">
+                      Create a plan to see it here.
+                    </p>
+                  </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
 
        </div>
     </MainLayout>
