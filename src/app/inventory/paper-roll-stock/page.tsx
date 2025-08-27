@@ -19,7 +19,8 @@ import { useAuth } from "@/context/auth-context";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 const createStockKey = (design: string, width: number) => {
-    const safeDesign = design.replace(/\./g, '_').replace(/ /g, '_');
+    // Firebase keys can't contain ., $, #, [, ], /, or ASCII control characters.
+    const safeDesign = design.replace(/[.$#\[\]\/]/g, '_');
     return `${safeDesign}-${width}`;
 }
 
