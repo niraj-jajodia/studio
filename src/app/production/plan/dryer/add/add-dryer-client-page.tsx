@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -19,7 +20,7 @@ import { getProductConfig } from "@/data/firebase-data";
 import { PaperRollStockItem, ProductConfig, AcRoomPaperStockItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
-import { addDryerPlanEntry, updateBlockedWeightForDesign } from "@/data/production-plan-data";
+import { addDryerPlanEntry } from "@/data/production-plan-data";
 import { useRouter, useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { useAuth } from "@/context/auth-context";
@@ -117,8 +118,7 @@ export function AddDryerDesignClientPage() {
             await addDryerPlanEntry(dateParam, data);
             
             const weightToBlock = calculateWeight(data);
-            await updateBlockedWeightForDesign(data.design, weightToBlock, data.width);
-
+            
             toast({
                 title: "Plan Saved",
                 description: `Added ${data.quantity} pcs of ${data.design} to the dryer plan and blocked ${weightToBlock.toFixed(2)} kgs of stock.`,

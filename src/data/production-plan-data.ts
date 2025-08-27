@@ -13,6 +13,18 @@ const paperRollStockRef = ref(db, 'inventory/paperRollStock');
 
 // --- Dryer Plan ---
 
+const calculateWeight = (entry: { quantity?: number; paperSize?: string }): number => {
+    if (!entry.quantity || !entry.paperSize) return 0;
+    const parts = entry.paperSize.split('x');
+    if (parts.length !== 2) return 0;
+    const length = parseFloat(parts[0]);
+    const width = parseFloat(parts[1]);
+    if (isNaN(length) || isNaN(width)) return 0;
+    const areaPerPiece = length * width;
+    const weightPerSqFt = 0.00625;
+    return entry.quantity * areaPerPiece * weightPerSqFt;
+};
+
 export async function addDryerPlanEntry(date: string, entry: Omit<DryerPlanEntry, 'id' | 'createdAt' | 'date'>): Promise<DryerPlanEntry> {
     const dryerPlanRef = getDryerPlanRefForDate(date);
     const newEntryRef = push(dryerPlanRef);
@@ -25,6 +37,12 @@ export async function addDryerPlanEntry(date: string, entry: Omit<DryerPlanEntry
         date: date,
         createdAt: new Date().toISOString(),
     };
+    
+    // Block the required weight in inventory
+    const weightToBlock = calculateWeight(newEntry);
+    if (weightToBlock > 0) {
+        await updateBlockedWeightForDesign(newEntry.design, weightToBlock, newEntry.width);
+    }
     
     await set(newEntryRef, newEntry);
     return newEntry;
@@ -75,26 +93,11 @@ export async function deleteDryerPlanEntry(date: string, entryId: string): Promi
         const entryKey = Object.keys(data).find(key => data[key].id === entryId);
         if (entryKey) {
             const entryToDelete = data[entryKey] as DryerPlanEntry;
-            const { quantity, paperSize, width, design } = entryToDelete;
-
-            // Decrement blocked weight from inventory
-            if (quantity && paperSize && width && design) {
-                 const parts = paperSize.split('x');
-                 if (parts.length === 2) {
-                    const length = parseFloat(parts[0]);
-                    const paperWidth = parseFloat(parts[1]);
-                    if (!isNaN(length) && !isNaN(paperWidth)) {
-                        const areaPerPiece = length * paperWidth;
-                        const weightToRevert = quantity * areaPerPiece * 0.00625;
-                        
-                        const safeDesignValue = design.replace(/[.$#\[\]\/]/g, '_');
-                        const stockKey = `${safeDesignValue}-${width}`;
-                        const stockRef = ref(db, `inventory/paperRollStock/${stockKey}`);
-                        
-                        // Decrement the blocked weight
-                        await update(stockRef, { blockedWeight: increment(-weightToRevert) });
-                    }
-                }
+            
+            // Revert the blocked weight from inventory
+            const weightToRevert = calculateWeight(entryToDelete);
+            if (weightToRevert > 0) {
+                await updateBlockedWeightForDesign(entryToDelete.design, -weightToRevert, entryToDelete.width);
             }
 
             // Delete the plan entry
@@ -104,16 +107,6 @@ export async function deleteDryerPlanEntry(date: string, entryId: string): Promi
     }
 }
 
-const calculateWeight = (entry: { quantity?: number; paperSize?: string }): number => {
-    if (!entry.quantity || !entry.paperSize) return 0;
-    const parts = entry.paperSize.split('x');
-    if (parts.length !== 2) return 0;
-    const length = parseFloat(parts[0]);
-    const width = parseFloat(parts[1]);
-    if (isNaN(length) || isNaN(width)) return 0;
-    const areaPerPiece = length * width;
-    return entry.quantity * areaPerPiece * 0.00625;
-};
 
 export async function updateDryerPlanEntry(date: string, originalEntry: DryerPlanEntry, newEntryData: Omit<DryerPlanEntry, 'id' | 'createdAt' | 'date'>): Promise<void> {
     const dryerPlanRef = getDryerPlanRefForDate(date);
@@ -134,12 +127,12 @@ export async function updateDryerPlanEntry(date: string, originalEntry: DryerPla
     const updates: Promise<any>[] = [];
 
     if (designOrWidthChanged) {
-        // Revert old blocked weight
+        // Revert old blocked weight from the original stock item
         updates.push(updateBlockedWeightForDesign(originalEntry.design, -originalWeight, originalEntry.width));
-        // Add new blocked weight
+        // Add new blocked weight to the new stock item
         updates.push(updateBlockedWeightForDesign(newEntryData.design, newWeight, newEntryData.width));
     } else if (weightDifference !== 0) {
-        // If only quantity/paperSize changed, just adjust the difference
+        // If only quantity/paperSize changed, just adjust the difference on the same stock item
         updates.push(updateBlockedWeightForDesign(newEntryData.design, weightDifference, newEntryData.width));
     }
 
@@ -152,9 +145,7 @@ export async function updateDryerPlanEntry(date: string, originalEntry: DryerPla
 
 
 export async function updateBlockedWeightForDesign(designName: string, weightToBlock: number, width: number): Promise<void> {
-    const safeDesignValue = designName.replace(/[.$#\[\]\/]/g, '_');
-    const key = `${safeDesignValue}-${width}`;
-
+    const key = `${designName}-${width}`;
     const stockRef = ref(db, `inventory/paperRollStock/${key}`);
 
     const snap = await get(stockRef);

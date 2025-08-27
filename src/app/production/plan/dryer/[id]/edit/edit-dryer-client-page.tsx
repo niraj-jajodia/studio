@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -143,8 +144,7 @@ export function EditDryerDesignClientPage() {
     const { netWeight, grossWeight } = React.useMemo(() => {
         if (!watchedValues.design || !watchedValues.width || !paperRollStock) return { netWeight: 0, grossWeight: 0 };
         
-        const safeDesignValue = watchedValues.design.replace(/[.$#\[\]\/]/g, '_');
-        const key = `${safeDesignValue}-${watchedValues.width}`;
+        const key = `${watchedValues.design}-${watchedValues.width}`;
         
         const stock = paperRollStock[key];
         
@@ -158,44 +158,43 @@ export function EditDryerDesignClientPage() {
 
     }, [watchedValues.design, watchedValues.width, paperRollStock]);
     
-    const acRoomStockDisplay = React.useMemo(() => {
-        if (!watchedValues.design || !watchedValues.paperSize || !acRoomPaperStock) return null;
-
-        const safeDesignValue = watchedValues.design.replace(/[.$#\[\]\/]/g, '_');
+     const acRoomStockDisplay = React.useMemo(() => {
+        if (!watchedValues.design || !watchedValues.paperSize || !productConfig || !acRoomPaperStock) return null;
         
-        const [selectedLengthStr] = watchedValues.paperSize.split('x');
-        const selectedLength = Number(selectedLengthStr);
+        const [reqLength, reqWidth] = watchedValues.paperSize.split('x').map(Number);
+        if (isNaN(reqLength) || isNaN(reqWidth)) return null;
 
-        if (isNaN(selectedLength)) return null;
+        // Step 1: Find all possible stock sizes that can fulfill the request
+        const allPossibleSizes = productConfig.paperSizeOptions.map(p => p.value);
+        const usableSizes = allPossibleSizes.filter(size => {
+            const [stockLength, stockWidth] = size.split('x').map(Number);
+            if (isNaN(stockLength) || isNaN(stockWidth)) return false;
+            
+            const canFitAsIs = stockLength >= reqLength && stockWidth >= reqWidth;
+            const canFitRotated = stockLength >= reqWidth && stockWidth >= reqLength;
+            return canFitAsIs || canFitRotated;
+        });
 
-        const allPossibleLengths = [8, 7, 6, 5];
-        const usableLengths = allPossibleLengths.filter(len => len >= selectedLength);
-        
         const parts: string[] = [];
 
-        usableLengths.forEach(len => {
-            const sizeStringFor3Ft = `${len}x3`;
-            const key3Ft = `${safeDesignValue}-${sizeStringFor3Ft.replace(/\*/g, 'x')}`;
-            const stock3ft = acRoomPaperStock[key3Ft];
-            const netQuantity3Ft = (stock3ft?.quantity || 0) - (stock3ft?.blocked || 0);
-
-            if (netQuantity3Ft > 0) {
-                parts.push(`${sizeStringFor3Ft} - ${netQuantity3Ft.toLocaleString()} pcs`);
-            }
-
-            const sizeStringFor4Ft = `${len}x4`;
-            const key4Ft = `${safeDesignValue}-${sizeStringFor4Ft.replace(/\*/g, 'x')}`;
-            const stock4ft = acRoomPaperStock[key4Ft];
-            const netQuantity4Ft = (stock4ft?.quantity || 0) - (stock4ft?.blocked || 0);
-            if (netQuantity4Ft > 0) {
-                parts.push(`${sizeStringFor4Ft} - ${netQuantity4Ft.toLocaleString()} pcs`);
+        // Step 2 & 3: Generate keys and lookup stock
+        usableSizes.forEach(size => {
+            const key = `${watchedValues.design}-${size}`;
+            const stock = acRoomPaperStock[key];
+            if (stock) {
+                const netQuantity = (stock.quantity || 0) - (stock.blocked || 0);
+                if (netQuantity > 0) {
+                    parts.push(`${size} - ${netQuantity.toLocaleString()} pcs`);
+                }
             }
         });
+        
+        parts.sort((a,b) => a.localeCompare(b));
 
         if (parts.length === 0) return null;
 
         return `(Net AC Room: ${parts.join('; ')})`;
-    }, [watchedValues.design, watchedValues.paperSize, acRoomPaperStock]);
+    }, [watchedValues.design, watchedValues.paperSize, acRoomPaperStock, productConfig]);
 
 
     const calculateWeight = (data: { quantity?: number; paperSize?: string }): number => {
@@ -222,9 +221,9 @@ export function EditDryerDesignClientPage() {
         if (!originalEntry) return;
 
         const originalRequiredWeight = calculateWeight(originalEntry);
-        const currentBlockedWeight = netWeight + originalRequiredWeight;
+        const currentAvailableWeight = netWeight + originalRequiredWeight;
         
-        if (currentBlockedWeight - 5 < requiredWeight) {
+        if (currentAvailableWeight - 5 < requiredWeight) {
             setFormDataToSubmit(data);
             setIsWarningAlertOpen(true);
         } else {
