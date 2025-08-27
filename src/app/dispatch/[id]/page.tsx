@@ -5,7 +5,7 @@ import * as React from "react";
 import { useSearchParams, useParams } from "next/navigation";
 import { MainLayout } from "@/components/layout/main-layout";
 import { getDispatchPlanById } from "@/data/dispatch-data";
-import { DispatchPlan } from "@/lib/types";
+import { Order, DispatchPlan } from "@/lib/types";
 import { Loader2, ArrowLeft, Truck, FileText } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -14,14 +14,20 @@ import Link from "next/link";
 import { format } from "date-fns";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { OrderDetailsModal } from "@/components/orders/order-details-modal";
+import { getOrderByIdFirebase } from "@/data/firebase-data";
+import { useToast } from "@/hooks/use-toast";
 
 export default function ViewDispatchPage() {
     const params = useParams();
     const searchParams = useSearchParams();
+    const { toast } = useToast();
     const id = params.id as string;
     const date = searchParams.get('date');
     const [plan, setPlan] = React.useState<DispatchPlan | null>(null);
     const [loading, setLoading] = React.useState(true);
+    const [isModalOpen, setIsModalOpen] = React.useState(false);
+    const [selectedOrder, setSelectedOrder] = React.useState<Order | null>(null);
 
     React.useEffect(() => {
         if (!id || !date) return;
@@ -33,6 +39,20 @@ export default function ViewDispatchPage() {
         fetchPlan();
     }, [id, date]);
     
+    const handleOrderIdClick = async (orderId: string) => {
+        try {
+            const order = await getOrderByIdFirebase(orderId);
+            if (order) {
+                setSelectedOrder(order);
+                setIsModalOpen(true);
+            } else {
+                toast({ title: "Error", description: "Could not find the order details.", variant: "destructive" });
+            }
+        } catch (error) {
+            toast({ title: "Error", description: "Failed to fetch order details.", variant: "destructive" });
+        }
+    };
+    
     if (loading) {
         return <MainLayout><div className="flex justify-center items-center h-full"><Loader2 className="h-8 w-8 animate-spin" /></div></MainLayout>;
     }
@@ -43,6 +63,13 @@ export default function ViewDispatchPage() {
 
     return (
         <MainLayout>
+             {selectedOrder && (
+                 <OrderDetailsModal 
+                    order={selectedOrder}
+                    isOpen={isModalOpen}
+                    onClose={() => setIsModalOpen(false)}
+                />
+            )}
             <div className="flex flex-col gap-4">
                 <div className="flex items-center justify-between">
                     <PageHeader 
@@ -128,20 +155,37 @@ export default function ViewDispatchPage() {
                             <TableHeader>
                                 <TableRow>
                                     <TableHead>Customer</TableHead>
-                                    <TableHead>Item</TableHead>
+                                    <TableHead>Item Details</TableHead>
                                     <TableHead>Qty</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {plan.items.map((dispatchItem, index) => (
-                                    <TableRow key={index}>
-                                        <TableCell>{dispatchItem.customerName}</TableCell>
-                                        <TableCell>
-                                            <div className="font-medium">{dispatchItem.item.boardType} {dispatchItem.item.thickness}mm {dispatchItem.item.size}ft</div>
-                                        </TableCell>
-                                        <TableCell>{dispatchItem.item.quantity}</TableCell>
-                                    </TableRow>
-                                ))}
+                                {plan.items.map((dispatchItem, index) => {
+                                    const { item } = dispatchItem;
+                                    const details = [
+                                        item.lamination,
+                                        item.laminateFinish,
+                                        item.pvc
+                                    ].filter(Boolean).join(' | ');
+
+                                    return (
+                                        <TableRow key={index}>
+                                            <TableCell>
+                                                {dispatchItem.customerName}
+                                                <br />
+                                                <Button variant="link" className="p-0 h-auto text-xs" onClick={() => handleOrderIdClick(item.orderId)}>
+                                                    Order #{item.orderId.substring(0, 6)}...
+                                                </Button>
+                                            </TableCell>
+                                            <TableCell>
+                                                <div className="font-medium">{item.boardType} {item.thickness}mm {item.size}ft</div>
+                                                <div className="text-muted-foreground text-xs">{details}</div>
+                                                <div className="text-muted-foreground text-xs">{item.side1Design}{item.side2Design && ` / ${item.side2Design}`}</div>
+                                            </TableCell>
+                                            <TableCell>{item.quantity}</TableCell>
+                                        </TableRow>
+                                    )
+                                })}
                             </TableBody>
                         </Table>
                     </CardContent>
