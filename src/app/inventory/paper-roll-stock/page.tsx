@@ -18,6 +18,10 @@ import { Input } from "@/components/ui/input";
 import { useAuth } from "@/context/auth-context";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
+const createStockKey = (design: string, width: number) => {
+    const safeDesign = design.replace(/\./g, '_').replace(/ /g, '_');
+    return `${safeDesign}-${width}`;
+}
 
 type DisplayStockItem = PaperRollStockItem & {
     grossWeight: number;
@@ -65,8 +69,7 @@ export default function PaperRollStockPage() {
 
         productConfig.designOptions.forEach(design => {
             standardWidths.forEach(width => {
-                const safeDesignValue = design.value.replace(/\./g, '_');
-                const key = `${safeDesignValue}-${width}`;
+                const key = createStockKey(design.value, width);
                 allCombinations.push({
                     key,
                     designName: design.value,
@@ -128,7 +131,7 @@ export default function PaperRollStockPage() {
         
         const allCombinations = productConfig.designOptions.flatMap(design => 
             standardWidths.map(width => ({
-                key: `${design.value.replace(/\./g, '_')}-${width}`,
+                key: createStockKey(design.value, width),
                 designName: design.value,
                 width: width
             }))
@@ -196,8 +199,7 @@ export default function PaperRollStockPage() {
                          throw new Error(`Invalid Width in CSV on row ${i+1}: "${width}". It must be either 4 or 3.`);
                     }
                     
-                    const safeDesignValue = designName.replace(/\./g, '_');
-                    const key = `${safeDesignValue}-${width}`;
+                    const key = createStockKey(designName, numericWidth);
                      if (uniqueKeys.has(key)) {
                         throw new Error(`Duplicate entry found in CSV on row ${i + 1} for Design: "${designName}" and Width: "${width}". Each combination must be unique.`);
                     }

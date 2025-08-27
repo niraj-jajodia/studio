@@ -18,6 +18,12 @@ import { Input } from "@/components/ui/input";
 import { useAuth } from "@/context/auth-context";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
+const createStockKey = (design: string, size: string) => {
+    const safeDesign = design.replace(/\./g, '_').replace(/ /g, '_');
+    const safeSize = size.replace(/\*/g, 'x');
+    return `${safeDesign}-${safeSize}`;
+}
+
 export default function AcRoomPaperStockPage() {
     const { toast } = useToast();
     const router = useRouter();
@@ -56,9 +62,7 @@ export default function AcRoomPaperStockPage() {
 
         productConfig.designOptions.forEach(design => {
             productConfig.paperSizeOptions.forEach(size => {
-                const safeDesignValue = design.value.replace(/\./g, '_');
-                const safeSizeValue = size.value.replace(/\*/g, 'x');
-                const key = `${safeDesignValue}-${safeSizeValue}`;
+                const key = createStockKey(design.value, size.value);
                 allCombinations.push({
                     key,
                     designName: design.value,
@@ -107,7 +111,7 @@ export default function AcRoomPaperStockPage() {
         
         const allCombinations = productConfig.designOptions.flatMap(design => 
             productConfig.paperSizeOptions.map(size => ({
-                key: `${design.value.replace(/\./g, '_')}-${size.value.replace(/\*/g, 'x')}`,
+                key: createStockKey(design.value, size.value),
                 designName: design.value,
                 size: size.value
             }))
@@ -174,9 +178,7 @@ export default function AcRoomPaperStockPage() {
                          throw new Error(`Invalid Size in CSV on row ${i+1}: "${size}". It must be one of the configured paper sizes.`);
                     }
                     
-                    const safeDesignValue = designName.replace(/\./g, '_');
-                    const safeSizeValue = size.replace(/\*/g, 'x');
-                    const key = `${safeDesignValue}-${safeSizeValue}`;
+                    const key = createStockKey(designName, size);
                      if (uniqueKeys.has(key)) {
                         throw new Error(`Duplicate entry found in CSV on row ${i + 1} for Design: "${designName}" and Size: "${size}". Each combination must be unique.`);
                     }

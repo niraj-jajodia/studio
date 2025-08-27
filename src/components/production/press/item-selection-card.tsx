@@ -50,19 +50,19 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
                 
                 const [itemLength, itemWidth] = item.size.split('x').map(Number);
                 
-                const requiredDesigns: { name: string, qty: number }[] = [];
+                const requiredDesignsMap = new Map<string, number>();
+
                 if (item.side1Design) {
-                    const requiredQty = (item.side1Design === item.side2Design) ? quantity * 2 : quantity;
-                    requiredDesigns.push({ name: item.side1Design, qty: requiredQty });
+                    requiredDesignsMap.set(item.side1Design, (requiredDesignsMap.get(item.side1Design) || 0) + quantity);
                 }
-                if (item.side2Design && item.side1Design !== item.side2Design) {
-                    requiredDesigns.push({ name: item.side2Design, qty: quantity });
+                if (item.side2Design) {
+                    requiredDesignsMap.set(item.side2Design, (requiredDesignsMap.get(item.side2Design) || 0) + quantity);
                 }
                 
-                const reqs: DesignRequirement[] = requiredDesigns.map(design => {
+                const reqs: DesignRequirement[] = Array.from(requiredDesignsMap.entries()).map(([design, requiredQty]) => {
                     const usableStock = Object.values(allStock)
                         .filter(stock => {
-                            if (stock.designName !== design.name) return false;
+                            if (stock.designName !== design) return false;
                             const [stockLength, stockWidth] = stock.size.split('x').map(Number);
                             
                             const canFitAsIs = stockLength >= itemLength && stockWidth >= itemWidth;
@@ -78,8 +78,8 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
                         });
                     
                     return {
-                        designName: design.name,
-                        requiredQty: design.qty,
+                        designName: design,
+                        requiredQty: requiredQty,
                         selectedQty: 0, // This will be updated later
                         availableStock: usableStock
                     };
