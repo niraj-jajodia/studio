@@ -24,6 +24,10 @@ const createStockKey = (design: string, size: string) => {
     return `${safeDesign}-${safeSize}`;
 }
 
+type DisplayStockItem = AcRoomPaperStockItem & {
+    netQuantity: number;
+};
+
 export default function AcRoomPaperStockPage() {
     const { toast } = useToast();
     const router = useRouter();
@@ -56,7 +60,7 @@ export default function AcRoomPaperStockPage() {
         fetchInitialData();
     }, [fetchInitialData]);
 
-    const displayData = React.useMemo(() => {
+    const displayData: DisplayStockItem[] = React.useMemo(() => {
         if (!productConfig) return [];
         const allCombinations: AcRoomPaperStockItem[] = [];
 
@@ -67,28 +71,48 @@ export default function AcRoomPaperStockPage() {
                     key,
                     designName: design.value,
                     size: size.value,
-                    quantity: 0
                 });
             });
         });
         
         return allCombinations.map(combo => {
             const data = stockData[combo.key] || {};
+            const quantity = data.quantity || 0;
+            const blocked = data.blocked || 0;
             return {
                 ...combo,
-                quantity: data.quantity || 0,
+                ...data,
+                quantity,
+                blocked,
+                netQuantity: quantity - blocked,
             };
-        }).filter(item => item.quantity && item.quantity > 0)
+        }).filter(item => (item.quantity && item.quantity > 0) || (item.blocked && item.blocked > 0))
           .filter(item => designFilter ? item.designName.toLowerCase().includes(designFilter.toLowerCase()) : true);
 
     }, [productConfig, stockData, designFilter]);
     
+     const handleValueChange = (key: string, field: 'quantity' | 'blocked', value: string) => {
+        const numericValue = value === '' ? 0 : Number(value);
+        if (isNaN(numericValue)) return;
+        
+        setStockData(prev => ({
+            ...prev,
+            [key]: {
+                ...(prev[key] || { key, designName: '', size: '' }), // Initialize if not present
+                [field]: numericValue,
+            }
+        }));
+    };
+
     const handleSave = async () => {
         setSaving(true);
         try {
             const updatesToSave = Object.entries(stockData).reduce((acc, [key, data]) => {
-                if (data.quantity) {
-                    acc[key] = { quantity: data.quantity };
+                if (data.quantity || data.blocked) {
+                    acc[key] = { 
+                        quantity: data.quantity || 0,
+                        blocked: data.blocked || 0,
+                    };
                 }
                 return acc;
             }, {} as Record<string, Partial<AcRoomPaperStockItem>>);
@@ -107,7 +131,7 @@ export default function AcRoomPaperStockPage() {
     
     const handleExport = () => {
         if (!productConfig) return;
-        const headers = ["Design Name", "Size (ft)", "Quantity"];
+        const headers = ["Design Name", "Size (ft)", "Quantity (pcs)", "Blocked (pcs)"];
         
         const allCombinations = productConfig.designOptions.flatMap(design => 
             productConfig.paperSizeOptions.map(size => ({
@@ -123,9 +147,10 @@ export default function AcRoomPaperStockPage() {
                 designName: `"${item.designName}"`,
                 size: item.size,
                 quantity: currentData.quantity || 0,
+                blocked: currentData.blocked || 0,
             }
-        }).filter(item => item.quantity > 0)
-          .map(item => [item.designName, item.size, item.quantity]);
+        }).filter(item => item.quantity > 0 || item.blocked > 0)
+          .map(item => [item.designName, item.size, item.quantity, item.blocked]);
 
 
         const csvContent = "data:text/csv;charset=utf-8," + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
@@ -154,7 +179,7 @@ export default function AcRoomPaperStockPage() {
                 if (lines.length < 2) throw new Error("CSV file is empty or has no data rows.");
                 
                 const headers = lines[0].trim().split(',').map(h => h.replace(/"/g, ''));
-                const expectedHeaders = ["Design Name", "Size (ft)", "Quantity"];
+                const expectedHeaders = ["Design Name", "Size (ft)", "Quantity (pcs)", "Blocked (pcs)"];
                 if (headers.length !== expectedHeaders.length || !headers.every((h, i) => h === expectedHeaders[i])) {
                      throw new Error("Invalid CSV headers. Expected: " + expectedHeaders.join(', '));
                 }
@@ -168,7 +193,7 @@ export default function AcRoomPaperStockPage() {
 
                 for (let i = 1; i < lines.length; i++) {
                     const values = lines[i].trim().split(',');
-                    const [designName, size, quantity] = values.map(v => v.replace(/"/g, '').trim());
+                    const [designName, size, quantity, blocked] = values.map(v => v.replace(/"/g, '').trim());
                     
                     if (!validDesignNames.has(designName)) {
                          throw new Error(`Invalid Design Name in CSV on row ${i+1}: "${designName}". Please ensure it exists in the product configuration.`);
@@ -185,15 +210,21 @@ export default function AcRoomPaperStockPage() {
                     uniqueKeys.add(key);
                     
                     const numericQuantity = Number(quantity);
+                    const numericBlocked = Number(blocked);
                     if (isNaN(numericQuantity)) {
                         throw new Error(`Invalid Quantity in CSV on row ${i+1}: "${quantity}". It must be a number.`)
                     }
+                     if (isNaN(numericBlocked)) {
+                        throw new Error(`Invalid Blocked quantity in CSV on row ${i+1}: "${blocked}". It must be a number.`)
+                    }
+
 
                     newStockData[key] = {
                         key,
                         designName,
                         size: size,
                         quantity: numericQuantity,
+                        blocked: numericBlocked,
                     };
                     setImportProgress(prev => prev ? { ...prev, processed: i } : prev);
                 }
@@ -340,7 +371,9 @@ export default function AcRoomPaperStockPage() {
                                     <TableRow>
                                         <TableHead>Design Name</TableHead>
                                         <TableHead>Size (ft)</TableHead>
-                                        <TableHead>Quantity</TableHead>
+                                        <TableHead>Quantity (pcs)</TableHead>
+                                        <TableHead>Blocked (pcs)</TableHead>
+                                        <TableHead>Net Qty (pcs)</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -348,12 +381,28 @@ export default function AcRoomPaperStockPage() {
                                         <TableRow key={item.key}>
                                             <TableCell className="font-medium">{item.designName}</TableCell>
                                             <TableCell>{item.size}</TableCell>
-                                            <TableCell>{item.quantity?.toLocaleString() || 0}</TableCell>
+                                            <TableCell>
+                                                 <Input
+                                                    type="number"
+                                                    placeholder="0"
+                                                    value={item.quantity || ''}
+                                                    onChange={(e) => handleValueChange(item.key, 'quantity', e.target.value)}
+                                                />
+                                            </TableCell>
+                                            <TableCell>
+                                                <Input
+                                                    type="number"
+                                                    placeholder="0"
+                                                    value={item.blocked || ''}
+                                                    onChange={(e) => handleValueChange(item.key, 'blocked', e.target.value)}
+                                                />
+                                            </TableCell>
+                                            <TableCell className="font-semibold">{item.netQuantity.toLocaleString()}</TableCell>
                                         </TableRow>
                                     ))}
                                      {displayData.length === 0 && (
                                         <TableRow>
-                                            <TableCell colSpan={3} className="text-center text-muted-foreground h-24">
+                                            <TableCell colSpan={5} className="text-center text-muted-foreground h-24">
                                                 {designFilter ? 'No stock found for this filter.' : 'No stock data available.'}
                                             </TableCell>
                                         </TableRow>

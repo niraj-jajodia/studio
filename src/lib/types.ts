@@ -1,5 +1,4 @@
 
-
 import type { ThemeName } from "./themes";
 import { SortOption, FilterValues } from "./types-ui";
 
@@ -180,6 +179,7 @@ export type AcRoomPaperStockItem = {
     designName: string;
     size: string;
     quantity?: number;
+    blocked?: number;
 };
 
 export type ChemicalStockItem = {
