@@ -31,7 +31,6 @@ type DesignRequirement = {
 };
 
 const createStockKey = (design: string, size: string): string => {
-    // Replace periods with underscores, but leave spaces as is.
     const safeDesign = design.replace(/\./g, '_');
     return `${safeDesign}-${size}`;
 };
@@ -62,7 +61,8 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
                     requiredDesignsMap.set(item.side1Design, (requiredDesignsMap.get(item.side1Design) || 0) + quantity);
                 }
                 
-                if (item.side2Design && item.side1Design !== item.side2Design) {
+                if (item.side2Design) {
+                    // This is the corrected logic: add quantity for side2 even if it's the same as side1
                     requiredDesignsMap.set(item.side2Design, (requiredDesignsMap.get(item.side2Design) || 0) + quantity);
                 }
                 
@@ -259,5 +259,7 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
         </Card>
     );
 }
+
+    
 
     
