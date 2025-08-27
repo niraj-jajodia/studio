@@ -199,8 +199,8 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
         if ('item' in item) { // For Press and Packing
             return (
                 <div className="space-y-1 text-sm">
-                    <p>{getTitle()}</p>
-                    <p className="text-muted-foreground">{getDetails()}</p>
+                    <div>{getTitle()}</div>
+                    <div className="text-muted-foreground">{getDetails()}</div>
                 </div>
             );
         }
@@ -234,7 +234,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>Add Production Report</DialogTitle>
-                        <DialogDescription>{getModalDescription()}</DialogDescription>
+                        <DialogDescription asChild>{getModalDescription()}</DialogDescription>
                     </DialogHeader>
                     {machine === 'dryer' ? (
                         <div className="space-y-4 py-4">
