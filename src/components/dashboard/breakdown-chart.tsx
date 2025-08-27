@@ -14,7 +14,7 @@ import type { Order, OrderItem } from "@/lib/types";
 import { ChevronRight, Home } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { startOfMonth, endOfMonth, startOfYear, endOfYear, isWithinInterval, getYear, getMonth, setYear, setMonth, addYears, subYears } from "date-fns";
-import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartConfig } from "@/components/ui/chart";
+import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { cn } from "@/lib/utils";
 
 type BreakdownLevel = "boardType" | "thickness" | "size";
@@ -32,8 +32,6 @@ const filterTitles: Record<FilterType, string> = {
     completedFY: "Current Financial Year",
     allTime: "All Time Orders"
 };
-
-const STATIC_COLORS = ["#8884d8", "#82ca9d", "#ffc658", "#ff7300", "#0088FE", "#00C49F", "#FFBB28", "#FF8042"];
 
 const startOfFY = (date: Date) => {
     const year = getYear(date);
@@ -130,10 +128,12 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
         let label = item.name;
         if(activeDrilldown.level === 'thickness') label = `${item.name}mm`;
         if(activeDrilldown.level === 'size') label = `${item.name}ft`;
-
+        
+        // Use dynamic theme colors instead of static ones
+        const colorIndex = (index % 5) + 1; // Cycle through chart-1 to chart-5
         acc[item.name] = {
             label,
-            color: STATIC_COLORS[index % STATIC_COLORS.length]
+            color: `hsl(var(--chart-${colorIndex}))`
         };
         return acc;
     }, {} as ChartConfig);
@@ -246,7 +246,7 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
                   className={cn((activeDrilldown.level !== 'size' && chartData.length > 1) && 'cursor-pointer')}
               >
                   {chartData.map((entry) => (
-                      <Cell key={`cell-${entry.name}`} fill={chartConfig[entry.name]?.color} />
+                      <Cell key={`cell-${entry.name}`} fill={`var(--color-${entry.name})`} />
                   ))}
               </Pie>
             </PieChart>
