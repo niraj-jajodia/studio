@@ -178,7 +178,7 @@ export async function getAcRoomPaperStock(): Promise<Record<string, AcRoomPaperS
                 processedData[key] = {
                     key: key,
                     designName: designName,
-                    size: size.replace(/x/g, '*'),
+                    size: size,
                     quantity: data[key].quantity || 0,
                     blocked: data[key].blocked || 0,
                 };
