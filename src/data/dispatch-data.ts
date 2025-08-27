@@ -1,11 +1,12 @@
 
 
 import { db, storage } from "@/lib/firebase";
-import { DispatchPlan, Vehicle, Attachment } from "@/lib/types";
+import { DispatchPlan, Vehicle, Attachment, Order } from "@/lib/types";
 import { get, ref, push, set, remove, update, serverTimestamp } from "firebase/database";
 import { format } from "date-fns";
 import { addOrUpdateVehicle } from "./vehicle-data";
 import { uploadBytes, ref as storageRef, getDownloadURL } from "firebase/storage";
+import { getOrderByIdFirebase, updateOrderFirebase } from "./firebase-data";
 
 
 const getDispatchPlanRefForDate = (date: string) => ref(db, `dispatchPlans/${date}`);
@@ -109,6 +110,44 @@ export async function updateDispatchPlanAttachments(plan: DispatchPlan, updates:
     
     dbUpdates.status = 'Dispatched';
 
+    // First, update the dispatch plan itself
+    await update(planRef, dbUpdates);
 
-    return update(planRef, dbUpdates);
+    // Then, update the status of all items in the plan and their parent orders
+    const orderUpdatePromises: Promise<void>[] = [];
+    const ordersToRecheck: Record<string, Order> = {};
+
+    for (const dispatchItem of plan.items) {
+        const orderId = dispatchItem.orderId;
+        
+        let order = ordersToRecheck[orderId];
+        if (!order) {
+            const fetchedOrder = await getOrderByIdFirebase(orderId);
+            if (!fetchedOrder) continue;
+            order = fetchedOrder;
+            ordersToRecheck[orderId] = order;
+        }
+        
+        const itemIndex = order.items.findIndex(i => i.id === dispatchItem.item.id);
+        if (itemIndex > -1) {
+            order.items[itemIndex].orderItemStatus = 'Dispatched';
+        }
+    }
+
+    // Now, check the status of each affected order and update if necessary
+    for (const orderId in ordersToRecheck) {
+        const order = ordersToRecheck[orderId];
+        const allItemsTerminal = order.items.every(
+            item => item.orderItemStatus === 'Dispatched' || item.orderItemStatus === 'Cancelled'
+        );
+
+        const orderUpdates: Partial<Order> = { items: order.items };
+        if (allItemsTerminal) {
+            orderUpdates.status = 'dispatched';
+        }
+
+        orderUpdatePromises.push(updateOrderFirebase(orderId, orderUpdates));
+    }
+
+    await Promise.all(orderUpdatePromises);
 }
