@@ -56,10 +56,12 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
                 const requiredDesignsMap = new Map<string, number>();
 
                 if (item.side1Design) {
-                    requiredDesignsMap.set(item.side1Design, (requiredDesignsMap.get(item.side1Design) || 0) + quantity);
+                    const currentQty = requiredDesignsMap.get(item.side1Design) || 0;
+                    requiredDesignsMap.set(item.side1Design, currentQty + quantity);
                 }
                 if (shouldShowSide2 && item.side2Design) {
-                    requiredDesignsMap.set(item.side2Design, (requiredDesignsMap.get(item.side2Design) || 0) + quantity);
+                    const currentQty = requiredDesignsMap.get(item.side2Design) || 0;
+                    requiredDesignsMap.set(item.side2Design, currentQty + quantity);
                 }
 
                 const reqs: DesignRequirement[] = Array.from(requiredDesignsMap.entries()).map(([designName, requiredQty]) => {
@@ -147,12 +149,16 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
             const newSelection = { ...prev };
             if (!newSelection[designName]) newSelection[designName] = {};
 
-            const currentSelection = newSelection[designName][stockKey];
-            if (currentSelection) {
+            const isCurrentlySelected = newSelection[designName]?.[stockKey] !== undefined;
+            
+            if (isCurrentlySelected) {
+                // Deselect by deleting the key
                 delete newSelection[designName][stockKey];
             } else {
+                // Select by adding the key
                 newSelection[designName][stockKey] = stockItem.quantity || 0;
             }
+
             return newSelection;
         });
     };
