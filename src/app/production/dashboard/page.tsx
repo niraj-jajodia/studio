@@ -11,8 +11,9 @@ import { getDryerPlanEntries, getPress1PlanEntries, getPress2PlanEntries } from 
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { Loader2, Flame, Layers } from "lucide-react";
-import { getProductionReportsForMachine } from "@/data/production-reports-data";
+import { getProductionReports, getProductionReportsForMachine } from "@/data/production-reports-data";
 import { ProductionPlanVsReportChart } from "@/components/production/dashboard/production-plan-vs-report-chart";
+import { ProductionTrendsChart } from "@/components/production/dashboard/production-trends-chart";
 
 export default function ProductionDashboardPage() {
   const { toast } = useToast();
@@ -22,6 +23,7 @@ export default function ProductionDashboardPage() {
   const [dryerReports, setDryerReports] = React.useState<ProductionReportEntry[]>([]);
   const [press1Reports, setPress1Reports] = React.useState<ProductionReportEntry[]>([]);
   const [press2Reports, setPress2Reports] = React.useState<ProductionReportEntry[]>([]);
+  const [allReports, setAllReports] = React.useState<Record<string, any>>({});
   const [loading, setLoading] = React.useState(true);
   const today = new Date();
   const dateString = format(today, "yyyy-MM-dd");
@@ -32,7 +34,8 @@ export default function ProductionDashboardPage() {
       try {
         const [
             dryerEntries, press1Entries, press2Entries,
-            fetchedDryerReports, fetchedPress1Reports, fetchedPress2Reports
+            fetchedDryerReports, fetchedPress1Reports, fetchedPress2Reports,
+            allFetchedReports
         ] = await Promise.all([
           getDryerPlanEntries(dateString),
           getPress1PlanEntries(dateString),
@@ -40,6 +43,7 @@ export default function ProductionDashboardPage() {
           getProductionReportsForMachine(dateString, 'dryer'),
           getProductionReportsForMachine(dateString, 'press1'),
           getProductionReportsForMachine(dateString, 'press2'),
+          getProductionReports()
         ]);
         setDryerPlan(dryerEntries);
         setPress1Plan(press1Entries);
@@ -47,6 +51,7 @@ export default function ProductionDashboardPage() {
         setDryerReports(fetchedDryerReports);
         setPress1Reports(fetchedPress1Reports);
         setPress2Reports(fetchedPress2Reports);
+        setAllReports(allFetchedReports);
       } catch (error) {
         toast({ title: "Error", description: "Could not fetch today's production data.", variant: "destructive" });
       } finally {
@@ -105,6 +110,10 @@ export default function ProductionDashboardPage() {
                   press1Reports={press1Reports}
                   press2Reports={press2Reports}
                 />
+                
+                <Card>
+                    <ProductionTrendsChart reports={allReports} />
+                </Card>
                 
                 <div className="space-y-4">
                     <h3 className="text-lg font-semibold tracking-tight">Today's Plan</h3>
@@ -266,5 +275,3 @@ export default function ProductionDashboardPage() {
     </MainLayout>
   );
 }
-
-    

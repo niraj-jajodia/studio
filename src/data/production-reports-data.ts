@@ -15,6 +15,10 @@ export type ReportInfo = {
   name?: string;
   status?: 'shutdown';
   shutdownReason?: string;
+  dryer?: Record<string, ProductionReportEntry>;
+  press1?: Record<string, ProductionReportEntry>;
+  press2?: Record<string, ProductionReportEntry>;
+  packing?: Record<string, ProductionReportEntry>;
 };
 
 /**
