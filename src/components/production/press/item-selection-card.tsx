@@ -74,7 +74,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                 const reqs: DesignRequirement[] = Array.from(requiredDesignsMap.entries()).map(([designName, requiredQty]) => {
                     const usableStock = Object.values(allStock)
                         .filter(stock => {
-                            if (stock.designName !== designName) return false;
+                            if (stock.designName.replace(/\./g, '_') !== designName.replace(/\./g, '_')) return false;
                             
                             const netQuantity = (stock.quantity || 0) - (stock.blocked || 0);
                             if (netQuantity <= 0) return false;
