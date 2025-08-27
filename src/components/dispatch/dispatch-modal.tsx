@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -29,6 +30,7 @@ export function DispatchModal({ plan, isOpen, onClose, onPlanChange }: DispatchM
   const { toast } = useToast();
   const [loadingSlips, setLoadingSlips] = React.useState<File[]>([]);
   const [invoices, setInvoices] = React.useState<File[]>([]);
+  const [invoiceNumber, setInvoiceNumber] = React.useState("");
   const [isUploading, setIsUploading] = React.useState(false);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>, setFiles: React.Dispatch<React.SetStateAction<File[]>>) => {
@@ -38,6 +40,11 @@ export function DispatchModal({ plan, isOpen, onClose, onPlanChange }: DispatchM
   };
 
   const handleSubmit = async () => {
+    if (!invoiceNumber) {
+        toast({ title: "Missing Information", description: "Please enter an invoice number.", variant: "destructive" });
+        return;
+    }
+
     setIsUploading(true);
     try {
         const slipUploadPromises: Promise<Attachment>[] = loadingSlips.map(file => uploadDispatchFile(plan, file, 'loadingSlip'));
@@ -46,13 +53,11 @@ export function DispatchModal({ plan, isOpen, onClose, onPlanChange }: DispatchM
         const uploadedSlips = await Promise.all(slipUploadPromises);
         const uploadedInvoices = await Promise.all(invoiceUploadPromises);
 
-        const updates: { loadingSlips?: Attachment[], invoices?: Attachment[] } = {};
+        const updates: { invoiceNumber: string; loadingSlips?: Attachment[], invoices?: Attachment[] } = { invoiceNumber };
         if(uploadedSlips.length > 0) updates.loadingSlips = uploadedSlips;
         if(uploadedInvoices.length > 0) updates.invoices = uploadedInvoices;
 
-        if (Object.keys(updates).length > 0) {
-            await updateDispatchPlanAttachments(plan, updates);
-        }
+        await updateDispatchPlanAttachments(plan, updates);
       
         toast({ title: "Success", description: "Dispatch documents uploaded." });
         onPlanChange(); // Refresh the card on the dashboard
@@ -70,8 +75,11 @@ export function DispatchModal({ plan, isOpen, onClose, onPlanChange }: DispatchM
     if (!isOpen) {
         setLoadingSlips([]);
         setInvoices([]);
+        setInvoiceNumber("");
+    } else {
+        setInvoiceNumber(plan.invoiceNumber || "");
     }
-  }, [isOpen]);
+  }, [isOpen, plan]);
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -83,6 +91,16 @@ export function DispatchModal({ plan, isOpen, onClose, onPlanChange }: DispatchM
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 py-4">
+            <div className="grid gap-2">
+                <Label htmlFor="invoiceNumber">Invoice Number <span className="text-destructive">*</span></Label>
+                <Input
+                    id="invoiceNumber"
+                    value={invoiceNumber}
+                    onChange={(e) => setInvoiceNumber(e.target.value)}
+                    placeholder="Enter the invoice number"
+                    disabled={isUploading}
+                />
+            </div>
           <div className="grid gap-2">
             <Label htmlFor="loadingSlips">
               <div className="flex items-center gap-2">
@@ -130,7 +148,7 @@ export function DispatchModal({ plan, isOpen, onClose, onPlanChange }: DispatchM
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={isUploading}>Cancel</Button>
-          <Button onClick={handleSubmit} disabled={isUploading || (loadingSlips.length === 0 && invoices.length === 0)}>
+          <Button onClick={handleSubmit} disabled={isUploading || !invoiceNumber}>
             {isUploading ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />

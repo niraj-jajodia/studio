@@ -8,7 +8,7 @@ import { Button } from "../ui/button";
 import { DispatchPlan } from "@/lib/types";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "../ui/accordion";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
-import { Truck, Trash2, Pencil, Send, Weight } from "lucide-react";
+import { Truck, Trash2, Pencil, Send, Weight, Receipt } from "lucide-react";
 import { deleteDispatchPlan } from "@/data/dispatch-data";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -119,6 +119,12 @@ export function DispatchPlanCard({ plan, onPlanChange }: DispatchPlanCardProps) 
                         {totalWeight > 0 && (
                              <Badge variant="outline">
                                 Net Wt: {(totalWeight / 1000).toFixed(2)} MT
+                            </Badge>
+                        )}
+                        {plan.invoiceNumber && (
+                             <Badge variant="outline">
+                                <Receipt className="mr-1 h-3 w-3" />
+                                {plan.invoiceNumber}
                             </Badge>
                         )}
                     </div>
