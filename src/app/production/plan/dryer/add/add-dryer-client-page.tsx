@@ -152,40 +152,43 @@ export function AddDryerDesignClientPage() {
 
     }, [watchedDesign, watchedWidth, paperRollStock]);
     
-    const acRoomStockDisplay = React.useMemo(() => {
-        if (!watchedDesign || !watchedPaperSize || !acRoomPaperStock) return null;
+     const acRoomStockDisplay = React.useMemo(() => {
+        if (!watchedDesign || !watchedPaperSize || !productConfig || !acRoomPaperStock) return null;
         
-        const [itemLength, itemWidth] = watchedPaperSize.split('x').map(Number);
-        if (isNaN(itemLength) || isNaN(itemWidth)) return null;
-        
-        const usableStock: {size: string, netQuantity: number}[] = [];
+        const [reqLength, reqWidth] = watchedPaperSize.split('x').map(Number);
+        if (isNaN(reqLength) || isNaN(reqWidth)) return null;
 
-        for (const stockKey in acRoomPaperStock) {
-            const stock = acRoomPaperStock[stockKey];
-            if (stock.designName !== watchedDesign) continue;
+        // Step 1: Find all possible stock sizes that can fulfill the request
+        const allPossibleSizes = productConfig.paperSizeOptions.map(p => p.value);
+        const usableSizes = allPossibleSizes.filter(size => {
+            const [stockLength, stockWidth] = size.split('x').map(Number);
+            if (isNaN(stockLength) || isNaN(stockWidth)) return false;
+            
+            const canFitAsIs = stockLength >= reqLength && stockWidth >= reqWidth;
+            const canFitRotated = stockLength >= reqWidth && stockWidth >= reqLength;
+            return canFitAsIs || canFitRotated;
+        });
 
-            const netQty = (stock.quantity || 0) - (stock.blocked || 0);
-            if (netQty <= 0) continue;
+        const parts: string[] = [];
 
-            const [stockLength, stockWidth] = stock.size.split('x').map(Number);
-            if (isNaN(stockLength) || isNaN(stockWidth)) continue;
-
-            const canFitAsIs = stockLength >= itemLength && stockWidth >= itemWidth;
-            const canFitRotated = stockLength >= itemWidth && stockWidth >= itemLength;
-
-            if (canFitAsIs || canFitRotated) {
-                usableStock.push({ size: stock.size, netQuantity: netQty });
+        // Step 2 & 3: Generate keys and lookup stock
+        usableSizes.forEach(size => {
+            const key = `${watchedDesign}-${size}`;
+            const stock = acRoomPaperStock[key];
+            if (stock) {
+                const netQuantity = (stock.quantity || 0) - (stock.blocked || 0);
+                if (netQuantity > 0) {
+                    parts.push(`${size} - ${netQuantity.toLocaleString()} pcs`);
+                }
             }
-        }
+        });
         
-        usableStock.sort((a, b) => a.size.localeCompare(b.size));
+        parts.sort((a,b) => a.localeCompare(b));
 
-        if (usableStock.length === 0) return null;
-
-        const parts = usableStock.map(stock => `${stock.size} - ${stock.netQuantity.toLocaleString()} pcs`);
+        if (parts.length === 0) return null;
 
         return `(Net AC Room: ${parts.join('; ')})`;
-    }, [watchedDesign, watchedPaperSize, acRoomPaperStock]);
+    }, [watchedDesign, watchedPaperSize, acRoomPaperStock, productConfig]);
 
 
     const calculateWeight = (data: { quantity?: number; paperSize?: string }): number => {
