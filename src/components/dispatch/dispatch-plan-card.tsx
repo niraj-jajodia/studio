@@ -72,6 +72,15 @@ export function DispatchPlanCard({ plan, onPlanChange }: DispatchPlanCardProps) 
     }
 
     const totalWeight = plan.items.reduce((sum, current) => sum + (current.item.weight || 0), 0);
+    
+    const isOverweight = React.useMemo(() => {
+        if (!plan.permittedWeight || plan.permittedWeight <= 0) {
+            return false;
+        }
+        const permittedWeightKg = plan.permittedWeight * 1000;
+        return totalWeight > (permittedWeightKg * 1.10);
+    }, [totalWeight, plan.permittedWeight]);
+
 
     return (
         <>
@@ -140,10 +149,12 @@ export function DispatchPlanCard({ plan, onPlanChange }: DispatchPlanCardProps) 
                     <div className="flex items-center justify-start gap-2 mb-2 flex-wrap">
                          <Badge variant="secondary">{plan.items.length} item(s) included</Badge>
                         {plan.permittedWeight && (
-                            <Badge variant="outline">Permitted Wt: {plan.permittedWeight} MT</Badge>
+                            <Badge variant="outline" className={cn(isOverweight && 'bg-destructive/10 text-destructive border-destructive/50')}>
+                                Permitted Wt: {plan.permittedWeight} MT
+                            </Badge>
                         )}
                         {totalWeight > 0 && (
-                             <Badge variant="outline">
+                             <Badge variant="outline" className={cn(isOverweight && 'bg-destructive/10 text-destructive border-destructive/50')}>
                                 Net Wt: {(totalWeight / 1000).toFixed(2)} MT
                             </Badge>
                         )}
