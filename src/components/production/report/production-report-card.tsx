@@ -26,16 +26,16 @@ interface ProductionReportCardProps {
     date: Date;
 }
 
-const calculateApproxWeight = (entry: { quantity?: number; paperSize?: string }): number => {
-    if (!entry.quantity || !entry.paperSize) return 0;
-    const parts = entry.paperSize.split('x');
+const calculateApproxWeight = (quantity: number, paperSize: string): number => {
+    if (!quantity || !paperSize) return 0;
+    const parts = paperSize.split('x');
     if (parts.length !== 2) return 0;
     const length = parseFloat(parts[0]);
     const width = parseFloat(parts[1]);
     if (isNaN(length) || isNaN(width)) return 0;
     const areaPerPiece = length * width;
     const weightPerSqFt = 0.00625;
-    return entry.quantity * areaPerPiece * weightPerSqFt;
+    return quantity * areaPerPiece * weightPerSqFt;
 };
 
 
@@ -151,7 +151,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
 
     const renderDryerModalContent = () => {
         const dryerItem = item as DryerPlanEntry;
-        const requiredWeight = calculateApproxWeight(dryerItem);
+        const requiredWeight = calculateApproxWeight(Number(producedQty) || 0, dryerItem.paperSize);
         return (
              <div className="space-y-4 py-4">
                  <Table>
