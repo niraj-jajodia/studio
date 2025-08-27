@@ -17,6 +17,7 @@ import { ProductionTrendsChart } from "@/components/production/dashboard/product
 import { useAuth } from "@/context/auth-context";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { Progress } from "@/components/ui/progress";
 
 export default function ProductionDashboardPage() {
   const { toast } = useToast();
@@ -100,6 +101,10 @@ export default function ProductionDashboardPage() {
     router.push(link);
   }
 
+  const totalPlanned = dryerPlanTotal + press1PlanTotal + press2PlanTotal;
+  const totalProduced = dryerReportTotals.produced + press1ReportTotals.produced + press2ReportTotals.produced;
+  const progressPercentage = totalPlanned > 0 ? (totalProduced / totalPlanned) * 100 : 0;
+
 
   return (
     <MainLayout>
@@ -112,6 +117,19 @@ export default function ProductionDashboardPage() {
              <div className="flex justify-center items-center h-48"><Loader2 className="h-8 w-8 animate-spin" /></div>
         ) : (
             <>
+                <Card>
+                    <CardHeader className="p-4">
+                        <CardTitle className="text-sm font-medium">Today's Production Progress</CardTitle>
+                    </CardHeader>
+                    <CardContent className="p-4 pt-0">
+                         <Progress value={progressPercentage} className="h-2" />
+                         <div className="flex justify-between text-xs text-muted-foreground mt-1.5">
+                            <span>{totalProduced.toLocaleString()} pcs</span>
+                            <span className="font-semibold">{progressPercentage.toFixed(1)}%</span>
+                            <span>{totalPlanned.toLocaleString()} pcs</span>
+                         </div>
+                    </CardContent>
+                </Card>
                 <ProductionPlanVsReportChart 
                   dryerPlan={dryerPlan}
                   press1Plan={press1Plan}
@@ -297,3 +315,5 @@ export default function ProductionDashboardPage() {
     </MainLayout>
   );
 }
+
+    
