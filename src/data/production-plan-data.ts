@@ -1,5 +1,4 @@
 
-
 import { db } from "@/lib/firebase";
 import { DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PaperRollStockItem, PackingPlanEntry } from "@/lib/types";
 import { get, ref, remove, set, push, update, increment } from "firebase/database";
@@ -121,22 +120,17 @@ export async function updateDryerPlanEntry(date: string, originalEntry: DryerPla
     const newWeight = calculateWeight(newEntryData);
     const weightDifference = newWeight - originalWeight;
 
-    // Adjust blocked weight if design or width has changed
     const designOrWidthChanged = originalEntry.design !== newEntryData.design || originalEntry.width !== newEntryData.width;
 
     const updates: Promise<any>[] = [];
 
     if (designOrWidthChanged) {
-        // Revert old blocked weight from the original stock item
         updates.push(updateBlockedWeightForDesign(originalEntry.design, -originalWeight, originalEntry.width));
-        // Add new blocked weight to the new stock item
         updates.push(updateBlockedWeightForDesign(newEntryData.design, newWeight, newEntryData.width));
     } else if (weightDifference !== 0) {
-        // If only quantity/paperSize changed, just adjust the difference on the same stock item
         updates.push(updateBlockedWeightForDesign(newEntryData.design, weightDifference, newEntryData.width));
     }
 
-    // Update the plan entry itself
     const entryToUpdateRef = ref(db, `productionPlan/${date}/dryer/${entryKey}`);
     updates.push(update(entryToUpdateRef, newEntryData));
 
@@ -145,7 +139,7 @@ export async function updateDryerPlanEntry(date: string, originalEntry: DryerPla
 
 
 export async function updateBlockedWeightForDesign(designName: string, weightToBlock: number, width: number): Promise<void> {
-    const key = `${designName}-${width}`;
+    const key = `${designName.replace(/\./g, '_')}-${width}`;
     const stockRef = ref(db, `inventory/paperRollStock/${key}`);
 
     const snap = await get(stockRef);
@@ -153,7 +147,6 @@ export async function updateBlockedWeightForDesign(designName: string, weightToB
     if (snap.exists()) {
         await update(stockRef, { blockedWeight: increment(weightToBlock) });
     } else {
-        // If the specific roll doesn't exist, create it and block the weight
         await set(stockRef, {
             designName: designName,
             width: width,
@@ -215,6 +208,19 @@ export async function deletePress1PlanEntry(date: string, entryId: string): Prom
     }
 }
 
+export async function updatePress1PlanEntry(date: string, entryId: string, updates: { plannedQuantity: number; plannedLamination: string; }): Promise<void> {
+    const press1PlanRef = getPress1PlanRefForDate(date);
+    const snapshot = await get(press1PlanRef);
+    if (!snapshot.exists()) throw new Error("Plan not found for the given date.");
+    
+    const data = snapshot.val();
+    const entryKey = Object.keys(data).find(key => data[key].id === entryId);
+    if (!entryKey) throw new Error("Original plan entry not found.");
+    
+    const entryToUpdateRef = ref(db, `productionPlan/${date}/press1/${entryKey}`);
+    return update(entryToUpdateRef, updates);
+}
+
 // --- Press 2 Plan ---
 
 export async function addPress2PlanEntry(date: string, entry: Omit<Press2PlanEntry, 'id' | 'createdAt' | 'date'>): Promise<Press2PlanEntry> {
@@ -262,6 +268,19 @@ export async function deletePress2PlanEntry(date: string, entryId: string): Prom
             return remove(entryToDeleteRef);
         }
     }
+}
+
+export async function updatePress2PlanEntry(date: string, entryId: string, updates: { plannedQuantity: number; plannedLamination: string; }): Promise<void> {
+    const press2PlanRef = getPress2PlanRefForDate(date);
+    const snapshot = await get(press2PlanRef);
+    if (!snapshot.exists()) throw new Error("Plan not found for the given date.");
+    
+    const data = snapshot.val();
+    const entryKey = Object.keys(data).find(key => data[key].id === entryId);
+    if (!entryKey) throw new Error("Original plan entry not found.");
+    
+    const entryToUpdateRef = ref(db, `productionPlan/${date}/press2/${entryKey}`);
+    return update(entryToUpdateRef, updates);
 }
 
 // --- Packing Plan ---

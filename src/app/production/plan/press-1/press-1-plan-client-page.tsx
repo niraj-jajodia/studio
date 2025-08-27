@@ -7,7 +7,7 @@ import { format, parseISO } from "date-fns";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, ChevronsUpDown, Check, Loader2, Trash2 } from "lucide-react";
+import { ArrowLeft, ChevronsUpDown, Check, Loader2, Trash2, Pencil } from "lucide-react";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -17,9 +17,10 @@ import { getOrdersFirebase, getProductConfig } from "@/data/firebase-data";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { ItemSelectionCard } from "@/components/production/press/item-selection-card";
-import { addPress1PlanEntry, getPress1PlanEntries, deletePress1PlanEntry, getPress2PlanEntries } from "@/data/production-plan-data";
+import { addPress1PlanEntry, getPress1PlanEntries, deletePress1PlanEntry, getPress2PlanEntries, updatePress1PlanEntry } from "@/data/production-plan-data";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuth } from "@/context/auth-context";
+import { EditPressPlanEntryModal } from "@/components/production/press/edit-press-plan-entry-modal";
 
 
 export function Press1PlanClientPage() {
@@ -37,6 +38,7 @@ export function Press1PlanClientPage() {
     const [isOrderPopoverOpen, setOrderPopoverOpen] = React.useState(false);
     const [plannedItems, setPlannedItems] = React.useState<Press1PlanEntry[]>([]);
     const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
+    const [editingEntry, setEditingEntry] = React.useState<Press1PlanEntry | null>(null);
 
 
     const fetchPlannedItems = React.useCallback(async () => {
@@ -114,9 +116,29 @@ export function Press1PlanClientPage() {
         }
     };
 
+    const handleUpdateEntry = async (entry: Press1PlanEntry, updates: { plannedQuantity: number; plannedLamination: string; }) => {
+         if (!dateParam) return;
+        try {
+            await updatePress1PlanEntry(dateParam, entry.id, updates);
+            toast({ title: "Entry Updated", description: "The plan item has been updated." });
+            setEditingEntry(null);
+            await fetchPlannedItems();
+        } catch (error) {
+            toast({ title: "Error", description: "Failed to update the plan entry.", variant: "destructive" });
+        }
+    }
+
 
     return (
         <MainLayout>
+            <EditPressPlanEntryModal
+                entry={editingEntry}
+                isOpen={!!editingEntry}
+                onClose={() => setEditingEntry(null)}
+                onSave={handleUpdateEntry}
+                laminationOptions={productConfig?.laminationOptions.filter(opt => opt.value !== 'Plain') || []}
+                maxQuantity={(editingEntry?.item.quantity || 0)}
+            />
             <div className="flex flex-col gap-8">
                 <div className="flex items-center justify-between">
                     <PageHeader 
@@ -211,7 +233,7 @@ export function Press1PlanClientPage() {
                                         <TableHead>Item Details</TableHead>
                                         <TableHead>Lamination</TableHead>
                                         <TableHead className="text-right">Planned Qty</TableHead>
-                                        <TableHead className="w-[50px]"></TableHead>
+                                        <TableHead className="w-[100px] text-right">Actions</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -225,9 +247,14 @@ export function Press1PlanClientPage() {
                                             <TableCell className="font-medium">{entry.plannedLamination}</TableCell>
                                             <TableCell className="text-right font-bold">{entry.plannedQuantity.toLocaleString()}</TableCell>
                                             <TableCell>
-                                                 <Button variant="ghost" size="icon" onClick={() => handleDeleteEntry(entry.id)}>
-                                                    <Trash2 className="h-4 w-4 text-destructive" />
-                                                </Button>
+                                                 <div className="flex items-center justify-end gap-2">
+                                                    <Button variant="ghost" size="icon" onClick={() => setEditingEntry(entry)}>
+                                                        <Pencil className="h-4 w-4" />
+                                                    </Button>
+                                                    <Button variant="ghost" size="icon" onClick={() => handleDeleteEntry(entry.id)}>
+                                                        <Trash2 className="h-4 w-4 text-destructive" />
+                                                    </Button>
+                                                </div>
                                             </TableCell>
                                         </TableRow>
                                     ))}

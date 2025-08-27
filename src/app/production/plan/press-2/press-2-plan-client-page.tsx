@@ -7,7 +7,7 @@ import { format, parseISO } from "date-fns";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, ChevronsUpDown, Check, Loader2, Trash2 } from "lucide-react";
+import { ArrowLeft, ChevronsUpDown, Check, Loader2, Trash2, Pencil } from "lucide-react";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -17,16 +17,11 @@ import { getOrdersFirebase, getProductConfig } from "@/data/firebase-data";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { ItemSelectionCard } from "@/components/production/press/item-selection-card";
-import { addPress2PlanEntry, getPress2PlanEntries, deletePress2PlanEntry, getPress1PlanEntries } from "@/data/production-plan-data";
+import { addPress2PlanEntry, getPress2PlanEntries, deletePress2PlanEntry, getPress1PlanEntries, updatePress2PlanEntry } from "@/data/production-plan-data";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuth } from "@/context/auth-context";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { EditPressPlanEntryModal } from "@/components/production/press/edit-press-plan-entry-modal";
 
-
-type SelectedItemValue = {
-    quantity?: number;
-    lamination?: string;
-};
 
 export function Press2PlanClientPage() {
     const router = useRouter();
@@ -38,19 +33,17 @@ export function Press2PlanClientPage() {
     const selectedDate = dateParam ? parseISO(dateParam) : new Date();
 
     const [loading, setLoading] = React.useState(true);
-    const [isSaving, setIsSaving] = React.useState(false);
     const [orders, setOrders] = React.useState<Order[]>([]);
     const [selectedOrder, setSelectedOrder] = React.useState<Order | null>(null);
     const [isOrderPopoverOpen, setOrderPopoverOpen] = React.useState(false);
-    const [selectedItems, setSelectedItems] = React.useState<Record<string, SelectedItemValue>>({});
     const [plannedItems, setPlannedItems] = React.useState<Press2PlanEntry[]>([]);
     const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
+    const [editingEntry, setEditingEntry] = React.useState<Press2PlanEntry | null>(null);
 
 
     const fetchPlannedItems = React.useCallback(async () => {
         if (!dateParam) return;
         try {
-            // Fetch plans for both presses to calculate remaining quantities accurately
             const [press1Items, press2Items] = await Promise.all([
                 getPress1PlanEntries(dateParam),
                 getPress2PlanEntries(dateParam)
@@ -63,9 +56,8 @@ export function Press2PlanClientPage() {
                 return acc;
             }, {} as Record<string, number>);
 
-            setPlannedItems(press2Items); // Only set press 2 items for display on this page
+            setPlannedItems(press2Items);
             
-            // Update remaining quantities for all orders
             setOrders(prevOrders => prevOrders.map(order => ({
                 ...order,
                 items: order.items.map(item => ({
@@ -100,52 +92,14 @@ export function Press2PlanClientPage() {
         fetchInitialData();
     }, [toast, fetchPlannedItems]);
     
-    const handleItemValueChange = (itemId: string, values: SelectedItemValue) => {
-        setSelectedItems(prev => ({
-            ...prev,
-            [itemId]: { ...prev[itemId], ...values }
-        }));
-    }
-
-    const handleSavePlan = async () => {
-        if (!dateParam || !selectedOrder) return;
-        
-        const itemsToSave = Object.entries(selectedItems)
-            .filter(([, value]) => value.quantity !== undefined && value.quantity > 0 && value.lamination)
-            .map(([itemId, value]) => {
-                const originalItem = selectedOrder.items.find(i => i.id === itemId);
-                if (!originalItem) return null;
-                return {
-                    orderId: selectedOrder.id,
-                    customerName: selectedOrder.customerName,
-                    item: originalItem,
-                    plannedQuantity: value.quantity!,
-                    plannedLamination: value.lamination!,
-                }
-            }).filter(Boolean);
-
-        if (itemsToSave.length === 0) {
-            toast({ title: "No Items to Save", description: "Please select items and enter a quantity and lamination.", variant: "destructive" });
-            return;
-        }
-        
-        setIsSaving(true);
+    const handleAddItemToPlan = async (itemData: { orderId: string; customerName: string; item: any; plannedQuantity: number; plannedLamination: string; }) => {
+        if (!dateParam) return;
         try {
-            for (const entry of itemsToSave) {
-                if (entry) {
-                    await addPress2PlanEntry(dateParam, entry);
-                }
-            }
-            toast({ title: "Plan Saved", description: "Press 2 production plan has been updated." });
-            // Reset selection
-            setSelectedOrder(null);
-            setSelectedItems({});
-            // Refresh the list of planned items
+            await addPress2PlanEntry(dateParam, itemData);
+            toast({ title: "Item Added", description: `Added ${itemData.item.boardType} to the plan.` });
             await fetchPlannedItems();
-        } catch (error) {
-            toast({ title: "Error", description: "Failed to save plan.", variant: "destructive" });
-        } finally {
-            setIsSaving(false);
+        } catch(error) {
+            toast({ title: "Error", description: "Could not add item to plan.", variant: "destructive" });
         }
     };
     
@@ -160,9 +114,29 @@ export function Press2PlanClientPage() {
         }
     };
 
+    const handleUpdateEntry = async (entry: Press2PlanEntry, updates: { plannedQuantity: number; plannedLamination: string; }) => {
+        if (!dateParam) return;
+        try {
+            await updatePress2PlanEntry(dateParam, entry.id, updates);
+            toast({ title: "Entry Updated", description: "The plan item has been updated." });
+            setEditingEntry(null);
+            await fetchPlannedItems();
+        } catch (error) {
+            toast({ title: "Error", description: "Failed to update the plan entry.", variant: "destructive" });
+        }
+    };
+
 
     return (
         <MainLayout>
+             <EditPressPlanEntryModal
+                entry={editingEntry}
+                isOpen={!!editingEntry}
+                onClose={() => setEditingEntry(null)}
+                onSave={handleUpdateEntry}
+                laminationOptions={productConfig?.laminationOptions.filter(opt => opt.value !== 'Plain') || []}
+                maxQuantity={(editingEntry?.item.quantity || 0)}
+            />
             <div className="flex flex-col gap-8">
                 <div className="flex items-center justify-between">
                     <PageHeader 
@@ -204,7 +178,6 @@ export function Press2PlanClientPage() {
                                                 {orders.map((order) => (
                                                     <CommandItem value={`${order.id} ${order.customerName}`} key={order.id} onSelect={() => {
                                                         setSelectedOrder(order);
-                                                        setSelectedItems({});
                                                         setOrderPopoverOpen(false);
                                                     }}>
                                                         <Check className={cn("mr-2 h-4 w-4", order.id === selectedOrder?.id ? "opacity-100" : "opacity-0")} />
@@ -230,19 +203,15 @@ export function Press2PlanClientPage() {
                             {selectedOrder.items.filter(item => item.lamination !== 'Plain' && item.orderItemStatus !== 'Fulfilled from Ready Stock' && (item.remainingqty ?? item.quantity) > 0).map((item) => (
                                 <ItemSelectionCard 
                                     key={item.id}
+                                    orderId={selectedOrder.id}
+                                    customerName={selectedOrder.customerName}
                                     item={item}
                                     remainingQuantity={item.remainingqty ?? item.quantity}
-                                    onValueChange={handleItemValueChange}
                                     laminationOptions={productConfig?.laminationOptions || []}
+                                    onAddItemToPlan={handleAddItemToPlan}
                                 />
                             ))}
                         </CardContent>
-                         <div className="p-6 pt-0 flex justify-end">
-                            <Button onClick={handleSavePlan} disabled={isSaving}>
-                                {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                Save Press 2 Plan
-                            </Button>
-                        </div>
                     </Card>
                 )}
 
@@ -262,7 +231,7 @@ export function Press2PlanClientPage() {
                                         <TableHead>Item Details</TableHead>
                                         <TableHead>Lamination</TableHead>
                                         <TableHead className="text-right">Planned Qty</TableHead>
-                                        <TableHead className="w-[50px]"></TableHead>
+                                        <TableHead className="w-[100px] text-right">Actions</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -276,9 +245,14 @@ export function Press2PlanClientPage() {
                                             <TableCell className="font-medium">{entry.plannedLamination}</TableCell>
                                             <TableCell className="text-right font-bold">{entry.plannedQuantity.toLocaleString()}</TableCell>
                                             <TableCell>
-                                                 <Button variant="ghost" size="icon" onClick={() => handleDeleteEntry(entry.id)}>
-                                                    <Trash2 className="h-4 w-4 text-destructive" />
-                                                </Button>
+                                                <div className="flex items-center justify-end gap-2">
+                                                    <Button variant="ghost" size="icon" onClick={() => setEditingEntry(entry)}>
+                                                        <Pencil className="h-4 w-4" />
+                                                    </Button>
+                                                    <Button variant="ghost" size="icon" onClick={() => handleDeleteEntry(entry.id)}>
+                                                        <Trash2 className="h-4 w-4 text-destructive" />
+                                                    </Button>
+                                                </div>
                                             </TableCell>
                                         </TableRow>
                                     ))}
