@@ -185,25 +185,22 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
 
     const getDetails = () => {
         if ('item' in item) {
+            const details = [item.item.lamination];
+            if (item.item.laminateFinish) details.push(item.item.laminateFinish);
+            
             const shouldShowSide2 = item.item.side2Design && !(item.item.lamination === 'BSL' && item.item.side1Design === item.item.side2Design);
-            return `${item.item.lamination} - ${item.item.side1Design}${shouldShowSide2 ? ` / ${item.item.side2Design}` : ''}`;
+            details.push(`${item.item.side1Design}${shouldShowSide2 ? ` / ${item.item.side2Design}` : ''}`);
+            return details.join(' - ');
         }
         return `Width: ${item.width}ft`;
     }
     
     const getModalDescription = () => {
         if ('item' in item) { // For Press and Packing
-            const { lamination, laminateFinish, side1Design, side2Design } = item.item;
-            const shouldShowSide2 = side2Design && !(lamination === 'BSL' && side1Design === side2Design);
-
             return (
                 <div className="space-y-1 text-sm">
                     <p>{getTitle()}</p>
-                    {lamination !== 'Plain' && (
-                        <p className="text-muted-foreground">
-                            {lamination} &bull; {laminateFinish} &bull; {side1Design} {shouldShowSide2 ? `/ ${side2Design}` : ''}
-                        </p>
-                    )}
+                    <p className="text-muted-foreground">{getDetails()}</p>
                 </div>
             );
         }
@@ -213,68 +210,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
 
     const plannedQty = 'plannedQuantity' in item ? item.plannedQuantity : item.quantity;
     const isCompleted = existingReport && existingReport.producedQty >= plannedQty;
-
-    const renderDryerModalContent = () => {
-        const dryerItem = item as DryerPlanEntry;
-        const requiredWeight = calculateApproxWeight(Number(producedQty) || 0, dryerItem.paperSize);
-        return (
-             <div className="space-y-4 py-4">
-                 <Table>
-                    <TableBody>
-                        <TableRow>
-                            <TableCell className="font-medium">Opening Weight</TableCell>
-                            <TableCell className="text-right">{openingWeight.toFixed(2)} kgs</TableCell>
-                        </TableRow>
-                        <TableRow>
-                            <TableCell className="font-medium text-blue-600">Approx Required Weight</TableCell>
-                            <TableCell className="text-right text-blue-600">{requiredWeight.toFixed(2)} kgs</TableCell>
-                        </TableRow>
-                         <TableRow>
-                            <TableCell className="font-medium">Closing Weight</TableCell>
-                            <TableCell className="text-right">{closingWeight.toFixed(2)} kgs</TableCell>
-                        </TableRow>
-                    </TableBody>
-                </Table>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div className="space-y-2">
-                        <Label htmlFor="produced-qty">Production (pcs)</Label>
-                        <Input id="produced-qty" type="number" value={producedQty} onChange={(e) => setProducedQty(e.target.value)} />
-                    </div>
-                    <div className="space-y-2">
-                        <Label htmlFor="paper-used">Paper Used (kgs)</Label>
-                        <Input id="paper-used" type="number" value={paperUsed} onChange={(e) => setPaperUsed(e.target.value)} />
-                    </div>
-                     <div className="space-y-2">
-                        <Label htmlFor="paper-wastage">Paper Wastage (kgs)</Label>
-                        <Input id="paper-wastage" type="number" value={paperWastage} onChange={(e) => setPaperWastage(e.target.value)} />
-                    </div>
-                </div>
-                <div className="space-y-2">
-                    <Label htmlFor="notes">Notes</Label>
-                    <Textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
-                </div>
-            </div>
-        );
-    }
-
-    const renderDefaultModalContent = () => (
-        <div className="space-y-4 py-4">
-            <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                    <Label htmlFor="produced-qty">Production Quantity (pcs)</Label>
-                    <Input id="produced-qty" type="number" value={producedQty} onChange={(e) => setProducedQty(e.target.value)} />
-                </div>
-                <div className="space-y-2">
-                    <Label htmlFor="b-grade-qty">B-Grade Quantity (pcs)</Label>
-                    <Input id="b-grade-qty" type="number" value={bGradeQty} onChange={(e) => setBGradeQty(e.target.value)} />
-                </div>
-            </div>
-            <div className="space-y-2">
-                <Label htmlFor="notes">Notes</Label>
-                <Textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
-            </div>
-        </div>
-    );
+    const producedWeight = 'producedQty' in item ? calculateApproxWeight(Number(producedQty), item.paperSize) : 0;
 
     const totalPaperUsed = (existingReport?.paperUsed || 0) + (existingReport?.paperWastage || 0);
 
@@ -300,7 +236,31 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                         <DialogTitle>Add Production Report</DialogTitle>
                         <DialogDescription>{getModalDescription()}</DialogDescription>
                     </DialogHeader>
-                    {machine === 'dryer' ? renderDryerModalContent() : renderDefaultModalContent()}
+                    {machine === 'dryer' ? (
+                        <div className="space-y-4 py-4">
+                            <Table>
+                                <TableBody>
+                                    <TableRow><TableCell className="font-medium">Opening Weight</TableCell><TableCell className="text-right">{openingWeight.toFixed(2)} kgs</TableCell></TableRow>
+                                    <TableRow><TableCell className="font-medium text-blue-600">Approx Required Weight</TableCell><TableCell className="text-right text-blue-600">{producedWeight.toFixed(2)} kgs</TableCell></TableRow>
+                                    <TableRow><TableCell className="font-medium">Closing Weight</TableCell><TableCell className="text-right">{closingWeight.toFixed(2)} kgs</TableCell></TableRow>
+                                </TableBody>
+                            </Table>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div className="space-y-2"><Label htmlFor="produced-qty">Production (pcs)</Label><Input id="produced-qty" type="number" value={producedQty} onChange={(e) => setProducedQty(e.target.value)} /></div>
+                                <div className="space-y-2"><Label htmlFor="paper-used">Paper Used (kgs)</Label><Input id="paper-used" type="number" value={paperUsed} onChange={(e) => setPaperUsed(e.target.value)} /></div>
+                                <div className="space-y-2"><Label htmlFor="paper-wastage">Paper Wastage (kgs)</Label><Input id="paper-wastage" type="number" value={paperWastage} onChange={(e) => setPaperWastage(e.target.value)} /></div>
+                            </div>
+                            <div className="space-y-2"><Label htmlFor="notes">Notes</Label><Textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
+                        </div>
+                    ) : (
+                        <div className="space-y-4 py-4">
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="space-y-2"><Label htmlFor="produced-qty">Production Quantity (pcs)</Label><Input id="produced-qty" type="number" value={producedQty} onChange={(e) => setProducedQty(e.target.value)} /></div>
+                                <div className="space-y-2"><Label htmlFor="b-grade-qty">B-Grade Quantity (pcs)</Label><Input id="b-grade-qty" type="number" value={bGradeQty} onChange={(e) => setBGradeQty(e.target.value)} /></div>
+                            </div>
+                            <div className="space-y-2"><Label htmlFor="notes">Notes</Label><Textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
+                        </div>
+                    )}
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button>
                         <Button onClick={handleSubmit} disabled={isLoading}>
@@ -312,9 +272,33 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
             </Dialog>
 
             <Card>
-                <CardHeader className="p-3">
-                    <CardTitle className="text-sm">{getTitle()}</CardTitle>
-                    <CardDescription className="text-xs">{getDetails()}</CardDescription>
+                <CardHeader className="flex flex-row items-start justify-between p-3">
+                    <div>
+                        <CardTitle className="text-sm">{getTitle()}</CardTitle>
+                        <CardDescription className="text-xs">{getDetails()}</CardDescription>
+                    </div>
+                     <div className="flex items-center gap-1">
+                        <TooltipProvider>
+                            {existingReport && (
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <Button variant="ghost" size="icon" onClick={() => setIsDeleteAlertOpen(true)} disabled={isLoading}>
+                                            <Trash2 className="h-4 w-4 text-destructive" />
+                                        </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent><p>Delete Report</p></TooltipContent>
+                                </Tooltip>
+                            )}
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <Button variant="ghost" size="icon" onClick={() => setIsModalOpen(true)}>
+                                        <Pencil className="h-4 w-4" />
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent><p>{existingReport ? "Edit Report" : "Add Report"}</p></TooltipContent>
+                            </Tooltip>
+                        </TooltipProvider>
+                    </div>
                 </CardHeader>
                 <CardContent className="p-3 pt-0">
                     <div className="flex justify-between items-center text-xs">
@@ -335,33 +319,9 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                         )}
                     </div>
                 </CardContent>
-                <CardFooter className="flex justify-end gap-2 p-3 pt-0">
-                     <TooltipProvider>
-                        {existingReport && (
-                            <Tooltip>
-                                <TooltipTrigger asChild>
-                                    <Button variant="destructive" size="icon" onClick={() => setIsDeleteAlertOpen(true)} disabled={isLoading}>
-                                        <Trash2 className="h-4 w-4" />
-                                    </Button>
-                                </TooltipTrigger>
-                                <TooltipContent>
-                                    <p>Delete Report</p>
-                                </TooltipContent>
-                            </Tooltip>
-                        )}
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button size="icon" onClick={() => setIsModalOpen(true)}>
-                                    <Pencil className="h-4 w-4" />
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                <p>{existingReport ? "Edit Report" : "Add Report"}</p>
-                            </TooltipContent>
-                        </Tooltip>
-                     </TooltipProvider>
-                </CardFooter>
             </Card>
         </>
     );
 }
+
+    
