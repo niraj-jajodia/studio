@@ -204,8 +204,8 @@ export function DispatchForm() {
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
-                                            {items.map(item => (
-                                                <TableRow key={`${item.orderId}-${item.id}`}>
+                                            {items.map((item, index) => (
+                                                <TableRow key={`${item.orderId}-${item.id}-${index}`}>
                                                     <TableCell>
                                                         <FormControl>
                                                             <Checkbox
