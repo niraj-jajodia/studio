@@ -54,12 +54,11 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
                 
                 const requiredDesignsMap = new Map<string, number>();
 
-                if (item.side1Design) {
+                 if (item.side1Design) {
                     const currentQty = requiredDesignsMap.get(item.side1Design) || 0;
                     requiredDesignsMap.set(item.side1Design, currentQty + quantity);
                 }
                 
-                // Correctly add quantity for side2, even if it's the same as side1
                 if (item.side2Design) {
                     const currentQty = requiredDesignsMap.get(item.side2Design) || 0;
                     requiredDesignsMap.set(item.side2Design, currentQty + quantity);
