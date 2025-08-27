@@ -24,6 +24,9 @@ import {
 import { DispatchModal } from "./dispatch-modal";
 import { Badge } from "../ui/badge";
 import { cn } from "@/lib/utils";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/context/auth-context";
+import Link from "next/link";
 
 interface DispatchPlanCardProps {
     plan: DispatchPlan;
@@ -38,6 +41,8 @@ const statusColors: Record<DispatchPlan['status'], string> = {
 
 export function DispatchPlanCard({ plan, onPlanChange }: DispatchPlanCardProps) {
     const { toast } = useToast();
+    const router = useRouter();
+    const { setIsNavigating } = useAuth();
     const [isDeleting, setIsDeleting] = React.useState(false);
     const [isAlertOpen, setIsAlertOpen] = React.useState(false);
     const [isDispatchModalOpen, setIsDispatchModalOpen] = React.useState(false);
@@ -57,6 +62,15 @@ export function DispatchPlanCard({ plan, onPlanChange }: DispatchPlanCardProps) 
         }
     };
     
+    const handleCardClick = (e: React.MouseEvent<HTMLDivElement>) => {
+        // Prevent navigation if a button or trigger inside the card was clicked
+        if ((e.target as HTMLElement).closest('button, a, [role="button"], [role="link"]')) {
+            return;
+        }
+        setIsNavigating(true);
+        router.push(`/dispatch/${plan.id}?date=${plan.dispatchDate}`);
+    }
+
     const totalWeight = plan.items.reduce((sum, current) => sum + (current.item.weight || 0), 0);
 
     return (
@@ -85,7 +99,7 @@ export function DispatchPlanCard({ plan, onPlanChange }: DispatchPlanCardProps) 
                 onPlanChange={onPlanChange}
             />
 
-            <Card>
+            <Card className="cursor-pointer hover:border-primary transition-colors" onClick={handleCardClick}>
                 <CardHeader className="flex flex-row items-start justify-between">
                     <div>
                         <div className="flex items-center gap-2 flex-wrap">
@@ -96,18 +110,28 @@ export function DispatchPlanCard({ plan, onPlanChange }: DispatchPlanCardProps) 
                              <Badge variant="outline" className={cn("capitalize text-xs", statusColors[plan.status])}>
                                 {plan.status}
                             </Badge>
+                             {plan.invoiceNumber && (
+                                <Badge variant="secondary">
+                                    <Receipt className="mr-1 h-3 w-3" />
+                                    {plan.invoiceNumber}
+                                </Badge>
+                            )}
                         </div>
                         <CardDescription>
                             {plan.vehicleType} - {plan.ownerName} {plan.ownerContactNumber && `(${plan.ownerContactNumber})`}
                         </CardDescription>
                     </div>
                      <div className="flex items-center gap-1">
-                        <Button variant="ghost" size="icon" disabled>
-                            <Pencil className="h-4 w-4" />
+                         <Button asChild variant="ghost" size="icon" disabled={plan.status === 'Dispatched'}>
+                            <Link href={`/dispatch/${plan.id}/edit?date=${plan.dispatchDate}`} onClick={(e) => { e.stopPropagation(); setIsNavigating(true); }}>
+                                <Pencil className="h-4 w-4" />
+                            </Link>
                         </Button>
-                        <Button variant="ghost" size="icon" onClick={() => setIsAlertOpen(true)}>
-                            <Trash2 className="h-4 w-4 text-destructive" />
-                        </Button>
+                        {plan.status !== 'Dispatched' && (
+                            <Button variant="ghost" size="icon" onClick={(e) => {e.stopPropagation(); setIsAlertOpen(true)}}>
+                                <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
+                        )}
                     </div>
                 </CardHeader>
                 <CardContent>
@@ -121,14 +145,8 @@ export function DispatchPlanCard({ plan, onPlanChange }: DispatchPlanCardProps) 
                                 Net Wt: {(totalWeight / 1000).toFixed(2)} MT
                             </Badge>
                         )}
-                        {plan.invoiceNumber && (
-                             <Badge variant="outline">
-                                <Receipt className="mr-1 h-3 w-3" />
-                                {plan.invoiceNumber}
-                            </Badge>
-                        )}
                     </div>
-                    <Accordion type="single" collapsible>
+                    <Accordion type="single" collapsible onClick={(e) => e.stopPropagation()}>
                         <AccordionItem value="items">
                             <AccordionTrigger>View Items</AccordionTrigger>
                             <AccordionContent>
@@ -142,7 +160,7 @@ export function DispatchPlanCard({ plan, onPlanChange }: DispatchPlanCardProps) 
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
-                                            {plan.items.map((dispatchItem) => {
+                                            {plan.items.map((dispatchItem, index) => {
                                                  const details = [
                                                     dispatchItem.item.lamination,
                                                     dispatchItem.item.laminateFinish,
@@ -150,7 +168,7 @@ export function DispatchPlanCard({ plan, onPlanChange }: DispatchPlanCardProps) 
                                                 ].filter(Boolean).join(', ');
 
                                                 return (
-                                                    <TableRow key={dispatchItem.item.id}>
+                                                    <TableRow key={`${dispatchItem.item.id}-${index}`}>
                                                         <TableCell>{dispatchItem.customerName}</TableCell>
                                                         <TableCell>
                                                             <div className="font-medium">{dispatchItem.item.boardType} {dispatchItem.item.thickness}mm {dispatchItem.item.size}ft</div>
@@ -167,12 +185,14 @@ export function DispatchPlanCard({ plan, onPlanChange }: DispatchPlanCardProps) 
                         </AccordionItem>
                     </Accordion>
                 </CardContent>
-                <div className="p-4 pt-0 flex justify-end">
-                    <Button onClick={() => setIsDispatchModalOpen(true)} disabled={plan.status === 'Dispatched'}>
-                        <Send className="mr-2 h-4 w-4" />
-                        Dispatch
-                    </Button>
-                </div>
+                {plan.status !== 'Dispatched' && (
+                    <div className="p-4 pt-0 flex justify-end">
+                        <Button onClick={(e) => { e.stopPropagation(); setIsDispatchModalOpen(true);}} disabled={plan.status === 'Dispatched'}>
+                            <Send className="mr-2 h-4 w-4" />
+                            Dispatch
+                        </Button>
+                    </div>
+                )}
             </Card>
         </>
     )

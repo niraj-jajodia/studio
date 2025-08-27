@@ -12,7 +12,7 @@ import { Input } from "../ui/input";
 import { Button } from "../ui/button";
 import { RadioGroup, RadioGroupItem } from "../ui/radio-group";
 import { getOrdersFirebase } from "@/data/firebase-data";
-import { OrderItem, Order, DispatchPlanItem, Vehicle } from "@/lib/types";
+import { OrderItem, Order, DispatchPlanItem, Vehicle, DispatchPlan } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, Save, Weight, Check, ChevronsUpDown, ChevronDown } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
@@ -55,7 +55,11 @@ type ItemForDispatch = OrderItem & {
   orderStatus: string;
 };
 
-export function DispatchForm() {
+interface DispatchFormProps {
+    plan?: DispatchPlan | null;
+}
+
+export function DispatchForm({ plan }: DispatchFormProps) {
   const { toast } = useToast();
   const router = useRouter();
   const { setIsNavigating } = useAuth();
@@ -68,7 +72,11 @@ export function DispatchForm() {
 
   const form = useForm<DispatchFormValues>({
     resolver: zodResolver(dispatchFormSchema),
-    defaultValues: {
+    defaultValues: plan ? {
+        ...plan,
+        dispatchDate: new Date(plan.dispatchDate),
+        selectedItems: plan.items.map(i => i.item.id),
+    } : {
       dispatchDate: new Date(),
       selectedItems: [],
       ownerContactNumber: '',
@@ -100,6 +108,22 @@ export function DispatchForm() {
                     orderStatus: order.status
                 }))
         );
+        
+        // If editing, also include the items already in the plan, even if their status changed
+        if(plan) {
+            plan.items.forEach(planItem => {
+                if (!dispatchableItems.some(di => di.id === planItem.item.id)) {
+                     dispatchableItems.push({
+                         ...planItem.item,
+                         orderId: planItem.orderId,
+                         customerName: planItem.customerName,
+                         orderStatus: 'Unknown'
+                     });
+                }
+            });
+        }
+
+
         setItems(dispatchableItems);
         setVehicles(fetchedVehicles);
 
@@ -110,7 +134,7 @@ export function DispatchForm() {
       }
     };
     fetchInitialData();
-  }, [toast]);
+  }, [toast, plan]);
   
   const onSubmit = async (data: DispatchFormValues) => {
     setIsSaving(true);
@@ -401,11 +425,10 @@ export function DispatchForm() {
             <Button type="submit" disabled={isSaving}>
                 {isSaving && <Loader2 className="mr-2 animate-spin" />}
                 <Save className="mr-2" />
-                Create Dispatch Plan
+                {plan ? 'Update Dispatch Plan' : 'Create Dispatch Plan'}
             </Button>
         </div>
       </form>
     </Form>
   );
 }
-

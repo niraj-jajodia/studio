@@ -65,6 +65,20 @@ export async function getDispatchPlansForDate(date: string): Promise<DispatchPla
     }
 }
 
+export async function getDispatchPlanById(date: string, planId: string): Promise<DispatchPlan | null> {
+    const planRef = ref(db, `dispatchPlans/${date}/${planId}`);
+    try {
+        const snapshot = await get(planRef);
+        if(snapshot.exists()){
+            return snapshot.val() as DispatchPlan;
+        }
+        return null;
+    } catch (error) {
+        console.error(`Firebase read failed for dispatch plan ${planId}:`, error);
+        return null;
+    }
+}
+
 export async function deleteDispatchPlan(date: string, planId: string): Promise<void> {
     const dispatchPlanRef = ref(db, `dispatchPlans/${date}/${planId}`);
     return remove(dispatchPlanRef);
