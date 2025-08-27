@@ -176,22 +176,25 @@ export function EditDryerDesignClientPage() {
         usableLengths.forEach(len => {
             const sizeStringFor3Ft = `${len}x3`;
             const key3Ft = `${safeDesignValue}-${sizeStringFor3Ft.replace(/\*/g, 'x')}`;
-            const quantity3Ft = acRoomPaperStock[key3Ft]?.quantity || 0;
-            if (quantity3Ft > 0) {
-                parts.push(`${sizeStringFor3Ft} - ${quantity3Ft.toLocaleString()} pcs`);
+            const stock3ft = acRoomPaperStock[key3Ft];
+            const netQuantity3Ft = (stock3ft?.quantity || 0) - (stock3ft?.blocked || 0);
+
+            if (netQuantity3Ft > 0) {
+                parts.push(`${sizeStringFor3Ft} - ${netQuantity3Ft.toLocaleString()} pcs`);
             }
 
             const sizeStringFor4Ft = `${len}x4`;
             const key4Ft = `${safeDesignValue}-${sizeStringFor4Ft.replace(/\*/g, 'x')}`;
-            const quantity4Ft = acRoomPaperStock[key4Ft]?.quantity || 0;
-            if (quantity4Ft > 0) {
-                parts.push(`${sizeStringFor4Ft} - ${quantity4Ft.toLocaleString()} pcs`);
+            const stock4ft = acRoomPaperStock[key4Ft];
+            const netQuantity4Ft = (stock4ft?.quantity || 0) - (stock4ft?.blocked || 0);
+            if (netQuantity4Ft > 0) {
+                parts.push(`${sizeStringFor4Ft} - ${netQuantity4Ft.toLocaleString()} pcs`);
             }
         });
 
         if (parts.length === 0) return null;
 
-        return `(AC Room: ${parts.join('; ')})`;
+        return `(Net AC Room: ${parts.join('; ')})`;
     }, [watchedValues.design, watchedValues.paperSize, acRoomPaperStock]);
 
 
