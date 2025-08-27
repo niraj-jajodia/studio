@@ -202,9 +202,9 @@ export function Press1PlanClientPage() {
                             <CardDescription>Choose items from order #{selectedOrder.id.substring(0,6)}... and specify the quantity to produce.</CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-4">
-                            {selectedOrder.items.filter(item => item.lamination !== 'Plain' && item.orderItemStatus !== 'Fulfilled from Ready Stock' && (item.remainingqty ?? item.quantity) > 0).map((item) => (
+                            {selectedOrder.items.filter(item => item.lamination !== 'Plain' && item.orderItemStatus !== 'Fulfilled from Ready Stock' && (item.remainingqty ?? item.quantity) > 0).map((item, index) => (
                                 <ItemSelectionCard 
-                                    key={item.id}
+                                    key={`${item.id}-${index}`}
                                     orderId={selectedOrder.id}
                                     customerName={selectedOrder.customerName}
                                     item={item}
