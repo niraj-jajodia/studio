@@ -191,6 +191,26 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
         return `Width: ${item.width}ft`;
     }
     
+    const getModalDescription = () => {
+        if ('item' in item) { // For Press and Packing
+            const { lamination, laminateFinish, side1Design, side2Design } = item.item;
+            const shouldShowSide2 = side2Design && !(lamination === 'BSL' && side1Design === side2Design);
+
+            return (
+                <div className="space-y-1 text-sm">
+                    <p>{getTitle()}</p>
+                    {lamination !== 'Plain' && (
+                        <p className="text-muted-foreground">
+                            {lamination} &bull; {laminateFinish} &bull; {side1Design} {shouldShowSide2 ? `/ ${side2Design}` : ''}
+                        </p>
+                    )}
+                </div>
+            );
+        }
+        // For Dryer
+        return getTitle();
+    };
+
     const plannedQty = 'plannedQuantity' in item ? item.plannedQuantity : item.quantity;
     const isCompleted = existingReport && existingReport.producedQty >= plannedQty;
 
@@ -278,7 +298,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>Add Production Report</DialogTitle>
-                        <DialogDescription>{getTitle()}</DialogDescription>
+                        <DialogDescription>{getModalDescription()}</DialogDescription>
                     </DialogHeader>
                     {machine === 'dryer' ? renderDryerModalContent() : renderDefaultModalContent()}
                     <DialogFooter>
