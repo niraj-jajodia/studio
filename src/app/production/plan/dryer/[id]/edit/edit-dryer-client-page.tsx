@@ -77,10 +77,7 @@ export function EditDryerDesignClientPage() {
         resolver: zodResolver(dryerPlanSchema),
     });
     
-    const watchedDesign = form.watch('design');
-    const watchedWidth = form.watch('width');
-    const watchedPaperSize = form.watch('paperSize');
-    const watchedQuantity = form.watch('quantity');
+    const watchedValues = form.watch();
 
     React.useEffect(() => {
         const fetchInitialData = async () => {
@@ -144,10 +141,10 @@ export function EditDryerDesignClientPage() {
     };
     
     const { netWeight, grossWeight } = React.useMemo(() => {
-        if (!watchedDesign || !watchedWidth || !paperRollStock) return { netWeight: 0, grossWeight: 0 };
+        if (!watchedValues.design || !watchedValues.width || !paperRollStock) return { netWeight: 0, grossWeight: 0 };
         
-        const safeDesignValue = watchedDesign.replace(/\./g, '_');
-        const key = `${safeDesignValue}-${watchedWidth}`;
+        const safeDesignValue = watchedValues.design.replace(/\./g, '_');
+        const key = `${safeDesignValue}-${watchedValues.width}`;
         
         const stock = paperRollStock[key];
         
@@ -159,15 +156,14 @@ export function EditDryerDesignClientPage() {
 
         return { netWeight: 0, grossWeight: 0 };
 
-    }, [watchedDesign, watchedWidth, paperRollStock]);
+    }, [watchedValues.design, watchedValues.width, paperRollStock]);
     
     const acRoomStockDisplay = React.useMemo(() => {
-        if (!watchedDesign || !watchedPaperSize || !acRoomPaperStock) return null;
+        if (!watchedValues.design || !watchedValues.paperSize || !acRoomPaperStock) return null;
 
-        const safeDesignValue = watchedDesign.replace(/\./g, '_');
-        const safeSizeValue = watchedPaperSize.replace(/\*/g, 'x');
+        const safeDesignValue = watchedValues.design.replace(/\./g, '_');
         
-        const [selectedLengthStr, selectedWidthStr] = watchedPaperSize.split('x');
+        const [selectedLengthStr] = watchedValues.paperSize.split('x');
         const selectedLength = Number(selectedLengthStr);
 
         if (isNaN(selectedLength)) return null;
@@ -179,14 +175,14 @@ export function EditDryerDesignClientPage() {
 
         usableLengths.forEach(len => {
             const sizeStringFor3Ft = `${len}x3`;
-            const key3Ft = `${safeDesignValue}-${sizeStringFor3Ft}`;
+            const key3Ft = `${safeDesignValue}-${sizeStringFor3Ft.replace(/\*/g, 'x')}`;
             const quantity3Ft = acRoomPaperStock[key3Ft]?.quantity || 0;
             if (quantity3Ft > 0) {
                 parts.push(`${sizeStringFor3Ft} - ${quantity3Ft.toLocaleString()} pcs`);
             }
 
             const sizeStringFor4Ft = `${len}x4`;
-            const key4Ft = `${safeDesignValue}-${sizeStringFor4Ft}`;
+            const key4Ft = `${safeDesignValue}-${sizeStringFor4Ft.replace(/\*/g, 'x')}`;
             const quantity4Ft = acRoomPaperStock[key4Ft]?.quantity || 0;
             if (quantity4Ft > 0) {
                 parts.push(`${sizeStringFor4Ft} - ${quantity4Ft.toLocaleString()} pcs`);
@@ -196,13 +192,12 @@ export function EditDryerDesignClientPage() {
         if (parts.length === 0) return null;
 
         return `(AC Room: ${parts.join('; ')})`;
-    }, [watchedDesign, watchedPaperSize, acRoomPaperStock]);
+    }, [watchedValues.design, watchedValues.paperSize, acRoomPaperStock]);
 
 
-    const requiredWeight = React.useMemo(() => {
-        if (!watchedQuantity || !watchedPaperSize) return 0;
-        
-        const parts = watchedPaperSize.split('x');
+    const calculateWeight = (data: { quantity?: number; paperSize?: string }): number => {
+        if (!data.quantity || !data.paperSize) return 0;
+        const parts = data.paperSize.split('x');
         if (parts.length !== 2) return 0;
         
         const length = parseFloat(parts[0]);
@@ -213,14 +208,17 @@ export function EditDryerDesignClientPage() {
         const areaPerPiece = length * width;
         const weightPerSqFt = 0.00625;
         
-        return watchedQuantity * areaPerPiece * weightPerSqFt;
+        return data.quantity * areaPerPiece * weightPerSqFt;
+    };
 
-    }, [watchedQuantity, watchedPaperSize]);
+    const requiredWeight = React.useMemo(() => {
+       return calculateWeight(watchedValues);
+    }, [watchedValues]);
 
     const onSubmit = async (data: DryerPlanFormValues) => {
         if (!originalEntry) return;
 
-        const originalRequiredWeight = (originalEntry.quantity || 0) * 0.2;
+        const originalRequiredWeight = calculateWeight(originalEntry);
         const currentBlockedWeight = netWeight + originalRequiredWeight;
         
         if (currentBlockedWeight - 5 < requiredWeight) {
@@ -327,7 +325,7 @@ export function EditDryerDesignClientPage() {
                                             render={({ field }) => (
                                                 <FormItem>
                                                     <FormLabel>Width</FormLabel>
-                                                    <Select onValueChange={(value) => field.onChange(Number(value))} value={String(field.value ?? '')} disabled={!watchedDesign}>
+                                                    <Select onValueChange={(value) => field.onChange(Number(value))} value={String(field.value ?? '')} disabled={!watchedValues.design}>
                                                         <FormControl>
                                                             <SelectTrigger><SelectValue placeholder="Select width" /></SelectTrigger>
                                                         </FormControl>
@@ -335,7 +333,7 @@ export function EditDryerDesignClientPage() {
                                                             {widthOptions.map(w => <SelectItem key={w} value={String(w)}>{w} feet</SelectItem>)}
                                                         </SelectContent>
                                                     </Select>
-                                                     {watchedDesign && watchedWidth > 0 && (
+                                                     {watchedValues.design && watchedValues.width > 0 && (
                                                         <p className="text-xs text-muted-foreground mt-1">
                                                             (Gross: {grossWeight.toFixed(2)} kgs / Net: {netWeight.toFixed(2)} kgs)
                                                         </p>
@@ -350,12 +348,12 @@ export function EditDryerDesignClientPage() {
                                             render={({ field }) => (
                                                 <FormItem>
                                                     <FormLabel>Paper Size</FormLabel>
-                                                    <Select onValueChange={field.onChange} value={field.value} disabled={!watchedWidth}>
+                                                    <Select onValueChange={field.onChange} value={field.value} disabled={!watchedValues.width}>
                                                         <FormControl>
                                                             <SelectTrigger><SelectValue placeholder="Select paper size" /></SelectTrigger>
                                                         </FormControl>
                                                         <SelectContent>
-                                                            {(paperSizeOptions[watchedWidth] || []).map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                                                            {(paperSizeOptions[watchedValues.width] || []).map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
                                                         </SelectContent>
                                                     </Select>
                                                      {acRoomStockDisplay && (
@@ -374,9 +372,9 @@ export function EditDryerDesignClientPage() {
                                             <FormItem>
                                                 <FormLabel>Planned Quantity (pcs)</FormLabel>
                                                 <FormControl>
-                                                    <Input type="number" placeholder="Enter quantity" {...field} value={field.value ?? ""} disabled={!watchedPaperSize} />
+                                                    <Input type="number" placeholder="Enter quantity" {...field} value={field.value ?? ""} disabled={!watchedValues.paperSize} />
                                                 </FormControl>
-                                                 {watchedQuantity > 0 && (
+                                                 {watchedValues.quantity > 0 && (
                                                     <p className="text-xs text-muted-foreground mt-1">
                                                         (Required Weight ~ {requiredWeight.toFixed(2)} kgs)
                                                     </p>

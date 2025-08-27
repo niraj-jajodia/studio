@@ -116,7 +116,7 @@ export function AddDryerDesignClientPage() {
         try {
             await addDryerPlanEntry(dateParam, data);
             
-            const weightToBlock = (data.quantity || 0) * 0.2;
+            const weightToBlock = calculateWeight(data);
             await updateBlockedWeightForDesign(data.design, weightToBlock, data.width);
 
             toast({
@@ -158,9 +158,10 @@ export function AddDryerDesignClientPage() {
 
         const safeDesignValue = watchedDesign.replace(/\./g, '_');
         
-        const [selectedLengthStr, selectedWidthStr] = watchedPaperSize.split('x');
+        const [selectedLengthStr] = watchedPaperSize.split('x');
         const selectedLength = Number(selectedLengthStr);
-        const selectedWidth = Number(selectedWidthStr);
+
+        if (isNaN(selectedLength)) return null;
 
         const allPossibleLengths = [8, 7, 6, 5];
         
@@ -189,11 +190,9 @@ export function AddDryerDesignClientPage() {
         return `(AC Room: ${parts.join('; ')})`;
     }, [watchedDesign, watchedPaperSize, acRoomPaperStock]);
 
-
-    const requiredWeight = React.useMemo(() => {
-        if (!watchedQuantity || !watchedPaperSize) return 0;
-        
-        const parts = watchedPaperSize.split('x');
+    const calculateWeight = (data: { quantity?: number; paperSize?: string }): number => {
+        if (!data.quantity || !data.paperSize) return 0;
+        const parts = data.paperSize.split('x');
         if (parts.length !== 2) return 0;
         
         const length = parseFloat(parts[0]);
@@ -204,9 +203,13 @@ export function AddDryerDesignClientPage() {
         const areaPerPiece = length * width;
         const weightPerSqFt = 0.00625;
         
-        return watchedQuantity * areaPerPiece * weightPerSqFt;
+        return data.quantity * areaPerPiece * weightPerSqFt;
+    };
 
-    }, [watchedQuantity, watchedPaperSize]);
+
+    const requiredWeight = React.useMemo(() => {
+        return calculateWeight(watchedValues);
+    }, [watchedValues]);
 
     const onSubmit = async (data: DryerPlanFormValues) => {
         if (netWeight - 5 < requiredWeight) {
@@ -309,7 +312,7 @@ export function AddDryerDesignClientPage() {
                                                 render={({ field }) => (
                                                     <FormItem>
                                                         <FormLabel>Width</FormLabel>
-                                                        <Select onValueChange={field.onChange} value={String(field.value ?? '')} disabled={!watchedDesign}>
+                                                        <Select onValueChange={(value) => field.onChange(Number(value))} value={String(field.value ?? '')} disabled={!watchedDesign}>
                                                             <FormControl>
                                                                 <SelectTrigger><SelectValue placeholder="Select width" /></SelectTrigger>
                                                             </FormControl>

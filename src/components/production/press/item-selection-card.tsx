@@ -65,8 +65,6 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
                             if (stock.designName !== design.name) return false;
                             const [stockLength, stockWidth] = stock.size.split('x').map(Number);
                             
-                            // Corrected Logic:
-                            // The stock is usable if its dimensions can be rotated to be >= the item's dimensions.
                             const canFitAsIs = stockLength >= itemLength && stockWidth >= itemWidth;
                             const canFitRotated = stockLength >= itemWidth && stockWidth >= itemLength;
 
