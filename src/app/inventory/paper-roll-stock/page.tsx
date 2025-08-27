@@ -92,10 +92,15 @@ export default function PaperRollStockPage() {
             return {
                 ...combo,
                 ...data,
+                totalProcured,
                 grossWeight,
                 netWeight
             };
-        }).filter(item => designFilter ? item.designName.toLowerCase().includes(designFilter.toLowerCase()) : true);
+        }).filter(item => {
+            const hasProcuredStock = item.totalProcured && item.totalProcured > 0;
+            const hasFilterMatch = designFilter ? item.designName.toLowerCase().includes(designFilter.toLowerCase()) : true;
+            return hasProcuredStock && hasFilterMatch;
+        });
 
     }, [productConfig, stockData, designFilter]);
     
