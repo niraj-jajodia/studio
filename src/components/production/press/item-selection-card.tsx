@@ -39,7 +39,6 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
     const [selectedPaper, setSelectedPaper] = React.useState<Record<string, Record<string, number>>>({}); // { designName: { stockKey: qty } }
 
     const availableLaminations = laminationOptions.filter(opt => opt.value !== "Plain");
-    const shouldShowSide2 = item.side2Design && !(item.lamination === 'BSL' && item.side1Design === item.side2Design);
     
     React.useEffect(() => {
         const fetchStockAndCalculateReqs = async () => {
@@ -59,10 +58,13 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
                     const currentQty = requiredDesignsMap.get(item.side1Design) || 0;
                     requiredDesignsMap.set(item.side1Design, currentQty + quantity);
                 }
-                if (shouldShowSide2 && item.side2Design) {
+                
+                // Correctly add quantity for side2, even if it's the same as side1
+                if (item.side2Design) {
                     const currentQty = requiredDesignsMap.get(item.side2Design) || 0;
                     requiredDesignsMap.set(item.side2Design, currentQty + quantity);
                 }
+
 
                 const reqs: DesignRequirement[] = Array.from(requiredDesignsMap.entries()).map(([designName, requiredQty]) => {
                     const usableStock = Object.values(allStock)
@@ -74,6 +76,7 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
                             const [stockLength, stockWidth] = stock.size.split('x').map(Number);
                             if (isNaN(stockLength) || isNaN(stockWidth)) return false;
 
+                            // Check if the order item can be cut from the stock item, considering rotation
                             const canFitAsIs = stockLength >= itemLength && stockWidth >= itemWidth;
                             const canFitRotated = stockLength >= itemWidth && stockWidth >= itemLength;
 
@@ -104,7 +107,7 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
         };
 
         fetchStockAndCalculateReqs();
-    }, [isSelected, quantity, item, shouldShowSide2]);
+    }, [isSelected, quantity, item]);
     
      React.useEffect(() => {
         setDesignRequirements(prev => prev.map(req => {
@@ -162,6 +165,8 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
             return newSelection;
         });
     };
+
+    const shouldShowSide2 = item.side2Design && !(item.lamination === 'BSL' && item.side1Design === item.side2Design);
 
     return (
         <Card className={isSelected ? 'border-primary' : ''}>
