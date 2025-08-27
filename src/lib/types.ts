@@ -1,4 +1,5 @@
 
+
 import type { ThemeName } from "./themes";
 import { SortOption, FilterValues } from "./types-ui";
 
@@ -312,6 +313,7 @@ export type BankDetails = {
 export type Vehicle = {
     vehicleNumber: string; // This will be the key/ID
     vehicleType: "Truck" | "DI";
+    permittedWeight?: number;
     ownerType: "Transport" | "Individual";
     ownerName: string;
     ownerContactNumber?: string;
@@ -327,6 +329,11 @@ export type DispatchPlanItem = {
     item: OrderItem;
 }
 
+export type Attachment = {
+  name: string;
+  url: string;
+};
+
 export type DispatchPlan = {
     id: string;
     dispatchDate: string; // YYYY-MM-DD
@@ -338,4 +345,6 @@ export type DispatchPlan = {
     ownerBankDetails?: BankDetails;
     items: DispatchPlanItem[];
     createdAt: string;
+    loadingSlips?: Attachment[];
+    invoices?: Attachment[];
 }

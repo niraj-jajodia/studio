@@ -1,9 +1,11 @@
 
-import { db } from "@/lib/firebase";
-import { DispatchPlan, Vehicle } from "@/lib/types";
-import { get, ref, push, set, remove, serverTimestamp } from "firebase/database";
+import { db, storage } from "@/lib/firebase";
+import { DispatchPlan, Vehicle, Attachment } from "@/lib/types";
+import { get, ref, push, set, remove, update, serverTimestamp } from "firebase/database";
 import { format } from "date-fns";
 import { addOrUpdateVehicle } from "./vehicle-data";
+import { uploadBytes, ref as storageRef, getDownloadURL } from "firebase/storage";
+
 
 const getDispatchPlanRefForDate = (date: string) => ref(db, `dispatchPlans/${date}`);
 
@@ -18,6 +20,7 @@ export async function addDispatchPlan(date: Date, planData: Omit<DispatchPlan, '
     const vehicleData: Omit<Vehicle, 'createdAt' | 'updatedAt'> = {
         vehicleNumber: planData.vehicleNumber,
         vehicleType: planData.vehicleType,
+        permittedWeight: planData.permittedWeight,
         ownerType: planData.ownerType,
         ownerName: planData.ownerName,
         ownerContactNumber: planData.ownerContactNumber,
@@ -57,4 +60,28 @@ export async function getDispatchPlansForDate(date: string): Promise<DispatchPla
 export async function deleteDispatchPlan(date: string, planId: string): Promise<void> {
     const dispatchPlanRef = ref(db, `dispatchPlans/${date}/${planId}`);
     return remove(dispatchPlanRef);
+}
+
+
+export async function uploadDispatchFile(plan: DispatchPlan, file: File, fileType: 'loadingSlip' | 'invoice'): Promise<Attachment> {
+    const filePath = `dispatch/${plan.dispatchDate}/${plan.id}/${fileType}s/${file.name}`;
+    const fileStorageRef = storageRef(storage, filePath);
+    await uploadBytes(fileStorageRef, file);
+    const downloadUrl = await getDownloadURL(fileStorageRef);
+    return { url: downloadUrl, name: file.name };
+}
+
+export async function updateDispatchPlanAttachments(plan: DispatchPlan, updates: { loadingSlips?: Attachment[], invoices?: Attachment[] }): Promise<void> {
+    const planRef = ref(db, `dispatchPlans/${plan.dispatchDate}/${plan.id}`);
+    
+    const dbUpdates: Partial<Pick<DispatchPlan, 'loadingSlips' | 'invoices'>> = {};
+
+    if (updates.loadingSlips) {
+        dbUpdates.loadingSlips = [...(plan.loadingSlips || []), ...updates.loadingSlips];
+    }
+    if (updates.invoices) {
+        dbUpdates.invoices = [...(plan.invoices || []), ...updates.invoices];
+    }
+
+    return update(planRef, dbUpdates);
 }

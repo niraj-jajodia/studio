@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -32,6 +33,7 @@ const dispatchFormSchema = z.object({
   dispatchDate: z.date({ required_error: "A dispatch date is required." }),
   vehicleType: z.enum(["Truck", "DI"], { required_error: "Vehicle type is required." }),
   vehicleNumber: z.string().min(1, "Vehicle number is required."),
+  permittedWeight: z.coerce.number().optional(),
   ownerType: z.enum(["Transport", "Individual"], { required_error: "Owner type is required." }),
   ownerName: z.string().min(1, "Owner/Transport name is required."),
   ownerContactNumber: z.string().optional(),
@@ -141,6 +143,7 @@ export function DispatchForm() {
   const handleVehicleSelect = (vehicle: Vehicle) => {
     form.setValue('vehicleNumber', vehicle.vehicleNumber);
     form.setValue('vehicleType', vehicle.vehicleType);
+    form.setValue('permittedWeight', vehicle.permittedWeight || undefined);
     form.setValue('ownerType', vehicle.ownerType);
     form.setValue('ownerName', vehicle.ownerName);
     form.setValue('ownerContactNumber', vehicle.ownerContactNumber || '');
@@ -204,7 +207,7 @@ export function DispatchForm() {
                                 <CommandInput
                                     placeholder="Search vehicle..."
                                     onValueChange={(search) => field.onChange(search)}
-                                    value={field.value}
+                                    value={field.value || ''}
                                 />
                                 <CommandList>
                                     <CommandEmpty>No vehicle found. Add new.</CommandEmpty>
@@ -262,8 +265,9 @@ export function DispatchForm() {
                 </FormItem>
               )}
             />
-            <FormField control={form.control} name="ownerName" render={({ field }) => (<FormItem><FormLabel>Owner/Transport Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
-            <FormField control={form.control} name="ownerContactNumber" render={({ field }) => (<FormItem><FormLabel>Contact Number</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
+            <FormField control={form.control} name="ownerName" render={({ field }) => (<FormItem><FormLabel>Owner/Transport Name</FormLabel><FormControl><Input {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>)} />
+            <FormField control={form.control} name="ownerContactNumber" render={({ field }) => (<FormItem><FormLabel>Contact Number</FormLabel><FormControl><Input {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>)} />
+            <FormField control={form.control} name="permittedWeight" render={({ field }) => (<FormItem><FormLabel>Permitted Weight (MT)</FormLabel><FormControl><Input type="number" {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>)} />
           </CardContent>
         </Card>
 
@@ -272,10 +276,10 @@ export function DispatchForm() {
                 <CardTitle>Owner/Transport Bank Details</CardTitle>
             </CardHeader>
             <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                 <FormField control={form.control} name="ownerBankDetails.accountHolderName" render={({ field }) => (<FormItem><FormLabel>Name as per Bank</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
-                 <FormField control={form.control} name="ownerBankDetails.bankName" render={({ field }) => (<FormItem><FormLabel>Bank Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
-                 <FormField control={form.control} name="ownerBankDetails.accountNumber" render={({ field }) => (<FormItem><FormLabel>Account Number</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
-                 <FormField control={form.control} name="ownerBankDetails.ifscCode" render={({ field }) => (<FormItem><FormLabel>IFSC Code</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
+                 <FormField control={form.control} name="ownerBankDetails.accountHolderName" render={({ field }) => (<FormItem><FormLabel>Name as per Bank</FormLabel><FormControl><Input {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>)} />
+                 <FormField control={form.control} name="ownerBankDetails.bankName" render={({ field }) => (<FormItem><FormLabel>Bank Name</FormLabel><FormControl><Input {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>)} />
+                 <FormField control={form.control} name="ownerBankDetails.accountNumber" render={({ field }) => (<FormItem><FormLabel>Account Number</FormLabel><FormControl><Input {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>)} />
+                 <FormField control={form.control} name="ownerBankDetails.ifscCode" render={({ field }) => (<FormItem><FormLabel>IFSC Code</FormLabel><FormControl><Input {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>)} />
             </CardContent>
         </Card>
         
@@ -297,7 +301,6 @@ export function DispatchForm() {
                                             <TableRow>
                                                 <TableHead className="w-10"></TableHead>
                                                 <TableHead>Customer</TableHead>
-                                                <TableHead>Board</TableHead>
                                                 <TableHead>Details</TableHead>
                                                 <TableHead>Qty</TableHead>
                                                 <TableHead>Approx Net Wt</TableHead>
@@ -306,9 +309,14 @@ export function DispatchForm() {
                                         <TableBody>
                                             {items.map((item, index) => {
                                                 const details = [
+                                                    item.boardType,
+                                                    `${item.thickness}mm`,
+                                                    `${item.size}ft`,
                                                     item.lamination !== 'Plain' && item.lamination,
                                                     item.laminateFinish,
                                                     item.pvc,
+                                                    item.side1Design,
+                                                    item.side2Design,
                                                 ].filter(Boolean).join(', ');
 
                                                 return (
@@ -326,12 +334,7 @@ export function DispatchForm() {
                                                             </FormControl>
                                                         </TableCell>
                                                         <TableCell>{item.customerName}<br/><span className="text-xs text-muted-foreground">Order #{item.orderId.substring(0,6)}...</span></TableCell>
-                                                        <TableCell>{item.boardType} {item.thickness}mm {item.size}ft</TableCell>
-                                                        <TableCell className="text-xs">
-                                                            {item.side1Design && <p>{item.side1Design}</p>}
-                                                            {item.side2Design && <p>{item.side2Design}</p>}
-                                                            {details && <p className="text-muted-foreground">{details}</p>}
-                                                        </TableCell>
+                                                        <TableCell className="text-xs">{details}</TableCell>
                                                         <TableCell>{item.quantity}</TableCell>
                                                          <TableCell>
                                                             {item.weight ? (
