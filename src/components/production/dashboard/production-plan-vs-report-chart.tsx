@@ -104,6 +104,7 @@ export function ProductionPlanVsReportChart({
                             <XAxis dataKey="name" tick={{ fontSize: 10 }} interval={0} angle={-30} textAnchor="end" height={60} />
                             <YAxis tick={{ fontSize: 10 }} />
                             <Tooltip
+                                cursor={false}
                                 contentStyle={{
                                     background: "hsl(var(--background))",
                                     borderColor: "hsl(var(--border))",
@@ -111,8 +112,8 @@ export function ProductionPlanVsReportChart({
                                 }}
                             />
                             <Legend wrapperStyle={{ fontSize: "12px" }} />
-                            <Bar dataKey="planned" fill="hsl(var(--chart-2))" radius={[4, 4, 0, 0]} />
-                            <Bar dataKey="produced" fill="hsl(var(--chart-1))" radius={[4, 4, 0, 0]} />
+                            <Bar dataKey="planned" fill="var(--color-chart-2)" radius={[4, 4, 0, 0]} />
+                            <Bar dataKey="produced" fill="var(--color-chart-1)" radius={[4, 4, 0, 0]} />
                         </BarChart>
                     </ResponsiveContainer>
                 </div>
