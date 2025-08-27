@@ -56,8 +56,8 @@ export default function AccountsDashboardPage() {
             title: "Vehicle Payment",
             description: "Manage vehicle-related payments.",
             icon: Truck,
-            link: "#",
-            disabled: true,
+            link: "/accounts/vehicle-payment",
+            disabled: false,
         },
         {
             title: "Firewood Payment",
