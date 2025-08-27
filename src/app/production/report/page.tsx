@@ -202,16 +202,18 @@ export default function ProductionReportPage() {
       />
       <div className="grid grid-cols-1 gap-4 mt-4">
         <Card>
-          <CardContent className="p-0">
+          <CardContent className="p-0 flex justify-center">
              <Calendar
                 mode="single"
                 selected={selectedDate}
                 onSelect={setSelectedDate}
-                className="w-full"
                 disabled={(date) => date > new Date() || loadingReports || loading}
                 loading={loadingReports}
                 modifiers={{ hasReport: datesWithReports, hasShutdown: datesWithShutdown }}
                 modifiersClassNames={{ hasReport: 'has-report', hasShutdown: 'has-shutdown' }}
+                captionLayout="dropdown-nav"
+                fromYear={2010}
+                toYear={new Date().getFullYear()}
             />
           </CardContent>
         </Card>

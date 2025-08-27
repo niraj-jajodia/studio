@@ -183,6 +183,9 @@ export default function ProductionPlanPage() {
                             loading={loadingReports}
                             modifiers={{ hasShutdown: datesWithShutdown }}
                             modifiersClassNames={{ hasShutdown: 'has-shutdown' }}
+                            captionLayout="dropdown-nav"
+                            fromYear={2010}
+                            toYear={new Date().getFullYear()}
                         />
                     </CardContent>
                 </Card>
