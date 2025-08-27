@@ -12,6 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { Loader2, Flame, Layers } from "lucide-react";
 import { getProductionReportsForMachine } from "@/data/production-reports-data";
+import { ProductionPlanVsReportChart } from "@/components/production/dashboard/production-plan-vs-report-chart";
 
 export default function ProductionDashboardPage() {
   const { toast } = useToast();
@@ -91,6 +92,15 @@ export default function ProductionDashboardPage() {
         <div className="flex items-center justify-between">
            <PageHeader title="Production Dashboard" description={`Summary for ${format(today, "PPP")}`} />
         </div>
+
+        <ProductionPlanVsReportChart 
+          dryerPlan={dryerPlan}
+          press1Plan={press1Plan}
+          press2Plan={press2Plan}
+          dryerReports={dryerReports}
+          press1Reports={press1Reports}
+          press2Reports={press2Reports}
+        />
         
         <div className="space-y-4">
             <h3 className="text-lg font-semibold tracking-tight">Today's Plan</h3>
