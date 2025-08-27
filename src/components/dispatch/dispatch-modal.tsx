@@ -14,10 +14,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { Loader2, Upload } from "lucide-react";
+import { Loader2, Upload, PlusCircle, Trash2 } from "lucide-react";
 import type { Attachment, DispatchPlan } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
 import { updateDispatchPlanAttachments, uploadDispatchFile } from "@/data/dispatch-data";
+import { getYear, getMonth } from "date-fns";
 
 interface DispatchModalProps {
   plan: DispatchPlan;
@@ -26,12 +27,38 @@ interface DispatchModalProps {
   onPlanChange: () => void;
 }
 
+const getFinancialYear = () => {
+    const now = new Date();
+    const currentMonth = getMonth(now); // 0-11
+    const currentYear = getYear(now);
+    
+    let startYear, endYear;
+    
+    if (currentMonth >= 3) { // April (month 3) to December
+        startYear = currentYear;
+        endYear = currentYear + 1;
+    } else { // January to March
+        startYear = currentYear - 1;
+        endYear = currentYear;
+    }
+    
+    const startYearShort = String(startYear).slice(-2);
+    const endYearShort = String(endYear).slice(-2);
+    
+    return `${startYearShort}-${endYearShort}`;
+};
+
+
 export function DispatchModal({ plan, isOpen, onClose, onPlanChange }: DispatchModalProps) {
   const { toast } = useToast();
   const [loadingSlips, setLoadingSlips] = React.useState<File[]>([]);
   const [invoices, setInvoices] = React.useState<File[]>([]);
-  const [invoiceNumber, setInvoiceNumber] = React.useState("");
+  const [invoiceNumbers, setInvoiceNumbers] = React.useState<string[]>([""]);
   const [isUploading, setIsUploading] = React.useState(false);
+  
+  const financialYear = getFinancialYear();
+  const invoicePrefix = `JU/${financialYear}/`;
+
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>, setFiles: React.Dispatch<React.SetStateAction<File[]>>) => {
     if (e.target.files) {
@@ -39,9 +66,25 @@ export function DispatchModal({ plan, isOpen, onClose, onPlanChange }: DispatchM
     }
   };
 
+  const handleInvoiceNumberChange = (index: number, value: string) => {
+    const newInvoiceNumbers = [...invoiceNumbers];
+    newInvoiceNumbers[index] = value;
+    setInvoiceNumbers(newInvoiceNumbers);
+  }
+  
+  const addInvoiceNumber = () => {
+    setInvoiceNumbers(prev => [...prev, invoicePrefix]);
+  }
+
+  const removeInvoiceNumber = (index: number) => {
+    if (invoiceNumbers.length <= 1) return;
+    setInvoiceNumbers(prev => prev.filter((_, i) => i !== index));
+  }
+
   const handleSubmit = async () => {
-    if (!invoiceNumber) {
-        toast({ title: "Missing Information", description: "Please enter an invoice number.", variant: "destructive" });
+    const allInvoicesFilled = invoiceNumbers.every(num => num.trim() !== "");
+    if (!allInvoicesFilled) {
+        toast({ title: "Missing Information", description: "Please enter all invoice numbers.", variant: "destructive" });
         return;
     }
 
@@ -53,7 +96,7 @@ export function DispatchModal({ plan, isOpen, onClose, onPlanChange }: DispatchM
         const uploadedSlips = await Promise.all(slipUploadPromises);
         const uploadedInvoices = await Promise.all(invoiceUploadPromises);
 
-        const updates: { invoiceNumber: string; loadingSlips?: Attachment[], invoices?: Attachment[] } = { invoiceNumber };
+        const updates: { invoiceNumbers: string[]; loadingSlips?: Attachment[], invoices?: Attachment[] } = { invoiceNumbers };
         if(uploadedSlips.length > 0) updates.loadingSlips = uploadedSlips;
         if(uploadedInvoices.length > 0) updates.invoices = uploadedInvoices;
 
@@ -75,11 +118,12 @@ export function DispatchModal({ plan, isOpen, onClose, onPlanChange }: DispatchM
     if (!isOpen) {
         setLoadingSlips([]);
         setInvoices([]);
-        setInvoiceNumber("");
+        setInvoiceNumbers([invoicePrefix]);
     } else {
-        setInvoiceNumber(plan.invoiceNumber || "");
+        const existingNumbers = plan.invoiceNumbers && plan.invoiceNumbers.length > 0 ? plan.invoiceNumbers : [invoicePrefix];
+        setInvoiceNumbers(existingNumbers);
     }
-  }, [isOpen, plan]);
+  }, [isOpen, plan, invoicePrefix]);
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -92,14 +136,29 @@ export function DispatchModal({ plan, isOpen, onClose, onPlanChange }: DispatchM
         </DialogHeader>
         <div className="grid gap-4 py-4">
             <div className="grid gap-2">
-                <Label htmlFor="invoiceNumber">Invoice Number <span className="text-destructive">*</span></Label>
-                <Input
-                    id="invoiceNumber"
-                    value={invoiceNumber}
-                    onChange={(e) => setInvoiceNumber(e.target.value)}
-                    placeholder="Enter the invoice number"
-                    disabled={isUploading}
-                />
+                <div className="flex items-center justify-between">
+                    <Label htmlFor="invoiceNumber">Invoice Number(s) <span className="text-destructive">*</span></Label>
+                    <Button variant="ghost" size="icon" onClick={addInvoiceNumber}>
+                        <PlusCircle className="h-4 w-4" />
+                    </Button>
+                </div>
+                <div className="space-y-2">
+                    {invoiceNumbers.map((num, index) => (
+                        <div key={index} className="flex items-center gap-2">
+                             <Input
+                                value={num}
+                                onChange={(e) => handleInvoiceNumberChange(index, e.target.value)}
+                                placeholder="Enter the invoice number"
+                                disabled={isUploading}
+                            />
+                            {invoiceNumbers.length > 1 && (
+                                 <Button variant="ghost" size="icon" onClick={() => removeInvoiceNumber(index)}>
+                                    <Trash2 className="h-4 w-4 text-destructive" />
+                                </Button>
+                            )}
+                        </div>
+                    ))}
+                </div>
             </div>
           <div className="grid gap-2">
             <Label htmlFor="loadingSlips">
@@ -148,7 +207,7 @@ export function DispatchModal({ plan, isOpen, onClose, onPlanChange }: DispatchM
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={isUploading}>Cancel</Button>
-          <Button onClick={handleSubmit} disabled={isUploading || !invoiceNumber}>
+          <Button onClick={handleSubmit} disabled={isUploading || invoiceNumbers.some(num => num.trim() === "")}>
             {isUploading ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />

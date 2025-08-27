@@ -110,10 +110,10 @@ export function DispatchPlanCard({ plan, onPlanChange }: DispatchPlanCardProps) 
                              <Badge variant="outline" className={cn("capitalize text-xs", statusColors[plan.status])}>
                                 {plan.status}
                             </Badge>
-                             {plan.invoiceNumber && (
+                             {plan.invoiceNumbers && plan.invoiceNumbers.length > 0 && (
                                 <Badge variant="secondary">
                                     <Receipt className="mr-1 h-3 w-3" />
-                                    {plan.invoiceNumber}
+                                    {plan.invoiceNumbers.length} Invoice(s)
                                 </Badge>
                             )}
                         </div>

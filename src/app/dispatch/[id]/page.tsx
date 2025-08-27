@@ -62,9 +62,11 @@ export default function ViewDispatchPage() {
                         <CardTitle>Invoice & Documents</CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-4">
-                        <div className="flex items-center gap-4">
-                            <span className="font-semibold">Invoice Number:</span>
-                            <Badge variant="secondary">{plan.invoiceNumber || 'N/A'}</Badge>
+                        <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-semibold">Invoice Number(s):</span>
+                            {plan.invoiceNumbers && plan.invoiceNumbers.length > 0 ? (
+                                plan.invoiceNumbers.map((num, i) => <Badge key={i} variant="secondary">{num}</Badge>)
+                            ) : <Badge variant="destructive">N/A</Badge>}
                         </div>
                         <div className="space-y-2">
                              <h4 className="text-sm font-semibold">Loading Slips</h4>

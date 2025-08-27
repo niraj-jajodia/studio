@@ -351,5 +351,5 @@ export type DispatchPlan = {
     status: DispatchStatus;
     loadingSlips?: Attachment[];
     invoices?: Attachment[];
-    invoiceNumber?: string;
+    invoiceNumbers?: string[];
 }

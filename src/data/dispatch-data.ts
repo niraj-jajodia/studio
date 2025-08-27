@@ -93,11 +93,11 @@ export async function uploadDispatchFile(plan: DispatchPlan, file: File, fileTyp
     return { url: downloadUrl, name: file.name };
 }
 
-export async function updateDispatchPlanAttachments(plan: DispatchPlan, updates: { invoiceNumber: string; loadingSlips?: Attachment[], invoices?: Attachment[] }): Promise<void> {
+export async function updateDispatchPlanAttachments(plan: DispatchPlan, updates: { invoiceNumbers: string[]; loadingSlips?: Attachment[], invoices?: Attachment[] }): Promise<void> {
     const planRef = ref(db, `dispatchPlans/${plan.dispatchDate}/${plan.id}`);
     
-    const dbUpdates: Partial<Pick<DispatchPlan, 'loadingSlips' | 'invoices' | 'status' | 'invoiceNumber'>> = {
-        invoiceNumber: updates.invoiceNumber,
+    const dbUpdates: Partial<Pick<DispatchPlan, 'loadingSlips' | 'invoices' | 'status' | 'invoiceNumbers'>> = {
+        invoiceNumbers: updates.invoiceNumbers,
     };
 
     if (updates.loadingSlips) {
