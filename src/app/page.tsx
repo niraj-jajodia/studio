@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { ModuleCard } from "@/components/module-card";
-import { Boxes, Factory, Truck, GanttChartSquare, Receipt, Users, FileText } from "lucide-react";
+import { Boxes, Factory, Truck, GanttChartSquare, Receipt, Users, FileText, Undo2 } from "lucide-react";
 
 
 export default function ModulesPage() {
@@ -35,6 +35,13 @@ export default function ModulesPage() {
         icon: Truck,
         link: "/dispatch/dashboard",
         disabled: false,
+        },
+        {
+        title: "Goods Returns",
+        description: "Manage returned goods.",
+        icon: Undo2,
+        link: "#",
+        disabled: true,
         },
         {
         title: "Inventory",
