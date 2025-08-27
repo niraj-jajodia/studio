@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/card";
 import { DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, ProductionReportEntry } from "@/lib/types";
 import { Button } from "@/components/ui/button";
+import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 
 type MachineType = 'dryer' | 'press1' | 'press2';
 
@@ -38,6 +39,17 @@ interface ProductionPlanVsReportChartProps {
     press1Reports: ProductionReportEntry[];
     press2Reports: ProductionReportEntry[];
 }
+
+const chartConfig = {
+    planned: {
+        label: "Planned",
+        color: "hsl(var(--chart-2))",
+    },
+    produced: {
+        label: "Produced",
+        color: "hsl(var(--chart-1))",
+    },
+} satisfies ChartConfig
 
 export function ProductionPlanVsReportChart({
     dryerPlan,
@@ -98,28 +110,24 @@ export function ProductionPlanVsReportChart({
             </CardHeader>
             <CardContent>
                 <div className="h-[300px]">
-                    <ResponsiveContainer width="100%" height="100%">
+                    <ChartContainer config={chartConfig} className="w-full h-full">
                         <BarChart data={chartData} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
                             <CartesianGrid strokeDasharray="3 3" />
                             <XAxis dataKey="name" tick={{ fontSize: 10 }} interval={0} angle={-30} textAnchor="end" height={60} />
                             <YAxis tick={{ fontSize: 10 }} />
-                            <Tooltip
+                            <ChartTooltip
                                 cursor={false}
-                                contentStyle={{
-                                    background: "hsl(var(--background))",
-                                    borderColor: "hsl(var(--border))",
-                                    fontSize: "12px"
-                                }}
+                                content={<ChartTooltipContent 
+                                    formatter={(value, name) => [value, (name as string).charAt(0).toUpperCase() + (name as string).slice(1)]}
+                                />}
                             />
                             <Legend wrapperStyle={{ fontSize: "12px" }} />
-                            <Bar dataKey="planned" fill="var(--color-chart-2)" radius={[4, 4, 0, 0]} />
-                            <Bar dataKey="produced" fill="var(--color-chart-1)" radius={[4, 4, 0, 0]} />
+                            <Bar dataKey="planned" fill="var(--color-planned)" radius={[4, 4, 0, 0]} />
+                            <Bar dataKey="produced" fill="var(--color-produced)" radius={[4, 4, 0, 0]} />
                         </BarChart>
-                    </ResponsiveContainer>
+                    </ChartContainer>
                 </div>
             </CardContent>
         </Card>
     );
 }
-
-    
