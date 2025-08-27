@@ -1,5 +1,5 @@
 
-      "use client";
+"use client";
 
 import * as React from "react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -53,8 +53,8 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
                 const allStock = await getAcRoomPaperStock();
                 const [itemLength, itemWidth] = item.size.split('x').map(Number);
                 
-                // Redone: Logic for calculating required quantity for each design
                 const requiredDesignsMap = new Map<string, number>();
+
                 if (item.side1Design) {
                     requiredDesignsMap.set(item.side1Design, (requiredDesignsMap.get(item.side1Design) || 0) + quantity);
                 }
@@ -62,7 +62,6 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
                     requiredDesignsMap.set(item.side2Design, (requiredDesignsMap.get(item.side2Design) || 0) + quantity);
                 }
 
-                // Redone: Logic for retrieving and filtering AC Room Stock
                 const reqs: DesignRequirement[] = Array.from(requiredDesignsMap.entries()).map(([designName, requiredQty]) => {
                     const usableStock = Object.values(allStock)
                         .filter(stock => {
@@ -73,13 +72,12 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
                             const [stockLength, stockWidth] = stock.size.split('x').map(Number);
                             if (isNaN(stockLength) || isNaN(stockWidth)) return false;
 
-                            // Check both orientations
                             const canFitAsIs = stockLength >= itemLength && stockWidth >= itemWidth;
                             const canFitRotated = stockLength >= itemWidth && stockWidth >= itemLength;
 
                             return canFitAsIs || canFitRotated;
                         })
-                        .sort((a, b) => { // Sort by size for consistent display
+                        .sort((a, b) => {
                             const [aLength, aWidth] = a.size.split('x').map(Number);
                             const [bLength, bWidth] = b.size.split('x').map(Number);
                             if (aLength !== bLength) return aLength - bLength;
