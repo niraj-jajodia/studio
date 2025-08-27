@@ -14,7 +14,7 @@ import { RadioGroup, RadioGroupItem } from "../ui/radio-group";
 import { getOrdersFirebase } from "@/data/firebase-data";
 import { OrderItem, Order, DispatchPlanItem, Vehicle } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Save, Weight, Check, ChevronsUpDown } from "lucide-react";
+import { Loader2, Save, Weight, Check, ChevronsUpDown, ChevronDown } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { Checkbox } from "../ui/checkbox";
 import { format } from "date-fns";
@@ -28,6 +28,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/auth-context";
 import { Badge } from "../ui/badge";
 import { getVehicles } from "@/data/vehicle-data";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../ui/collapsible";
 
 const dispatchFormSchema = z.object({
   dispatchDate: z.date({ required_error: "A dispatch date is required." }),
@@ -63,6 +64,7 @@ export function DispatchForm() {
   const [items, setItems] = React.useState<ItemForDispatch[]>([]);
   const [vehicles, setVehicles] = React.useState<Vehicle[]>([]);
   const [isVehiclePopoverOpen, setIsVehiclePopoverOpen] = React.useState(false);
+  const [isDetailsExpanded, setIsDetailsExpanded] = React.useState(false);
 
   const form = useForm<DispatchFormValues>({
     resolver: zodResolver(dispatchFormSchema),
@@ -140,19 +142,37 @@ export function DispatchForm() {
     }
   };
 
-  const handleVehicleSelect = (vehicle: Vehicle) => {
-    form.setValue('vehicleNumber', vehicle.vehicleNumber);
-    form.setValue('vehicleType', vehicle.vehicleType);
-    form.setValue('permittedWeight', vehicle.permittedWeight || undefined);
-    form.setValue('ownerType', vehicle.ownerType);
-    form.setValue('ownerName', vehicle.ownerName);
-    form.setValue('ownerContactNumber', vehicle.ownerContactNumber || '');
-    form.setValue('ownerBankDetails', {
-        accountHolderName: vehicle.ownerBankDetails?.accountHolderName || '',
-        bankName: vehicle.ownerBankDetails?.bankName || '',
-        ifscCode: vehicle.ownerBankDetails?.ifscCode || '',
-        accountNumber: vehicle.ownerBankDetails?.accountNumber || '',
-    });
+  const handleVehicleSelect = (vehicle: Vehicle | null) => {
+    if (vehicle) {
+        form.setValue('vehicleNumber', vehicle.vehicleNumber);
+        form.setValue('vehicleType', vehicle.vehicleType);
+        form.setValue('permittedWeight', vehicle.permittedWeight || undefined);
+        form.setValue('ownerType', vehicle.ownerType);
+        form.setValue('ownerName', vehicle.ownerName);
+        form.setValue('ownerContactNumber', vehicle.ownerContactNumber || '');
+        form.setValue('ownerBankDetails', {
+            accountHolderName: vehicle.ownerBankDetails?.accountHolderName || '',
+            bankName: vehicle.ownerBankDetails?.bankName || '',
+            ifscCode: vehicle.ownerBankDetails?.ifscCode || '',
+            accountNumber: vehicle.ownerBankDetails?.accountNumber || '',
+        });
+        setIsDetailsExpanded(false); // Collapse details when an existing vehicle is selected
+    } else {
+        // This case is for when a new vehicle number is typed.
+        // We only update the vehicleNumber field and expand the details section.
+        const currentInput = form.getValues('vehicleNumber');
+        form.reset({
+            ...form.getValues(),
+            vehicleNumber: currentInput,
+            vehicleType: undefined,
+            permittedWeight: undefined,
+            ownerType: undefined,
+            ownerName: '',
+            ownerContactNumber: '',
+            ownerBankDetails: { accountHolderName: '', bankName: '', ifscCode: '', accountNumber: '' },
+        });
+        setIsDetailsExpanded(true); // Expand for new vehicle entry
+    }
     setIsVehiclePopoverOpen(false);
   }
 
@@ -161,9 +181,9 @@ export function DispatchForm() {
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
         <Card>
           <CardHeader>
-            <CardTitle>Vehicle Details</CardTitle>
+            <CardTitle>Dispatch Details</CardTitle>
           </CardHeader>
-          <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <FormField
               control={form.control}
               name="dispatchDate"
@@ -187,7 +207,7 @@ export function DispatchForm() {
                 </FormItem>
               )}
             />
-            <FormField
+             <FormField
               control={form.control}
               name="vehicleNumber"
               render={({ field }) => (
@@ -205,12 +225,14 @@ export function DispatchForm() {
                         <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                             <Command>
                                 <CommandInput
-                                    placeholder="Search vehicle..."
+                                    placeholder="Search or type new vehicle..."
                                     onValueChange={(search) => field.onChange(search)}
                                     value={field.value || ''}
                                 />
                                 <CommandList>
-                                    <CommandEmpty>No vehicle found. Add new.</CommandEmpty>
+                                    <CommandEmpty onSelect={() => handleVehicleSelect(null)}>
+                                        <div className="p-2 text-sm">No vehicle found. Click to add "{field.value}".</div>
+                                    </CommandEmpty>
                                     <CommandGroup>
                                         {vehicles
                                             .filter(v => v.vehicleNumber.toLowerCase().includes(field.value?.toLowerCase() || ''))
@@ -233,55 +255,72 @@ export function DispatchForm() {
                 </FormItem>
               )}
             />
-            <FormField
-              control={form.control}
-              name="vehicleType"
-              render={({ field }) => (
-                <FormItem className="space-y-3">
-                  <FormLabel>Vehicle Type</FormLabel>
-                  <FormControl>
-                    <RadioGroup onValueChange={field.onChange} value={field.value} className="flex space-x-4">
-                      <FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="Truck" /></FormControl><FormLabel className="font-normal">Truck</FormLabel></FormItem>
-                      <FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="DI" /></FormControl><FormLabel className="font-normal">DI</FormLabel></FormItem>
-                    </RadioGroup>
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="ownerType"
-              render={({ field }) => (
-                <FormItem className="space-y-3">
-                  <FormLabel>Owner Type</FormLabel>
-                  <FormControl>
-                    <RadioGroup onValueChange={field.onChange} value={field.value} className="flex space-x-4">
-                      <FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="Transport" /></FormControl><FormLabel className="font-normal">Transport</FormLabel></FormItem>
-                      <FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="Individual" /></FormControl><FormLabel className="font-normal">Individual</FormLabel></FormItem>
-                    </RadioGroup>
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField control={form.control} name="ownerName" render={({ field }) => (<FormItem><FormLabel>Owner/Transport Name</FormLabel><FormControl><Input {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>)} />
-            <FormField control={form.control} name="ownerContactNumber" render={({ field }) => (<FormItem><FormLabel>Contact Number</FormLabel><FormControl><Input {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>)} />
-            <FormField control={form.control} name="permittedWeight" render={({ field }) => (<FormItem><FormLabel>Permitted Weight (MT)</FormLabel><FormControl><Input type="number" {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>)} />
           </CardContent>
         </Card>
 
-        <Card>
-            <CardHeader>
-                <CardTitle>Owner/Transport Bank Details</CardTitle>
-            </CardHeader>
-            <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                 <FormField control={form.control} name="ownerBankDetails.accountHolderName" render={({ field }) => (<FormItem><FormLabel>Name as per Bank</FormLabel><FormControl><Input {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>)} />
-                 <FormField control={form.control} name="ownerBankDetails.bankName" render={({ field }) => (<FormItem><FormLabel>Bank Name</FormLabel><FormControl><Input {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>)} />
-                 <FormField control={form.control} name="ownerBankDetails.accountNumber" render={({ field }) => (<FormItem><FormLabel>Account Number</FormLabel><FormControl><Input {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>)} />
-                 <FormField control={form.control} name="ownerBankDetails.ifscCode" render={({ field }) => (<FormItem><FormLabel>IFSC Code</FormLabel><FormControl><Input {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>)} />
-            </CardContent>
-        </Card>
+        <Collapsible open={isDetailsExpanded} onOpenChange={setIsDetailsExpanded}>
+            <Card>
+                <CollapsibleTrigger asChild>
+                    <CardHeader className="flex flex-row items-center justify-between cursor-pointer">
+                        <CardTitle>Vehicle & Owner Details</CardTitle>
+                        <Button variant="ghost" size="sm" className="w-9 p-0">
+                            <ChevronDown className="h-4 w-4 transition-transform duration-200 data-[state=open]:rotate-180" />
+                            <span className="sr-only">Toggle</span>
+                        </Button>
+                    </CardHeader>
+                </CollapsibleTrigger>
+                <CollapsibleContent>
+                    <CardContent className="space-y-6">
+                       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                         <FormField
+                            control={form.control}
+                            name="vehicleType"
+                            render={({ field }) => (
+                                <FormItem className="space-y-3">
+                                <FormLabel>Vehicle Type</FormLabel>
+                                <FormControl>
+                                    <RadioGroup onValueChange={field.onChange} value={field.value} className="flex space-x-4">
+                                    <FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="Truck" /></FormControl><FormLabel className="font-normal">Truck</FormLabel></FormItem>
+                                    <FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="DI" /></FormControl><FormLabel className="font-normal">DI</FormLabel></FormItem>
+                                    </RadioGroup>
+                                </FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                            />
+                             <FormField
+                            control={form.control}
+                            name="ownerType"
+                            render={({ field }) => (
+                                <FormItem className="space-y-3">
+                                <FormLabel>Owner Type</FormLabel>
+                                <FormControl>
+                                    <RadioGroup onValueChange={field.onChange} value={field.value} className="flex space-x-4">
+                                    <FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="Transport" /></FormControl><FormLabel className="font-normal">Transport</FormLabel></FormItem>
+                                    <FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="Individual" /></FormControl><FormLabel className="font-normal">Individual</FormLabel></FormItem>
+                                    </RadioGroup>
+                                </FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                            />
+                             <FormField control={form.control} name="ownerName" render={({ field }) => (<FormItem><FormLabel>Owner/Transport Name</FormLabel><FormControl><Input {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>)} />
+                            <FormField control={form.control} name="ownerContactNumber" render={({ field }) => (<FormItem><FormLabel>Contact Number</FormLabel><FormControl><Input {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>)} />
+                            <FormField control={form.control} name="permittedWeight" render={({ field }) => (<FormItem><FormLabel>Permitted Weight (MT)</FormLabel><FormControl><Input type="number" {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>)} />
+                       </div>
+                        <div className="pt-4 border-t">
+                            <h4 className="text-sm font-medium mb-4">Owner/Transport Bank Details</h4>
+                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                 <FormField control={form.control} name="ownerBankDetails.accountHolderName" render={({ field }) => (<FormItem><FormLabel>Name as per Bank</FormLabel><FormControl><Input {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>)} />
+                                 <FormField control={form.control} name="ownerBankDetails.bankName" render={({ field }) => (<FormItem><FormLabel>Bank Name</FormLabel><FormControl><Input {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>)} />
+                                 <FormField control={form.control} name="ownerBankDetails.accountNumber" render={({ field }) => (<FormItem><FormLabel>Account Number</FormLabel><FormControl><Input {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>)} />
+                                 <FormField control={form.control} name="ownerBankDetails.ifscCode" render={({ field }) => (<FormItem><FormLabel>IFSC Code</FormLabel><FormControl><Input {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>)} />
+                            </div>
+                        </div>
+                    </CardContent>
+                </CollapsibleContent>
+            </Card>
+        </Collapsible>
         
         <Card>
             <CardHeader>
@@ -312,12 +351,12 @@ export function DispatchForm() {
                                                     item.boardType,
                                                     `${item.thickness}mm`,
                                                     `${item.size}ft`,
-                                                    item.lamination !== 'Plain' && item.lamination,
+                                                    item.lamination,
                                                     item.laminateFinish,
                                                     item.pvc,
                                                     item.side1Design,
                                                     item.side2Design,
-                                                ].filter(Boolean).join(', ');
+                                                ].filter(Boolean).join(' | ');
 
                                                 return (
                                                     <TableRow key={`${item.orderId}-${item.id}-${index}`}>
@@ -369,3 +408,4 @@ export function DispatchForm() {
     </Form>
   );
 }
+
