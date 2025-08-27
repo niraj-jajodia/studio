@@ -1,8 +1,10 @@
 
+
 import { db, storage } from "@/lib/firebase";
 import { get, ref, remove, set } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL } from "firebase/storage";
 import { format } from "date-fns";
+import type { ProductionReportEntry } from "@/lib/types";
 
 const reportsRef = ref(db, 'production-reports');
 
@@ -115,4 +117,38 @@ export async function getProductionReportUrl(date: Date): Promise<string | null>
         console.error("Firebase read failed for production report URL:", error);
         return null;
     }
+}
+
+
+// --- Machine-specific Production Report Entries ---
+export async function addProductionReportEntry(
+  date: string,
+  machine: 'dryer' | 'press1' | 'press2' | 'packing',
+  planId: string,
+  entry: Omit<ProductionReportEntry, 'id'>
+): Promise<void> {
+  const reportEntryRef = ref(db, `production-reports/${date}/${machine}/${planId}`);
+  const newEntry: ProductionReportEntry = {
+    id: planId, // Use plan ID as the report ID for 1-to-1 mapping
+    ...entry,
+  };
+  await set(reportEntryRef, newEntry);
+}
+
+export async function getProductionReportEntry(
+  date: string,
+  machine: 'dryer' | 'press1' | 'press2' | 'packing',
+  planId: string
+): Promise<ProductionReportEntry | null> {
+  const reportEntryRef = ref(db, `production-reports/${date}/${machine}/${planId}`);
+  try {
+    const snapshot = await get(reportEntryRef);
+    if (snapshot.exists()) {
+      return snapshot.val() as ProductionReportEntry;
+    }
+    return null;
+  } catch (error) {
+    console.error(`Error fetching report entry for ${machine} on ${date}:`, error);
+    return null;
+  }
 }

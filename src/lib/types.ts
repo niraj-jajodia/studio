@@ -286,3 +286,11 @@ export type AttendanceRecord = {
 export type AttendanceData = {
     isShutdown?: boolean;
 } & Record<string, AttendanceRecord>;
+
+export type ProductionReportEntry = {
+    id: string; // This will be the same as the planId for easy mapping
+    planId: string; // ID of the DryerPlanEntry, PressPlanEntry, etc.
+    producedQty: number;
+    bGradeQty?: number;
+    notes?: string;
+}

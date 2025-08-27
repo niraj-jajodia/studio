@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, Upload, FileText, Download, CheckCircle, XCircle, PowerOff } from "lucide-react";
+import { Loader2, Upload, FileText, Download, CheckCircle, XCircle, PowerOff, Flame, Layers, Package, ChevronRight } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { getProductionReports, uploadProductionReport, ReportInfo, setProductionShutdownStatus } from "@/data/production-reports-data";
 import Link from "next/link";
@@ -25,9 +25,37 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/context/auth-context";
+
+const productionSections = [
+  {
+    title: "Dryer",
+    icon: Flame,
+    link: "/production/report/dryer",
+  },
+  {
+    title: "Press 1",
+    icon: Layers,
+    link: "/production/report/press-1",
+  },
+  {
+    title: "Press 2",
+    icon: Layers,
+    link: "/production/report/press-2",
+  },
+  {
+    title: "Packing Machine",
+    icon: Package,
+    link: "/production/report/packing",
+  },
+];
+
 
 export default function ProductionReportPage() {
   const { toast } = useToast();
+  const router = useRouter();
+  const { setIsNavigating } = useAuth();
   const [selectedDate, setSelectedDate] = React.useState<Date | undefined>(new Date());
   const [reports, setReports] = React.useState<Record<string, ReportInfo>>({});
   const [file, setFile] = React.useState<File | null>(null);
@@ -66,6 +94,12 @@ export default function ProductionReportPage() {
       setFile(e.target.files[0]);
     }
   };
+  
+  const handleSectionClick = (link: string) => {
+      if (!selectedDate || isShutdown) return;
+      setIsNavigating(true);
+      router.push(`${link}?date=${selectedDateString}`);
+  }
 
   const handleUpload = async () => {
     if (!file || !selectedDate) {
@@ -255,6 +289,34 @@ export default function ProductionReportPage() {
                 )}
             </CardContent>
         </Card>
+
+         {!isShutdown && (
+            <Card>
+                <CardHeader>
+                    <CardTitle>Log Production Report</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                    {productionSections.map((section) => (
+                        <button 
+                            key={section.title}
+                            onClick={() => handleSectionClick(section.link)} 
+                            disabled={!selectedDate}
+                            className="w-full"
+                        >
+                            <div className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-muted/50 disabled:bg-muted/50 disabled:cursor-not-allowed">
+                                <div className="flex items-center gap-4">
+                                    <section.icon className="h-6 w-6 text-primary" />
+                                    <div>
+                                        <p className="font-semibold">{section.title}</p>
+                                    </div>
+                                </div>
+                                <ChevronRight className="h-5 w-5 text-muted-foreground" />
+                            </div>
+                        </button>
+                    ))}
+                </CardContent>
+            </Card>
+        )}
       </div>
     </MainLayout>
   );
