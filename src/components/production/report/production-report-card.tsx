@@ -190,6 +190,8 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
         </div>
     );
 
+    const totalPaperUsed = (existingReport?.paperUsed || 0) + (existingReport?.paperWastage || 0);
+
     return (
         <>
             <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
@@ -222,9 +224,15 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                         <Badge variant="outline">
                             Produced: {existingReport?.producedQty || 0} pcs
                         </Badge>
-                        <Badge variant="outline" className="text-destructive">
-                            B-Grade: {existingReport?.bGradeQty || 0} pcs
-                        </Badge>
+                        {machine === 'dryer' ? (
+                            <Badge variant="outline" className="text-blue-600">
+                                Paper Used: {totalPaperUsed.toFixed(2)} kgs
+                            </Badge>
+                        ) : (
+                            <Badge variant="outline" className="text-destructive">
+                                B-Grade: {existingReport?.bGradeQty || 0} pcs
+                            </Badge>
+                        )}
                     </div>
                 </CardContent>
                 <CardFooter className="flex justify-end">
