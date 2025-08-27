@@ -1,5 +1,4 @@
 
-
 import { db, storage } from "@/lib/firebase";
 import { DispatchPlan, Vehicle, Attachment, Order } from "@/lib/types";
 import { get, ref, push, set, remove, update, serverTimestamp } from "firebase/database";
@@ -94,19 +93,10 @@ export async function uploadDispatchFile(plan: DispatchPlan, file: File, fileTyp
     return { url: downloadUrl, name: file.name };
 }
 
-export async function updateDispatchPlanAttachments(plan: DispatchPlan, updates: { invoiceNumbers: string[]; loadingSlips?: Attachment[], invoices?: Attachment[] }): Promise<void> {
+export async function updateDispatchPlanAttachments(plan: DispatchPlan, updates: Partial<Pick<DispatchPlan, 'invoiceNumbers' | 'loadingSlips' | 'invoices' | 'totalFare' | 'advancePaid'>>): Promise<void> {
     const planRef = ref(db, `dispatchPlans/${plan.dispatchDate}/${plan.id}`);
     
-    const dbUpdates: Partial<Pick<DispatchPlan, 'loadingSlips' | 'invoices' | 'status' | 'invoiceNumbers'>> = {
-        invoiceNumbers: updates.invoiceNumbers,
-    };
-
-    if (updates.loadingSlips) {
-        dbUpdates.loadingSlips = [...(plan.loadingSlips || []), ...updates.loadingSlips];
-    }
-    if (updates.invoices) {
-        dbUpdates.invoices = [...(plan.invoices || []), ...updates.invoices];
-    }
+    const dbUpdates: Partial<DispatchPlan> = { ...updates };
     
     dbUpdates.status = 'Dispatched';
 

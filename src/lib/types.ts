@@ -1,5 +1,4 @@
 
-
 import type { ThemeName } from "./themes";
 import { SortOption, FilterValues } from "./types-ui";
 
@@ -352,4 +351,6 @@ export type DispatchPlan = {
     loadingSlips?: Attachment[];
     invoices?: Attachment[];
     invoiceNumbers?: string[];
+    totalFare?: number;
+    advancePaid?: number;
 }

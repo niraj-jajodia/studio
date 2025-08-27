@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -54,6 +53,8 @@ export function DispatchModal({ plan, isOpen, onClose, onPlanChange }: DispatchM
   const [loadingSlips, setLoadingSlips] = React.useState<File[]>([]);
   const [invoices, setInvoices] = React.useState<File[]>([]);
   const [invoiceNumbers, setInvoiceNumbers] = React.useState<string[]>([""]);
+  const [totalFare, setTotalFare] = React.useState<number | string>("");
+  const [advancePaid, setAdvancePaid] = React.useState<number | string>("");
   const [isUploading, setIsUploading] = React.useState(false);
   
   const financialYear = getFinancialYear();
@@ -96,9 +97,19 @@ export function DispatchModal({ plan, isOpen, onClose, onPlanChange }: DispatchM
         const uploadedSlips = await Promise.all(slipUploadPromises);
         const uploadedInvoices = await Promise.all(invoiceUploadPromises);
 
-        const updates: { invoiceNumbers: string[]; loadingSlips?: Attachment[], invoices?: Attachment[] } = { invoiceNumbers };
-        if(uploadedSlips.length > 0) updates.loadingSlips = uploadedSlips;
-        if(uploadedInvoices.length > 0) updates.invoices = uploadedInvoices;
+        const updates: { 
+            invoiceNumbers: string[]; 
+            loadingSlips?: Attachment[], 
+            invoices?: Attachment[],
+            totalFare?: number;
+            advancePaid?: number;
+        } = { invoiceNumbers };
+
+        if(totalFare) updates.totalFare = Number(totalFare);
+        if(advancePaid) updates.advancePaid = Number(advancePaid);
+
+        if(uploadedSlips.length > 0) updates.loadingSlips = [...(plan.loadingSlips || []), ...uploadedSlips];
+        if(uploadedInvoices.length > 0) updates.invoices = [...(plan.invoices || []), ...uploadedInvoices];
 
         await updateDispatchPlanAttachments(plan, updates);
       
@@ -119,9 +130,13 @@ export function DispatchModal({ plan, isOpen, onClose, onPlanChange }: DispatchM
         setLoadingSlips([]);
         setInvoices([]);
         setInvoiceNumbers([invoicePrefix]);
+        setTotalFare("");
+        setAdvancePaid("");
     } else {
         const existingNumbers = plan.invoiceNumbers && plan.invoiceNumbers.length > 0 ? plan.invoiceNumbers : [invoicePrefix];
         setInvoiceNumbers(existingNumbers);
+        setTotalFare(plan.totalFare || "");
+        setAdvancePaid(plan.advancePaid || "");
     }
   }, [isOpen, plan, invoicePrefix]);
 
@@ -159,6 +174,30 @@ export function DispatchModal({ plan, isOpen, onClose, onPlanChange }: DispatchM
                         </div>
                     ))}
                 </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+                 <div className="grid gap-2">
+                     <Label htmlFor="totalFare">Total Fare (₹)</Label>
+                     <Input
+                        id="totalFare"
+                        type="number"
+                        placeholder="e.g. 5000"
+                        value={totalFare}
+                        onChange={(e) => setTotalFare(e.target.value)}
+                        disabled={isUploading}
+                    />
+                 </div>
+                  <div className="grid gap-2">
+                     <Label htmlFor="advancePaid">Advance Paid (₹)</Label>
+                     <Input
+                        id="advancePaid"
+                        type="number"
+                        placeholder="e.g. 2000"
+                        value={advancePaid}
+                        onChange={(e) => setAdvancePaid(e.target.value)}
+                        disabled={isUploading}
+                    />
+                 </div>
             </div>
           <div className="grid gap-2">
             <Label htmlFor="loadingSlips">
