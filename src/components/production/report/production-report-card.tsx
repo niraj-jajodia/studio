@@ -26,6 +26,19 @@ interface ProductionReportCardProps {
     date: Date;
 }
 
+const calculateApproxWeight = (entry: { quantity?: number; paperSize?: string }): number => {
+    if (!entry.quantity || !entry.paperSize) return 0;
+    const parts = entry.paperSize.split('x');
+    if (parts.length !== 2) return 0;
+    const length = parseFloat(parts[0]);
+    const width = parseFloat(parts[1]);
+    if (isNaN(length) || isNaN(width)) return 0;
+    const areaPerPiece = length * width;
+    const weightPerSqFt = 0.00625;
+    return entry.quantity * areaPerPiece * weightPerSqFt;
+};
+
+
 export function ProductionReportCard({ item, machine, date }: ProductionReportCardProps) {
     const { toast } = useToast();
     const [isModalOpen, setIsModalOpen] = React.useState(false);
@@ -136,40 +149,48 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
     const plannedQty = 'plannedQuantity' in item ? item.plannedQuantity : item.quantity;
     const isCompleted = existingReport && existingReport.producedQty >= plannedQty;
 
-    const renderDryerModalContent = () => (
-        <div className="space-y-4 py-4">
-             <Table>
-                <TableBody>
-                    <TableRow>
-                        <TableCell className="font-medium">Opening Weight</TableCell>
-                        <TableCell className="text-right">{openingWeight.toFixed(2)} kgs</TableCell>
-                    </TableRow>
-                     <TableRow>
-                        <TableCell className="font-medium">Closing Weight</TableCell>
-                        <TableCell className="text-right">{closingWeight.toFixed(2)} kgs</TableCell>
-                    </TableRow>
-                </TableBody>
-            </Table>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="space-y-2">
-                    <Label htmlFor="produced-qty">Production (pcs)</Label>
-                    <Input id="produced-qty" type="number" value={producedQty} onChange={(e) => setProducedQty(e.target.value)} />
+    const renderDryerModalContent = () => {
+        const dryerItem = item as DryerPlanEntry;
+        const requiredWeight = calculateApproxWeight(dryerItem);
+        return (
+             <div className="space-y-4 py-4">
+                 <Table>
+                    <TableBody>
+                        <TableRow>
+                            <TableCell className="font-medium">Opening Weight</TableCell>
+                            <TableCell className="text-right">{openingWeight.toFixed(2)} kgs</TableCell>
+                        </TableRow>
+                        <TableRow>
+                            <TableCell className="font-medium text-blue-600">Approx Required Weight</TableCell>
+                            <TableCell className="text-right text-blue-600">{requiredWeight.toFixed(2)} kgs</TableCell>
+                        </TableRow>
+                         <TableRow>
+                            <TableCell className="font-medium">Closing Weight</TableCell>
+                            <TableCell className="text-right">{closingWeight.toFixed(2)} kgs</TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="space-y-2">
+                        <Label htmlFor="produced-qty">Production (pcs)</Label>
+                        <Input id="produced-qty" type="number" value={producedQty} onChange={(e) => setProducedQty(e.target.value)} />
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="paper-used">Paper Used (kgs)</Label>
+                        <Input id="paper-used" type="number" value={paperUsed} onChange={(e) => setPaperUsed(e.target.value)} />
+                    </div>
+                     <div className="space-y-2">
+                        <Label htmlFor="paper-wastage">Paper Wastage (kgs)</Label>
+                        <Input id="paper-wastage" type="number" value={paperWastage} onChange={(e) => setPaperWastage(e.target.value)} />
+                    </div>
                 </div>
                 <div className="space-y-2">
-                    <Label htmlFor="paper-used">Paper Used (kgs)</Label>
-                    <Input id="paper-used" type="number" value={paperUsed} onChange={(e) => setPaperUsed(e.target.value)} />
-                </div>
-                 <div className="space-y-2">
-                    <Label htmlFor="paper-wastage">Paper Wastage (kgs)</Label>
-                    <Input id="paper-wastage" type="number" value={paperWastage} onChange={(e) => setPaperWastage(e.target.value)} />
+                    <Label htmlFor="notes">Notes</Label>
+                    <Textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
                 </div>
             </div>
-            <div className="space-y-2">
-                <Label htmlFor="notes">Notes</Label>
-                <Textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
-            </div>
-        </div>
-    );
+        );
+    }
 
     const renderDefaultModalContent = () => (
         <div className="space-y-4 py-4">
