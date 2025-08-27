@@ -42,58 +42,68 @@ export function ItemSelectionCard({ item, remainingQuantity, onValueChange, lami
     const shouldShowSide2 = item.side2Design && !(item.lamination === 'BSL' && item.side1Design === item.side2Design);
     
     React.useEffect(() => {
-        const fetchStock = async () => {
-            if (isSelected && quantity && quantity > 0) {
-                setLoadingStock(true);
+        const fetchStockAndCalculateReqs = async () => {
+            if (!isSelected || !quantity || quantity <= 0) {
+                setDesignRequirements([]);
+                return;
+            }
+
+            setLoadingStock(true);
+            try {
                 const allStock = await getAcRoomPaperStock();
-                
                 const [itemLength, itemWidth] = item.size.split('x').map(Number);
                 
+                // Redone: Logic for calculating required quantity for each design
                 const requiredDesignsMap = new Map<string, number>();
-
                 if (item.side1Design) {
                     requiredDesignsMap.set(item.side1Design, (requiredDesignsMap.get(item.side1Design) || 0) + quantity);
                 }
                 if (shouldShowSide2 && item.side2Design) {
                     requiredDesignsMap.set(item.side2Design, (requiredDesignsMap.get(item.side2Design) || 0) + quantity);
                 }
-                
-                const reqs: DesignRequirement[] = Array.from(requiredDesignsMap.entries()).map(([design, requiredQty]) => {
+
+                // Redone: Logic for retrieving and filtering AC Room Stock
+                const reqs: DesignRequirement[] = Array.from(requiredDesignsMap.entries()).map(([designName, requiredQty]) => {
                     const usableStock = Object.values(allStock)
                         .filter(stock => {
-                            if (stock.designName !== design || !stock.quantity || stock.quantity <= 0) return false;
+                            if (stock.designName !== designName || !stock.quantity || stock.quantity <= 0) {
+                                return false;
+                            }
                             
                             const [stockLength, stockWidth] = stock.size.split('x').map(Number);
                             if (isNaN(stockLength) || isNaN(stockWidth)) return false;
 
+                            // Check both orientations
                             const canFitAsIs = stockLength >= itemLength && stockWidth >= itemWidth;
                             const canFitRotated = stockLength >= itemWidth && stockWidth >= itemLength;
 
                             return canFitAsIs || canFitRotated;
                         })
-                        .sort((a, b) => {
+                        .sort((a, b) => { // Sort by size for consistent display
                             const [aLength, aWidth] = a.size.split('x').map(Number);
                             const [bLength, bWidth] = b.size.split('x').map(Number);
-                            if(aLength !== bLength) return aLength - bLength;
+                            if (aLength !== bLength) return aLength - bLength;
                             return aWidth - bWidth;
                         });
                     
                     return {
-                        designName: design,
-                        requiredQty: requiredQty,
+                        designName,
+                        requiredQty,
                         selectedQty: 0, 
                         availableStock: usableStock
                     };
                 });
+                
                 setDesignRequirements(reqs);
 
+            } catch (error) {
+                console.error("Failed to fetch AC room stock", error);
+            } finally {
                 setLoadingStock(false);
-            } else {
-                setDesignRequirements([]);
             }
         };
 
-        fetchStock();
+        fetchStockAndCalculateReqs();
     }, [isSelected, quantity, item, shouldShowSide2]);
     
      React.useEffect(() => {
