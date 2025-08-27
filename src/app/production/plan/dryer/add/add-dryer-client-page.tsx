@@ -138,8 +138,7 @@ export function AddDryerDesignClientPage() {
     const { netWeight, grossWeight } = React.useMemo(() => {
         if (!watchedDesign || !watchedWidth || !paperRollStock) return { netWeight: 0, grossWeight: 0 };
         
-        const safeDesignValue = watchedDesign.replace(/[.$#\[\]\/]/g, '_');
-        const key = `${safeDesignValue}-${watchedWidth}`;
+        const key = `${watchedDesign}-${watchedWidth}`;
         
         const stock = paperRollStock[key];
         
@@ -158,27 +157,28 @@ export function AddDryerDesignClientPage() {
         
         const [itemLength, itemWidth] = watchedPaperSize.split('x').map(Number);
         if (isNaN(itemLength) || isNaN(itemWidth)) return null;
+        
+        const usableStock: {size: string, netQuantity: number}[] = [];
 
-        const usableStock = Object.values(acRoomPaperStock)
-            .filter(stock => {
-                if (stock.designName !== watchedDesign) return false;
+        for (const stockKey in acRoomPaperStock) {
+            const stock = acRoomPaperStock[stockKey];
+            if (stock.designName !== watchedDesign) continue;
 
-                const netQty = (stock.quantity || 0) - (stock.blocked || 0);
-                if (netQty <= 0) return false;
+            const netQty = (stock.quantity || 0) - (stock.blocked || 0);
+            if (netQty <= 0) continue;
 
-                const [stockLength, stockWidth] = stock.size.split('x').map(Number);
-                if (isNaN(stockLength) || isNaN(stockWidth)) return false;
+            const [stockLength, stockWidth] = stock.size.split('x').map(Number);
+            if (isNaN(stockLength) || isNaN(stockWidth)) continue;
 
-                const canFitAsIs = stockLength >= itemLength && stockWidth >= itemWidth;
-                const canFitRotated = stockLength >= itemWidth && stockWidth >= itemLength;
+            const canFitAsIs = stockLength >= itemLength && stockWidth >= itemWidth;
+            const canFitRotated = stockLength >= itemWidth && stockWidth >= itemLength;
 
-                return canFitAsIs || canFitRotated;
-            })
-            .map(stock => ({
-                ...stock,
-                netQuantity: (stock.quantity || 0) - (stock.blocked || 0),
-            }))
-            .sort((a,b) => a.size.localeCompare(b.size));
+            if (canFitAsIs || canFitRotated) {
+                usableStock.push({ size: stock.size, netQuantity: netQty });
+            }
+        }
+        
+        usableStock.sort((a, b) => a.size.localeCompare(b.size));
 
         if (usableStock.length === 0) return null;
 
