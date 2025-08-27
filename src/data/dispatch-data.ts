@@ -36,6 +36,12 @@ export async function addDispatchPlan(date: Date, planData: Omit<DispatchPlan, '
         dispatchDate: dateString,
         createdAt: new Date().toISOString(),
     };
+    
+    // Firebase doesn't allow `undefined` values.
+    if (newPlan.permittedWeight === undefined) {
+        delete newPlan.permittedWeight;
+    }
+
 
     await set(newPlanRef, newPlan);
     return newPlan;
