@@ -13,7 +13,7 @@ import { RadioGroup, RadioGroupItem } from "../ui/radio-group";
 import { getOrdersFirebase } from "@/data/firebase-data";
 import { OrderItem, Order, DispatchPlanItem } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Save } from "lucide-react";
+import { Loader2, Save, Weight } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { Checkbox } from "../ui/checkbox";
 import { format } from "date-fns";
@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import { addDispatchPlan } from "@/data/dispatch-data";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/auth-context";
+import { Badge } from "../ui/badge";
 
 const dispatchFormSchema = z.object({
   dispatchDate: z.date({ required_error: "A dispatch date is required." }),
@@ -225,30 +226,53 @@ export function DispatchForm() {
                                             <TableRow>
                                                 <TableHead className="w-10"></TableHead>
                                                 <TableHead>Customer</TableHead>
-                                                <TableHead>Item Details</TableHead>
+                                                <TableHead>Board</TableHead>
+                                                <TableHead>Details</TableHead>
                                                 <TableHead>Qty</TableHead>
+                                                <TableHead>Approx Net Wt</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
-                                            {items.map((item, index) => (
-                                                <TableRow key={`${item.orderId}-${item.id}-${index}`}>
-                                                    <TableCell>
-                                                        <FormControl>
-                                                            <Checkbox
-                                                                checked={field.value?.includes(item.id)}
-                                                                onCheckedChange={(checked) => {
-                                                                    return checked
-                                                                        ? field.onChange([...(field.value || []), item.id])
-                                                                        : field.onChange(field.value?.filter(id => id !== item.id))
-                                                                }}
-                                                            />
-                                                        </FormControl>
-                                                    </TableCell>
-                                                    <TableCell>{item.customerName}<br/><span className="text-xs text-muted-foreground">Order #{item.orderId.substring(0,6)}...</span></TableCell>
-                                                    <TableCell>{item.boardType} {item.thickness}mm {item.size}ft</TableCell>
-                                                    <TableCell>{item.quantity}</TableCell>
-                                                </TableRow>
-                                            ))}
+                                            {items.map((item, index) => {
+                                                const details = [
+                                                    item.lamination !== 'Plain' && item.lamination,
+                                                    item.laminateFinish,
+                                                    item.pvc,
+                                                ].filter(Boolean).join(', ');
+
+                                                return (
+                                                    <TableRow key={`${item.orderId}-${item.id}-${index}`}>
+                                                        <TableCell>
+                                                            <FormControl>
+                                                                <Checkbox
+                                                                    checked={field.value?.includes(item.id)}
+                                                                    onCheckedChange={(checked) => {
+                                                                        return checked
+                                                                            ? field.onChange([...(field.value || []), item.id])
+                                                                            : field.onChange(field.value?.filter(id => id !== item.id))
+                                                                    }}
+                                                                />
+                                                            </FormControl>
+                                                        </TableCell>
+                                                        <TableCell>{item.customerName}<br/><span className="text-xs text-muted-foreground">Order #{item.orderId.substring(0,6)}...</span></TableCell>
+                                                        <TableCell>{item.boardType} {item.thickness}mm {item.size}ft</TableCell>
+                                                        <TableCell className="text-xs">
+                                                            {item.side1Design && <p>{item.side1Design}</p>}
+                                                            {item.side2Design && <p>{item.side2Design}</p>}
+                                                            {details && <p className="text-muted-foreground">{details}</p>}
+                                                        </TableCell>
+                                                        <TableCell>{item.quantity}</TableCell>
+                                                         <TableCell>
+                                                            {item.weight ? (
+                                                                <Badge variant="secondary">
+                                                                    <Weight className="mr-1 h-3 w-3"/>
+                                                                    {item.weight.toFixed(2)} kg
+                                                                </Badge>
+                                                            ) : 'N/A'}
+                                                         </TableCell>
+                                                    </TableRow>
+                                                )
+                                            })}
                                         </TableBody>
                                     </Table>
                                  </div>
