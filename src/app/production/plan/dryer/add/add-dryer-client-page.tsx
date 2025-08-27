@@ -138,7 +138,7 @@ export function AddDryerDesignClientPage() {
     const { netWeight, grossWeight } = React.useMemo(() => {
         if (!watchedDesign || !watchedWidth || !paperRollStock) return { netWeight: 0, grossWeight: 0 };
         
-        const safeDesignValue = watchedDesign.replace(/\./g, '_');
+        const safeDesignValue = watchedDesign.replace(/\./g, '_').replace(/ /g, '_');
         const key = `${safeDesignValue}-${watchedWidth}`;
         
         const stock = paperRollStock[key];
@@ -156,7 +156,7 @@ export function AddDryerDesignClientPage() {
     const acRoomStockDisplay = React.useMemo(() => {
         if (!watchedDesign || !watchedPaperSize || !acRoomPaperStock) return null;
 
-        const safeDesignValue = watchedDesign.replace(/\./g, '_');
+        const safeDesignValue = watchedDesign.replace(/\./g, '_').replace(/ /g, '_');
         
         const [selectedLengthStr] = watchedPaperSize.split('x');
         const selectedLength = Number(selectedLengthStr);
@@ -208,8 +208,10 @@ export function AddDryerDesignClientPage() {
 
 
     const requiredWeight = React.useMemo(() => {
-        return calculateWeight(watchedValues);
-    }, [watchedValues]);
+        const { quantity, paperSize } = form.getValues();
+        return calculateWeight({ quantity, paperSize });
+    }, [watchedQuantity, watchedPaperSize, form]);
+
 
     const onSubmit = async (data: DryerPlanFormValues) => {
         if (netWeight - 5 < requiredWeight) {
