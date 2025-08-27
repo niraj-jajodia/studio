@@ -19,7 +19,9 @@ import { useAuth } from "@/context/auth-context";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 const createStockKey = (design: string, size: string) => {
-    const safeDesign = design.replace(/\./g, '_').replace(/ /g, '_');
+    // Firebase keys can't contain ., $, #, [, ], /, or ASCII control characters.
+    // Let's replace the common problematic ones, but keep spaces.
+    const safeDesign = design.replace(/[.$#\[\]\/]/g, '_');
     const safeSize = size.replace(/\*/g, 'x');
     return `${safeDesign}-${safeSize}`;
 }
@@ -369,8 +371,12 @@ export default function AcRoomPaperStockPage() {
                                         <TableRow key={item.key}>
                                             <TableCell className="font-medium">{item.designName}</TableCell>
                                             <TableCell>{item.size}</TableCell>
-                                            <TableCell>{item.quantity?.toLocaleString() || 0}</TableCell>
-                                            <TableCell>{item.blocked?.toLocaleString() || 0}</TableCell>
+                                            <TableCell>
+                                                <Input value={item.quantity?.toLocaleString() || 0} readOnly className="border-none focus-visible:ring-0 focus-visible:ring-offset-0 bg-transparent" />
+                                            </TableCell>
+                                            <TableCell>
+                                                <Input value={item.blocked?.toLocaleString() || 0} readOnly className="border-none focus-visible:ring-0 focus-visible:ring-offset-0 bg-transparent" />
+                                            </TableCell>
                                             <TableCell className="font-semibold">{item.netQuantity.toLocaleString()}</TableCell>
                                         </TableRow>
                                     ))}
