@@ -5,7 +5,7 @@ import * as React from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "@/components/ui/table";
 import { DryerPlanEntry, Press1PlanEntry, Press2PlanEntry } from "@/lib/types";
 import { getDryerPlanEntries, getPress1PlanEntries, getPress2PlanEntries } from "@/data/production-plan-data";
 import { useToast } from "@/hooks/use-toast";
@@ -41,6 +41,10 @@ export default function ProductionDashboardPage() {
     };
     fetchPlan();
   }, [dateString, toast]);
+
+  const dryerTotal = React.useMemo(() => dryerPlan.reduce((sum, entry) => sum + entry.quantity, 0), [dryerPlan]);
+  const press1Total = React.useMemo(() => press1Plan.reduce((sum, entry) => sum + entry.plannedQuantity, 0), [press1Plan]);
+  const press2Total = React.useMemo(() => press2Plan.reduce((sum, entry) => sum + entry.plannedQuantity, 0), [press2Plan]);
 
 
   return (
@@ -85,6 +89,12 @@ export default function ProductionDashboardPage() {
                             </TableRow>
                         ))}
                         </TableBody>
+                        <TableFooter>
+                            <TableRow>
+                                <TableCell colSpan={2} className="font-bold text-right">Total</TableCell>
+                                <TableCell className="font-bold text-right">{dryerTotal.toLocaleString()}</TableCell>
+                            </TableRow>
+                        </TableFooter>
                     </Table>
                     </div>
                 ) : (
@@ -129,6 +139,12 @@ export default function ProductionDashboardPage() {
                             </TableRow>
                         ))}
                         </TableBody>
+                         <TableFooter>
+                            <TableRow>
+                                <TableCell colSpan={2} className="font-bold text-right">Total</TableCell>
+                                <TableCell className="font-bold text-right">{press1Total.toLocaleString()}</TableCell>
+                            </TableRow>
+                        </TableFooter>
                     </Table>
                     </div>
                 ) : (
@@ -173,6 +189,12 @@ export default function ProductionDashboardPage() {
                             </TableRow>
                         ))}
                         </TableBody>
+                         <TableFooter>
+                            <TableRow>
+                                <TableCell colSpan={2} className="font-bold text-right">Total</TableCell>
+                                <TableCell className="font-bold text-right">{press2Total.toLocaleString()}</TableCell>
+                            </TableRow>
+                        </TableFooter>
                     </Table>
                     </div>
                 ) : (
