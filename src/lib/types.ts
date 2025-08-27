@@ -334,17 +334,21 @@ export type Attachment = {
   url: string;
 };
 
+export type DispatchStatus = 'Planned for Dispatch' | 'Dispatched';
+
 export type DispatchPlan = {
     id: string;
     dispatchDate: string; // YYYY-MM-DD
     vehicleNumber: string;
     vehicleType: "Truck" | "DI";
+    permittedWeight?: number;
     ownerType: "Transport" | "Individual";
     ownerName: string;
     ownerContactNumber?: string;
     ownerBankDetails?: BankDetails;
     items: DispatchPlanItem[];
     createdAt: string;
+    status: DispatchStatus;
     loadingSlips?: Attachment[];
     invoices?: Attachment[];
 }

@@ -1,4 +1,5 @@
 
+
 import { db, storage } from "@/lib/firebase";
 import { DispatchPlan, Vehicle, Attachment } from "@/lib/types";
 import { get, ref, push, set, remove, update, serverTimestamp } from "firebase/database";
@@ -9,7 +10,7 @@ import { uploadBytes, ref as storageRef, getDownloadURL } from "firebase/storage
 
 const getDispatchPlanRefForDate = (date: string) => ref(db, `dispatchPlans/${date}`);
 
-export async function addDispatchPlan(date: Date, planData: Omit<DispatchPlan, 'id' | 'createdAt' | 'dispatchDate'>): Promise<DispatchPlan> {
+export async function addDispatchPlan(date: Date, planData: Omit<DispatchPlan, 'id' | 'createdAt' | 'dispatchDate' | 'status'>): Promise<DispatchPlan> {
     const dateString = format(date, "yyyy-MM-dd");
     const dispatchPlanRef = getDispatchPlanRefForDate(dateString);
     const newPlanRef = push(dispatchPlanRef);
@@ -35,6 +36,7 @@ export async function addDispatchPlan(date: Date, planData: Omit<DispatchPlan, '
         id: newId,
         dispatchDate: dateString,
         createdAt: new Date().toISOString(),
+        status: 'Planned for Dispatch',
     };
     
     // Firebase doesn't allow `undefined` values.
@@ -80,7 +82,7 @@ export async function uploadDispatchFile(plan: DispatchPlan, file: File, fileTyp
 export async function updateDispatchPlanAttachments(plan: DispatchPlan, updates: { loadingSlips?: Attachment[], invoices?: Attachment[] }): Promise<void> {
     const planRef = ref(db, `dispatchPlans/${plan.dispatchDate}/${plan.id}`);
     
-    const dbUpdates: Partial<Pick<DispatchPlan, 'loadingSlips' | 'invoices'>> = {};
+    const dbUpdates: Partial<Pick<DispatchPlan, 'loadingSlips' | 'invoices' | 'status'>> = {};
 
     if (updates.loadingSlips) {
         dbUpdates.loadingSlips = [...(plan.loadingSlips || []), ...updates.loadingSlips];
@@ -88,6 +90,12 @@ export async function updateDispatchPlanAttachments(plan: DispatchPlan, updates:
     if (updates.invoices) {
         dbUpdates.invoices = [...(plan.invoices || []), ...updates.invoices];
     }
+    
+    // If we are uploading anything, the status moves to Dispatched
+    if (Object.keys(updates).length > 0) {
+        dbUpdates.status = 'Dispatched';
+    }
+
 
     return update(planRef, dbUpdates);
 }
