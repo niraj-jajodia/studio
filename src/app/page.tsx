@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -32,8 +33,8 @@ export default function ModulesPage() {
         title: "Dispatch",
         description: "Coordinate delivery and logistics.",
         icon: Truck,
-        link: "#",
-        disabled: true,
+        link: "/dispatch/dashboard",
+        disabled: false,
         },
         {
         title: "Inventory",

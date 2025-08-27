@@ -31,8 +31,8 @@ const modules = [
     {
         title: "Dispatch",
         icon: Truck,
-        href: "#",
-        disabled: true,
+        href: "/dispatch/dashboard",
+        disabled: false,
         adminOnly: false,
     },
     {
@@ -92,6 +92,10 @@ const employeeLinks = [
     { href: "/employee/dashboard", label: "Employee Dashboard" },
 ];
 
+const dispatchLinks = [
+    { href: "/dispatch/dashboard", label: "Dispatch Dashboard" },
+];
+
 export function NavMenu() {
   const pathname = usePathname();
   const { userDetails, setIsNavigating } = useAuth();
@@ -103,6 +107,7 @@ export function NavMenu() {
   const inInventoryModule = pathname.startsWith('/inventory');
   const inAccountsModule = pathname.startsWith('/accounts');
   const inEmployeeModule = pathname.startsWith('/employee');
+  const inDispatchModule = pathname.startsWith('/dispatch');
 
 
   let navLinks = mainLinks;
@@ -115,6 +120,8 @@ export function NavMenu() {
     navLinks = [...mainLinks, ...productionLinks];
   } else if (inInventoryModule) {
     navLinks = [...mainLinks, ...inventoryLinks];
+  } else if (inDispatchModule) {
+    navLinks = [...mainLinks, ...dispatchLinks];
   } else if (inAccountsModule) {
     if (pathname === '/accounts/dashboard') {
         navLinks = [...mainLinks, { href: "/accounts/dashboard", label: "Accounts Dashboard" }];
@@ -160,6 +167,10 @@ export function NavMenu() {
         }
 
         if ((pathname.startsWith('/orders/new') || pathname.includes('/orders/[id]/edit')) && href === '/orders') {
+            isActive = true;
+        }
+        
+        if (pathname.startsWith('/dispatch/new') && href === '/dispatch/dashboard') {
             isActive = true;
         }
 

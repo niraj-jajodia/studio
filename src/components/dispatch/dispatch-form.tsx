@@ -1,0 +1,247 @@
+
+"use client";
+
+import * as React from "react";
+import * as z from "zod";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "../ui/card";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "../ui/form";
+import { Input } from "../ui/input";
+import { Button } from "../ui/button";
+import { RadioGroup, RadioGroupItem } from "../ui/radio-group";
+import { getOrdersFirebase } from "@/data/firebase-data";
+import { OrderItem, Order, DispatchPlanItem } from "@/lib/types";
+import { useToast } from "@/hooks/use-toast";
+import { Loader2, Save } from "lucide-react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
+import { Checkbox } from "../ui/checkbox";
+import { format } from "date-fns";
+import { Calendar } from "../ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
+import { CalendarIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { addDispatchPlan } from "@/data/dispatch-data";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/context/auth-context";
+
+const dispatchFormSchema = z.object({
+  dispatchDate: z.date({ required_error: "A dispatch date is required." }),
+  vehicleType: z.enum(["Truck", "DI"], { required_error: "Vehicle type is required." }),
+  vehicleNumber: z.string().min(1, "Vehicle number is required."),
+  ownerType: z.enum(["Transport", "Individual"], { required_error: "Owner type is required." }),
+  ownerDetails: z.string().min(1, "Owner details are required."),
+  selectedItems: z.array(z.string()).min(1, "You must select at least one item to dispatch."),
+});
+
+type DispatchFormValues = z.infer<typeof dispatchFormSchema>;
+
+type ItemForDispatch = OrderItem & {
+  orderId: string;
+  customerName: string;
+  orderStatus: string;
+};
+
+export function DispatchForm() {
+  const { toast } = useToast();
+  const router = useRouter();
+  const { setIsNavigating } = useAuth();
+  const [loading, setLoading] = React.useState(true);
+  const [isSaving, setIsSaving] = React.useState(false);
+  const [items, setItems] = React.useState<ItemForDispatch[]>([]);
+
+  const form = useForm<DispatchFormValues>({
+    resolver: zodResolver(dispatchFormSchema),
+    defaultValues: {
+      dispatchDate: new Date(),
+      selectedItems: [],
+    },
+  });
+
+  React.useEffect(() => {
+    const fetchItems = async () => {
+      setLoading(true);
+      try {
+        const orders = await getOrdersFirebase();
+        const dispatchableItems: ItemForDispatch[] = orders.flatMap(order => 
+            order.items
+                .filter(item => item.orderItemStatus === 'Completed' || item.orderItemStatus === 'Fulfilled from Ready Stock')
+                .map(item => ({
+                    ...item,
+                    orderId: order.id,
+                    customerName: order.customerName,
+                    orderStatus: order.status
+                }))
+        );
+        setItems(dispatchableItems);
+      } catch (error) {
+        toast({ title: "Error", description: "Could not fetch dispatchable items.", variant: "destructive" });
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchItems();
+  }, [toast]);
+  
+  const onSubmit = async (data: DispatchFormValues) => {
+    setIsSaving(true);
+    try {
+        const planItems: DispatchPlanItem[] = data.selectedItems.map(itemId => {
+            const originalItem = items.find(i => i.id === itemId);
+            if (!originalItem) throw new Error("Could not find selected item details.");
+            return {
+                orderId: originalItem.orderId,
+                customerName: originalItem.customerName,
+                item: { ...originalItem }
+            };
+        });
+        
+        await addDispatchPlan(data.dispatchDate, {
+            ...data,
+            items: planItems,
+        });
+
+        toast({ title: "Success", description: "Dispatch plan created successfully." });
+        setIsNavigating(true);
+        router.push("/dispatch/dashboard");
+
+    } catch (error) {
+        console.error(error);
+        toast({ title: "Error", description: "Failed to create dispatch plan.", variant: "destructive" });
+    } finally {
+        setIsSaving(false);
+    }
+  };
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <Card>
+          <CardHeader>
+            <CardTitle>Vehicle Details</CardTitle>
+          </CardHeader>
+          <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <FormField
+              control={form.control}
+              name="dispatchDate"
+              render={({ field }) => (
+                <FormItem className="flex flex-col">
+                  <FormLabel>Dispatch Date</FormLabel>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <FormControl>
+                        <Button variant="outline" className={cn("pl-3 text-left font-normal", !field.value && "text-muted-foreground")}>
+                          {field.value ? format(field.value, "PPP") : <span>Pick a date</span>}
+                          <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                        </Button>
+                      </FormControl>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                      <Calendar mode="single" selected={field.value} onSelect={field.onChange} initialFocus />
+                    </PopoverContent>
+                  </Popover>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="vehicleType"
+              render={({ field }) => (
+                <FormItem className="space-y-3">
+                  <FormLabel>Vehicle Type</FormLabel>
+                  <FormControl>
+                    <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex space-x-4">
+                      <FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="Truck" /></FormControl><FormLabel className="font-normal">Truck</FormLabel></FormItem>
+                      <FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="DI" /></FormControl><FormLabel className="font-normal">DI</FormLabel></FormItem>
+                    </RadioGroup>
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField control={form.control} name="vehicleNumber" render={({ field }) => (<FormItem><FormLabel>Vehicle Number</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
+            <FormField
+              control={form.control}
+              name="ownerType"
+              render={({ field }) => (
+                <FormItem className="space-y-3">
+                  <FormLabel>Owner Type</FormLabel>
+                  <FormControl>
+                    <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex space-x-4">
+                      <FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="Transport" /></FormControl><FormLabel className="font-normal">Transport</FormLabel></FormItem>
+                      <FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="Individual" /></FormControl><FormLabel className="font-normal">Individual</FormLabel></FormItem>
+                    </RadioGroup>
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField control={form.control} name="ownerDetails" render={({ field }) => (<FormItem><FormLabel>Owner/Transport Details</FormLabel><FormControl><Input {...field} placeholder="Name, Contact, etc." /></FormControl><FormMessage /></FormItem>)} />
+          </CardContent>
+        </Card>
+        
+        <Card>
+            <CardHeader>
+                <CardTitle>Select Items for Dispatch</CardTitle>
+                <CardDescription>Choose from items marked as 'Completed' or 'Fulfilled from Ready Stock'.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                {loading ? <div className="flex justify-center p-8"><Loader2 className="animate-spin" /></div> : (
+                    <FormField
+                        control={form.control}
+                        name="selectedItems"
+                        render={({ field }) => (
+                            <FormItem>
+                                 <div className="border rounded-md max-h-[50vh] overflow-y-auto">
+                                    <Table>
+                                        <TableHeader className="sticky top-0 bg-background">
+                                            <TableRow>
+                                                <TableHead className="w-10"></TableHead>
+                                                <TableHead>Customer</TableHead>
+                                                <TableHead>Item Details</TableHead>
+                                                <TableHead>Qty</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {items.map(item => (
+                                                <TableRow key={item.id}>
+                                                    <TableCell>
+                                                        <FormControl>
+                                                            <Checkbox
+                                                                checked={field.value?.includes(item.id)}
+                                                                onCheckedChange={(checked) => {
+                                                                    return checked
+                                                                        ? field.onChange([...(field.value || []), item.id])
+                                                                        : field.onChange(field.value?.filter(id => id !== item.id))
+                                                                }}
+                                                            />
+                                                        </FormControl>
+                                                    </TableCell>
+                                                    <TableCell>{item.customerName}<br/><span className="text-xs text-muted-foreground">Order #{item.orderId.substring(0,6)}...</span></TableCell>
+                                                    <TableCell>{item.boardType} {item.thickness}mm {item.size}ft</TableCell>
+                                                    <TableCell>{item.quantity}</TableCell>
+                                                </TableRow>
+                                            ))}
+                                        </TableBody>
+                                    </Table>
+                                 </div>
+                                 <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                )}
+            </CardContent>
+        </Card>
+
+        <div className="flex justify-end">
+            <Button type="submit" disabled={isSaving}>
+                {isSaving && <Loader2 className="mr-2 animate-spin" />}
+                <Save className="mr-2" />
+                Create Dispatch Plan
+            </Button>
+        </div>
+      </form>
+    </Form>
+  );
+}

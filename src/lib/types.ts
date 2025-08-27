@@ -1,5 +1,4 @@
 
-
 import type { ThemeName } from "./themes";
 import { SortOption, FilterValues } from "./types-ui";
 
@@ -301,4 +300,21 @@ export type ProductionReportEntry = {
     closingWeight?: number;
     // Common
     notes?: string;
+}
+
+export type DispatchPlanItem = {
+    orderId: string;
+    customerName: string;
+    item: OrderItem;
+}
+
+export type DispatchPlan = {
+    id: string;
+    dispatchDate: string; // YYYY-MM-DD
+    vehicleType: "Truck" | "DI";
+    vehicleNumber: string;
+    ownerType: "Transport" | "Individual";
+    ownerDetails: string;
+    items: DispatchPlanItem[];
+    createdAt: string;
 }
