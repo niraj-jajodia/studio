@@ -29,16 +29,23 @@ export async function addOrUpdateVehicle(vehicleNumber: string, vehicleData: Omi
     const safeVehicleNumber = vehicleNumber.replace(/[.#$[\]/]/g, "_"); // Firebase keys sanitization
     const vehicleRef = ref(db, `vehicles/${safeVehicleNumber}`);
     
+    // Create a mutable copy to work with
+    const dataToSave = { ...vehicleData };
+    // Ensure permittedWeight is not undefined before saving
+    if (dataToSave.permittedWeight === undefined) {
+        delete dataToSave.permittedWeight;
+    }
+
     try {
         const snapshot = await get(vehicleRef);
         const now = new Date().toISOString();
         if (snapshot.exists()) {
             // Vehicle exists, update it
-            const updates = { ...vehicleData, updatedAt: now };
+            const updates = { ...dataToSave, updatedAt: now };
             await update(vehicleRef, updates);
         } else {
             // New vehicle, set it
-            const newData = { ...vehicleData, createdAt: now, updatedAt: now };
+            const newData = { ...dataToSave, createdAt: now, updatedAt: now };
             await set(vehicleRef, newData);
         }
     } catch (error) {
