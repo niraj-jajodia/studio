@@ -165,7 +165,28 @@ export async function getAcRoomPaperStock(): Promise<Record<string, AcRoomPaperS
     try {
         const snapshot = await get(acRoomPaperStockRef);
         if (snapshot.exists()) {
-            return snapshot.val();
+            const data = snapshot.val();
+            const processedData: Record<string, AcRoomPaperStockItem> = {};
+
+            for (const key in data) {
+                // Example key: "N_ Teak-8x4"
+                const lastHyphenIndex = key.lastIndexOf('-');
+                if (lastHyphenIndex === -1) continue; // Skip invalid keys
+
+                const designNameWithUnderscore = key.substring(0, lastHyphenIndex);
+                const size = key.substring(lastHyphenIndex + 1);
+
+                // Replace the first underscore found back to a period for logic, but keep original for the key
+                const designName = designNameWithUnderscore.replace('_', '.');
+
+                processedData[key] = {
+                    key: key,
+                    designName: designName,
+                    size: size,
+                    quantity: data[key].quantity
+                };
+            }
+            return processedData;
         }
         return {};
     } catch (error) {
@@ -175,7 +196,12 @@ export async function getAcRoomPaperStock(): Promise<Record<string, AcRoomPaperS
 }
 
 export async function updateAcRoomPaperStock(updates: Record<string, Partial<AcRoomPaperStockItem>>): Promise<void> {
-    return update(acRoomPaperStockRef, updates);
+    const updatesToSave: Record<string, any> = {};
+    for(const key in updates) {
+        // Ensure we only write the quantity field back to the database
+        updatesToSave[key] = { quantity: updates[key]?.quantity || 0 };
+    }
+    return update(acRoomPaperStockRef, updatesToSave);
 }
 
 export async function getChemicalStock(): Promise<Record<string, ChemicalStockItem>> {
