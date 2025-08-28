@@ -27,6 +27,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Calendar } from "@/components/ui/calendar";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 
 
 const boardItemSchema = z.object({
@@ -176,7 +177,8 @@ export default function RawBoardSupplyPage() {
                     <AlertDialogHeader>
                         <AlertDialogTitle>Are you sure?</AlertDialogTitle>
                         <AlertDialogDescription>
-                            This action cannot be undone. This will permanently delete the supply record from {supplyToDelete ? format(new Date(supplyToDelete.receivingDate), 'PPP') : ''}.
+                            This action cannot be undone. This will permanently delete the supply record
+                            {supplyToDelete ? ` from ${format(parseISO(supplyToDelete.receivingDate), 'PPP')}` : ''}.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -293,38 +295,61 @@ export default function RawBoardSupplyPage() {
                         ) : supplies.length === 0 ? (
                             <div className="text-center p-8 text-muted-foreground">No supply entries found.</div>
                         ) : (
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Receiving Date</TableHead>
-                                        <TableHead>Supplier</TableHead>
-                                        <TableHead>Board Count</TableHead>
-                                        <TableHead className="text-right">Total Qty</TableHead>
-                                        <TableHead className="w-24 text-right">Actions</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {supplies.map(supply => {
-                                        const totalQty = supply.items.reduce((sum, item) => sum + item.aGradeQuantity + item.bGradeQuantity, 0);
-                                        return (
-                                            <TableRow key={supply.id}>
-                                                <TableCell>{format(new Date(supply.receivingDate), 'PPP')}</TableCell>
-                                                <TableCell>{supply.supplier}</TableCell>
-                                                <TableCell>{supply.items.length} type(s)</TableCell>
-                                                <TableCell className="text-right">{totalQty.toLocaleString()}</TableCell>
-                                                <TableCell className="text-right">
-                                                    <Button variant="ghost" size="icon" onClick={() => handleOpenModal(supply)}>
-                                                        <Pencil className="h-4 w-4" />
-                                                    </Button>
-                                                    <Button variant="ghost" size="icon" onClick={() => setSupplyToDelete(supply)}>
-                                                        <Trash2 className="h-4 w-4 text-destructive" />
-                                                    </Button>
-                                                </TableCell>
-                                            </TableRow>
-                                        )
-                                    })}
-                                </TableBody>
-                            </Table>
+                            <Accordion type="multiple" className="w-full space-y-2">
+                                {supplies.map(supply => {
+                                    const totalQty = supply.items.reduce((sum, item) => sum + (item.aGradeQuantity || 0) + (item.bGradeQuantity || 0), 0);
+                                    return (
+                                        <AccordionItem value={supply.id} key={supply.id} className="border rounded-md px-4">
+                                            <AccordionTrigger className="hover:no-underline">
+                                                <div className="flex justify-between items-center w-full">
+                                                    <div className="flex items-center gap-4 flex-1 text-left">
+                                                        <div>
+                                                            <div className="font-semibold text-primary">{supply.supplier}</div>
+                                                            <div className="text-xs text-muted-foreground">{format(parseISO(supply.receivingDate), 'PPP')}</div>
+                                                        </div>
+                                                    </div>
+                                                    <div className="text-right pr-4">
+                                                        <div className="font-bold">{totalQty.toLocaleString()} pcs</div>
+                                                        <div className="text-xs text-muted-foreground">{supply.items.length} type(s)</div>
+                                                    </div>
+                                                    <div className="flex items-center">
+                                                        <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); handleOpenModal(supply);}}>
+                                                            <Pencil className="h-4 w-4" />
+                                                        </Button>
+                                                        <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); setSupplyToDelete(supply);}}>
+                                                            <Trash2 className="h-4 w-4 text-destructive" />
+                                                        </Button>
+                                                    </div>
+                                                </div>
+                                            </AccordionTrigger>
+                                            <AccordionContent>
+                                                 <Table>
+                                                    <TableHeader>
+                                                        <TableRow>
+                                                            <TableHead>Board Type</TableHead>
+                                                            <TableHead>Thickness</TableHead>
+                                                            <TableHead>Size</TableHead>
+                                                            <TableHead className="text-right">A-Grade Qty</TableHead>
+                                                            <TableHead className="text-right">B-Grade Qty</TableHead>
+                                                        </TableRow>
+                                                    </TableHeader>
+                                                    <TableBody>
+                                                        {supply.items.map((item) => (
+                                                            <TableRow key={item.id}>
+                                                                <TableCell>{item.boardType}</TableCell>
+                                                                <TableCell>{item.thickness}mm</TableCell>
+                                                                <TableCell>{item.size}</TableCell>
+                                                                <TableCell className="text-right">{item.aGradeQuantity.toLocaleString()}</TableCell>
+                                                                <TableCell className="text-right">{item.bGradeQuantity.toLocaleString()}</TableCell>
+                                                            </TableRow>
+                                                        ))}
+                                                    </TableBody>
+                                                </Table>
+                                            </AccordionContent>
+                                        </AccordionItem>
+                                    )
+                                })}
+                            </Accordion>
                         )}
                     </CardContent>
                 </Card>
