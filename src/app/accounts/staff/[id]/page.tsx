@@ -420,28 +420,15 @@ export default function EmployeeFormPage() {
 
         const loadImage = (src: string): Promise<HTMLImageElement> => {
             return new Promise(async (resolve, reject) => {
-                try {
-                    const response = await fetch(src);
-                    if (!response.ok) {
-                        throw new Error(`Failed to fetch image: ${response.statusText}`);
-                    }
-                    const blob = await response.blob();
-                    const blobUrl = URL.createObjectURL(blob);
-                    const img = new Image();
-                    img.onload = () => {
-                        URL.revokeObjectURL(blobUrl);
-                        resolve(img);
-                    };
-                    img.onerror = (e) => {
-                        URL.revokeObjectURL(blobUrl);
-                        console.error("Image failed to load:", src, e);
-                        reject(new Error(`Failed to load image from ${src}`));
-                    };
-                    img.src = blobUrl;
-                } catch (error) {
-                     console.error("Image fetch failed:", src, error);
-                     reject(error);
-                }
+                const proxyUrl = `https://cors-anywhere.herokuapp.com/${src}`;
+                const img = new Image();
+                img.crossOrigin = "anonymous";
+                img.onload = () => resolve(img);
+                img.onerror = (e) => {
+                    console.error("Image failed to load:", src, e);
+                    reject(new Error(`Failed to load image from ${src}`));
+                };
+                img.src = proxyUrl;
             });
         };
 
