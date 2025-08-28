@@ -1,6 +1,7 @@
 
+
 import { db, storage } from "@/lib/firebase";
-import { ContractVendor, FirewoodSupply, WaterCanSupply } from "@/lib/types";
+import { ContractVendor, FirewoodSupply, LoadingUnloadingJob, WaterCanSupply } from "@/lib/types";
 import { get, ref, remove, set, push, update } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL } from "firebase/storage";
 
@@ -8,6 +9,7 @@ const vendorsRef = ref(db, 'contractVendors');
 const vendorPaymentsRef = ref(db, 'vendorPayments');
 const firewoodPaymentsRef = ref(db, 'vendorPayments/firewood');
 const waterCanPaymentsRef = ref(db, 'vendorPayments/waterCan');
+const loadingUnloadingPaymentsRef = ref(db, 'vendorPayments/loadingUnloading');
 
 
 export async function getContractVendors(): Promise<ContractVendor[]> {
@@ -213,6 +215,72 @@ export async function batchUpdateWaterCanPaymentStatus(supplyIds: string[], stat
     const updates: Record<string, any> = {};
     supplyIds.forEach(id => {
         updates[`vendorPayments/waterCan/${id}/paymentStatus`] = status;
+    });
+    return update(ref(db), updates);
+}
+
+// --- Loading/Unloading Payments ---
+
+export async function uploadLoadingUnloadingSlip(jobId: string, file: File): Promise<{ url: string; fileName: string }> {
+    const filePath = `vendorPayments/loadingUnloading/${jobId}/${file.name}`;
+    const fileStorageRef = storageRef(storage, filePath);
+    await uploadBytes(fileStorageRef, file);
+    const downloadUrl = await getDownloadURL(fileStorageRef);
+    return { url: downloadUrl, fileName: file.name };
+}
+
+export async function addLoadingUnloadingJob(job: Omit<LoadingUnloadingJob, 'id' | 'createdAt' | 'pendingPayment' | 'paymentStatus' | 'slipUrl' | 'slipFileName'> & { slipFile?: File }): Promise<LoadingUnloadingJob> {
+    const newJobRef = push(loadingUnloadingPaymentsRef);
+    const newId = newJobRef.key;
+    if (!newId) throw new Error("Failed to generate a new job ID.");
+
+    const pendingPayment = job.totalCost - job.advancePaid;
+    let slipUrl, slipFileName;
+
+    if (job.slipFile) {
+        const uploadResult = await uploadLoadingUnloadingSlip(newId, job.slipFile);
+        slipUrl = uploadResult.url;
+        slipFileName = uploadResult.fileName;
+    }
+
+    const newJobData: LoadingUnloadingJob = {
+        ...job,
+        id: newId,
+        pendingPayment,
+        paymentStatus: pendingPayment <= 0 ? 'Paid' : 'Pending',
+        createdAt: new Date().toISOString(),
+        slipUrl,
+        slipFileName,
+    };
+
+    await set(newJobRef, newJobData);
+    return newJobData;
+}
+
+export async function getLoadingUnloadingJobs(): Promise<LoadingUnloadingJob[]> {
+    try {
+        const snapshot = await get(loadingUnloadingPaymentsRef);
+        if (snapshot.exists()) {
+            const data = snapshot.val();
+            const jobs = Object.values(data) as LoadingUnloadingJob[];
+            return jobs.sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+        }
+        return [];
+    } catch (error) {
+        console.error("Firebase: Could not fetch loading/unloading jobs", error);
+        throw error;
+    }
+}
+
+export async function updateLoadingUnloadingPaymentStatus(jobId: string, status: 'Approved' | 'Paid'): Promise<void> {
+    const jobRef = ref(db, `vendorPayments/loadingUnloading/${jobId}`);
+    return update(jobRef, { paymentStatus: status });
+}
+
+export async function batchUpdateLoadingUnloadingPaymentStatus(jobIds: string[], status: 'Paid'): Promise<void> {
+    const updates: Record<string, any> = {};
+    jobIds.forEach(id => {
+        updates[`vendorPayments/loadingUnloading/${id}/paymentStatus`] = status;
     });
     return update(ref(db), updates);
 }
