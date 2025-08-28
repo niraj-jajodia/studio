@@ -15,6 +15,7 @@ export const employeeSchema = z.object({
     firstName: z.string().min(1, "First name is required"),
     middleName: z.string().optional(),
     lastName: z.string().min(1, "Last name is required"),
+    locale: z.enum(['Local', 'Non-Local'], { required_error: "Locale is required." }).optional(),
     dateOfBirth: z.date({ required_error: "Date of birth is required." }),
     gender: z.enum(['Male', 'Female', 'Other'], { required_error: "Gender is required." }),
     fatherName: z.string().optional(),

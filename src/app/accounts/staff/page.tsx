@@ -15,7 +15,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/auth-context";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { StaffDemographicsChart } from "@/components/employees/staff-demographics-chart";
 
 const statusColors: Record<EmployeeStatus, string> = {
     Active: "border-green-500 text-green-500",
@@ -70,44 +70,47 @@ export default function StaffListPage() {
                         <Loader2 className="h-8 w-8 animate-spin text-primary" />
                     </div>
                 ) : (
-                    <Card>
-                        <CardContent className="p-0">
-                            {employees.length > 0 ? (
-                                <div className="space-y-2 p-4">
-                                    {employees.map(employee => (
-                                        <Link 
-                                            href={`/accounts/staff/${employee.id}`} 
-                                            key={employee.id} 
-                                            className="block"
-                                            onClick={() => setIsNavigating(true)}
-                                        >
-                                            <div className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-muted/50">
-                                                <div className="flex items-center gap-4">
-                                                    <Avatar className="h-12 w-12">
-                                                        <AvatarImage src={employee.photoURL} alt={`${employee.firstName} ${employee.lastName}`} />
-                                                        <AvatarFallback>
-                                                            {employee.firstName.charAt(0)}{employee.lastName.charAt(0)}
-                                                        </AvatarFallback>
-                                                    </Avatar>
-                                                    <div>
-                                                        <p className="font-semibold">{employee.firstName} {employee.lastName}</p>
-                                                        <p className="text-sm text-muted-foreground">{employee.jobTitle}</p>
+                    <>
+                        <StaffDemographicsChart employees={employees} />
+                        <Card>
+                            <CardContent className="p-0">
+                                {employees.length > 0 ? (
+                                    <div className="space-y-2 p-4">
+                                        {employees.map(employee => (
+                                            <Link 
+                                                href={`/accounts/staff/${employee.id}`} 
+                                                key={employee.id} 
+                                                className="block"
+                                                onClick={() => setIsNavigating(true)}
+                                            >
+                                                <div className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-muted/50">
+                                                    <div className="flex items-center gap-4">
+                                                        <Avatar className="h-12 w-12">
+                                                            <AvatarImage src={employee.photoURL} alt={`${employee.firstName} ${employee.lastName}`} />
+                                                            <AvatarFallback>
+                                                                {employee.firstName.charAt(0)}{employee.lastName.charAt(0)}
+                                                            </AvatarFallback>
+                                                        </Avatar>
+                                                        <div>
+                                                            <p className="font-semibold">{employee.firstName} {employee.lastName}</p>
+                                                            <p className="text-sm text-muted-foreground">{employee.jobTitle}</p>
+                                                        </div>
                                                     </div>
+                                                    <Badge variant="outline" className={cn("capitalize text-xs px-1.5 py-0", statusColors[employee.employeeStatus])}>
+                                                        {employee.employeeStatus}
+                                                    </Badge>
                                                 </div>
-                                                <Badge variant="outline" className={cn("capitalize text-xs px-1.5 py-0", statusColors[employee.employeeStatus])}>
-                                                    {employee.employeeStatus}
-                                                </Badge>
-                                            </div>
-                                        </Link>
-                                    ))}
-                                </div>
-                            ) : (
-                                <div className="text-center p-8 text-muted-foreground">
-                                    No employees found. Click "Add Employee" to get started.
-                                </div>
-                            )}
-                        </CardContent>
-                    </Card>
+                                            </Link>
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <div className="text-center p-8 text-muted-foreground">
+                                        No employees found. Click "Add Employee" to get started.
+                                    </div>
+                                )}
+                            </CardContent>
+                        </Card>
+                    </>
                 )}
             </div>
         </MainLayout>

@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import type { UseFormReturn } from "react-hook-form";
 import type { EmployeeFormValues } from "@/lib/employee-schema";
+import { RadioGroup, RadioGroupItem } from "../ui/radio-group";
 
 interface PersonalDetailsProps {
     form: UseFormReturn<EmployeeFormValues>;
@@ -47,6 +48,35 @@ export function EmployeeFormPersonalDetails({
                     <CardTitle>Personal Details</CardTitle>
                 </CardHeader>
                 <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <div className="lg:col-span-3">
+                        <FormField
+                            control={form.control}
+                            name="locale"
+                            render={({ field }) => (
+                                <FormItem className="space-y-3">
+                                    <FormLabel>Locale</FormLabel>
+                                    <FormControl>
+                                        <RadioGroup
+                                            onValueChange={field.onChange}
+                                            value={field.value}
+                                            className="flex space-x-4"
+                                            defaultValue="Local"
+                                        >
+                                            <FormItem className="flex items-center space-x-2 space-y-0">
+                                                <FormControl><RadioGroupItem value="Local" /></FormControl>
+                                                <FormLabel className="font-normal">Local</FormLabel>
+                                            </FormItem>
+                                            <FormItem className="flex items-center space-x-2 space-y-0">
+                                                <FormControl><RadioGroupItem value="Non-Local" /></FormControl>
+                                                <FormLabel className="font-normal">Non-Local</FormLabel>
+                                            </FormItem>
+                                        </RadioGroup>
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                    </div>
                     <div className="lg:col-span-3 flex flex-col md:flex-row items-center gap-6">
                         <Avatar className="h-24 w-24">
                             <AvatarImage src={profilePicPreview || form.getValues('photoURL')} />

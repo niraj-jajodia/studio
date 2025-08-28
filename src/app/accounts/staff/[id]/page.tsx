@@ -62,6 +62,7 @@ export default function EmployeeFormPage() {
             firstName: '',
             middleName: '',
             lastName: '',
+            locale: 'Local',
             dateOfBirth: undefined,
             gender: undefined,
             fatherName: '',
@@ -521,7 +522,7 @@ export default function EmployeeFormPage() {
 
         } catch (error) {
              console.error("ID card generation failed", error);
-             toast({ title: "Error", description: "Could not generate ID card. An image failed to load.", variant: "destructive"});
+             toast({ title: "Error", description: "Could not generate ID card. An image failed to load or your employee record is incomplete.", variant: "destructive"});
         } finally {
             setIsGeneratingCard(false);
         }
@@ -541,7 +542,7 @@ export default function EmployeeFormPage() {
 
     return (
         <MainLayout>
-            <AlertDialog open={isAlertOpen} onOpenChange={setIsAlertOpen}>
+             <AlertDialog open={isAlertOpen} onOpenChange={setIsAlertOpen}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle>Are you sure?</AlertDialogTitle>
