@@ -23,7 +23,7 @@ import { Employee, EmployeeStatus, IdProofDocument, UserRole } from "@/lib/types
 import { EmployeeFormValues, employeeSchema } from "@/lib/employee-schema";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/auth-context";
-import { addEmployee, updateEmployee, getEmployee, deleteEmployee, uploadEmployeeFile, deleteEmployeeIdProof, getNextEmployeeNumber, deleteEmployeeProfilePicture, uploadIdCard } from "@/data/employee-data";
+import { addEmployee, updateEmployee, getEmployee, deleteEmployee, uploadEmployeeFile, deleteEmployeeIdProof, getNextEmployeeNumber } from "@/data/employee-data";
 import { EmployeeFormActions } from "@/components/employees/employee-form-actions";
 import { EmployeeFormPersonalDetails } from "@/components/employees/employee-form-personal-details";
 import { EmployeeFormEmploymentDetails } from "@/components/employees/employee-form-employment-details";
@@ -500,25 +500,16 @@ export default function EmployeeFormPage() {
             textYStart += 80;
 
             const dataUri = canvas.toDataURL('image/png');
-            const { downloadUrl } = await uploadIdCard(id, dataUri);
-
-            window.open(downloadUrl, '_blank');
+            const link = document.createElement('a');
+            link.download = `ID-Card-${data.employeeNumber}-${data.firstName}.png`;
+            link.href = dataUri;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            
             toast({ 
                 title: "ID Card Generated", 
-                description: "The card has been generated and opened in a new tab.",
-                action: (
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                            navigator.clipboard.writeText(downloadUrl);
-                            toast({ description: "URL copied to clipboard!" });
-                        }}
-                    >
-                        <Copy className="mr-2 h-4 w-4" />
-                        Copy URL
-                    </Button>
-                ),
+                description: "The ID card has been downloaded to your computer.",
             });
 
         } catch (error) {

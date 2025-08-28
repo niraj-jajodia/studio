@@ -180,18 +180,6 @@ export async function getNextEmployeeNumber(): Promise<string> {
     return `JU-EMP-${String(maxNum + 1).padStart(4, '0')}`;
 }
 
-export async function uploadIdCard(employeeId: string, dataUri: string): Promise<{ downloadUrl: string }> {
-    const filePath = `employees/${employeeId}/id-card/id_card.png`;
-    const fileStorageRef = storageRef(storage, filePath);
-
-    const response = await fetch(dataUri);
-    const blob = await response.blob();
-
-    await uploadBytes(fileStorageRef, blob);
-    const downloadUrl = await getDownloadURL(fileStorageRef);
-    return { downloadUrl };
-}
-
 
 // --- Salary Advance ---
 
