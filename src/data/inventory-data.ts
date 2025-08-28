@@ -262,7 +262,7 @@ export async function addRawBoardSupply(supplyData: Omit<RawBoardSupply, 'id' | 
     if (!newId) throw new Error("Failed to generate a new supply ID.");
     
     const { reportFile, ...restOfData } = supplyData;
-    let uploadResult: { url?: string; fileName?: string } = {};
+    let uploadResult: { url?: string; fileName?: string } | null = null;
 
     if (reportFile) {
         uploadResult = await uploadRawBoardReport(newId, reportFile);
@@ -272,14 +272,9 @@ export async function addRawBoardSupply(supplyData: Omit<RawBoardSupply, 'id' | 
     const newSupply: RawBoardSupply = {
         ...restOfData,
         id: newId,
-        receivingDate: restOfData.receivingDate,
-        supplierInvoiceDate: restOfData.supplierInvoiceDate,
-        arrivalDateTime: restOfData.arrivalDateTime,
-        completedDateTime: restOfData.completedDateTime,
-        reportUrl: uploadResult.url,
-        reportFileName: uploadResult.fileName,
         createdAt: now,
         updatedAt: now,
+        ...(uploadResult && { reportUrl: uploadResult.url, reportFileName: uploadResult.fileName }),
     };
     
     // Update raw board stock
@@ -347,7 +342,7 @@ export async function updateRawBoardSupply(supplyId: string, supplyData: Omit<Ra
 
     await Promise.all([
         update(supplyRef, updates),
-        update(rawBoardStockRef, stockUpdates),
+        Object.keys(stockUpdates).length > 0 ? update(rawBoardStockRef, stockUpdates) : Promise.resolve(),
     ]);
 }
 
