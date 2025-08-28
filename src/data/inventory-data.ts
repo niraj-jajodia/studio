@@ -35,15 +35,39 @@ export async function updateRawBoardStock(updates: Record<string, Partial<RawBoa
     return update(rawBoardStockRef, updates);
 }
 
-export async function updateRawBoardStockItem(key: string, updates: { totalOrder: number }): Promise<void> {
-    const itemRef = ref(db, `inventory/rawBoardStock/${key}`);
-    const snapshot = await get(itemRef);
-    if (!snapshot.exists()) {
-        await set(itemRef, { totalOrder: 0 }); // Initialize if not present
-    }
-    return update(itemRef, {
-        totalOrder: increment(updates.totalOrder),
+export async function updateRawBoardStockOnOrderSubmit(oldOrder: Order | null, newOrder: Omit<Order, 'id'>): Promise<void> {
+    const updates: Record<string, number> = {};
+
+    const oldItems = oldOrder?.items.filter(item => !item.isFulfilledFromStock) || [];
+    const newItems = newOrder.items.filter(item => !item.isFulfilledFromStock);
+
+    const oldQtyMap = oldItems.reduce((acc, item) => {
+        const key = `${item.boardType}-${String(item.thickness).replace('.', '_')}-${item.size}`;
+        acc[key] = (acc[key] || 0) + item.quantity;
+        return acc;
+    }, {} as Record<string, number>);
+    
+    const newQtyMap = newItems.reduce((acc, item) => {
+        const key = `${item.boardType}-${String(item.thickness).replace('.', '_')}-${item.size}`;
+        acc[key] = (acc[key] || 0) + item.quantity;
+        return acc;
+    }, {} as Record<string, number>);
+
+    const allKeys = new Set([...Object.keys(oldQtyMap), ...Object.keys(newQtyMap)]);
+
+    allKeys.forEach(key => {
+        const oldQty = oldQtyMap[key] || 0;
+        const newQty = newQtyMap[key] || 0;
+        const diff = newQty - oldQty;
+        
+        if (diff !== 0) {
+            updates[`${key}/totalOrder`] = increment(diff);
+        }
     });
+
+    if (Object.keys(updates).length > 0) {
+        return update(rawBoardStockRef, updates);
+    }
 }
 
 export async function revertRawBoardStock(item: OrderItem): Promise<void> {
@@ -158,7 +182,7 @@ export async function updateReadyBoardStock(updates: Record<string, number>): Pr
 
 export async function revertReadyBoardStockQuantity(stockItemId: string, quantity: number): Promise<void> {
     if (!stockItemId || !quantity) return;
-    const stockItemRef = ref(db, `inventory/readyBoardStock/${stockItemId}/readyQuantity`);
+    const stockItemRef = ref(db, `inventory/readyBoardStock/${stockItemId}`);
     return update(stockItemRef, { readyQuantity: increment(quantity) });
 }
 

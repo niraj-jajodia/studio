@@ -5,7 +5,7 @@ import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType
 import { get, ref, remove, set, update, push, increment } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, listAll, deleteObject } from "firebase/storage";
 import { designOptions as defaultDesignOptions } from "./design-options";
-import { updateRawBoardStockForOrderEdit, revertRawBoardStock } from "./inventory-data";
+import { updateRawBoardStockForOrderEdit, revertRawBoardStock, revertReadyBoardStockQuantity } from "./inventory-data";
 
 const ordersRef = ref(db, 'orders');
 const customersRef = ref(db, 'customers');
@@ -93,6 +93,192 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
     // If an old order is provided, calculate and apply stock changes
     if (oldOrder && updates.items) {
         await updateRawBoardStockForOrderEdit(oldOrder.items, updates.items);
+        
+        // Handle reversion of ready board stock for items that are no longer fulfilled
+        const revertPromises: Promise<void>[] = [];
+        for (const oldItem of oldOrder.items) {
+            const newItem = updates.items.find(i => i.id === oldItem.id);
+            if (oldItem.isFulfilledFromStock && (!newItem || !newItem.isFulfilledFromStock)) {
+                if (oldItem.fulfilledFromStockId) {
+                    revertPromises.push(revertReadyBoardStockQuantity(oldItem.fulfilledFromStockId, oldItem.quantity));
+                }
+            }
+        }
+        await Promise.all(revertPromises);
+    }
+
+
+    // Remove id from updates if it exists to avoid writing it to the database record
+    delete savableUpdates.id;
+
+    return update(orderRef, savableUpdates);
+}
+
+export async function deleteOrderFirebase(orderId: string): Promise<void> {
+    const orderRef = ref(db, `orders/${orderId}`);
+    return remove(orderRef);
+}
+
+export async function getOrderByIdFirebase(orderId: string): Promise<Order | null> {
+    try {
+        const orderRef = ref(db, `orders/${orderId}`);
+        const snapshot = await get(orderRef);
+        if (snapshot.exists()) {
+            return toOrder(orderId, snapshot.val());
+        }
+        return null;
+    } catch (error) {
+        console.error("Firebase read failed for single order:", error);
+        return null;
+    }
+}
+
+export async function uploadOrderFile(orderId: string, file: File, fileType: 'loadingSlip' | 'invoice'): Promise<string> {
+    const filePath = `orders/${orderId}/${fileType}/${file.name}`;
+    const fileStorageRef = storageRef(storage, filePath);
+    await uploadBytes(fileStorageRef, file);
+    const downloadUrl = await getDownloadURL(fileStorageRef);
+    return downloadUrl;
+}
+
+// --- Customers ---
+export async function getCustomersFirebase(): Promise<Customer[]> {
+    try {
+        const snapshot = await get(customersRef);
+        if (snapshot.exists()) {
+            const data = snapshot.val();
+            return Object.entries(data).map(([id, customerData]: [string, any]) => ({
+                id,
+                name: customerData.name,
+                contactNumber: customerData.contactNumber,
+            }));
+        } else {
+            return [];
+        }
+    } catch (error) {
+        console.error("Firebase customer read failed:", error);
+        return [];
+    }
+}
+
+export async function addCustomerFirebase(customer: Omit<Customer, 'id'>): Promise<Customer> {
+    const newCustomerRef = push(customersRef);
+    const newId = newCustomerRef.key;
+    if (!newId) throw new Error("Failed to generate a new customer ID.");
+
+    const newCustomer: Customer = {
+        ...customer,
+        id: newId,
+    };
+    
+    await set(newCustomerRef, {
+        name: newCustomer.name,
+        contactNumber: newCustomer.contactNumber
+    });
+    return newCustomer;
+}
+
+export async function updateCustomerFirebase(customerId: string, updates: Partial<Omit<Customer, 'id'>>): Promise<void> {
+    const customerRef = ref(db, `customers/${customerId}`);
+    return update(customerRef, updates);
+}
+
+
+// --- Shared Documents ---
+
+export type SharedDocument = 'productCatalogue' | 'priceList' | 'bankDetails';
+
+// Helper to convert order data from Firebase
+function toOrder(id: string, orderData: any): Order {
+    return {
+        ...orderData,
+        id,
+        // Safely convert date strings to Date objects
+        expectedDispatchDate: orderData.expectedDispatchDate ? new Date(orderData.expectedDispatchDate) : new Date(),
+        createdAt: orderData.createdAt ? new Date(orderData.createdAt) : new Date(),
+        updatedAt: orderData.updatedAt ? new Date(orderData.updatedAt) : new Date(),
+        items: orderData.items || [],
+    };
+}
+
+
+export async function getOrdersFirebase(): Promise<Order[]> {
+    try {
+        const snapshot = await get(ordersRef);
+        if (snapshot.exists()) {
+            const data = snapshot.val();
+            const orders = Object.entries(data).map(([id, orderData]) => toOrder(id, orderData));
+            // Sort by creation date descending
+            return orders.sort((a, b) => {
+                const timeA = a.createdAt ? a.createdAt.getTime() : 0;
+                const timeB = b.createdAt ? b.createdAt.getTime() : 0;
+                return timeB - timeA;
+            });
+        } else {
+            return [];
+        }
+    } catch (error) {
+        console.error("Firebase read failed:", error);
+        return [];
+    }
+}
+
+export async function addOrderFirebase(order: Omit<Order, 'id'>): Promise<Order> {
+    const newOrderRef = push(ordersRef);
+    const newId = newOrderRef.key;
+    if (!newId) throw new Error("Failed to generate a new order ID.");
+
+    const now = new Date();
+    // Use the provided createdAt if it exists (for imports), otherwise use the current date
+    const newOrder: Order = {
+        ...order,
+        id: newId,
+        createdAt: order.createdAt || now,
+        updatedAt: now,
+    };
+
+    // Firebase expects plain objects, so convert dates to ISO strings for storing
+    const savableOrder = {
+        ...newOrder,
+        expectedDispatchDate: newOrder.expectedDispatchDate.toISOString(),
+        createdAt: newOrder.createdAt.toISOString(),
+        updatedAt: newOrder.updatedAt.toISOString(),
+    };
+
+
+    await set(newOrderRef, savableOrder);
+    return newOrder;
+}
+
+export async function updateOrderFirebase(orderId: string, updates: Partial<Omit<Order, 'id' | 'createdAt'>>, oldOrder?: Order): Promise<void> {
+    const orderRef = ref(db, `orders/${orderId}`);
+    
+    // Create a new object for Firebase with only the fields to be updated
+    const savableUpdates: Record<string, any> = { ...updates };
+    
+    // Convert any Date objects in updates to ISO strings
+    if (updates.expectedDispatchDate instanceof Date) {
+        savableUpdates.expectedDispatchDate = updates.expectedDispatchDate.toISOString();
+    }
+    
+    // Always update the 'updatedAt' timestamp
+    savableUpdates.updatedAt = new Date().toISOString();
+
+    // If an old order is provided, calculate and apply stock changes
+    if (oldOrder && updates.items) {
+        await updateRawBoardStockForOrderEdit(oldOrder.items, updates.items);
+        
+        // Handle reversion of ready board stock for items that are no longer fulfilled
+        const revertPromises: Promise<void>[] = [];
+        for (const oldItem of oldOrder.items) {
+            const newItem = updates.items.find(i => i.id === oldItem.id);
+            if (oldItem.isFulfilledFromStock && (!newItem || !newItem.isFulfilledFromStock)) {
+                if (oldItem.fulfilledFromStockId) {
+                    revertPromises.push(revertReadyBoardStockQuantity(oldItem.fulfilledFromStockId, oldItem.quantity));
+                }
+            }
+        }
+        await Promise.all(revertPromises);
     }
 
 
