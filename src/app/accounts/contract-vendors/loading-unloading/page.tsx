@@ -76,7 +76,17 @@ export default function LoadingUnloadingJobPage() {
 
     const form = useForm<JobFormValues>({
         resolver: zodResolver(jobSchema),
-        defaultValues: { date: new Date() }
+        defaultValues: { 
+            date: new Date(),
+            vendorId: '',
+            vendorName: '',
+            jobType: undefined,
+            totalWeight: undefined,
+            costPerMt: undefined,
+            totalCost: 0,
+            advancePaid: 0,
+            slipFile: undefined,
+        }
     });
 
     const { watch, setValue, trigger } = form;

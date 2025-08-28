@@ -418,7 +418,6 @@ export default function SalaryAdvanceDetailPage() {
                                                 type="number" 
                                                 placeholder="Enter amount" 
                                                 {...field}
-                                                value={field.value ?? ''}
                                              />
                                         </FormControl>
                                         <FormMessage />
