@@ -430,11 +430,13 @@ export default function EmployeeFormPage() {
 
         try {
             const logoUrl = "https://img1.wsimg.com/isteam/ip/e9d35c00-7097-44c7-b6ce-a35f0a588585/Logo-9619b9d.png";
+            
             const photoUrl = data.photoURL || 'https://placehold.co/400x400.png';
+            const proxiedPhotoUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(photoUrl)}`;
 
             const [logoImg, profilePicImg] = await Promise.all([
                 loadImage(logoUrl),
-                loadImage(photoUrl)
+                loadImage(proxiedPhotoUrl)
             ]);
 
             const cardWidth = 600;
