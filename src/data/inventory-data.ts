@@ -1,7 +1,6 @@
 
-
 import { db, storage } from "@/lib/firebase";
-import { AcRoomPaperStockItem, ChemicalStockItem, OrderItem, PaperRollSupply, PvcStockItem, RawBoardStockItem, RawBoardSupply, ReadyBoardStockItem } from "@/lib/types";
+import { AcRoomPaperStockItem, ChemicalStockItem, OrderItem, PaperRollSupply, PvcStockItem, RawBoardStockItem, RawBoardSupply, ReadyBoardStockItem, ChemicalSupply } from "@/lib/types";
 import { get, ref, update, push, set, increment, remove } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
 
@@ -14,6 +13,7 @@ const chemicalStockRef = ref(db, 'inventory/chemicalStock');
 const pvcStockRef = ref(db, 'inventory/pvcStock');
 const rawBoardSupplyRef = ref(db, 'incomingStock/rawBoardSupply');
 const paperRollSupplyRef = ref(db, 'incomingStock/paperRollSupply');
+const chemicalSupplyRef = ref(db, 'incomingStock/chemicalSupply');
 
 
 export async function getRawBoardStock(): Promise<Record<string, RawBoardStockItem>> {
@@ -276,7 +276,8 @@ export async function addRawBoardSupply(supplyData: Omit<RawBoardSupply, 'id' | 
         createdAt: now,
         updatedAt: now,
         isApproved: false,
-        ...(uploadResult && { reportUrl: uploadResult.url, reportFileName: uploadResult.fileName }),
+        ...(uploadResult?.url && { reportUrl: uploadResult.url }),
+        ...(uploadResult?.fileName && { reportFileName: uploadResult.fileName }),
     };
     
     // Update raw board stock
@@ -435,7 +436,8 @@ export async function addPaperRollSupply(supplyData: Omit<PaperRollSupply, 'id' 
         createdAt: now,
         updatedAt: now,
         isApproved: false,
-        ...(uploadResult && { reportUrl: uploadResult.url, reportFileName: uploadResult.fileName }),
+        ...(uploadResult?.url && { reportUrl: uploadResult.url }),
+        ...(uploadResult?.fileName && { reportFileName: uploadResult.fileName }),
     };
 
     const stockUpdates: Record<string, any> = {};
@@ -543,5 +545,149 @@ export async function deletePaperRollSupply(supplyId: string): Promise<void> {
 
 export async function approvePaperRollSupply(supplyId: string): Promise<void> {
     const supplyRef = ref(db, `incomingStock/paperRollSupply/${supplyId}`);
+    return update(supplyRef, { isApproved: true, updatedAt: new Date().toISOString() });
+}
+
+// --- Chemical Supply ---
+
+const getStockKeyForChemicalItem = (item: { chemicalName: string; }) => {
+    return item.chemicalName.replace(/ /g, '_');
+};
+
+async function uploadChemicalReport(supplyId: string, file: File): Promise<{ url: string; fileName: string }> {
+    const filePath = `incomingStock/chemicalSupply/${supplyId}/${file.name}`;
+    const fileStorageRef = storageRef(storage, filePath);
+    await uploadBytes(fileStorageRef, file);
+    const downloadUrl = await getDownloadURL(fileStorageRef);
+    return { url: downloadUrl, fileName: file.name };
+}
+
+export async function addChemicalSupply(supplyData: Omit<ChemicalSupply, 'id' | 'createdAt' | 'updatedAt' | 'isApproved'> & { reportFile?: File }): Promise<ChemicalSupply> {
+    const newSupplyRef = push(chemicalSupplyRef);
+    const newId = newSupplyRef.key;
+    if (!newId) throw new Error("Failed to generate a new supply ID.");
+
+    const { reportFile, ...restOfData } = supplyData;
+    let uploadResult: { url?: string; fileName?: string } | null = null;
+    if (reportFile) {
+        uploadResult = await uploadChemicalReport(newId, reportFile);
+    }
+
+    const now = new Date().toISOString();
+    const newSupply: ChemicalSupply = {
+        ...restOfData,
+        id: newId,
+        createdAt: now,
+        updatedAt: now,
+        isApproved: false,
+        ...(uploadResult?.url && { reportUrl: uploadResult.url }),
+        ...(uploadResult?.fileName && { reportFileName: uploadResult.fileName }),
+    };
+
+    const stockUpdates: Record<string, any> = {};
+    newSupply.items.forEach(item => {
+        const key = getStockKeyForChemicalItem(item);
+        stockUpdates[`${key}/quantity`] = increment(item.quantity);
+    });
+
+    await Promise.all([
+        set(newSupplyRef, newSupply),
+        Object.keys(stockUpdates).length > 0 ? update(chemicalStockRef, stockUpdates) : Promise.resolve(),
+    ]);
+
+    return newSupply;
+}
+
+export async function updateChemicalSupply(supplyId: string, supplyData: Omit<ChemicalSupply, 'id' | 'createdAt' | 'updatedAt' | 'reportUrl' | 'reportFileName' | 'isApproved'> & { reportFile?: File }): Promise<void> {
+    const supplyRef = ref(db, `incomingStock/chemicalSupply/${supplyId}`);
+    const oldSupplySnapshot = await get(supplyRef);
+    if (!oldSupplySnapshot.exists()) throw new Error("Supply to update does not exist.");
+    const oldSupply: ChemicalSupply = oldSupplySnapshot.val();
+
+    if (oldSupply.isApproved) {
+        throw new Error("Cannot update an approved supply record.");
+    }
+
+    const { reportFile, ...restOfData } = supplyData;
+    const updates: Partial<ChemicalSupply> = {
+        ...restOfData,
+        updatedAt: new Date().toISOString(),
+    };
+    if (reportFile) {
+        const uploadResult = await uploadChemicalReport(supplyId, reportFile);
+        updates.reportUrl = uploadResult.url;
+        updates.reportFileName = uploadResult.fileName;
+    }
+
+    const stockUpdates: Record<string, any> = {};
+    const allItemsKeys = new Set([...oldSupply.items.map(getStockKeyForChemicalItem), ...supplyData.items.map(getStockKeyForChemicalItem)]);
+
+    allItemsKeys.forEach(key => {
+        const oldItem = oldSupply.items.find(item => getStockKeyForChemicalItem(item) === key);
+        const newItem = supplyData.items.find(item => getStockKeyForChemicalItem(item) === key);
+        const oldQty = oldItem?.quantity || 0;
+        const newQty = newItem?.quantity || 0;
+        const diff = newQty - oldQty;
+
+        if (diff !== 0) {
+            stockUpdates[`${key}/quantity`] = increment(diff);
+        }
+    });
+
+    await Promise.all([
+        update(supplyRef, updates),
+        Object.keys(stockUpdates).length > 0 ? update(chemicalStockRef, stockUpdates) : Promise.resolve(),
+    ]);
+}
+
+export async function getChemicalSupplies(): Promise<ChemicalSupply[]> {
+    try {
+        const snapshot = await get(chemicalSupplyRef);
+        if (snapshot.exists()) {
+            const data = snapshot.val();
+            const supplies = Object.values(data) as ChemicalSupply[];
+            return supplies.sort((a, b) => new Date(b.receivingDate).getTime() - new Date(a.receivingDate).getTime());
+        }
+        return [];
+    } catch (error) {
+        console.error("Firebase: Could not fetch chemical supplies", error);
+        throw error;
+    }
+}
+
+export async function deleteChemicalSupply(supplyId: string): Promise<void> {
+    const supplyRef = ref(db, `incomingStock/chemicalSupply/${supplyId}`);
+    const snapshot = await get(supplyRef);
+    if (snapshot.exists()) {
+        const supplyData = snapshot.val() as ChemicalSupply;
+
+        if (supplyData.isApproved) {
+            throw new Error("Cannot delete an approved supply record.");
+        }
+        
+        const stockUpdates: Record<string, any> = {};
+        supplyData.items.forEach(item => {
+            const key = getStockKeyForChemicalItem(item);
+            stockUpdates[`${key}/quantity`] = increment(-item.quantity);
+        });
+
+        if (supplyData.reportUrl) {
+            try {
+                const reportStorageRef = storageRef(storage, supplyData.reportUrl);
+                await deleteObject(reportStorageRef);
+            } catch (e) {
+                console.warn(`Could not delete report for supply ${supplyId}, continuing deletion.`, e);
+            }
+        }
+        
+        await Promise.all([
+            remove(supplyRef),
+            update(chemicalStockRef, stockUpdates)
+        ]);
+    }
+}
+
+export async function approveChemicalSupply(supplyId: string): Promise<void> {
+    const supplyRef = ref(db, `incomingStock/chemicalSupply/${supplyId}`);
     return update(supplyRef, { isApproved: true, updatedAt: new Date().toISOString() });
 }

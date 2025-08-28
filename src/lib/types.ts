@@ -1,5 +1,4 @@
 
-
 import type { ThemeName } from "./themes";
 import { SortOption, FilterValues } from "./types-ui";
 
@@ -493,6 +492,31 @@ export type PaperRollSupply = {
     arrivalDateTime: string;
     completedDateTime: string;
     items: PaperRollItem[];
+    notes?: string;
+    reportUrl?: string;
+    reportFileName?: string;
+    createdAt: string;
+    updatedAt: string;
+    isApproved?: boolean;
+};
+
+export type ChemicalItem = {
+    id: string;
+    chemicalName: string;
+    quantity: number;
+};
+
+export type ChemicalSupply = {
+    id: string;
+    receivingDate: string;
+    supplier: string;
+    supplierInvoiceNumber: string;
+    supplierInvoiceDate: string;
+    transportName: string;
+    vehicleNumber: string;
+    arrivalDateTime: string;
+    completedDateTime: string;
+    items: ChemicalItem[];
     notes?: string;
     reportUrl?: string;
     reportFileName?: string;
