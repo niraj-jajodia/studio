@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -8,7 +9,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, PlusCircle, Check, ChevronsUpDown, CalendarIcon, Pencil, Trash2, Upload, Download } from "lucide-react";
+import { ArrowLeft, Loader2, PlusCircle, Check, ChevronsUpDown, CalendarIcon, Pencil, Trash2, Upload, Download, Eye } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
@@ -65,6 +66,7 @@ export default function RawBoardSupplyPage() {
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const [isModalOpen, setIsModalOpen] = React.useState(false);
     const [supplyToEdit, setSupplyToEdit] = React.useState<RawBoardSupply | null>(null);
+    const [supplyToView, setSupplyToView] = React.useState<RawBoardSupply | null>(null);
     const [supplyToDelete, setSupplyToDelete] = React.useState<RawBoardSupply | null>(null);
 
     const isEditMode = !!supplyToEdit;
@@ -151,6 +153,7 @@ export default function RawBoardSupplyPage() {
             setSupplyToEdit(null);
             fetchInitialData();
         } catch (error) {
+            console.error("Save supply error:", error);
             toast({ title: "Error", description: `Failed to save supply details.`, variant: "destructive" });
         } finally {
             setIsSubmitting(false);
@@ -169,6 +172,56 @@ export default function RawBoardSupplyPage() {
             setSupplyToDelete(null);
         }
     };
+    
+    const ViewSupplyModal = ({ supply, onClose }: { supply: RawBoardSupply | null; onClose: () => void; }) => {
+        if (!supply) return null;
+        return (
+            <Dialog open={!!supply} onOpenChange={onClose}>
+                <DialogContent className="max-w-2xl">
+                    <DialogHeader>
+                        <DialogTitle>Supply from {supply.supplier}</DialogTitle>
+                        <DialogDescription>
+                            Received on {format(parseISO(supply.receivingDate), 'PPP')}. Invoice: {supply.supplierInvoiceNumber}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-4">
+                        <Table>
+                            <TableBody>
+                                <TableRow><TableCell>Arrival</TableCell><TableCell>{format(parseISO(supply.arrivalDateTime), 'PPp')}</TableCell></TableRow>
+                                <TableRow><TableCell>Unloading Completed</TableCell><TableCell>{format(parseISO(supply.completedDateTime), 'PPp')}</TableCell></TableRow>
+                                <TableRow><TableCell>Transport</TableCell><TableCell>{supply.transportName}</TableCell></TableRow>
+                                <TableRow><TableCell>Vehicle</TableCell><TableCell>{supply.vehicleNumber}</TableCell></TableRow>
+                            </TableBody>
+                        </Table>
+                        <h4 className="font-semibold text-sm">Items Received</h4>
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Board</TableHead>
+                                    <TableHead>A-Grade</TableHead>
+                                    <TableHead>B-Grade</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                             <TableBody>
+                                {supply.items.map((item, index) => (
+                                    <TableRow key={index}>
+                                        <TableCell>{item.boardType} {item.thickness}mm {item.size}ft</TableCell>
+                                        <TableCell>{item.aGradeQuantity}</TableCell>
+                                        <TableCell>{item.bGradeQuantity}</TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                        {supply.notes && <div className="pt-2"><h4 className="font-semibold text-sm">Notes</h4><p className="text-sm text-muted-foreground">{supply.notes}</p></div>}
+                        {supply.reportUrl && <div className="pt-2"><h4 className="font-semibold text-sm">Report</h4><Link href={supply.reportUrl} target="_blank" className="text-sm text-primary underline">View uploaded report</Link></div>}
+                    </div>
+                     <DialogFooter>
+                        <Button variant="outline" onClick={onClose}>Close</Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+        )
+    };
 
     return (
         <MainLayout>
@@ -178,7 +231,7 @@ export default function RawBoardSupplyPage() {
                         <AlertDialogTitle>Are you sure?</AlertDialogTitle>
                         <AlertDialogDescription>
                             This action cannot be undone. This will permanently delete the supply record
-                            {supplyToDelete ? ` from ${format(parseISO(supplyToDelete.receivingDate), 'PPP')}` : ''}.
+                            {supplyToDelete ? ` from ${format(parseISO(supplyToDelete.receivingDate), 'PPP')}` : ''} and update the inventory stock levels.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -187,6 +240,9 @@ export default function RawBoardSupplyPage() {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
+            
+             <ViewSupplyModal supply={supplyToView} onClose={() => setSupplyToView(null)} />
+
              <Dialog open={isModalOpen} onOpenChange={(isOpen) => { if (!isOpen) setSupplyToEdit(null); setIsModalOpen(isOpen);}}>
                 <DialogContent className="max-w-4xl">
                     <DialogHeader>
@@ -317,6 +373,9 @@ export default function RawBoardSupplyPage() {
                                                     </div>
                                                     <div className="flex flex-col items-end gap-2">
                                                         <div className="flex items-center">
+                                                            <Button variant="ghost" size="icon" onClick={() => setSupplyToView(supply)}>
+                                                                <Eye className="h-4 w-4" />
+                                                            </Button>
                                                             <Button variant="ghost" size="icon" onClick={() => handleOpenModal(supply)}>
                                                                 <Pencil className="h-4 w-4" />
                                                             </Button>
