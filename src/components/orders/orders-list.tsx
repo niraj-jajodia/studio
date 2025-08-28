@@ -33,7 +33,7 @@ import { OrderDetailsModal } from "./order-details-modal";
 import { Badge } from "../ui/badge";
 import { cn } from "@/lib/utils";
 import { Accordion, AccordionContent, AccordionItem, AccordionHeader, AccordionTrigger } from "../ui/accordion";
-import { revertRawBoardStock } from "@/data/inventory-data";
+import { revertRawBoardStock, revertReadyBoardStockQuantity } from "@/data/inventory-data";
 import { useAuth } from "@/context/auth-context";
 import { useRouter } from "next/navigation";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -75,13 +75,12 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
         if (status === 'cancelled') {
             for (const item of order.items) {
                 if (item.isFulfilledFromStock && item.fulfilledFromStockId) {
-                    // await revertReadyStockAllocation(item, item.quantity, item.fulfilledFromStockId);
+                    await revertReadyBoardStockQuantity(item, item.fulfilledFromStockId, item.quantity);
                 } else {
                     await revertRawBoardStock(item);
                 }
             }
              
-             // Also update the status of all items in the order
              const updatedItems = order.items.map(item => ({...item, orderItemStatus: 'Cancelled'}));
              updates.items = updatedItems;
         }

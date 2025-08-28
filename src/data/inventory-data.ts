@@ -71,7 +71,7 @@ export async function updateRawBoardStockOnOrderSubmit(oldOrder: Order | null, n
 }
 
 export async function revertRawBoardStock(item: OrderItem): Promise<void> {
-    if (!item?.boardType || item.isFulfilledFromStock) return; // Don't revert raw stock for fulfilled items
+    if (!item?.boardType || item.isFulfilledFromStock) return;
     const key = `${item.boardType}-${String(item.thickness).replace('.', '_')}-${item.size}`;
     const itemRef = ref(db, `inventory/rawBoardStock/${key}`);
     const snapshot = await get(itemRef);
@@ -177,25 +177,27 @@ export async function updateReadyBoardStockForFulfillment(
     const updates: Record<string, any> = {};
 
     // 1. Decrement the source stock item
-    const sourceStockRef = `inventory/readyBoardStock/${sourceStockItemId}/readyQuantity`;
-    updates[sourceStockRef] = increment(-fulfilledQuantity);
+    const sourceStockRefKey = `inventory/readyBoardStock/${sourceStockItemId}/readyQuantity`;
+    updates[sourceStockRefKey] = increment(-fulfilledQuantity);
 
     // 2. Create the new fulfilled record
     const newFulfilledRef = push(readyBoardStockRef);
     const newFulfilledId = newFulfilledRef.key;
     if (!newFulfilledId) throw new Error("Could not generate a new ID for fulfilled stock record.");
-
-    const newFulfilledItem: ReadyBoardStockItem = {
+    
+    // We update the order item's fulfilledFromStockId on the client and save it with the order
+    // But we need to create a new record in ready stock to represent the fulfilled item.
+    const fulfilledRecord: ReadyBoardStockItem = {
         ...orderItem, // Inherit all properties from the order item
         id: newFulfilledId,
         orderId: order.id,
-        orderItemId: orderItem.id,
         customerName: order.customerName,
+        orderItemId: orderItem.id, // Link back to the original order item
         readyQuantity: fulfilledQuantity,
-        orderQuantity: orderItem.quantity,
+        orderQuantity: orderItem.quantity, // Store original order quantity for context
         createdAt: new Date().toISOString(),
     };
-    updates[`inventory/readyBoardStock/${newFulfilledId}`] = newFulfilledItem;
+    updates[`inventory/readyBoardStock/${newFulfilledId}`] = fulfilledRecord;
 
     if (Object.keys(updates).length > 0) {
         return update(ref(db), updates);
@@ -204,32 +206,31 @@ export async function updateReadyBoardStockForFulfillment(
 
 
 
-export async function revertReadyBoardStockQuantity(stockItemId: string, quantity: number): Promise<void> {
-    if (!stockItemId || !quantity) return;
-    const stockItemRef = ref(db, `inventory/readyBoardStock/${stockItemId}`);
-    
-    // The fulfilled record should be deleted, and the source stock incremented.
+export async function revertReadyBoardStockQuantity(orderItem: OrderItem, fulfilledFromStockId: string, quantity: number): Promise<void> {
+    if (!fulfilledFromStockId || !quantity) return;
+
     const updates: Record<string, any> = {};
-    updates[`inventory/readyBoardStock/${stockItemId}`] = increment(quantity);
+
+    // 1. Increment the source stock item's quantity
+    const sourceStockRefKey = `inventory/readyBoardStock/${fulfilledFromStockId}/readyQuantity`;
+    updates[sourceStockRefKey] = increment(quantity);
     
-    // We need to find the record representing the fulfillment to delete it.
-    // This logic is tricky without a direct link. We assume the fulfilledFromStockId is on the orderItem.
-    // The calling function must now also handle deleting the 'fulfilled' record from the ready stock list.
-    // Let's adjust this to be simpler. Let's assume the fulfilledFromStockId IS the item to delete.
-    
-    const snapshot = await get(stockItemRef);
-    if (snapshot.exists()) {
-        const stockData: ReadyBoardStockItem = snapshot.val();
-        if (stockData.fulfilledFromStockId) {
-            // This is a record of a fulfillment. Delete it, and add back to the source.
-            const sourceStockRef = ref(db, `inventory/readyBoardStock/${stockData.fulfilledFromStockId}`);
-            await update(sourceStockRef, { readyQuantity: increment(quantity) });
-            await remove(stockItemRef);
-        } else {
-            // This is a source stock item. This function shouldn't be called on it directly.
-            // But as a safeguard, we just increment.
-             await update(stockItemRef, { readyQuantity: increment(quantity) });
+    // 2. Find and delete the record representing the fulfilled item.
+    // This requires a query, as we don't know its unique ID, only its link to the order item.
+    const snapshot = await get(readyBoardStockRef);
+    if(snapshot.exists()) {
+        const allReadyStock: Record<string, ReadyBoardStockItem> = snapshot.val();
+        const fulfilledRecordKey = Object.keys(allReadyStock).find(key => 
+            allReadyStock[key].orderItemId === orderItem.id
+        );
+
+        if (fulfilledRecordKey) {
+            updates[`inventory/readyBoardStock/${fulfilledRecordKey}`] = null; // Delete the record
         }
+    }
+
+    if (Object.keys(updates).length > 0) {
+        return update(ref(db), updates);
     }
 }
 
