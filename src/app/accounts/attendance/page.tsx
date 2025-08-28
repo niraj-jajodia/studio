@@ -149,6 +149,9 @@ export default function AttendancePage() {
                                     onSelect={setSelectedDate}
                                     disabled={(date) => date > new Date()}
                                     className="w-full"
+                                    captionLayout="dropdown-nav"
+                                    fromYear={2010}
+                                    toYear={new Date().getFullYear() + 1}
                                 />
                             </CardContent>
                         </Card>
