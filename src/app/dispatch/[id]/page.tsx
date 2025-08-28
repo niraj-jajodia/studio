@@ -33,7 +33,8 @@ export default function ViewDispatchPage() {
     React.useEffect(() => {
         if (!id || !date) return;
         const fetchPlan = async () => {
-            const fetchedPlan = await getDispatchPlanById(date, id);
+            const formattedDate = format(new Date(date), 'yyyy-MM-dd');
+            const fetchedPlan = await getDispatchPlanById(formattedDate, id);
             setPlan(fetchedPlan);
             setLoading(false);
         }
