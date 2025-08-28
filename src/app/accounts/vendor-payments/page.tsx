@@ -4,10 +4,10 @@
 import * as React from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
-import { Loader2, ArrowLeft, Flame, HardHat, Droplets } from "lucide-react";
+import { Loader2, ArrowLeft, Flame, HardHat, Droplets, CheckCircle, BadgeEuro } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { ContractVendor, FirewoodSupply } from "@/lib/types";
-import { getContractVendors, getFirewoodSupplies } from "@/data/contract-vendor-data";
+import { getContractVendors, getFirewoodSupplies, updateFirewoodPaymentStatus, batchUpdateFirewoodPaymentStatus } from "@/data/contract-vendor-data";
 import { useToast } from "@/hooks/use-toast";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,8 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Checkbox } from "@/components/ui/checkbox";
+import { cn } from "@/lib/utils";
 
 type VendorWithPendingPayments<T> = {
     vendor: ContractVendor;
@@ -31,49 +33,83 @@ type VendorWithPendingPayments<T> = {
     totalPending: number;
 }
 
+const statusColors: Record<FirewoodSupply['paymentStatus'], string> = {
+    'Pending': "border-yellow-500 text-yellow-500",
+    'Approved': "border-blue-500 text-blue-500",
+    'Paid': "border-green-500 text-green-500",
+};
+
 export default function VendorPaymentsPage() {
-    const { setIsNavigating } = useAuth();
+    const { userDetails, setIsNavigating } = useAuth();
     const [firewoodVendors, setFirewoodVendors] = React.useState<VendorWithPendingPayments<FirewoodSupply>[]>([]);
     const [loading, setLoading] = React.useState(true);
+    const [selectedPayments, setSelectedPayments] = React.useState<Record<string, boolean>>({});
     const { toast } = useToast();
+    
+    const isAdmin = userDetails?.role === 'Admin';
 
-    React.useEffect(() => {
-        const fetchVendorData = async () => {
-            setLoading(true);
-            try {
-                const [allVendors, allFirewoodSupplies] = await Promise.all([
-                    getContractVendors(),
-                    getFirewoodSupplies()
-                ]);
 
-                // Process Firewood Vendors
-                const firewoodVendorData = allVendors
-                    .filter(v => v.vendorType === 'Firewood')
-                    .map(vendor => {
-                        const payments = allFirewoodSupplies.filter(s => s.vendorId === vendor.id && s.paymentStatus === 'Pending');
-                        const totalPending = payments.reduce((sum, p) => sum + p.pendingPayment, 0);
-                        return { vendor, payments, totalPending };
-                    })
-                    .filter(v => v.totalPending > 0);
-                
-                setFirewoodVendors(firewoodVendorData);
+    const fetchVendorData = React.useCallback(async () => {
+        setLoading(true);
+        try {
+            const [allVendors, allFirewoodSupplies] = await Promise.all([
+                getContractVendors(),
+                getFirewoodSupplies()
+            ]);
 
-                // Placeholder for other vendor types
-                // setLoadingVendors(...)
-                // setWaterCanVendors(...)
+            const firewoodVendorData = allVendors
+                .filter(v => v.vendorType === 'Firewood')
+                .map(vendor => {
+                    const payments = allFirewoodSupplies.filter(s => s.vendorId === vendor.id && s.paymentStatus !== 'Paid');
+                    const totalPending = payments.reduce((sum, p) => sum + p.pendingPayment, 0);
+                    return { vendor, payments, totalPending };
+                })
+                .filter(v => v.totalPending > 0);
+            
+            setFirewoodVendors(firewoodVendorData);
 
-            } catch (error) {
-                toast({
-                    title: "Error fetching data",
-                    description: "Could not load vendor payment information.",
-                    variant: "destructive"
-                });
-            } finally {
-                setLoading(false);
-            }
-        };
-        fetchVendorData();
+        } catch (error) {
+            toast({
+                title: "Error fetching data",
+                description: "Could not load vendor payment information.",
+                variant: "destructive"
+            });
+        } finally {
+            setLoading(false);
+        }
     }, [toast]);
+    
+    React.useEffect(() => {
+        fetchVendorData();
+    }, [fetchVendorData]);
+    
+    const handleStatusUpdate = async (supplyId: string, status: 'Approved' | 'Paid') => {
+        try {
+            await updateFirewoodPaymentStatus(supplyId, status);
+            toast({ title: "Success", description: `Payment status updated to ${status}.`});
+            fetchVendorData();
+        } catch (error) {
+             toast({ title: "Error", description: "Failed to update status.", variant: "destructive" });
+        }
+    };
+    
+    const handleBulkDisburse = async () => {
+        const paymentsToUpdate = Object.keys(selectedPayments).filter(id => selectedPayments[id]);
+        if (paymentsToUpdate.length === 0) {
+            toast({ title: "No payments selected", description: "Please select approved payments to disburse.", variant: "destructive" });
+            return;
+        }
+
+        try {
+            await batchUpdateFirewoodPaymentStatus(paymentsToUpdate, 'Paid');
+            toast({ title: "Success", description: `${paymentsToUpdate.length} payment(s) marked as Paid.` });
+            setSelectedPayments({});
+            fetchVendorData();
+        } catch (error) {
+            toast({ title: "Error", description: "Failed to disburse selected payments.", variant: "destructive" });
+        }
+    };
+
 
     const renderFirewoodList = () => (
         <Accordion type="multiple" className="w-full space-y-2">
@@ -86,20 +122,53 @@ export default function VendorPaymentsPage() {
                         </div>
                     </AccordionTrigger>
                     <AccordionContent>
+                        {isAdmin && <div className="flex justify-end mb-2">
+                            <Button size="sm" onClick={handleBulkDisburse}>
+                                <BadgeEuro className="mr-2 h-4 w-4"/>
+                                Pay Selected
+                            </Button>
+                        </div>}
                         <Table>
                             <TableHeader>
                                 <TableRow>
+                                    {isAdmin && <TableHead className="w-12"></TableHead>}
                                     <TableHead>Date</TableHead>
                                     <TableHead>Total Cost</TableHead>
+                                    <TableHead>Status</TableHead>
                                     <TableHead className="text-right">Pending Amount</TableHead>
+                                    {isAdmin && <TableHead className="text-right">Actions</TableHead>}
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {payments.map(payment => (
                                     <TableRow key={payment.id}>
+                                         {isAdmin && <TableCell>
+                                            <Checkbox 
+                                                disabled={payment.paymentStatus !== 'Approved'}
+                                                checked={selectedPayments[payment.id]}
+                                                onCheckedChange={(checked) => setSelectedPayments(prev => ({ ...prev, [payment.id]: !!checked }))}
+                                            />
+                                        </TableCell>}
                                         <TableCell>{format(new Date(payment.date), 'PPP')}</TableCell>
                                         <TableCell>₹{payment.totalCost.toLocaleString()}</TableCell>
+                                        <TableCell>
+                                            <Badge variant="outline" className={cn("capitalize text-xs", statusColors[payment.paymentStatus])}>
+                                                {payment.paymentStatus}
+                                            </Badge>
+                                        </TableCell>
                                         <TableCell className="text-right font-medium">₹{payment.pendingPayment.toLocaleString()}</TableCell>
+                                        {isAdmin && <TableCell className="text-right space-x-1">
+                                            {payment.paymentStatus === 'Pending' && (
+                                                <Button size="icon" variant="ghost" onClick={() => handleStatusUpdate(payment.id, 'Approved')}>
+                                                    <CheckCircle className="h-4 w-4 text-green-600"/>
+                                                </Button>
+                                            )}
+                                            {payment.paymentStatus === 'Approved' && (
+                                                <Button size="icon" variant="ghost" onClick={() => handleStatusUpdate(payment.id, 'Paid')}>
+                                                    <BadgeEuro className="h-4 w-4 text-blue-600"/>
+                                                </Button>
+                                            )}
+                                        </TableCell>}
                                     </TableRow>
                                 ))}
                             </TableBody>

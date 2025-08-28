@@ -6,6 +6,7 @@ import { uploadBytes, ref as storageRef, getDownloadURL } from "firebase/storage
 
 const vendorsRef = ref(db, 'contractVendors');
 const vendorPaymentsRef = ref(db, 'vendorPayments');
+const firewoodPaymentsRef = ref(db, 'vendorPayments/firewood');
 
 
 export async function getContractVendors(): Promise<ContractVendor[]> {
@@ -82,7 +83,6 @@ export async function uploadFirewoodSlip(supplyId: string, file: File): Promise<
 }
 
 export async function addFirewoodSupply(supply: Omit<FirewoodSupply, 'id' | 'createdAt' | 'pendingPayment' | 'paymentStatus' | 'slipUrl' | 'slipFileName'> & { slipFile?: File }): Promise<FirewoodSupply> {
-    const firewoodPaymentsRef = ref(db, 'vendorPayments/firewood');
     const newSupplyRef = push(firewoodPaymentsRef);
     const newId = newSupplyRef.key;
     if (!newId) throw new Error("Failed to generate a new supply ID.");
@@ -118,7 +118,6 @@ export async function addFirewoodSupply(supply: Omit<FirewoodSupply, 'id' | 'cre
 
 export async function getFirewoodSupplies(): Promise<FirewoodSupply[]> {
     try {
-        const firewoodPaymentsRef = ref(db, 'vendorPayments/firewood');
         const snapshot = await get(firewoodPaymentsRef);
         if (snapshot.exists()) {
             const data = snapshot.val();
@@ -130,4 +129,17 @@ export async function getFirewoodSupplies(): Promise<FirewoodSupply[]> {
          console.error("Firebase: Could not fetch firewood supplies", error);
         throw error;
     }
+}
+
+export async function updateFirewoodPaymentStatus(supplyId: string, status: 'Approved' | 'Paid'): Promise<void> {
+    const supplyRef = ref(db, `vendorPayments/firewood/${supplyId}`);
+    return update(supplyRef, { paymentStatus: status });
+}
+
+export async function batchUpdateFirewoodPaymentStatus(supplyIds: string[], status: 'Paid'): Promise<void> {
+    const updates: Record<string, any> = {};
+    supplyIds.forEach(id => {
+        updates[`vendorPayments/firewood/${id}/paymentStatus`] = status;
+    });
+    return update(ref(db), updates);
 }

@@ -377,6 +377,8 @@ export type ContractVendor = {
     updatedAt: string;
 }
 
+export type FirewoodPaymentStatus = 'Pending' | 'Approved' | 'Paid';
+
 export type FirewoodSupply = {
     id: string;
     vendorId: string;
@@ -387,7 +389,7 @@ export type FirewoodSupply = {
     totalCost: number;
     advancePaid: number;
     pendingPayment: number;
-    paymentStatus: 'Pending' | 'Paid';
+    paymentStatus: FirewoodPaymentStatus;
     createdAt: string;
     slipUrl?: string;
     slipFileName?: string;
