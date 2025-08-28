@@ -16,7 +16,7 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } f
 import { cn } from "@/lib/utils";
 
 type ChartDataType = { name: string; value: number; fill: string };
-type FilterType = "gender" | "locale" | "jobTitle";
+type FilterType = "gender" | "locale" | "employmentType" | "jobTitle";
 
 const COLORS = ["#8884d8", "#82ca9d", "#ffc658", "#ff7300", "#0088FE", "#00C49F", "#FFBB28", "#FF8042", "#00C49F", "#FFBB28"];
 
@@ -78,6 +78,7 @@ export function StaffDemographicsChart({ employees }: { employees: Employee[] })
                 <TabsList>
                     <TabsTrigger value="gender">Gender</TabsTrigger>
                     <TabsTrigger value="locale">Locale</TabsTrigger>
+                    <TabsTrigger value="employmentType">Type</TabsTrigger>
                     <TabsTrigger value="jobTitle">Job Title</TabsTrigger>
                 </TabsList>
             </Tabs>
