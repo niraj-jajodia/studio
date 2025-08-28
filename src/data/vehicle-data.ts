@@ -73,9 +73,19 @@ export async function addPendingPaymentToVehicle(vehicleNumber: string, dispatch
 
 export async function updatePendingPaymentStatus(vehicleNumber: string, dispatchId: string, status: 'Approved' | 'Paid'): Promise<void> {
     const safeVehicleNumber = vehicleNumber.replace(/[.#$[\]/]/g, "_");
-    const paymentStatusRef = ref(db, `vehicles/${safeVehicleNumber}/pendingPayments/${dispatchId}/status`);
+    const paymentRef = ref(db, `vehicles/${safeVehicleNumber}/pendingPayments/${dispatchId}`);
+    const updates: Partial<PendingPayment> & { amount?: number } = { status };
+
+    if (status === 'Paid') {
+        const snapshot = await get(paymentRef);
+        if (snapshot.exists()) {
+            const paymentData = snapshot.val() as PendingPayment;
+            updates.amount = 0; // Set pending amount to 0
+        }
+    }
+    
     try {
-        await set(paymentStatusRef, status);
+        await update(paymentRef, updates);
     } catch (error) {
         console.error(`Firebase: Could not update payment status for vehicle ${vehicleNumber}`, error);
         throw error;
@@ -87,6 +97,7 @@ export async function batchUpdatePendingPaymentStatus(vehicleNumber: string, dis
     const updates: Record<string, any> = {};
     dispatchIds.forEach(id => {
         updates[`vehicles/${safeVehicleNumber}/pendingPayments/${id}/status`] = status;
+        updates[`vehicles/${safeVehicleNumber}/pendingPayments/${id}/amount`] = 0;
     });
     try {
         await update(ref(db), updates);

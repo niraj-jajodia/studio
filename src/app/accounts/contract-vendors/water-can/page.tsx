@@ -8,12 +8,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, PlusCircle, Check, Upload, Droplets } from "lucide-react";
+import { ArrowLeft, Loader2, PlusCircle, Check, Upload, Droplets, CalendarIcon, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { ContractVendor, WaterCanSupply } from "@/lib/types";
-import { getContractVendors, addWaterCanSupply, getWaterCanSupplies } from "@/data/contract-vendor-data";
+import { getContractVendors, addWaterCanSupply, getWaterCanSupplies, deleteWaterCanSupply } from "@/data/contract-vendor-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -25,6 +25,17 @@ import { Input } from "@/components/ui/input";
 import { format } from "date-fns";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Calendar } from "@/components/ui/calendar";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 const supplySchema = z.object({
     vendorId: z.string().min(1, "Vendor is required."),
@@ -48,6 +59,8 @@ export default function WaterCanSupplyPage() {
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const [isModalOpen, setIsModalOpen] = React.useState(false);
     const [isPopoverOpen, setIsPopoverOpen] = React.useState(false);
+    const [isDatePickerOpen, setIsDatePickerOpen] = React.useState(false);
+    const [supplyToDelete, setSupplyToDelete] = React.useState<WaterCanSupply | null>(null);
 
     const form = useForm<SupplyFormValues>({
         resolver: zodResolver(supplySchema),
@@ -119,9 +132,38 @@ export default function WaterCanSupplyPage() {
             setIsSubmitting(false);
         }
     };
+    
+    const handleDelete = async () => {
+        if (!supplyToDelete) return;
+        try {
+            await deleteWaterCanSupply(supplyToDelete.id);
+            toast({ title: "Success", description: "Supply record deleted.", variant: "destructive"});
+            fetchInitialData();
+        } catch (error) {
+            toast({ title: "Error", description: "Could not delete supply.", variant: "destructive"});
+        } finally {
+            setSupplyToDelete(null);
+        }
+    };
 
     return (
         <MainLayout>
+             <AlertDialog open={!!supplyToDelete} onOpenChange={() => setSupplyToDelete(null)}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                           This action cannot be undone. This will permanently delete the supply record from {format(new Date(supplyToDelete?.date || ''), 'PPP')}.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">
+                            Delete
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
              <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
                 <DialogContent>
                     <DialogHeader>
@@ -158,6 +200,41 @@ export default function WaterCanSupplyPage() {
                                                         </CommandItem>
                                                     ))}
                                                 </CommandGroup></CommandList></Command>
+                                            </PopoverContent>
+                                        </Popover>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="date"
+                                render={({ field }) => (
+                                    <FormItem className="flex flex-col">
+                                        <FormLabel>Supply Date</FormLabel>
+                                        <Popover open={isDatePickerOpen} onOpenChange={setIsDatePickerOpen}>
+                                            <PopoverTrigger asChild>
+                                                <FormControl>
+                                                    <Button
+                                                        variant={"outline"}
+                                                        className={cn("w-full pl-3 text-left font-normal",!field.value && "text-muted-foreground")}
+                                                    >
+                                                        {field.value ? (format(field.value, "PPP")) : (<span>Pick a date</span>)}
+                                                        <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                                                    </Button>
+                                                </FormControl>
+                                            </PopoverTrigger>
+                                            <PopoverContent className="w-auto p-0" align="start">
+                                                <Calendar
+                                                    mode="single"
+                                                    selected={field.value}
+                                                    onSelect={(date) => {
+                                                        field.onChange(date);
+                                                        setIsDatePickerOpen(false);
+                                                    }}
+                                                    disabled={(date) => date > new Date()}
+                                                    initialFocus
+                                                />
                                             </PopoverContent>
                                         </Popover>
                                         <FormMessage />
@@ -249,6 +326,7 @@ export default function WaterCanSupplyPage() {
                                         <TableHead className="text-right">Cans</TableHead>
                                         <TableHead className="text-right">Total Cost</TableHead>
                                         <TableHead className="text-right">Pending Payment</TableHead>
+                                        <TableHead className="w-24 text-right">Actions</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -260,6 +338,24 @@ export default function WaterCanSupplyPage() {
                                             <TableCell className="text-right">₹{supply.totalCost.toLocaleString()}</TableCell>
                                             <TableCell className="text-right font-semibold">
                                                 {supply.pendingPayment > 0 ? `₹${supply.pendingPayment.toLocaleString()}` : <Badge>Paid</Badge>}
+                                            </TableCell>
+                                             <TableCell className="text-right">
+                                                <Button
+                                                  variant="ghost"
+                                                  size="icon"
+                                                  disabled={supply.paymentStatus !== 'Pending'}
+                                                  onClick={() => toast({ title: "Coming soon!", description: "Editing will be enabled in a future update."})}
+                                                >
+                                                  <Pencil className="h-4 w-4" />
+                                                </Button>
+                                                <Button
+                                                  variant="ghost"
+                                                  size="icon"
+                                                  disabled={supply.paymentStatus !== 'Pending'}
+                                                  onClick={() => setSupplyToDelete(supply)}
+                                                >
+                                                  <Trash2 className="h-4 w-4 text-destructive" />
+                                                </Button>
                                             </TableCell>
                                         </TableRow>
                                     ))}

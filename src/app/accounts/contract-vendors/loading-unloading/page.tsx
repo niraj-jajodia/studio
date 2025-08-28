@@ -8,12 +8,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, PlusCircle, Check, Upload, HardHat, CalendarIcon } from "lucide-react";
+import { ArrowLeft, Loader2, PlusCircle, Check, Upload, HardHat, CalendarIcon, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { ContractVendor, LoadingUnloadingJob } from "@/lib/types";
-import { getContractVendors, addLoadingUnloadingJob, getLoadingUnloadingJobs } from "@/data/contract-vendor-data";
+import { getContractVendors, addLoadingUnloadingJob, getLoadingUnloadingJobs, deleteLoadingUnloadingJob } from "@/data/contract-vendor-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -28,6 +28,16 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Calendar } from "@/components/ui/calendar";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 const jobSchema = z.object({
     vendorId: z.string().min(1, "Vendor is required."),
@@ -62,6 +72,7 @@ export default function LoadingUnloadingJobPage() {
     const [isModalOpen, setIsModalOpen] = React.useState(false);
     const [isPopoverOpen, setIsPopoverOpen] = React.useState(false);
     const [isDatePickerOpen, setIsDatePickerOpen] = React.useState(false);
+    const [jobToDelete, setJobToDelete] = React.useState<LoadingUnloadingJob | null>(null);
 
     const form = useForm<JobFormValues>({
         resolver: zodResolver(jobSchema),
@@ -122,9 +133,38 @@ export default function LoadingUnloadingJobPage() {
             setIsSubmitting(false);
         }
     };
+    
+    const handleDelete = async () => {
+        if (!jobToDelete) return;
+        try {
+            await deleteLoadingUnloadingJob(jobToDelete.id);
+            toast({ title: "Success", description: "Job record deleted.", variant: "destructive"});
+            fetchInitialData();
+        } catch (error) {
+            toast({ title: "Error", description: "Could not delete job.", variant: "destructive"});
+        } finally {
+            setJobToDelete(null);
+        }
+    };
 
     return (
         <MainLayout>
+             <AlertDialog open={!!jobToDelete} onOpenChange={() => setJobToDelete(null)}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This action cannot be undone. This will permanently delete the job record from {format(new Date(jobToDelete?.date || ''), 'PPP')}.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">
+                            Delete
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
              <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
                 <DialogContent>
                     <DialogHeader>
@@ -296,6 +336,7 @@ export default function LoadingUnloadingJobPage() {
                                         <TableHead className="text-right">Weight (MT)</TableHead>
                                         <TableHead className="text-right">Total Cost</TableHead>
                                         <TableHead className="text-right">Pending Payment</TableHead>
+                                        <TableHead className="w-24 text-right">Actions</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -308,6 +349,24 @@ export default function LoadingUnloadingJobPage() {
                                             <TableCell className="text-right">₹{job.totalCost.toLocaleString()}</TableCell>
                                             <TableCell className="text-right font-semibold">
                                                 {job.pendingPayment > 0 ? `₹${job.pendingPayment.toLocaleString()}` : <Badge>Paid</Badge>}
+                                            </TableCell>
+                                            <TableCell className="text-right">
+                                                <Button
+                                                  variant="ghost"
+                                                  size="icon"
+                                                  disabled={job.paymentStatus !== 'Pending'}
+                                                  onClick={() => toast({ title: "Coming soon!", description: "Editing will be enabled in a future update."})}
+                                                >
+                                                  <Pencil className="h-4 w-4" />
+                                                </Button>
+                                                <Button
+                                                  variant="ghost"
+                                                  size="icon"
+                                                  disabled={job.paymentStatus !== 'Pending'}
+                                                  onClick={() => setJobToDelete(job)}
+                                                >
+                                                  <Trash2 className="h-4 w-4 text-destructive" />
+                                                </Button>
                                             </TableCell>
                                         </TableRow>
                                     ))}

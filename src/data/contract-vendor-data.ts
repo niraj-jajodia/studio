@@ -1,9 +1,8 @@
 
-
 import { db, storage } from "@/lib/firebase";
 import { ContractVendor, FirewoodSupply, LoadingUnloadingJob, WaterCanSupply } from "@/lib/types";
 import { get, ref, remove, set, push, update } from "firebase/database";
-import { uploadBytes, ref as storageRef, getDownloadURL } from "firebase/storage";
+import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
 
 const vendorsRef = ref(db, 'contractVendors');
 const vendorPaymentsRef = ref(db, 'vendorPayments');
@@ -134,15 +133,26 @@ export async function getFirewoodSupplies(): Promise<FirewoodSupply[]> {
     }
 }
 
+export async function deleteFirewoodSupply(supplyId: string): Promise<void> {
+    const supplyRef = ref(db, `vendorPayments/firewood/${supplyId}`);
+    return remove(supplyRef);
+}
+
+
 export async function updateFirewoodPaymentStatus(supplyId: string, status: 'Approved' | 'Paid'): Promise<void> {
     const supplyRef = ref(db, `vendorPayments/firewood/${supplyId}`);
-    return update(supplyRef, { paymentStatus: status });
+    const updates: Partial<FirewoodSupply> = { paymentStatus: status };
+    if (status === 'Paid') {
+        updates.pendingPayment = 0;
+    }
+    return update(supplyRef, updates);
 }
 
 export async function batchUpdateFirewoodPaymentStatus(supplyIds: string[], status: 'Paid'): Promise<void> {
     const updates: Record<string, any> = {};
     supplyIds.forEach(id => {
         updates[`vendorPayments/firewood/${id}/paymentStatus`] = status;
+        updates[`vendorPayments/firewood/${id}/pendingPayment`] = 0;
     });
     return update(ref(db), updates);
 }
@@ -206,15 +216,25 @@ export async function getWaterCanSupplies(): Promise<WaterCanSupply[]> {
     }
 }
 
+export async function deleteWaterCanSupply(supplyId: string): Promise<void> {
+    const supplyRef = ref(db, `vendorPayments/waterCan/${supplyId}`);
+    return remove(supplyRef);
+}
+
 export async function updateWaterCanPaymentStatus(supplyId: string, status: 'Approved' | 'Paid'): Promise<void> {
     const supplyRef = ref(db, `vendorPayments/waterCan/${supplyId}`);
-    return update(supplyRef, { paymentStatus: status });
+    const updates: Partial<WaterCanSupply> = { paymentStatus: status };
+    if (status === 'Paid') {
+        updates.pendingPayment = 0;
+    }
+    return update(supplyRef, updates);
 }
 
 export async function batchUpdateWaterCanPaymentStatus(supplyIds: string[], status: 'Paid'): Promise<void> {
     const updates: Record<string, any> = {};
     supplyIds.forEach(id => {
         updates[`vendorPayments/waterCan/${id}/paymentStatus`] = status;
+        updates[`vendorPayments/waterCan/${id}/pendingPayment`] = 0;
     });
     return update(ref(db), updates);
 }
@@ -272,15 +292,25 @@ export async function getLoadingUnloadingJobs(): Promise<LoadingUnloadingJob[]> 
     }
 }
 
+export async function deleteLoadingUnloadingJob(jobId: string): Promise<void> {
+    const jobRef = ref(db, `vendorPayments/loadingUnloading/${jobId}`);
+    return remove(jobRef);
+}
+
 export async function updateLoadingUnloadingPaymentStatus(jobId: string, status: 'Approved' | 'Paid'): Promise<void> {
     const jobRef = ref(db, `vendorPayments/loadingUnloading/${jobId}`);
-    return update(jobRef, { paymentStatus: status });
+    const updates: Partial<LoadingUnloadingJob> = { paymentStatus: status };
+    if (status === 'Paid') {
+        updates.pendingPayment = 0;
+    }
+    return update(jobRef, updates);
 }
 
 export async function batchUpdateLoadingUnloadingPaymentStatus(jobIds: string[], status: 'Paid'): Promise<void> {
     const updates: Record<string, any> = {};
     jobIds.forEach(id => {
         updates[`vendorPayments/loadingUnloading/${id}/paymentStatus`] = status;
+        updates[`vendorPayments/loadingUnloading/${id}/pendingPayment`] = 0;
     });
     return update(ref(db), updates);
 }
