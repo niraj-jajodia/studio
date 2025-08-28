@@ -238,7 +238,7 @@ export default function VehiclePaymentPage() {
                                                          </span>
                                                         <span className="text-sm text-muted-foreground">{vehicle.ownerName}</span>
                                                     </div>
-                                                    <span className="font-bold text-destructive pr-4 text-right">₹{totalPending.toLocaleString()}</span>
+                                                    <span className="font-bold text-destructive pr-4 text-right w-32">₹{totalPending.toLocaleString()}</span>
                                                 </div>
                                             </AccordionTrigger>
                                             <AccordionContent>
