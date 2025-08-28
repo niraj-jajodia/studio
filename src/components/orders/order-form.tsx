@@ -24,7 +24,7 @@ import {
 } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "../ui/command";
 import { CalendarIcon } from "lucide-react";
-import { Calendar } from "@/components/ui/calendar";
+import { Calendar } from "../ui/calendar";
 import { cn, generateWhatsAppMessage, sendWhatsAppMessage } from "@/lib/utils";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
@@ -50,7 +50,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
-import { getRawBoardStock, updateRawBoardStock, updateReadyBoardStock, revertRawBoardStock } from "@/data/inventory-data";
+import { getRawBoardStock, updateReadyBoardStock, revertRawBoardStock } from "@/data/inventory-data";
 import { ReadyStockSuggestionModal, SuggestedMatch } from "./ready-stock-suggestion-modal";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
@@ -508,24 +508,16 @@ export function OrderForm({ order }: OrderFormProps) {
         toast({
             title: "Invalid Order",
             description: "Please correct the errors before submitting.",
-            variant: "destructive",
+            variant: "destructive"
         })
     }
   };
 
-
-  const onSubmit = (status: OrderStatus) => async (data: OrderFormValues) => {
-    setIsSubmitting(true);
-    // Don't show suggestion modal for drafts
-    if (status === 'draft') {
-        await proceedWithSubmit(data, status);
-        return;
-    }
-
+  const runSuggestionMatching = (currentData: OrderFormValues) => {
     const allMatches: SuggestedMatch[] = [];
-    const currentOrderData = { ...data, id: order?.id || 'new-order' };
+    const orderForMatching = { ...currentData, id: order?.id || 'new-order' };
 
-    currentOrderData.items.forEach((item, index) => {
+    orderForMatching.items.forEach((item, index) => {
         if (item.isFulfilledFromStock || (item.remainingqty !== undefined && item.remainingqty <= 0)) return;
 
         const isExactMatch = (stockItem: ReadyBoardStockItem, orderItem: OrderItem) =>
@@ -544,7 +536,7 @@ export function OrderForm({ order }: OrderFormProps) {
 
         if (exactMatches.length > 0) {
             allMatches.push({
-                order: currentOrderData as Order,
+                order: orderForMatching as Order,
                 orderItem: item,
                 readyStockItems: exactMatches,
                 orderItemIndex: index,
@@ -560,7 +552,7 @@ export function OrderForm({ order }: OrderFormProps) {
         );
         if (similarMatches.length > 0) {
             allMatches.push({
-                order: currentOrderData as Order,
+                order: orderForMatching as Order,
                 orderItem: item,
                 readyStockItems: similarMatches,
                 orderItemIndex: index,
@@ -568,6 +560,19 @@ export function OrderForm({ order }: OrderFormProps) {
             });
         }
     });
+    return allMatches;
+  };
+
+
+  const onSubmit = (status: OrderStatus) => async (data: OrderFormValues) => {
+    setIsSubmitting(true);
+    // Don't show suggestion modal for drafts
+    if (status === 'draft') {
+        await proceedWithSubmit(data, status);
+        return;
+    }
+
+    const allMatches = runSuggestionMatching(data);
     
     setIsSubmitting(false); // Stop main form spinner before opening modal
     setSuggestedMatches(allMatches);
@@ -637,6 +642,12 @@ export function OrderForm({ order }: OrderFormProps) {
         };
         update(orderItemIndex, updatedItem);
     }
+    
+    // After updating form state, re-run matching logic
+    const currentFormValues = getValues();
+    const newMatches = runSuggestionMatching(currentFormValues);
+    setSuggestedMatches(newMatches);
+
     trigger('items');
   };
 
