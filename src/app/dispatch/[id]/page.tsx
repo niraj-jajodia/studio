@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { OrderDetailsModal } from "@/components/orders/order-details-modal";
 import { getOrderByIdFirebase } from "@/data/firebase-data";
 import { useToast } from "@/hooks/use-toast";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 export default function ViewDispatchPage() {
     const params = useParams();
@@ -100,7 +101,18 @@ export default function ViewDispatchPage() {
                             {plan.loadingSlips && plan.loadingSlips.length > 0 ? (
                                 <ul className="list-disc list-inside">
                                     {plan.loadingSlips.map((slip, i) => (
-                                        <li key={i}><Button asChild variant="link" className="p-0 h-auto"><a href={slip.url} target="_blank" rel="noopener noreferrer">{slip.name}</a></Button></li>
+                                        <li key={i}>
+                                            <TooltipProvider>
+                                                <Tooltip>
+                                                    <TooltipTrigger asChild>
+                                                        <Button asChild variant="link" className="p-0 h-auto truncate max-w-xs">
+                                                            <a href={slip.url} target="_blank" rel="noopener noreferrer">{slip.name}</a>
+                                                        </Button>
+                                                    </TooltipTrigger>
+                                                    <TooltipContent><p>{slip.name}</p></TooltipContent>
+                                                </Tooltip>
+                                            </TooltipProvider>
+                                        </li>
                                     ))}
                                 </ul>
                             ): <p className="text-xs text-muted-foreground">No loading slips uploaded.</p>}
@@ -110,7 +122,18 @@ export default function ViewDispatchPage() {
                             {plan.invoices && plan.invoices.length > 0 ? (
                                 <ul className="list-disc list-inside">
                                     {plan.invoices.map((inv, i) => (
-                                        <li key={i}><Button asChild variant="link" className="p-0 h-auto"><a href={inv.url} target="_blank" rel="noopener noreferrer">{inv.name}</a></Button></li>
+                                         <li key={i}>
+                                            <TooltipProvider>
+                                                <Tooltip>
+                                                    <TooltipTrigger asChild>
+                                                        <Button asChild variant="link" className="p-0 h-auto truncate max-w-xs">
+                                                            <a href={inv.url} target="_blank" rel="noopener noreferrer">{inv.name}</a>
+                                                        </Button>
+                                                    </TooltipTrigger>
+                                                    <TooltipContent><p>{inv.name}</p></TooltipContent>
+                                                </Tooltip>
+                                            </TooltipProvider>
+                                        </li>
                                     ))}
                                 </ul>
                             ): <p className="text-xs text-muted-foreground">No invoices uploaded.</p>}

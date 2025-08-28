@@ -21,6 +21,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 
 const MAX_FILES = 5;
 const MAX_FILE_SIZE_MB = 5;
@@ -111,7 +112,7 @@ export function Attachments({ selectedDate }: { selectedDate: Date }) {
     };
 
     return (
-        <>
+        <TooltipProvider>
             <AlertDialog open={!!attachmentToDelete} onOpenChange={(open) => !open && setAttachmentToDelete(null)}>
                 <AlertDialogContent>
                 <AlertDialogHeader>
@@ -171,7 +172,14 @@ export function Attachments({ selectedDate }: { selectedDate: Date }) {
                                     <div key={attachment.id} className="flex items-center justify-between rounded-md border p-2 bg-muted/30">
                                         <div className="flex items-center gap-3 flex-1 truncate">
                                             {renderFileIcon(attachment.type)}
-                                            <span className="text-sm font-medium truncate" title={attachment.name}>{attachment.name}</span>
+                                            <Tooltip>
+                                                <TooltipTrigger asChild>
+                                                    <span className="text-sm font-medium truncate">{attachment.name}</span>
+                                                </TooltipTrigger>
+                                                <TooltipContent>
+                                                    <p>{attachment.name}</p>
+                                                </TooltipContent>
+                                            </Tooltip>
                                         </div>
                                         <div className="flex gap-1">
                                              <Button asChild variant="ghost" size="icon">
@@ -192,6 +200,6 @@ export function Attachments({ selectedDate }: { selectedDate: Date }) {
                     </div>
                 </CardContent>
             </Card>
-        </>
+        </TooltipProvider>
     );
 }
