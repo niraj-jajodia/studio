@@ -83,10 +83,10 @@ export async function revertRawBoardStock(item: OrderItem): Promise<void> {
 }
 
 
-export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[], newItems: OrderItem[]): Promise<void> {
+export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | undefined, newItems: OrderItem[]): Promise<void> {
     const updates: Record<string, any> = {};
 
-    const oldQtyMap = oldItems.reduce((acc, item) => {
+    const oldQtyMap = (oldItems || []).reduce((acc, item) => {
         if (!item.isFulfilledFromStock) {
             const key = `${item.boardType}-${String(item.thickness).replace('.', '_')}-${item.size}`;
             acc[key] = (acc[key] || 0) + item.quantity;
