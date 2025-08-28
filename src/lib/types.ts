@@ -368,7 +368,8 @@ export type ContractVendorType = "Firewood" | "Loading/Unloading" | "Water Can";
 export type ContractVendor = {
     id: string;
     name: string;
-    contactNumber?: string;
+    contactNumber: string;
+    address?: string;
     gstNumber?: string;
     vendorType: ContractVendorType;
     bankDetails?: BankDetails;

@@ -29,10 +29,12 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Textarea } from "@/components/ui/textarea";
 
 const vendorSchema = z.object({
   name: z.string().min(1, "Vendor name is required"),
-  contactNumber: z.string().optional(),
+  contactNumber: z.string().min(1, "Contact number is required"),
+  address: z.string().optional(),
   gstNumber: z.string().optional(),
   vendorType: z.enum(["Firewood", "Loading/Unloading", "Water Can"], { required_error: "Vendor type is required" }),
   bankDetails: z.object({
@@ -64,6 +66,7 @@ export default function VendorFormPage() {
         defaultValues: {
             name: '',
             contactNumber: '',
+            address: '',
             gstNumber: '',
             bankDetails: {
                 accountHolderName: '',
@@ -184,24 +187,27 @@ export default function VendorFormPage() {
                     <div className="space-y-4">
                         <Card>
                             <CardHeader><CardTitle>Vendor Information</CardTitle></CardHeader>
-                            <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                                <FormField control={form.control} name="name" render={({ field }) => (<FormItem><FormLabel>Vendor Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                <FormField control={form.control} name="contactNumber" render={({ field }) => (<FormItem><FormLabel>Contact Number (Optional)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                <FormField control={form.control} name="gstNumber" render={({ field }) => (<FormItem><FormLabel>GST Number (Optional)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                <FormField control={form.control} name="vendorType" render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Vendor Type</FormLabel>
-                                        <Select onValueChange={field.onChange} value={field.value}>
-                                            <FormControl><SelectTrigger><SelectValue placeholder="Select type" /></SelectTrigger></FormControl>
-                                            <SelectContent>
-                                                <SelectItem value="Firewood">Firewood</SelectItem>
-                                                <SelectItem value="Loading/Unloading">Loading/Unloading</SelectItem>
-                                                <SelectItem value="Water Can">Water Can</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}/>
+                            <CardContent className="space-y-6">
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                    <FormField control={form.control} name="name" render={({ field }) => (<FormItem><FormLabel>Vendor Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                    <FormField control={form.control} name="contactNumber" render={({ field }) => (<FormItem><FormLabel>Contact Number</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                    <FormField control={form.control} name="gstNumber" render={({ field }) => (<FormItem><FormLabel>GST Number (Optional)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                    <FormField control={form.control} name="vendorType" render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Vendor Type</FormLabel>
+                                            <Select onValueChange={field.onChange} value={field.value}>
+                                                <FormControl><SelectTrigger><SelectValue placeholder="Select type" /></SelectTrigger></FormControl>
+                                                <SelectContent>
+                                                    <SelectItem value="Firewood">Firewood</SelectItem>
+                                                    <SelectItem value="Loading/Unloading">Loading/Unloading</SelectItem>
+                                                    <SelectItem value="Water Can">Water Can</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}/>
+                                </div>
+                                <FormField control={form.control} name="address" render={({ field }) => (<FormItem><FormLabel>Address (Optional)</FormLabel><FormControl><Textarea placeholder="Enter vendor's address" {...field} /></FormControl><FormMessage /></FormItem>)} />
                             </CardContent>
                         </Card>
                          <Card>
