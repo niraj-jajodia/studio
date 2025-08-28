@@ -375,3 +375,22 @@ export type ContractVendor = {
     createdAt: string;
     updatedAt: string;
 }
+
+export type FirewoodSupply = {
+    id: string;
+    vendorId: string;
+    vendorName: string;
+    date: string; // YYYY-MM-DD
+    totalWeight: number;
+    costPerKg: number;
+    totalCost: number;
+    advancePaid: number;
+    pendingPayment: number;
+    paymentStatus: 'Pending' | 'Paid';
+    createdAt: string;
+};
+
+export type VendorPayment = {
+    firewood: Record<string, FirewoodSupply>;
+}
+

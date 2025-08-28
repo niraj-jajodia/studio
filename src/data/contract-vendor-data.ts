@@ -1,9 +1,11 @@
 
 import { db } from "@/lib/firebase";
-import { ContractVendor } from "@/lib/types";
+import { ContractVendor, FirewoodSupply } from "@/lib/types";
 import { get, ref, remove, set, push, update } from "firebase/database";
 
 const vendorsRef = ref(db, 'contractVendors');
+const vendorPaymentsRef = ref(db, 'vendorPayments');
+
 
 export async function getContractVendors(): Promise<ContractVendor[]> {
     try {
@@ -65,4 +67,43 @@ export async function updateContractVendor(id: string, updates: Partial<Omit<Con
 export async function deleteContractVendor(id: string): Promise<void> {
     const vendorRef = ref(db, `contractVendors/${id}`);
     return remove(vendorRef);
+}
+
+
+// --- Firewood Payments ---
+
+export async function addFirewoodSupply(supply: Omit<FirewoodSupply, 'id' | 'createdAt' | 'pendingPayment' | 'paymentStatus'>): Promise<FirewoodSupply> {
+    const firewoodPaymentsRef = ref(db, 'vendorPayments/firewood');
+    const newSupplyRef = push(firewoodPaymentsRef);
+    const newId = newSupplyRef.key;
+    if (!newId) throw new Error("Failed to generate a new supply ID.");
+    
+    const pendingPayment = supply.totalCost - supply.advancePaid;
+
+    const newSupplyData: FirewoodSupply = {
+        ...supply,
+        id: newId,
+        pendingPayment,
+        paymentStatus: pendingPayment <= 0 ? 'Paid' : 'Pending',
+        createdAt: new Date().toISOString(),
+    };
+    
+    await set(newSupplyRef, newSupplyData);
+    return newSupplyData;
+}
+
+export async function getFirewoodSupplies(): Promise<FirewoodSupply[]> {
+    try {
+        const firewoodPaymentsRef = ref(db, 'vendorPayments/firewood');
+        const snapshot = await get(firewoodPaymentsRef);
+        if (snapshot.exists()) {
+            const data = snapshot.val();
+            const supplies = Object.values(data) as FirewoodSupply[];
+            return supplies.sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+        }
+        return [];
+    } catch (error) {
+         console.error("Firebase: Could not fetch firewood supplies", error);
+        throw error;
+    }
 }

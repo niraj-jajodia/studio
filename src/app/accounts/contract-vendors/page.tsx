@@ -6,7 +6,7 @@ import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, HardHat } from "lucide-react";
+import { ArrowLeft, HardHat, Flame } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 
@@ -14,9 +14,9 @@ export default function ContractVendorsPage() {
     const { setIsNavigating } = useAuth();
     
     const vendorTypes = [
-        { name: "Firewood", description: "Manage all firewood supply entries." },
-        { name: "Loading/Unloading", description: "Track all labor-related job entries." },
-        { name: "Water Can Supply", description: "Log all water can supply records." },
+        { name: "Firewood", description: "Manage all firewood supply entries.", link: "/accounts/contract-vendors/firewood" },
+        { name: "Loading/Unloading", description: "Track all labor-related job entries.", link: "#" },
+        { name: "Water Can Supply", description: "Log all water can supply records.", link: "#" },
     ];
 
     return (
@@ -45,15 +45,20 @@ export default function ContractVendorsPage() {
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                      {vendorTypes.map(vendor => (
-                         <Card key={vendor.name}>
-                            <CardHeader>
-                                <CardTitle>{vendor.name}</CardTitle>
-                                <CardDescription>{vendor.description}</CardDescription>
-                            </CardHeader>
-                            <CardContent>
-                                <p className="text-sm text-muted-foreground">No entries found.</p>
-                            </CardContent>
-                         </Card>
+                         <Link href={vendor.link} key={vendor.name} onClick={() => setIsNavigating(true)} className={vendor.link === '#' ? 'pointer-events-none' : ''}>
+                             <Card className="hover:border-primary transition-colors h-full">
+                                <CardHeader>
+                                    <CardTitle className="flex items-center gap-2">
+                                        {vendor.name === 'Firewood' && <Flame className="h-5 w-5 text-primary" />}
+                                        {vendor.name}
+                                    </CardTitle>
+                                    <CardDescription>{vendor.description}</CardDescription>
+                                </CardHeader>
+                                <CardContent>
+                                    <p className="text-sm text-muted-foreground">{vendor.link === '#' ? "Coming soon." : "No entries found."}</p>
+                                </CardContent>
+                             </Card>
+                         </Link>
                      ))}
                 </div>
             </div>
