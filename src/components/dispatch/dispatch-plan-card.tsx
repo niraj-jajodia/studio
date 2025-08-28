@@ -77,9 +77,8 @@ export function DispatchPlanCard({ plan, onPlanChange }: DispatchPlanCardProps) 
             return false;
         }
         const permittedWeightKg = plan.permittedWeight * 1000;
-        const deviation = permittedWeightKg * 0.10;
-        const lowerBound = permittedWeightKg - deviation;
-        const upperBound = permittedWeightKg + deviation;
+        const lowerBound = permittedWeightKg * 0.90;
+        const upperBound = permittedWeightKg * 1.10;
         
         return totalWeight < lowerBound || totalWeight > upperBound;
     }, [totalWeight, plan.permittedWeight]);
@@ -122,12 +121,12 @@ export function DispatchPlanCard({ plan, onPlanChange }: DispatchPlanCardProps) 
                              <Badge variant="outline" className={cn("capitalize text-xs", statusColors[plan.status])}>
                                 {plan.status}
                             </Badge>
-                             {plan.invoiceNumbers && plan.invoiceNumbers.length > 0 && (
-                                <Badge variant="secondary">
+                             {plan.invoiceNumbers && plan.invoiceNumbers.map((invoiceNumber) => (
+                                <Badge key={invoiceNumber} variant="secondary">
                                     <Receipt className="mr-1 h-3 w-3" />
-                                    {plan.invoiceNumbers.length} Invoice(s)
+                                    {invoiceNumber}
                                 </Badge>
-                            )}
+                             ))}
                         </div>
                         <CardDescription>
                             {plan.vehicleType} - {plan.ownerName} {plan.ownerContactNumber && `(${plan.ownerContactNumber})`}
