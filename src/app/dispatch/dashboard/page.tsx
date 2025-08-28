@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Calendar } from "@/components/ui/calendar";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Loader2, PlusCircle } from "lucide-react";
+import { Loader2, PlusCircle, Filter } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/auth-context";
@@ -16,6 +16,8 @@ import Link from "next/link";
 import { DispatchPlan } from "@/lib/types";
 import { getDispatchPlansForDate } from "@/data/dispatch-data";
 import { DispatchPlanCard } from "@/components/dispatch/dispatch-plan-card";
+import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DispatchFilters, DispatchFilterValues } from "@/components/dispatch/dispatch-filter";
 
 export default function DispatchDashboardPage() {
     const router = useRouter();
@@ -24,6 +26,13 @@ export default function DispatchDashboardPage() {
     const [selectedDate, setSelectedDate] = React.useState<Date | undefined>(new Date());
     const [loading, setLoading] = React.useState(false);
     const [dispatchPlans, setDispatchPlans] = React.useState<DispatchPlan[]>([]);
+    const [filters, setFilters] = React.useState<DispatchFilterValues>({
+        vehicleNumber: "",
+        status: "all",
+        invoiceNumber: "",
+        customerName: ""
+    });
+    const [isFilterModalOpen, setIsFilterModalOpen] = React.useState(false);
     const dateString = selectedDate ? format(selectedDate, "yyyy-MM-dd") : "";
     
     const fetchPlans = React.useCallback(async (date: string) => {
@@ -52,6 +61,35 @@ export default function DispatchDashboardPage() {
         if(dateString) fetchPlans(dateString);
     }
 
+    const filteredPlans = React.useMemo(() => {
+        return dispatchPlans.filter(plan => {
+            if (filters.vehicleNumber && !plan.vehicleNumber.toLowerCase().includes(filters.vehicleNumber.toLowerCase())) {
+                return false;
+            }
+            if (filters.status !== 'all' && plan.status !== filters.status) {
+                return false;
+            }
+            if (filters.invoiceNumber && !(plan.invoiceNumbers || []).some(inv => inv.toLowerCase().includes(filters.invoiceNumber.toLowerCase()))) {
+                return false;
+            }
+            if (filters.customerName && !plan.items.some(item => item.customerName.toLowerCase().includes(filters.customerName.toLowerCase()))) {
+                return false;
+            }
+            return true;
+        });
+    }, [dispatchPlans, filters]);
+    
+    const handleApplyFilters = (newFilters: DispatchFilterValues) => {
+        setFilters(newFilters);
+        setIsFilterModalOpen(false);
+    }
+    
+    const handleResetFilters = () => {
+        setFilters({ vehicleNumber: "", status: "all", invoiceNumber: "", customerName: "" });
+        setIsFilterModalOpen(false);
+    }
+
+
     return (
         <MainLayout>
             <div className="flex flex-col gap-4">
@@ -60,12 +98,33 @@ export default function DispatchDashboardPage() {
                         title="Dispatch Dashboard"
                         description="Create and manage dispatch plans for each day."
                     />
-                     <Button asChild onClick={() => setIsNavigating(true)}>
-                        <Link href="/dispatch/new">
-                            <PlusCircle className="mr-2 h-4 w-4" />
-                            New Dispatch Plan
-                        </Link>
-                    </Button>
+                    <div className="flex items-center gap-2">
+                         <Dialog open={isFilterModalOpen} onOpenChange={setIsFilterModalOpen}>
+                            <DialogTrigger asChild>
+                                <Button variant="outline" size="icon">
+                                    <Filter className="h-4 w-4"/>
+                                    <span className="sr-only">Filter Plans</span>
+                                </Button>
+                            </DialogTrigger>
+                            <DialogContent>
+                                <DialogHeader>
+                                    <DialogTitle>Filter Dispatch Plans</DialogTitle>
+                                </DialogHeader>
+                                <DispatchFilters 
+                                    initialFilters={filters}
+                                    onApply={handleApplyFilters}
+                                    onReset={handleResetFilters}
+                                    onCancel={() => setIsFilterModalOpen(false)}
+                                />
+                            </DialogContent>
+                        </Dialog>
+                         <Button asChild onClick={() => setIsNavigating(true)}>
+                            <Link href="/dispatch/new">
+                                <PlusCircle className="mr-2 h-4 w-4" />
+                                New Dispatch Plan
+                            </Link>
+                        </Button>
+                    </div>
                 </div>
                 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -88,8 +147,8 @@ export default function DispatchDashboardPage() {
                      <div className="md:col-span-2 space-y-4">
                         {loading ? (
                             <div className="flex justify-center items-center h-48"><Loader2 className="h-8 w-8 animate-spin" /></div>
-                        ) : dispatchPlans.length > 0 ? (
-                            dispatchPlans.map(plan => (
+                        ) : filteredPlans.length > 0 ? (
+                            filteredPlans.map(plan => (
                                 <DispatchPlanCard key={plan.id} plan={plan} onPlanChange={handlePlanChange} />
                             ))
                         ) : (
