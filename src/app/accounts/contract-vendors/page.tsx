@@ -6,7 +6,7 @@ import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, HardHat, Flame } from "lucide-react";
+import { ArrowLeft, HardHat, Flame, Droplets } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 
@@ -14,9 +14,9 @@ export default function ContractVendorsPage() {
     const { setIsNavigating } = useAuth();
     
     const vendorTypes = [
-        { name: "Firewood", description: "Manage all firewood supply entries.", link: "/accounts/contract-vendors/firewood" },
-        { name: "Loading/Unloading", description: "Track all labor-related job entries.", link: "#" },
-        { name: "Water Can Supply", description: "Log all water can supply records.", link: "#" },
+        { name: "Firewood", description: "Manage all firewood supply entries.", link: "/accounts/contract-vendors/firewood", icon: Flame },
+        { name: "Loading/Unloading", description: "Track all labor-related job entries.", link: "#", icon: HardHat },
+        { name: "Water Can Supply", description: "Log all water can supply records.", link: "/accounts/contract-vendors/water-can", icon: Droplets },
     ];
 
     return (
@@ -49,7 +49,7 @@ export default function ContractVendorsPage() {
                              <Card className="hover:border-primary transition-colors h-full">
                                 <CardHeader>
                                     <CardTitle className="flex items-center gap-2">
-                                        {vendor.name === 'Firewood' && <Flame className="h-5 w-5 text-primary" />}
+                                        <vendor.icon className="h-5 w-5 text-primary" />
                                         {vendor.name}
                                     </CardTitle>
                                     <CardDescription>{vendor.description}</CardDescription>

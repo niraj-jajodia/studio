@@ -1,12 +1,13 @@
 
 import { db, storage } from "@/lib/firebase";
-import { ContractVendor, FirewoodSupply } from "@/lib/types";
+import { ContractVendor, FirewoodSupply, WaterCanSupply } from "@/lib/types";
 import { get, ref, remove, set, push, update } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL } from "firebase/storage";
 
 const vendorsRef = ref(db, 'contractVendors');
 const vendorPaymentsRef = ref(db, 'vendorPayments');
 const firewoodPaymentsRef = ref(db, 'vendorPayments/firewood');
+const waterCanPaymentsRef = ref(db, 'vendorPayments/waterCan');
 
 
 export async function getContractVendors(): Promise<ContractVendor[]> {
@@ -142,4 +143,63 @@ export async function batchUpdateFirewoodPaymentStatus(supplyIds: string[], stat
         updates[`vendorPayments/firewood/${id}/paymentStatus`] = status;
     });
     return update(ref(db), updates);
+}
+
+// --- Water Can Payments ---
+
+export async function uploadWaterCanSlip(supplyId: string, file: File): Promise<{ url: string; fileName: string }> {
+    const filePath = `vendorPayments/waterCan/${supplyId}/${file.name}`;
+    const fileStorageRef = storageRef(storage, filePath);
+    await uploadBytes(fileStorageRef, file);
+    const downloadUrl = await getDownloadURL(fileStorageRef);
+    return { url: downloadUrl, fileName: file.name };
+}
+
+export async function addWaterCanSupply(supply: Omit<WaterCanSupply, 'id' | 'createdAt' | 'pendingPayment' | 'paymentStatus' | 'slipUrl' | 'slipFileName'> & { slipFile?: File }): Promise<WaterCanSupply> {
+    const newSupplyRef = push(waterCanPaymentsRef);
+    const newId = newSupplyRef.key;
+    if (!newId) throw new Error("Failed to generate a new supply ID.");
+    
+    const pendingPayment = supply.totalCost - supply.advancePaid;
+    let slipUrl, slipFileName;
+
+    if (supply.slipFile) {
+        const uploadResult = await uploadWaterCanSlip(newId, supply.slipFile);
+        slipUrl = uploadResult.url;
+        slipFileName = uploadResult.fileName;
+    }
+
+    const newSupplyData: WaterCanSupply = {
+        vendorId: supply.vendorId,
+        vendorName: supply.vendorName,
+        date: supply.date,
+        totalCans: supply.totalCans,
+        costPerCan: supply.costPerCan,
+        totalCost: supply.totalCost,
+        advancePaid: supply.advancePaid,
+        id: newId,
+        pendingPayment,
+        paymentStatus: pendingPayment <= 0 ? 'Paid' : 'Pending',
+        createdAt: new Date().toISOString(),
+        slipUrl,
+        slipFileName,
+    };
+    
+    await set(newSupplyRef, newSupplyData);
+    return newSupplyData;
+}
+
+export async function getWaterCanSupplies(): Promise<WaterCanSupply[]> {
+    try {
+        const snapshot = await get(waterCanPaymentsRef);
+        if (snapshot.exists()) {
+            const data = snapshot.val();
+            const supplies = Object.values(data) as WaterCanSupply[];
+            return supplies.sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+        }
+        return [];
+    } catch (error) {
+         console.error("Firebase: Could not fetch water can supplies", error);
+        throw error;
+    }
 }

@@ -395,6 +395,25 @@ export type FirewoodSupply = {
     slipFileName?: string;
 };
 
+export type WaterCanPaymentStatus = 'Pending' | 'Approved' | 'Paid';
+
+export type WaterCanSupply = {
+    id: string;
+    vendorId: string;
+    vendorName: string;
+    date: string; // YYYY-MM-DD
+    totalCans: number;
+    costPerCan: number;
+    totalCost: number;
+    advancePaid: number;
+    pendingPayment: number;
+    paymentStatus: WaterCanPaymentStatus;
+    createdAt: string;
+    slipUrl?: string;
+    slipFileName?: string;
+};
+
 export type VendorPayment = {
     firewood: Record<string, FirewoodSupply>;
+    waterCan: Record<string, WaterCanSupply>;
 }
