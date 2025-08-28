@@ -306,11 +306,11 @@ export default function RawBoardSupplyPage() {
                                             <CardContent className="p-4">
                                                 <div className="flex justify-between items-start gap-4">
                                                     <div className="flex-1 space-y-1">
-                                                        <p className="font-semibold text-primary">{supply.supplier}</p>
-                                                        <p className="text-xs text-muted-foreground">
-                                                            {format(parseISO(supply.receivingDate), 'PPP')} | {supply.vehicleNumber}
+                                                         <p className="text-sm font-medium">
+                                                            {format(parseISO(supply.receivingDate), 'PPP')}, {supply.supplier} 
+                                                            <span className="text-muted-foreground"> ({format(parseISO(supply.supplierInvoiceDate), 'PP')} | {supply.supplierInvoiceNumber})</span>
                                                         </p>
-                                                        <p className="text-sm">
+                                                        <p className="text-xs text-muted-foreground">
                                                             {itemSummary}
                                                         </p>
                                                     </div>
