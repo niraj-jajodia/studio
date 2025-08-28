@@ -1,8 +1,8 @@
 
-
-import { db } from "@/lib/firebase";
-import { AcRoomPaperStockItem, ChemicalStockItem, OrderItem, PvcStockItem, RawBoardStockItem, ReadyBoardStockItem } from "@/lib/types";
+import { db, storage } from "@/lib/firebase";
+import { AcRoomPaperStockItem, ChemicalStockItem, OrderItem, PvcStockItem, RawBoardStockItem, RawBoardSupply, ReadyBoardStockItem } from "@/lib/types";
 import { get, ref, update, push, set, increment, remove } from "firebase/database";
+import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
 
 const inventoryRef = ref(db, 'inventory');
 const rawBoardStockRef = ref(db, 'inventory/rawBoardStock');
@@ -11,6 +11,7 @@ const readyBoardStockRef = ref(db, 'inventory/readyBoardStock');
 const acRoomPaperStockRef = ref(db, 'inventory/acRoomPaperStock');
 const chemicalStockRef = ref(db, 'inventory/chemicalStock');
 const pvcStockRef = ref(db, 'inventory/pvcStock');
+const rawBoardSupplyRef = ref(db, 'inventory/rawBoardSupply');
 
 
 export async function getRawBoardStock(): Promise<Record<string, RawBoardStockItem>> {
@@ -236,4 +237,99 @@ export async function getPvcStock(): Promise<Record<string, PvcStockItem>> {
 
 export async function updatePvcStock(updates: Record<string, Partial<PvcStockItem>>): Promise<void> {
     return update(pvcStockRef, updates);
+}
+
+
+// --- Raw Board Supply ---
+
+export async function uploadRawBoardReport(supplyId: string, file: File): Promise<{ url: string; fileName: string }> {
+    const filePath = `inventory/rawBoardSupply/${supplyId}/${file.name}`;
+    const fileStorageRef = storageRef(storage, filePath);
+    await uploadBytes(fileStorageRef, file);
+    const downloadUrl = await getDownloadURL(fileStorageRef);
+    return { url: downloadUrl, fileName: file.name };
+}
+
+export async function addRawBoardSupply(supplyData: Omit<RawBoardSupply, 'id' | 'createdAt' | 'updatedAt'> & { reportFile?: File }): Promise<RawBoardSupply> {
+    const newSupplyRef = push(rawBoardSupplyRef);
+    const newId = newSupplyRef.key;
+    if (!newId) throw new Error("Failed to generate a new supply ID.");
+    
+    const { reportFile, ...restOfData } = supplyData;
+    let uploadResult: { url?: string; fileName?: string } = {};
+
+    if (reportFile) {
+        uploadResult = await uploadRawBoardReport(newId, reportFile);
+    }
+    
+    const now = new Date().toISOString();
+    const newSupply: RawBoardSupply = {
+        ...restOfData,
+        id: newId,
+        receivingDate: restOfData.receivingDate.toISOString(),
+        supplierInvoiceDate: restOfData.supplierInvoiceDate.toISOString(),
+        arrivalDateTime: restOfData.arrivalDateTime.toISOString(),
+        completedDateTime: restOfData.completedDateTime.toISOString(),
+        reportUrl: uploadResult.url,
+        reportFileName: uploadResult.fileName,
+        createdAt: now,
+        updatedAt: now,
+    };
+    
+    await set(newSupplyRef, newSupply);
+    return newSupply;
+}
+
+export async function updateRawBoardSupply(supplyId: string, supplyData: Omit<RawBoardSupply, 'id' | 'createdAt' | 'updatedAt' | 'reportUrl' | 'reportFileName'> & { reportFile?: File }): Promise<void> {
+    const supplyRef = ref(db, `inventory/rawBoardSupply/${supplyId}`);
+    const { reportFile, ...restOfData } = supplyData;
+    
+    const updates: Partial<RawBoardSupply> = {
+        ...restOfData,
+        receivingDate: restOfData.receivingDate.toISOString(),
+        supplierInvoiceDate: restOfData.supplierInvoiceDate.toISOString(),
+        arrivalDateTime: restOfData.arrivalDateTime.toISOString(),
+        completedDateTime: restOfData.completedDateTime.toISOString(),
+        updatedAt: new Date().toISOString(),
+    };
+    
+    if (reportFile) {
+        const uploadResult = await uploadRawBoardReport(supplyId, reportFile);
+        updates.reportUrl = uploadResult.url;
+        updates.reportFileName = uploadResult.fileName;
+    }
+
+    return update(supplyRef, updates);
+}
+
+export async function getRawBoardSupplies(): Promise<RawBoardSupply[]> {
+    try {
+        const snapshot = await get(rawBoardSupplyRef);
+        if (snapshot.exists()) {
+            const data = snapshot.val();
+            const supplies = Object.values(data) as RawBoardSupply[];
+            return supplies.sort((a, b) => new Date(b.receivingDate).getTime() - new Date(a.receivingDate).getTime());
+        }
+        return [];
+    } catch (error) {
+        console.error("Firebase: Could not fetch raw board supplies", error);
+        throw error;
+    }
+}
+
+export async function deleteRawBoardSupply(supplyId: string): Promise<void> {
+    const supplyRef = ref(db, `inventory/rawBoardSupply/${supplyId}`);
+    const snapshot = await get(supplyRef);
+    if (snapshot.exists()) {
+        const supplyData = snapshot.val() as RawBoardSupply;
+        if (supplyData.reportUrl) {
+            try {
+                const reportStorageRef = storageRef(storage, supplyData.reportUrl);
+                await deleteObject(reportStorageRef);
+            } catch (e) {
+                console.warn(`Could not delete report for supply ${supplyId}, continuing deletion.`, e);
+            }
+        }
+    }
+    return remove(supplyRef);
 }

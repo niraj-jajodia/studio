@@ -14,7 +14,7 @@ export default function IncomingStockPage() {
     const { setIsNavigating } = useAuth();
     
     const supplyTypes = [
-        { name: "Raw Board", description: "Log new supplies of raw boards.", link: "#", icon: Warehouse, disabled: true },
+        { name: "Raw Board", description: "Log new supplies of raw boards.", link: "/inventory/incoming-stock/raw-board", icon: Warehouse, disabled: false },
         { name: "Paper Roll", description: "Track new consignments of paper rolls.", link: "#", icon: ScrollText, disabled: true },
         { name: "Chemicals", description: "Record incoming chemical supplies.", link: "#", icon: Beaker, disabled: true },
         { name: "PVC", description: "Manage new supplies of PVC materials.", link: "#", icon: Layers, disabled: true },
@@ -50,7 +50,7 @@ export default function IncomingStockPage() {
                                     <CardDescription>{supply.description}</CardDescription>
                                 </CardHeader>
                                 <CardContent>
-                                    <p className="text-sm text-muted-foreground">{supply.disabled ? "Coming soon." : "No entries found."}</p>
+                                    <p className="text-sm text-muted-foreground">{supply.disabled ? "Coming soon." : "Manage supplies."}</p>
                                 </CardContent>
                              </Card>
                          </Link>

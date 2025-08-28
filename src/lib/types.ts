@@ -444,3 +444,25 @@ export type VendorPayment = {
     waterCan: Record<string, WaterCanSupply>;
     loadingUnloading: Record<string, LoadingUnloadingJob>;
 }
+
+export type RawBoardSupply = {
+    id: string;
+    receivingDate: string;
+    supplier: string;
+    supplierInvoiceNumber: string;
+    supplierInvoiceDate: string;
+    transportName: string;
+    vehicleNumber: string;
+    arrivalDateTime: string;
+    completedDateTime: string;
+    boardType: string;
+    thickness: number;
+    size: string;
+    aGradeQuantity: number;
+    bGradeQuantity: number;
+    notes?: string;
+    reportUrl?: string;
+    reportFileName?: string;
+    createdAt: string;
+    updatedAt: string;
+};
