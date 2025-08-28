@@ -173,7 +173,8 @@ export default function ProductionPlanPage() {
                 description="Select a date and a section to view or create a production plan."
             />
             <div className="flex flex-col gap-4 mt-4">
-                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                    {/* Left Column */}
                     <Card>
                         <CardContent className="p-0 flex justify-center">
                             <Calendar
@@ -191,73 +192,75 @@ export default function ProductionPlanPage() {
                         </CardContent>
                     </Card>
 
-                    <Card>
-                        <CardHeader>
-                            <div className="flex justify-between items-start">
-                                <div>
-                                    <CardTitle>Production Status</CardTitle>
-                                    <CardDescription>
-                                        {selectedDate ? format(selectedDate, 'PPP') : '...'}
-                                    </CardDescription>
-                                </div>
-                                <div className="flex items-center space-x-2">
-                                    <Label htmlFor="shutdown-switch" className="text-sm font-medium text-destructive">
-                                        Shut Down
-                                    </Label>
-                                    <Switch
-                                        id="shutdown-switch"
-                                        checked={isShutdown}
-                                        onCheckedChange={handleShutdownToggle}
-                                        disabled={!selectedDate || loading || (reportForSelectedDate?.url && !isShutdown) as boolean}
-                                    />
-                                </div>
-                            </div>
-                        </CardHeader>
-                        {isShutdown && (
-                        <CardContent>
-                            <div className="flex flex-col items-center justify-center text-center gap-4 p-8 rounded-lg bg-muted/50 border border-dashed">
-                                <PowerOff className="h-10 w-10 text-destructive" />
-                                <h3 className="font-bold">Production was Shut Down</h3>
-                                {reportForSelectedDate?.shutdownReason && (
-                                    <p className="text-sm text-muted-foreground">Reason: <span className="font-medium text-foreground">{reportForSelectedDate.shutdownReason}</span></p>
-                                )}
-                                <p className="text-sm text-muted-foreground">Toggle the switch above to change this status.</p>
-                            </div>
-                        </CardContent>
-                        )}
-                    </Card>
-                </div>
-                
-                {!isShutdown && (
+                    {/* Right Column */}
                     <div className="space-y-4">
                         <Card>
                             <CardHeader>
-                                <CardTitle>Plan for {selectedDate ? format(selectedDate, 'PPP') : '...'}</CardTitle>
+                                <div className="flex justify-between items-start">
+                                    <div>
+                                        <CardTitle>Production Status</CardTitle>
+                                        <CardDescription>
+                                            {selectedDate ? format(selectedDate, 'PPP') : '...'}
+                                        </CardDescription>
+                                    </div>
+                                    <div className="flex items-center space-x-2">
+                                        <Label htmlFor="shutdown-switch" className="text-sm font-medium text-destructive">
+                                            Shut Down
+                                        </Label>
+                                        <Switch
+                                            id="shutdown-switch"
+                                            checked={isShutdown}
+                                            onCheckedChange={handleShutdownToggle}
+                                            disabled={!selectedDate || loading || (reportForSelectedDate?.url && !isShutdown) as boolean}
+                                        />
+                                    </div>
+                                </div>
                             </CardHeader>
-                            <CardContent className="space-y-2">
-                                {productionSections.map((section) => (
-                                    <button 
-                                        key={section.title}
-                                        onClick={() => handleSectionClick(section.link)} 
-                                        disabled={section.disabled || !selectedDate}
-                                        className="w-full"
-                                    >
-                                        <div className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-muted/50 disabled:bg-muted/50 disabled:cursor-not-allowed">
-                                            <div className="flex items-center gap-4">
-                                                <section.icon className="h-6 w-6 text-primary" />
-                                                <div>
-                                                    <p className="font-semibold">{section.title}</p>
-                                                </div>
-                                            </div>
-                                            <ChevronRight className="h-5 w-5 text-muted-foreground" />
-                                        </div>
-                                    </button>
-                                ))}
+                            {isShutdown && (
+                            <CardContent>
+                                <div className="flex flex-col items-center justify-center text-center gap-4 p-8 rounded-lg bg-muted/50 border border-dashed">
+                                    <PowerOff className="h-10 w-10 text-destructive" />
+                                    <h3 className="font-bold">Production was Shut Down</h3>
+                                    {reportForSelectedDate?.shutdownReason && (
+                                        <p className="text-sm text-muted-foreground">Reason: <span className="font-medium text-foreground">{reportForSelectedDate.shutdownReason}</span></p>
+                                    )}
+                                    <p className="text-sm text-muted-foreground">Toggle the switch above to change this status.</p>
+                                </div>
                             </CardContent>
+                            )}
                         </Card>
-                        {selectedDate && <Attachments selectedDate={selectedDate} />}
+                        {!isShutdown && (
+                            <div className="space-y-4">
+                                <Card>
+                                    <CardHeader>
+                                        <CardTitle>Plan for {selectedDate ? format(selectedDate, 'PPP') : '...'}</CardTitle>
+                                    </CardHeader>
+                                    <CardContent className="space-y-2">
+                                        {productionSections.map((section) => (
+                                            <button 
+                                                key={section.title}
+                                                onClick={() => handleSectionClick(section.link)} 
+                                                disabled={section.disabled || !selectedDate}
+                                                className="w-full"
+                                            >
+                                                <div className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-muted/50 disabled:bg-muted/50 disabled:cursor-not-allowed">
+                                                    <div className="flex items-center gap-4">
+                                                        <section.icon className="h-6 w-6 text-primary" />
+                                                        <div>
+                                                            <p className="font-semibold">{section.title}</p>
+                                                        </div>
+                                                    </div>
+                                                    <ChevronRight className="h-5 w-5 text-muted-foreground" />
+                                                </div>
+                                            </button>
+                                        ))}
+                                    </CardContent>
+                                </Card>
+                                {selectedDate && <Attachments selectedDate={selectedDate} />}
+                            </div>
+                        )}
                     </div>
-                )}
+                </div>
             </div>
         </MainLayout>
     );
