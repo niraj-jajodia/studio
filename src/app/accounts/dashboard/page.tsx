@@ -62,8 +62,8 @@ export default function AccountsDashboardPage() {
             title: "Contract Vendor Payments",
             description: "Track payments for contract vendors.",
             icon: Flame,
-            link: "#",
-            disabled: true,
+            link: "/accounts/vendor-payments",
+            disabled: false,
         },
         {
             title: "Contract Vendors",
