@@ -5,7 +5,7 @@ import * as React from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui/card";
 import { Button } from "../ui/button";
 import { DispatchPlan } from "@/lib/types";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "../ui/accordion";
+import { Accordion, AccordionContent, AccordionItem, AccordionHeader, AccordionTrigger } from "../ui/accordion";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { Truck, Trash2, Pencil, Send, Weight, Receipt } from "lucide-react";
 import { deleteDispatchPlan } from "@/data/dispatch-data";
@@ -77,7 +77,7 @@ export function DispatchPlanCard({ plan, onPlanChange }: DispatchPlanCardProps) 
             return false;
         }
         const permittedWeightKg = plan.permittedWeight * 1000;
-        return totalWeight > (permittedWeightKg * 1.1);
+        return totalWeight > permittedWeightKg * 1.1;
     }, [totalWeight, plan.permittedWeight]);
 
 
