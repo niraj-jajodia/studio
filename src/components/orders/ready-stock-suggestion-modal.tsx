@@ -61,7 +61,7 @@ export function ReadyStockSuggestionModal({ isOpen, onClose, matches, onUpdateIt
         await onUpdateItem(groupedMatch.orderItemIndex, fulfilledQuantity, stockItemToUse, isSplit);
         
         toast({ title: "Stock Allocated", description: `${fulfilledQuantity} pcs of ${groupedMatch.orderItem.boardType} allocated from ready stock.`});
-        onClose(); // Close after one action to re-evaluate remaining needs
+        // Do not close the modal: onClose(); 
     } catch(e) {
         console.error("Failed to allocate from ready stock", e);
         toast({ title: "Error", description: "Could not allocate stock. Please try again.", variant: "destructive" });

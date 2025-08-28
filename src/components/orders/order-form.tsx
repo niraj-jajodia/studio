@@ -71,7 +71,7 @@ export const orderItemSchema = z.object({
   weight: z.number().optional(),
   remainingqty: z.number().optional(),
   isFulfilledFromStock: z.boolean().optional(),
-  fulfilledFromStockId: z.string().optional(),
+  fulfilledFromStockId: z.string().optional(), // ID of the generic stock item it was fulfilled from
 });
 
 export const orderFormSchema = z.object({
@@ -498,16 +498,16 @@ export function OrderForm({ order }: OrderFormProps) {
   };
 
   const handleSubmitFromModal = async () => {
+    setIsSuggestionModalOpen(false); // Close modal first
     const data = getValues();
-    // Manually trigger validation as we are outside the form's own submit handler
+    // Re-trigger validation for safety
     const isValid = await form.trigger();
     if (isValid) {
-      setIsSuggestionModalOpen(false); // Close modal before continuing
       await continueSubmissionAfterSuggestions(data, statusToSubmit);
     } else {
         toast({
             title: "Invalid Order",
-            description: "Please ensure all required fields on the order are filled out before submitting.",
+            description: "Please correct the errors before submitting.",
             variant: "destructive",
         })
     }
