@@ -8,7 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, PlusCircle, Check, Upload } from "lucide-react";
+import { ArrowLeft, Loader2, PlusCircle, Check, Upload, Droplets } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
@@ -51,7 +51,16 @@ export default function WaterCanSupplyPage() {
 
     const form = useForm<SupplyFormValues>({
         resolver: zodResolver(supplySchema),
-        defaultValues: { date: new Date() }
+        defaultValues: { 
+            date: new Date(),
+            vendorId: '',
+            vendorName: '',
+            totalCans: undefined,
+            costPerCan: undefined,
+            totalCost: 0,
+            advancePaid: 0,
+            slipFile: undefined,
+        }
     });
 
     const { watch, setValue } = form;
@@ -93,7 +102,16 @@ export default function WaterCanSupplyPage() {
             });
             toast({ title: "Success", description: "New water can supply added." });
             setIsModalOpen(false);
-            form.reset({ date: new Date() });
+            form.reset({ 
+                date: new Date(),
+                vendorId: '',
+                vendorName: '',
+                totalCans: undefined,
+                costPerCan: undefined,
+                totalCost: 0,
+                advancePaid: 0,
+                slipFile: undefined,
+             });
             fetchInitialData();
         } catch (error) {
             toast({ title: "Error", description: "Failed to save supply details.", variant: "destructive" });
@@ -217,7 +235,11 @@ export default function WaterCanSupplyPage() {
                          {loading ? (
                             <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
                         ) : supplies.length === 0 ? (
-                            <div className="text-center p-8 text-muted-foreground">No supply entries found.</div>
+                            <div className="flex flex-col items-center justify-center text-center gap-4 p-8 rounded-lg bg-muted/50 border border-dashed h-48">
+                                <Droplets className="h-10 w-10 text-primary"/>
+                                <h3 className="font-bold">No Water Can Supplies</h3>
+                                <p className="text-sm text-muted-foreground">Click 'Add Supply' to get started.</p>
+                            </div>
                         ) : (
                             <Table>
                                 <TableHeader>
