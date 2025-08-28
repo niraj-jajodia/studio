@@ -146,18 +146,20 @@ export default function ProductionDashboardPage() {
                         </CardContent>
                     </Card>
                 </div>
-                <ProductionPlanVsReportChart 
-                  dryerPlan={dryerPlan}
-                  press1Plan={press1Plan}
-                  press2Plan={press2Plan}
-                  dryerReports={dryerReports}
-                  press1Reports={press1Reports}
-                  press2Reports={press2Reports}
-                />
                 
-                <Card>
-                    <ProductionTrendsChart reports={allReports} />
-                </Card>
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <ProductionPlanVsReportChart 
+                    dryerPlan={dryerPlan}
+                    press1Plan={press1Plan}
+                    press2Plan={press2Plan}
+                    dryerReports={dryerReports}
+                    press1Reports={press1Reports}
+                    press2Reports={press2Reports}
+                    />
+                    <Card>
+                        <ProductionTrendsChart reports={allReports} />
+                    </Card>
+                </div>
                 
                 <div className="space-y-4">
                     <h3 className="text-lg font-semibold tracking-tight">Today's Plan</h3>

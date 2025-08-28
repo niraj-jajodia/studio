@@ -148,7 +148,7 @@ export function ProductionTrendsChart({ reports }: { reports: Record<string, Rep
         </div>
       </CardHeader>
       <CardContent>
-         <div className="h-[300px]">
+         <div className="h-[250px]">
             <ResponsiveContainer width="100%" height="100%">
                 <LineChart
                     data={chartData}

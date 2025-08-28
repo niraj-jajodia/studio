@@ -42,6 +42,16 @@ const chartConfig = {
     },
 } satisfies ChartConfig
 
+interface ProductionPlanVsReportChartProps {
+    dryerPlan: DryerPlanEntry[];
+    press1Plan: Press1PlanEntry[];
+    press2Plan: Press2PlanEntry[];
+    dryerReports: ProductionReportEntry[];
+    press1Reports: ProductionReportEntry[];
+    press2Reports: ProductionReportEntry[];
+}
+
+
 export function ProductionPlanVsReportChart({
     dryerPlan,
     press1Plan,
@@ -100,7 +110,7 @@ export function ProductionPlanVsReportChart({
                 </div>
             </CardHeader>
             <CardContent>
-                <div className="h-[300px]">
+                <div className="h-[250px]">
                     <ChartContainer config={chartConfig} className="w-full h-full">
                         <BarChart data={chartData} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
                             <CartesianGrid strokeDasharray="3 3" />
@@ -123,8 +133,8 @@ export function ProductionPlanVsReportChart({
                                 wrapperStyle={{ fontSize: "12px" }} 
                                 formatter={(value) => chartConfig[value as keyof typeof chartConfig]?.label || value}
                             />
-                            <Bar dataKey="planned" fill={chartConfig.planned.color} radius={[4, 4, 0, 0]} />
-                            <Bar dataKey="produced" fill={chartConfig.produced.color} radius={[4, 4, 0, 0]} />
+                            <Bar dataKey="planned" fill="var(--color-planned)" radius={[4, 4, 0, 0]} />
+                            <Bar dataKey="produced" fill="var(--color-produced)" radius={[4, 4, 0, 0]} />
                         </BarChart>
                     </ChartContainer>
                 </div>
