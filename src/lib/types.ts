@@ -417,7 +417,30 @@ export type WaterCanSupply = {
     slipFileName?: string;
 };
 
+export type LoadingUnloadingPaymentStatus = 'Pending' | 'Approved' | 'Paid';
+export type JobType = "Loading" | "Unloading" | "Others";
+
+export type LoadingUnloadingJob = {
+    id: string;
+    vendorId: string;
+    vendorName: string;
+    date: string; // YYYY-MM-DD
+    jobType: JobType;
+    description?: string;
+    totalWeight: number;
+    costPerMt: number;
+    totalCost: number;
+    advancePaid: number;
+    pendingPayment: number;
+    paymentStatus: LoadingUnloadingPaymentStatus;
+    createdAt: string;
+    slipUrl?: string;
+    slipFileName?: string;
+};
+
+
 export type VendorPayment = {
     firewood: Record<string, FirewoodSupply>;
     waterCan: Record<string, WaterCanSupply>;
+    loadingUnloading: Record<string, LoadingUnloadingJob>;
 }

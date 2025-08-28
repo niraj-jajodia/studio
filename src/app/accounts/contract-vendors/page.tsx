@@ -15,7 +15,7 @@ export default function ContractVendorsPage() {
     
     const vendorTypes = [
         { name: "Firewood", description: "Manage all firewood supply entries.", link: "/accounts/contract-vendors/firewood", icon: Flame },
-        { name: "Loading/Unloading", description: "Track all labor-related job entries.", link: "#", icon: HardHat },
+        { name: "Loading/Unloading", description: "Track all labor-related job entries.", link: "/accounts/contract-vendors/loading-unloading", icon: HardHat },
         { name: "Water Can Supply", description: "Log all water can supply records.", link: "/accounts/contract-vendors/water-can", icon: Droplets },
     ];
 
