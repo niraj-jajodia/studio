@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/auth-context";
 import { StaffDemographicsChart } from "@/components/employees/staff-demographics-chart";
+import { StaffSalaryDistributionChart } from "@/components/employees/staff-salary-distribution-chart";
 
 const statusColors: Record<EmployeeStatus, string> = {
     Active: "border-green-500 text-green-500",
@@ -71,7 +72,10 @@ export default function StaffListPage() {
                     </div>
                 ) : (
                     <>
-                        <StaffDemographicsChart employees={employees} />
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                            <StaffDemographicsChart employees={employees} />
+                            <StaffSalaryDistributionChart employees={employees} />
+                        </div>
                         <Card>
                             <CardContent className="p-0">
                                 {employees.length > 0 ? (
