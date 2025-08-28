@@ -3,7 +3,7 @@
 
 import * as React from "react";
 import * as z from "zod";
-import { useForm } from "react-hook-form";
+import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
@@ -12,9 +12,8 @@ import { ArrowLeft, Loader2, PlusCircle, Check, ChevronsUpDown, CalendarIcon, Pe
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
-import { RawBoardSupply, ProductConfig } from "@/lib/types";
+import { RawBoardSupply, RawBoardItem } from "@/lib/types";
 import { getRawBoardSupplies, addRawBoardSupply, updateRawBoardSupply, deleteRawBoardSupply } from "@/data/inventory-data";
-import { getProductConfig } from "@/data/firebase-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -30,6 +29,15 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { useOrderFormData } from "@/hooks/use-order-form-data";
 
 
+const boardItemSchema = z.object({
+  id: z.string(),
+  boardType: z.string().min(1, "Board type is required."),
+  thickness: z.coerce.number({ invalid_type_error: "Required" }).min(0.1, "Must be > 0"),
+  size: z.string().min(1, "Size is required."),
+  aGradeQuantity: z.coerce.number().min(0, "Quantity must be 0 or greater.").default(0),
+  bGradeQuantity: z.coerce.number().min(0, "Quantity must be 0 or greater.").default(0),
+});
+
 const supplySchema = z.object({
   receivingDate: z.date({ required_error: "Receiving date is required." }),
   supplier: z.string().min(1, "Supplier name is required."),
@@ -37,13 +45,9 @@ const supplySchema = z.object({
   supplierInvoiceDate: z.date({ required_error: "Invoice date is required." }),
   transportName: z.string().min(1, "Transport name is required."),
   vehicleNumber: z.string().min(1, "Vehicle number is required."),
-  arrivalDateTime: z.date({ required_error: "Arrival date/time is required." }),
-  completedDateTime: z.date({ required_error: "Completed date/time is required." }),
-  boardType: z.string().min(1, "Board type is required."),
-  thickness: z.coerce.number({ invalid_type_error: "Required" }).min(0.1, "Must be > 0"),
-  size: z.string().min(1, "Size is required."),
-  aGradeQuantity: z.coerce.number().min(0, "Quantity must be 0 or greater.").default(0),
-  bGradeQuantity: z.coerce.number().min(0, "Quantity must be 0 or greater.").default(0),
+  arrivalDateTime: z.date({ required_error: "Arrival date is required." }),
+  completedDateTime: z.date({ required_error: "Completed date is required." }),
+  items: z.array(boardItemSchema).min(1, "At least one board item is required."),
   notes: z.string().optional(),
   reportFile: z.instanceof(File).optional(),
 });
@@ -61,33 +65,20 @@ export default function RawBoardSupplyPage() {
     const [isModalOpen, setIsModalOpen] = React.useState(false);
     const [supplyToEdit, setSupplyToEdit] = React.useState<RawBoardSupply | null>(null);
     const [supplyToDelete, setSupplyToDelete] = React.useState<RawBoardSupply | null>(null);
-    
-    const [isBoardTypePopoverOpen, setBoardTypePopoverOpen] = React.useState(false);
-    const [isThicknessPopoverOpen, setThicknessPopoverOpen] = React.useState(false);
-    const [isSizePopoverOpen, setSizePopoverOpen] = React.useState(false);
 
     const isEditMode = !!supplyToEdit;
 
     const form = useForm<SupplyFormValues>({
         resolver: zodResolver(supplySchema),
+        defaultValues: { items: [] },
+    });
+    
+    const { fields, append, remove, update } = useFieldArray({
+        control: form.control,
+        name: "items"
     });
 
-    const { reset, watch } = form;
-    const watchedBoardType = watch("boardType");
-    const watchedThickness = watch("thickness");
-    
-    const availableThicknesses = React.useMemo(() => {
-        if (!productConfig || !watchedBoardType) return [];
-        return productConfig.boardTypes.find(bt => bt.value === watchedBoardType)?.thicknesses || [];
-    }, [productConfig, watchedBoardType]);
-    
-    const availableSizes = React.useMemo(() => {
-        if (!productConfig || !watchedBoardType || !watchedThickness) return [];
-        const selectedBoardType = productConfig.boardTypes.find(bt => bt.value === watchedBoardType);
-        const selectedThickness = selectedBoardType?.thicknesses.find(t => t.value === watchedThickness);
-        return selectedThickness?.sizes || [];
-    }, [productConfig, watchedBoardType, watchedThickness]);
-
+    const { reset, watch, control } = form;
 
     const fetchInitialData = React.useCallback(async () => {
         setLoading(true);
@@ -115,6 +106,7 @@ export default function RawBoardSupplyPage() {
                 arrivalDateTime: parseISO(supply.arrivalDateTime),
                 completedDateTime: parseISO(supply.completedDateTime),
                 reportFile: undefined,
+                items: supply.items || [],
             });
         } else {
             setSupplyToEdit(null);
@@ -127,11 +119,7 @@ export default function RawBoardSupplyPage() {
                 vehicleNumber: '',
                 arrivalDateTime: new Date(),
                 completedDateTime: new Date(),
-                boardType: '',
-                thickness: undefined,
-                size: '',
-                aGradeQuantity: 0,
-                bGradeQuantity: 0,
+                items: [{ id: 'new-0', boardType: '', thickness: undefined, size: '', aGradeQuantity: 0, bGradeQuantity: 0 }],
                 notes: '',
                 reportFile: undefined,
             });
@@ -141,12 +129,20 @@ export default function RawBoardSupplyPage() {
 
     const onSubmit = async (data: SupplyFormValues) => {
         setIsSubmitting(true);
+        const dataForSaving = {
+            ...data,
+            receivingDate: data.receivingDate.toISOString(),
+            supplierInvoiceDate: data.supplierInvoiceDate.toISOString(),
+            arrivalDateTime: data.arrivalDateTime.toISOString(),
+            completedDateTime: data.completedDateTime.toISOString(),
+        }
+
         try {
             if (isEditMode && supplyToEdit) {
-                 await updateRawBoardSupply(supplyToEdit.id, data);
+                 await updateRawBoardSupply(supplyToEdit.id, dataForSaving);
                  toast({ title: "Success", description: "Supply details updated." });
             } else {
-                await addRawBoardSupply(data);
+                await addRawBoardSupply(dataForSaving);
                 toast({ title: "Success", description: "New raw board supply added." });
             }
             
@@ -180,8 +176,7 @@ export default function RawBoardSupplyPage() {
                     <AlertDialogHeader>
                         <AlertDialogTitle>Are you sure?</AlertDialogTitle>
                         <AlertDialogDescription>
-                            This action cannot be undone. This will permanently delete the supply record
-                            {supplyToDelete ? ` from ${format(new Date(supplyToDelete.receivingDate), 'PPP')}` : ''}.
+                            This action cannot be undone. This will permanently delete the supply record from {supplyToDelete ? format(new Date(supplyToDelete.receivingDate), 'PPP') : ''}.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -201,33 +196,50 @@ export default function RawBoardSupplyPage() {
                             <Card>
                                 <CardHeader><CardTitle>Receiving Details</CardTitle></CardHeader>
                                 <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                    <div className="space-y-4">
-                                        <FormField control={form.control} name="receivingDate" render={({ field }) => (<FormItem className="flex flex-col"><FormLabel>Receiving Date</FormLabel><Popover><PopoverTrigger asChild><FormControl><Button variant={"outline"} className={cn("pl-3 text-left font-normal",!field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : (<span>Pick a date</span>)}</Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover><FormMessage /></FormItem>)} />
-                                        <FormField control={form.control} name="supplier" render={({ field }) => (<FormItem><FormLabel>Supplier Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                        <FormField control={form.control} name="supplierInvoiceNumber" render={({ field }) => (<FormItem><FormLabel>Supplier Invoice No.</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                        <FormField control={form.control} name="supplierInvoiceDate" render={({ field }) => (<FormItem className="flex flex-col"><FormLabel>Supplier Invoice Date</FormLabel><Popover><PopoverTrigger asChild><FormControl><Button variant={"outline"} className={cn("pl-3 text-left font-normal",!field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : (<span>Pick a date</span>)}</Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover><FormMessage /></FormItem>)} />
-                                    </div>
-                                    <div className="space-y-4">
-                                        <FormField control={form.control} name="transportName" render={({ field }) => (<FormItem><FormLabel>Transport Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                        <FormField control={form.control} name="vehicleNumber" render={({ field }) => (<FormItem><FormLabel>Vehicle Number</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                        <FormField control={form.control} name="arrivalDateTime" render={({ field }) => (<FormItem className="flex flex-col"><FormLabel>Arrival Date</FormLabel><Popover><PopoverTrigger asChild><FormControl><Button variant={"outline"} className={cn("pl-3 text-left font-normal",!field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : (<span>Pick arrival date</span>)}</Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover><FormMessage /></FormItem>)} />
-                                        <FormField control={form.control} name="completedDateTime" render={({ field }) => (<FormItem className="flex flex-col"><FormLabel>Unloading Completed Date</FormLabel><Popover><PopoverTrigger asChild><FormControl><Button variant={"outline"} className={cn("pl-3 text-left font-normal",!field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : (<span>Pick completion date</span>)}</Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover><FormMessage /></FormItem>)} />
-                                    </div>
+                                    <FormField control={form.control} name="receivingDate" render={({ field }) => (<FormItem className="flex flex-col"><FormLabel>Receiving Date</FormLabel><Popover><PopoverTrigger asChild><FormControl><Button variant={"outline"} className={cn("pl-3 text-left font-normal",!field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : (<span>Pick a date</span>)}</Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover><FormMessage /></FormItem>)} />
+                                    <FormField control={form.control} name="supplier" render={({ field }) => (<FormItem><FormLabel>Supplier Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                    <FormField control={form.control} name="supplierInvoiceNumber" render={({ field }) => (<FormItem><FormLabel>Supplier Invoice No.</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                    <FormField control={form.control} name="supplierInvoiceDate" render={({ field }) => (<FormItem className="flex flex-col"><FormLabel>Supplier Invoice Date</FormLabel><Popover><PopoverTrigger asChild><FormControl><Button variant={"outline"} className={cn("pl-3 text-left font-normal",!field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : (<span>Pick a date</span>)}</Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover><FormMessage /></FormItem>)} />
+                                    <FormField control={form.control} name="transportName" render={({ field }) => (<FormItem><FormLabel>Transport Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                    <FormField control={form.control} name="vehicleNumber" render={({ field }) => (<FormItem><FormLabel>Vehicle Number</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                    <FormField control={form.control} name="arrivalDateTime" render={({ field }) => (<FormItem className="flex flex-col"><FormLabel>Arrival Date</FormLabel><Popover><PopoverTrigger asChild><FormControl><Button variant={"outline"} className={cn("pl-3 text-left font-normal",!field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : (<span>Pick arrival date</span>)}</Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover><FormMessage /></FormItem>)} />
+                                    <FormField control={form.control} name="completedDateTime" render={({ field }) => (<FormItem className="flex flex-col"><FormLabel>Unloading Completed Date</FormLabel><Popover><PopoverTrigger asChild><FormControl><Button variant={"outline"} className={cn("pl-3 text-left font-normal",!field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : (<span>Pick completion date</span>)}</Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover><FormMessage /></FormItem>)} />
                                 </CardContent>
                             </Card>
 
                             <Card>
-                                <CardHeader><CardTitle>Board Details</CardTitle></CardHeader>
+                                <CardHeader className="flex flex-row items-center justify-between">
+                                    <CardTitle>Board Details</CardTitle>
+                                    <Button type="button" size="sm" onClick={() => append({ id: `new-${Date.now()}`, boardType: '', thickness: undefined, size: '', aGradeQuantity: 0, bGradeQuantity: 0 })}>
+                                        <PlusCircle className="mr-2 h-4 w-4" /> Add Item
+                                    </Button>
+                                </CardHeader>
                                 <CardContent className="space-y-4">
-                                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                        <FormField control={form.control} name="boardType" render={({ field }) => (<FormItem className="flex flex-col"><FormLabel>Board Type</FormLabel><Popover open={isBoardTypePopoverOpen} onOpenChange={setBoardTypePopoverOpen}><PopoverTrigger asChild><FormControl><Button variant="outline" role="combobox" className={cn("justify-between", !field.value && "text-muted-foreground")}>{field.value || "Select board"}<ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" /></Button></FormControl></PopoverTrigger><PopoverContent className="w-[--radix-popover-trigger-width] p-0"><Command><CommandInput placeholder="Search board..." /><CommandList><CommandEmpty>No board found.</CommandEmpty><CommandGroup>{productConfig?.boardTypes.map(bt => (<CommandItem value={bt.value} key={bt.id} onSelect={() => { form.setValue("boardType", bt.value); setBoardTypePopoverOpen(false); }}>{bt.value}<Check className={cn("ml-auto h-4 w-4", bt.value === field.value ? "opacity-100" : "opacity-0")} /></CommandItem>))}</CommandGroup></CommandList></Command></PopoverContent></Popover><FormMessage /></FormItem>)} />
-                                        <FormField control={form.control} name="thickness" render={({ field }) => (<FormItem className="flex flex-col"><FormLabel>Thickness</FormLabel><Popover open={isThicknessPopoverOpen} onOpenChange={setThicknessPopoverOpen}><PopoverTrigger asChild><FormControl><Button variant="outline" role="combobox" disabled={!watchedBoardType} className={cn("justify-between", !field.value && "text-muted-foreground")}>{field.value ? `${field.value}mm` : "Select thickness"}<ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" /></Button></FormControl></PopoverTrigger><PopoverContent className="w-[--radix-popover-trigger-width] p-0"><Command><CommandInput placeholder="Search thickness..." /><CommandList><CommandEmpty>No thickness found.</CommandEmpty><CommandGroup>{availableThicknesses.map(t => (<CommandItem value={String(t.value)} key={t.id} onSelect={() => { form.setValue("thickness", t.value); setThicknessPopoverOpen(false); }}>{t.value}mm<Check className={cn("ml-auto h-4 w-4", t.value === field.value ? "opacity-100" : "opacity-0")} /></CommandItem>))}</CommandGroup></CommandList></Command></PopoverContent></Popover><FormMessage /></FormItem>)} />
-                                        <FormField control={form.control} name="size" render={({ field }) => (<FormItem className="flex flex-col"><FormLabel>Size</FormLabel><Popover open={isSizePopoverOpen} onOpenChange={setSizePopoverOpen}><PopoverTrigger asChild><FormControl><Button variant="outline" role="combobox" disabled={!watchedThickness} className={cn("justify-between", !field.value && "text-muted-foreground")}>{field.value || "Select size"}<ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" /></Button></FormControl></PopoverTrigger><PopoverContent className="w-[--radix-popover-trigger-width] p-0"><Command><CommandInput placeholder="Search size..." /><CommandList><CommandEmpty>No size found.</CommandEmpty><CommandGroup>{availableSizes.map(s => (<CommandItem value={s.value} key={s.id} onSelect={() => { form.setValue("size", s.value); setSizePopoverOpen(false); }}>{s.value}<Check className={cn("ml-auto h-4 w-4", s.value === field.value ? "opacity-100" : "opacity-0")} /></CommandItem>))}</CommandGroup></CommandList></Command></PopoverContent></Popover><FormMessage /></FormItem>)} />
-                                    </div>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                        <FormField control={form.control} name="aGradeQuantity" render={({ field }) => (<FormItem><FormLabel>A-Grade Quantity</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                        <FormField control={form.control} name="bGradeQuantity" render={({ field }) => (<FormItem><FormLabel>B-Grade Quantity</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                    </div>
+                                     {fields.map((field, index) => {
+                                         const watchedBoardType = watch(`items.${index}.boardType`);
+                                         const watchedThickness = watch(`items.${index}.thickness`);
+                                         const availableThicknesses = productConfig?.boardTypes.find(bt => bt.value === watchedBoardType)?.thicknesses || [];
+                                         const selectedBoardType = productConfig?.boardTypes.find(bt => bt.value === watchedBoardType);
+                                         const selectedThickness = selectedBoardType?.thicknesses.find(t => t.value === watchedThickness);
+                                         const availableSizes = selectedThickness?.sizes || [];
+
+                                         return (
+                                             <div key={field.id} className="p-4 border rounded-lg space-y-4 relative">
+                                                <Button type="button" variant="ghost" size="icon" className="absolute top-1 right-1" onClick={() => remove(index)}>
+                                                    <Trash2 className="h-4 w-4 text-destructive" />
+                                                </Button>
+                                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                                    <FormField control={control} name={`items.${index}.boardType`} render={({ field }) => (<FormItem className="flex flex-col"><FormLabel>Board Type</FormLabel><Popover><PopoverTrigger asChild><FormControl><Button variant="outline" role="combobox" className={cn("justify-between", !field.value && "text-muted-foreground")}>{field.value || "Select board"}<ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" /></Button></FormControl></PopoverTrigger><PopoverContent className="w-[--radix-popover-trigger-width] p-0"><Command><CommandInput placeholder="Search board..." /><CommandList><CommandEmpty>No board found.</CommandEmpty><CommandGroup>{productConfig?.boardTypes.map(bt => (<CommandItem value={bt.value} key={bt.id} onSelect={() => { form.setValue(`items.${index}.boardType`, bt.value); }}>{bt.value}<Check className={cn("ml-auto h-4 w-4", bt.value === field.value ? "opacity-100" : "opacity-0")} /></CommandItem>))}</CommandGroup></CommandList></Command></PopoverContent></Popover><FormMessage /></FormItem>)} />
+                                                    <FormField control={control} name={`items.${index}.thickness`} render={({ field }) => (<FormItem className="flex flex-col"><FormLabel>Thickness</FormLabel><Popover><PopoverTrigger asChild><FormControl><Button variant="outline" role="combobox" disabled={!watchedBoardType} className={cn("justify-between", !field.value && "text-muted-foreground")}>{field.value ? `${field.value}mm` : "Select thickness"}<ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" /></Button></FormControl></PopoverTrigger><PopoverContent className="w-[--radix-popover-trigger-width] p-0"><Command><CommandInput placeholder="Search thickness..." /><CommandList><CommandEmpty>No thickness found.</CommandEmpty><CommandGroup>{availableThicknesses.map(t => (<CommandItem value={String(t.value)} key={t.id} onSelect={() => { form.setValue(`items.${index}.thickness`, t.value); }}>{t.value}mm<Check className={cn("ml-auto h-4 w-4", t.value === field.value ? "opacity-100" : "opacity-0")} /></CommandItem>))}</CommandGroup></CommandList></Command></PopoverContent></Popover><FormMessage /></FormItem>)} />
+                                                    <FormField control={control} name={`items.${index}.size`} render={({ field }) => (<FormItem className="flex flex-col"><FormLabel>Size</FormLabel><Popover><PopoverTrigger asChild><FormControl><Button variant="outline" role="combobox" disabled={!watchedThickness} className={cn("justify-between", !field.value && "text-muted-foreground")}>{field.value || "Select size"}<ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" /></Button></FormControl></PopoverTrigger><PopoverContent className="w-[--radix-popover-trigger-width] p-0"><Command><CommandInput placeholder="Search size..." /><CommandList><CommandEmpty>No size found.</CommandEmpty><CommandGroup>{availableSizes.map(s => (<CommandItem value={s.value} key={s.id} onSelect={() => { form.setValue(`items.${index}.size`, s.value); }}>{s.value}<Check className={cn("ml-auto h-4 w-4", s.value === field.value ? "opacity-100" : "opacity-0")} /></CommandItem>))}</CommandGroup></CommandList></Command></PopoverContent></Popover><FormMessage /></FormItem>)} />
+                                                </div>
+                                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                                    <FormField control={control} name={`items.${index}.aGradeQuantity`} render={({ field }) => (<FormItem><FormLabel>A-Grade Quantity</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                                    <FormField control={control} name={`items.${index}.bGradeQuantity`} render={({ field }) => (<FormItem><FormLabel>B-Grade Quantity</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                                </div>
+                                             </div>
+                                         );
+                                     })}
                                 </CardContent>
                             </Card>
 
@@ -286,30 +298,31 @@ export default function RawBoardSupplyPage() {
                                     <TableRow>
                                         <TableHead>Receiving Date</TableHead>
                                         <TableHead>Supplier</TableHead>
-                                        <TableHead>Board</TableHead>
-                                        <TableHead className="text-right">A-Grade Qty</TableHead>
-                                        <TableHead className="text-right">B-Grade Qty</TableHead>
+                                        <TableHead>Board Count</TableHead>
+                                        <TableHead className="text-right">Total Qty</TableHead>
                                         <TableHead className="w-24 text-right">Actions</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {supplies.map(supply => (
-                                        <TableRow key={supply.id}>
-                                            <TableCell>{format(new Date(supply.receivingDate), 'PPP')}</TableCell>
-                                            <TableCell>{supply.supplier}</TableCell>
-                                            <TableCell>{supply.boardType} {supply.thickness}mm {supply.size}</TableCell>
-                                            <TableCell className="text-right">{supply.aGradeQuantity.toLocaleString()}</TableCell>
-                                            <TableCell className="text-right">{supply.bGradeQuantity.toLocaleString()}</TableCell>
-                                            <TableCell className="text-right">
-                                                <Button variant="ghost" size="icon" onClick={() => handleOpenModal(supply)}>
-                                                    <Pencil className="h-4 w-4" />
-                                                </Button>
-                                                <Button variant="ghost" size="icon" onClick={() => setSupplyToDelete(supply)}>
-                                                    <Trash2 className="h-4 w-4 text-destructive" />
-                                                </Button>
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
+                                    {supplies.map(supply => {
+                                        const totalQty = supply.items.reduce((sum, item) => sum + item.aGradeQuantity + item.bGradeQuantity, 0);
+                                        return (
+                                            <TableRow key={supply.id}>
+                                                <TableCell>{format(new Date(supply.receivingDate), 'PPP')}</TableCell>
+                                                <TableCell>{supply.supplier}</TableCell>
+                                                <TableCell>{supply.items.length} type(s)</TableCell>
+                                                <TableCell className="text-right">{totalQty.toLocaleString()}</TableCell>
+                                                <TableCell className="text-right">
+                                                    <Button variant="ghost" size="icon" onClick={() => handleOpenModal(supply)}>
+                                                        <Pencil className="h-4 w-4" />
+                                                    </Button>
+                                                    <Button variant="ghost" size="icon" onClick={() => setSupplyToDelete(supply)}>
+                                                        <Trash2 className="h-4 w-4 text-destructive" />
+                                                    </Button>
+                                                </TableCell>
+                                            </TableRow>
+                                        )
+                                    })}
                                 </TableBody>
                             </Table>
                         )}
@@ -319,4 +332,3 @@ export default function RawBoardSupplyPage() {
         </MainLayout>
     );
 }
-

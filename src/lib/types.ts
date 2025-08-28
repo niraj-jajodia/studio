@@ -10,6 +10,7 @@ export type Customer = {
 
 export type OrderItem = {
   id:string;
+  orderId: string;
   boardType: string;
   thickness: number;
   size: string;
@@ -445,6 +446,15 @@ export type VendorPayment = {
     loadingUnloading: Record<string, LoadingUnloadingJob>;
 }
 
+export type RawBoardItem = {
+    id: string;
+    boardType: string;
+    thickness: number;
+    size: string;
+    aGradeQuantity: number;
+    bGradeQuantity: number;
+};
+
 export type RawBoardSupply = {
     id: string;
     receivingDate: string;
@@ -455,11 +465,7 @@ export type RawBoardSupply = {
     vehicleNumber: string;
     arrivalDateTime: string;
     completedDateTime: string;
-    boardType: string;
-    thickness: number;
-    size: string;
-    aGradeQuantity: number;
-    bGradeQuantity: number;
+    items: RawBoardItem[];
     notes?: string;
     reportUrl?: string;
     reportFileName?: string;

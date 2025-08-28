@@ -11,7 +11,7 @@ const readyBoardStockRef = ref(db, 'inventory/readyBoardStock');
 const acRoomPaperStockRef = ref(db, 'inventory/acRoomPaperStock');
 const chemicalStockRef = ref(db, 'inventory/chemicalStock');
 const pvcStockRef = ref(db, 'inventory/pvcStock');
-const rawBoardSupplyRef = ref(db, 'inventory/rawBoardSupply');
+const rawBoardSupplyRef = ref(db, 'incomingStock/rawBoardSupply');
 
 
 export async function getRawBoardStock(): Promise<Record<string, RawBoardStockItem>> {
@@ -243,7 +243,7 @@ export async function updatePvcStock(updates: Record<string, Partial<PvcStockIte
 // --- Raw Board Supply ---
 
 export async function uploadRawBoardReport(supplyId: string, file: File): Promise<{ url: string; fileName: string }> {
-    const filePath = `inventory/rawBoardSupply/${supplyId}/${file.name}`;
+    const filePath = `incomingStock/rawBoardSupply/${supplyId}/${file.name}`;
     const fileStorageRef = storageRef(storage, filePath);
     await uploadBytes(fileStorageRef, file);
     const downloadUrl = await getDownloadURL(fileStorageRef);
@@ -266,10 +266,10 @@ export async function addRawBoardSupply(supplyData: Omit<RawBoardSupply, 'id' | 
     const newSupply: RawBoardSupply = {
         ...restOfData,
         id: newId,
-        receivingDate: restOfData.receivingDate.toISOString(),
-        supplierInvoiceDate: restOfData.supplierInvoiceDate.toISOString(),
-        arrivalDateTime: restOfData.arrivalDateTime.toISOString(),
-        completedDateTime: restOfData.completedDateTime.toISOString(),
+        receivingDate: restOfData.receivingDate, // Dates are already ISO strings from the form
+        supplierInvoiceDate: restOfData.supplierInvoiceDate,
+        arrivalDateTime: restOfData.arrivalDateTime,
+        completedDateTime: restOfData.completedDateTime,
         reportUrl: uploadResult.url,
         reportFileName: uploadResult.fileName,
         createdAt: now,
@@ -281,15 +281,15 @@ export async function addRawBoardSupply(supplyData: Omit<RawBoardSupply, 'id' | 
 }
 
 export async function updateRawBoardSupply(supplyId: string, supplyData: Omit<RawBoardSupply, 'id' | 'createdAt' | 'updatedAt' | 'reportUrl' | 'reportFileName'> & { reportFile?: File }): Promise<void> {
-    const supplyRef = ref(db, `inventory/rawBoardSupply/${supplyId}`);
+    const supplyRef = ref(db, `incomingStock/rawBoardSupply/${supplyId}`);
     const { reportFile, ...restOfData } = supplyData;
     
     const updates: Partial<RawBoardSupply> = {
         ...restOfData,
-        receivingDate: restOfData.receivingDate.toISOString(),
-        supplierInvoiceDate: restOfData.supplierInvoiceDate.toISOString(),
-        arrivalDateTime: restOfData.arrivalDateTime.toISOString(),
-        completedDateTime: restOfData.completedDateTime.toISOString(),
+        receivingDate: restOfData.receivingDate,
+        supplierInvoiceDate: restOfData.supplierInvoiceDate,
+        arrivalDateTime: restOfData.arrivalDateTime,
+        completedDateTime: restOfData.completedDateTime,
         updatedAt: new Date().toISOString(),
     };
     
@@ -318,7 +318,7 @@ export async function getRawBoardSupplies(): Promise<RawBoardSupply[]> {
 }
 
 export async function deleteRawBoardSupply(supplyId: string): Promise<void> {
-    const supplyRef = ref(db, `inventory/rawBoardSupply/${supplyId}`);
+    const supplyRef = ref(db, `incomingStock/rawBoardSupply/${supplyId}`);
     const snapshot = await get(supplyRef);
     if (snapshot.exists()) {
         const supplyData = snapshot.val() as RawBoardSupply;
