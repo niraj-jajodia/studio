@@ -416,34 +416,36 @@ export default function EmployeeFormPage() {
             setIsGeneratingCard(false);
             return;
         }
-
-        const loadImage = (src: string) => new Promise<HTMLImageElement>(async (resolve, reject) => {
-            try {
-                // Use a CORS proxy to bypass browser restrictions
-                const proxyUrl = `https://cors-anywhere.herokuapp.com/${src}`;
-                const response = await fetch(proxyUrl);
-                if (!response.ok) {
-                    throw new Error(`HTTP error! status: ${response.status}`);
+        
+        const loadImage = (src: string): Promise<HTMLImageElement> => {
+            return new Promise(async (resolve, reject) => {
+                try {
+                    // This proxy helps with CORS issues, especially for Firebase Storage URLs
+                    const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(src)}`;
+                    const response = await fetch(proxyUrl);
+                    if (!response.ok) {
+                        throw new Error(`Failed to fetch image via proxy: ${response.statusText}`);
+                    }
+                    const imageBlob = await response.blob();
+                    const url = URL.createObjectURL(imageBlob);
+                    const img = new Image();
+                    img.onload = () => {
+                        URL.revokeObjectURL(url); // Clean up the object URL
+                        resolve(img);
+                    };
+                    img.onerror = (e) => {
+                        URL.revokeObjectURL(url);
+                        console.error("Image failed to load from blob:", src, e);
+                        reject(new Error(`Failed to load image from ${src}`));
+                    };
+                    img.src = url;
+                } catch (error) {
+                    console.error("Image fetch failed:", src, error);
+                    reject(error);
                 }
-                const blob = await response.blob();
-                const blobUrl = URL.createObjectURL(blob);
-                
-                const img = new Image();
-                img.onload = () => {
-                    URL.revokeObjectURL(blobUrl);
-                    resolve(img);
-                };
-                img.onerror = (e) => {
-                    URL.revokeObjectURL(blobUrl);
-                    console.error("Image failed to load from blob:", src, e);
-                    reject(new Error(`Failed to load image from ${src}`));
-                };
-                img.src = blobUrl;
-            } catch (error) {
-                 console.error("Image fetch failed:", src, error);
-                 reject(error);
-            }
-        });
+            });
+        };
+
 
         try {
             // Using a direct, more open CORS proxy for the logo as a fallback
