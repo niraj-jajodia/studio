@@ -296,8 +296,10 @@ export default function RawBoardSupplyPage() {
                         ) : (
                             <div className="space-y-4">
                                 {supplies.map(supply => {
-                                    const totalQty = supply.items.reduce((sum, item) => sum + (item.aGradeQuantity || 0) + (item.bGradeQuantity || 0), 0);
-                                    const itemSummary = supply.items.map(i => `${i.boardType} ${i.thickness}mm`).join(', ');
+                                    const itemSummary = supply.items.map(i => {
+                                        const totalQty = (i.aGradeQuantity || 0) + (i.bGradeQuantity || 0);
+                                        return `${i.boardType} ${i.thickness}mm: ${totalQty}pcs`;
+                                    }).join(', ');
 
                                     return (
                                         <Card key={supply.id} className="hover:border-primary/50 transition-colors">
@@ -309,9 +311,6 @@ export default function RawBoardSupplyPage() {
                                                             {format(parseISO(supply.receivingDate), 'PPP')} | {supply.vehicleNumber}
                                                         </p>
                                                         <p className="text-sm">
-                                                            {totalQty.toLocaleString()} pcs across {supply.items.length} item type(s).
-                                                        </p>
-                                                        <p className="text-xs text-muted-foreground truncate" title={itemSummary}>
                                                             {itemSummary}
                                                         </p>
                                                     </div>
