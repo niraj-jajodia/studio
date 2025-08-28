@@ -4,7 +4,7 @@
 import * as React from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
-import { Loader2, ArrowLeft, ChevronsUpDown, Info, CheckCircle, BadgeEuro, FileText } from "lucide-react";
+import { Loader2, ArrowLeft, ChevronsUpDown, Info, CheckCircle, IndianRupee, FileText } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Vehicle, PendingPayment, DispatchPlan } from "@/lib/types";
 import { getVehicles, updatePendingPaymentStatus, batchUpdatePendingPaymentStatus } from "@/data/vehicle-data";
@@ -229,7 +229,7 @@ export default function VehiclePaymentPage() {
                                          <AccordionItem value={vehicle.vehicleNumber} key={vehicle.vehicleNumber} className="border rounded-md px-4">
                                             <AccordionTrigger className="hover:no-underline">
                                                 <div className="flex justify-between items-center w-full">
-                                                    <div className="flex items-center gap-2">
+                                                    <div className="flex items-center gap-2 flex-1">
                                                          <span 
                                                             className={cn("p-0 h-auto font-semibold text-primary underline-offset-4 hover:underline")}
                                                             onClick={(e) => { e.stopPropagation(); setSelectedVehicle(vehicle);}}
@@ -244,7 +244,7 @@ export default function VehiclePaymentPage() {
                                             <AccordionContent>
                                                 {isAdmin && <div className="flex justify-end mb-2">
                                                     <Button size="sm" onClick={() => handleBulkDisburse(vehicle)}>
-                                                        <BadgeEuro className="mr-2 h-4 w-4"/>
+                                                        <IndianRupee className="mr-2 h-4 w-4"/>
                                                         Pay Selected
                                                     </Button>
                                                 </div>}
@@ -285,7 +285,7 @@ export default function VehiclePaymentPage() {
                                                                      )}
                                                                      {payment.status === 'Approved' && (
                                                                          <Button size="icon" variant="ghost" onClick={() => handleStatusUpdate(vehicle, payment.id, 'Paid')}>
-                                                                            <BadgeEuro className="h-4 w-4 text-blue-600"/>
+                                                                            <IndianRupee className="h-4 w-4 text-blue-600"/>
                                                                         </Button>
                                                                      )}
                                                                 </TableCell>}

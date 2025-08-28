@@ -4,7 +4,7 @@
 import * as React from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
-import { Loader2, ArrowLeft, Flame, HardHat, Droplets, CheckCircle, BadgeEuro } from "lucide-react";
+import { Loader2, ArrowLeft, Flame, HardHat, Droplets, CheckCircle, IndianRupee } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { ContractVendor, FirewoodSupply } from "@/lib/types";
 import { getContractVendors, getFirewoodSupplies, updateFirewoodPaymentStatus, batchUpdateFirewoodPaymentStatus } from "@/data/contract-vendor-data";
@@ -124,7 +124,7 @@ export default function VendorPaymentsPage() {
                     <AccordionContent>
                         {isAdmin && <div className="flex justify-end mb-2">
                             <Button size="sm" onClick={handleBulkDisburse}>
-                                <BadgeEuro className="mr-2 h-4 w-4"/>
+                                <IndianRupee className="mr-2 h-4 w-4"/>
                                 Pay Selected
                             </Button>
                         </div>}
@@ -165,7 +165,7 @@ export default function VendorPaymentsPage() {
                                             )}
                                             {payment.paymentStatus === 'Approved' && (
                                                 <Button size="icon" variant="ghost" onClick={() => handleStatusUpdate(payment.id, 'Paid')}>
-                                                    <BadgeEuro className="h-4 w-4 text-blue-600"/>
+                                                    <IndianRupee className="h-4 w-4 text-blue-600"/>
                                                 </Button>
                                             )}
                                         </TableCell>}

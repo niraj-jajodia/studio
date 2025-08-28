@@ -8,7 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { Loader2, ArrowLeft, PlusCircle, CheckCircle, XCircle, BadgeEuro } from "lucide-react";
+import { Loader2, ArrowLeft, PlusCircle, CheckCircle, XCircle, IndianRupee } from "lucide-react";
 import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
 import {
@@ -36,7 +36,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/auth-context";
 import { getEmployee, requestSalaryAdvance, updateSalaryAdvanceStatus } from "@/data/employee-data";
 import { getAttendanceForDateRange, getProductConfig } from "@/data/attendance-data";
-import { Employee, SalaryAdvanceRequest, SalaryAdvanceStatus, AttendanceRecord, ProductConfig } from "@/lib/types";
+import { Employee, SalaryAdvanceRequest, SalaryAdvanceStatus, ProductConfig, AttendanceRecord } from "@/lib/types";
 import { format, getDaysInMonth, startOfMonth, eachDayOfInterval, endOfMonth, parse, getYear, getMonth, isBefore, addMonths } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
@@ -378,7 +378,7 @@ export default function SalaryAdvanceDetailPage() {
                                                             )}
                                                             {req.status === 'Approved' && (userDetails?.role === 'Admin' || userDetails?.role === 'Manager') && (
                                                                 <Button size="sm" variant="outline" onClick={() => handleStatusUpdate(req.id, selectedMonthKey, 'Dispatched')}>
-                                                                    <BadgeEuro className="h-4 w-4 text-blue-600"/>
+                                                                    <IndianRupee className="h-4 w-4 text-blue-600"/>
                                                                 </Button>
                                                             )}
                                                             {(req.status === 'Pending Approval' || req.status === 'Approved') && userDetails?.role === 'Admin' && (
