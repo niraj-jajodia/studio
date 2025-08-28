@@ -59,8 +59,8 @@ export default function AccountsDashboardPage() {
             disabled: false,
         },
         {
-            title: "Firewood Payment",
-            description: "Track payments for firewood.",
+            title: "Contract Vendor Payments",
+            description: "Track payments for contract vendors.",
             icon: Flame,
             link: "#",
             disabled: true,
