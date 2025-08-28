@@ -221,7 +221,7 @@ export default function VehiclePaymentPage() {
                            <Accordion type="multiple" className="w-full space-y-2">
                                 {vehicles.map(vehicle => {
                                     const pendingPayments = Object.entries(vehicle.pendingPayments || {}).map(([id, payment]) => ({id, ...payment})).filter(p => p.status !== 'Paid');
-                                    const totalPending = pendingPayments.reduce((sum, payment) => sum + payment.amount, 0);
+                                    const totalPending = pendingPayments.reduce((sum, payment) => sum + (payment.amount || 0), 0);
                                     
                                     if(totalPending <= 0) return null;
 
@@ -276,7 +276,7 @@ export default function VehiclePaymentPage() {
                                                                         {payment.status}
                                                                     </Badge>
                                                                 </TableCell>
-                                                                <TableCell className="text-right font-medium">₹{payment.amount.toLocaleString()}</TableCell>
+                                                                <TableCell className="text-right font-medium">₹{(payment.amount || 0).toLocaleString()}</TableCell>
                                                                 {isAdmin && <TableCell className="text-right space-x-1">
                                                                      {payment.status === 'Pending' && (
                                                                         <Button size="icon" variant="ghost" onClick={() => handleStatusUpdate(vehicle, payment.id, 'Approved')}>
