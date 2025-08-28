@@ -13,7 +13,7 @@ import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { ContractVendor, WaterCanSupply } from "@/lib/types";
-import { getContractVendors, addWaterCanSupply, getWaterCanSupplies, deleteWaterCanSupply } from "@/data/contract-vendor-data";
+import { getContractVendors, addWaterCanSupply, getWaterCanSupplies, deleteWaterCanSupply, updateWaterCanSupply } from "@/data/contract-vendor-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -45,7 +45,7 @@ const supplySchema = z.object({
     costPerCan: z.coerce.number().min(0.01, "Cost must be greater than zero."),
     totalCost: z.coerce.number(),
     advancePaid: z.coerce.number().optional().default(0),
-    slipFile: z.instanceof(File, { message: "Water can slip is required." }).refine(file => file.size > 0, "Water can slip is required."),
+    slipFile: z.instanceof(File).optional(),
 });
 
 type SupplyFormValues = z.infer<typeof supplySchema>;
@@ -58,9 +58,12 @@ export default function WaterCanSupplyPage() {
     const [loading, setLoading] = React.useState(true);
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const [isModalOpen, setIsModalOpen] = React.useState(false);
+    const [supplyToEdit, setSupplyToEdit] = React.useState<WaterCanSupply | null>(null);
     const [isPopoverOpen, setIsPopoverOpen] = React.useState(false);
     const [isDatePickerOpen, setIsDatePickerOpen] = React.useState(false);
     const [supplyToDelete, setSupplyToDelete] = React.useState<WaterCanSupply | null>(null);
+
+    const isEditMode = !!supplyToEdit;
 
     const form = useForm<SupplyFormValues>({
         resolver: zodResolver(supplySchema),
@@ -76,7 +79,7 @@ export default function WaterCanSupplyPage() {
         }
     });
 
-    const { watch, setValue } = form;
+    const { watch, setValue, reset } = form;
     const watchedCans = watch('totalCans');
     const watchedCostPerCan = watch('costPerCan');
 
@@ -106,25 +109,46 @@ export default function WaterCanSupplyPage() {
         fetchInitialData();
     }, [fetchInitialData]);
 
+    const handleOpenModal = (supply: WaterCanSupply | null) => {
+        if (supply) {
+            setSupplyToEdit(supply);
+            reset({
+                ...supply,
+                date: new Date(supply.date),
+                slipFile: undefined,
+            });
+        } else {
+            setSupplyToEdit(null);
+            reset({ date: new Date(), vendorId: '', vendorName: '', totalCans: undefined, costPerCan: undefined, totalCost: 0, advancePaid: 0, slipFile: undefined });
+        }
+        setIsModalOpen(true);
+    };
+
     const onSubmit = async (data: SupplyFormValues) => {
         setIsSubmitting(true);
         try {
-            await addWaterCanSupply({
-                ...data,
-                date: format(data.date, "yyyy-MM-dd"),
-            });
-            toast({ title: "Success", description: "New water can supply added." });
+             if (isEditMode && supplyToEdit) {
+                await updateWaterCanSupply(supplyToEdit.id, {
+                    ...data,
+                    date: format(data.date, "yyyy-MM-dd"),
+                });
+                toast({ title: "Success", description: "Supply details updated." });
+            } else {
+                if (!data.slipFile) {
+                    toast({ title: "Error", description: "Water can slip is required for new entries.", variant: "destructive" });
+                    setIsSubmitting(false);
+                    return;
+                }
+                await addWaterCanSupply({
+                    ...data,
+                    slipFile: data.slipFile,
+                    date: format(data.date, "yyyy-MM-dd"),
+                });
+                toast({ title: "Success", description: "New water can supply added." });
+            }
+            
             setIsModalOpen(false);
-            form.reset({ 
-                date: new Date(),
-                vendorId: '',
-                vendorName: '',
-                totalCans: undefined,
-                costPerCan: undefined,
-                totalCost: 0,
-                advancePaid: 0,
-                slipFile: undefined,
-             });
+            setSupplyToEdit(null);
             fetchInitialData();
         } catch (error) {
             toast({ title: "Error", description: "Failed to save supply details.", variant: "destructive" });
@@ -165,10 +189,10 @@ export default function WaterCanSupplyPage() {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
-             <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+             <Dialog open={isModalOpen} onOpenChange={(isOpen) => { if (!isOpen) setSupplyToEdit(null); setIsModalOpen(isOpen);}}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Add Water Can Supply</DialogTitle>
+                        <DialogTitle>{isEditMode ? 'Edit' : 'Add'} Water Can Supply</DialogTitle>
                         <DialogDescription>Enter the details for the new supply.</DialogDescription>
                     </DialogHeader>
                      <Form {...form}>
@@ -249,7 +273,7 @@ export default function WaterCanSupplyPage() {
                             <div className="p-2 rounded-md bg-muted text-muted-foreground text-sm font-semibold">Total Cost: ₹{(watch('totalCost') || 0).toLocaleString()}</div>
                             <FormField control={form.control} name="advancePaid" render={({ field }) => (<FormItem><FormLabel>Advance Paid (₹)</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>)} />
                             
-                             <FormField
+                             {!isEditMode && (<FormField
                                 control={form.control}
                                 name="slipFile"
                                 render={({ field: { onChange, value, ...rest } }) => (
@@ -257,7 +281,7 @@ export default function WaterCanSupplyPage() {
                                         <FormLabel>
                                             <div className="flex items-center gap-2">
                                                 <Upload className="h-4 w-4" />
-                                                <span>Upload Slip</span>
+                                                <span>Upload Slip *</span>
                                             </div>
                                         </FormLabel>
                                         <FormControl>
@@ -271,7 +295,7 @@ export default function WaterCanSupplyPage() {
                                         <FormMessage />
                                     </FormItem>
                                 )}
-                            />
+                            />)}
 
                              <DialogFooter>
                                 <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button>
@@ -298,7 +322,7 @@ export default function WaterCanSupplyPage() {
                                 Back
                             </Link>
                         </Button>
-                        <Button onClick={() => setIsModalOpen(true)}>
+                        <Button onClick={() => handleOpenModal(null)}>
                             <PlusCircle className="mr-2 h-4 w-4" />
                             Add Supply
                         </Button>
@@ -341,22 +365,18 @@ export default function WaterCanSupplyPage() {
                                                 {supply.pendingPayment > 0 ? `₹${supply.pendingPayment.toLocaleString()}` : <Badge>Paid</Badge>}
                                             </TableCell>
                                              <TableCell className="text-right">
-                                                <Button
-                                                  variant="ghost"
-                                                  size="icon"
-                                                  disabled={supply.paymentStatus !== 'Pending'}
-                                                  onClick={() => toast({ title: "Coming soon!", description: "Editing will be enabled in a future update."})}
-                                                >
-                                                  <Pencil className="h-4 w-4" />
-                                                </Button>
-                                                <Button
-                                                  variant="ghost"
-                                                  size="icon"
-                                                  disabled={supply.paymentStatus !== 'Pending'}
-                                                  onClick={() => setSupplyToDelete(supply)}
-                                                >
-                                                  <Trash2 className="h-4 w-4 text-destructive" />
-                                                </Button>
+                                                {supply.paymentStatus === 'Pending' ? (
+                                                    <>
+                                                        <Button variant="ghost" size="icon" onClick={() => handleOpenModal(supply)}>
+                                                            <Pencil className="h-4 w-4" />
+                                                        </Button>
+                                                        <Button variant="ghost" size="icon" onClick={() => setSupplyToDelete(supply)}>
+                                                            <Trash2 className="h-4 w-4 text-destructive" />
+                                                        </Button>
+                                                    </>
+                                                ) : supply.paymentStatus === 'Paid' ? (
+                                                    <Badge variant="outline">Paid</Badge>
+                                                ) : null}
                                             </TableCell>
                                         </TableRow>
                                     ))}

@@ -13,7 +13,7 @@ import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { ContractVendor, LoadingUnloadingJob } from "@/lib/types";
-import { getContractVendors, addLoadingUnloadingJob, getLoadingUnloadingJobs, deleteLoadingUnloadingJob } from "@/data/contract-vendor-data";
+import { getContractVendors, addLoadingUnloadingJob, getLoadingUnloadingJobs, deleteLoadingUnloadingJob, updateLoadingUnloadingJob } from "@/data/contract-vendor-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -49,7 +49,7 @@ const jobSchema = z.object({
     costPerMt: z.coerce.number().min(0.01, "Cost must be greater than zero."),
     totalCost: z.coerce.number(),
     advancePaid: z.coerce.number().optional().default(0),
-    slipFile: z.instanceof(File, { message: "Job slip is required." }).refine(file => file.size > 0, "Job slip is required."),
+    slipFile: z.instanceof(File).optional(),
 }).refine(data => {
     if (data.jobType === 'Others') {
         return !!data.description && data.description.length > 0;
@@ -70,9 +70,12 @@ export default function LoadingUnloadingJobPage() {
     const [loading, setLoading] = React.useState(true);
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const [isModalOpen, setIsModalOpen] = React.useState(false);
+    const [jobToEdit, setJobToEdit] = React.useState<LoadingUnloadingJob | null>(null);
     const [isPopoverOpen, setIsPopoverOpen] = React.useState(false);
     const [isDatePickerOpen, setIsDatePickerOpen] = React.useState(false);
     const [jobToDelete, setJobToDelete] = React.useState<LoadingUnloadingJob | null>(null);
+
+    const isEditMode = !!jobToEdit;
 
     const form = useForm<JobFormValues>({
         resolver: zodResolver(jobSchema),
@@ -89,7 +92,7 @@ export default function LoadingUnloadingJobPage() {
         }
     });
 
-    const { watch, setValue, trigger } = form;
+    const { watch, setValue, trigger, reset } = form;
     const watchedWeight = watch('totalWeight');
     const watchedCostPerMt = watch('costPerMt');
     const watchedJobType = watch('jobType');
@@ -126,16 +129,45 @@ export default function LoadingUnloadingJobPage() {
         fetchInitialData();
     }, [fetchInitialData]);
 
+    const handleOpenModal = (job: LoadingUnloadingJob | null) => {
+        if (job) {
+            setJobToEdit(job);
+            reset({
+                ...job,
+                date: new Date(job.date),
+                slipFile: undefined,
+            });
+        } else {
+            setJobToEdit(null);
+            reset({ date: new Date(), vendorId: '', vendorName: '', jobType: undefined, totalWeight: undefined, costPerMt: undefined, totalCost: 0, advancePaid: 0, slipFile: undefined });
+        }
+        setIsModalOpen(true);
+    };
+
     const onSubmit = async (data: JobFormValues) => {
         setIsSubmitting(true);
         try {
-            await addLoadingUnloadingJob({
-                ...data,
-                date: format(data.date, "yyyy-MM-dd"),
-            });
-            toast({ title: "Success", description: "New job added." });
+            if (isEditMode && jobToEdit) {
+                 await updateLoadingUnloadingJob(jobToEdit.id, {
+                    ...data,
+                    date: format(data.date, "yyyy-MM-dd"),
+                 });
+                 toast({ title: "Success", description: "Job details updated." });
+            } else {
+                if (!data.slipFile) {
+                    toast({ title: "Error", description: "Job slip is required for new entries.", variant: "destructive" });
+                    setIsSubmitting(false);
+                    return;
+                }
+                await addLoadingUnloadingJob({
+                    ...data,
+                    slipFile: data.slipFile,
+                    date: format(data.date, "yyyy-MM-dd"),
+                });
+                toast({ title: "Success", description: "New job added." });
+            }
             setIsModalOpen(false);
-            form.reset({ date: new Date() });
+            setJobToEdit(null);
             fetchInitialData();
         } catch (error) {
             toast({ title: "Error", description: "Failed to save job details.", variant: "destructive" });
@@ -176,11 +208,11 @@ export default function LoadingUnloadingJobPage() {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
-             <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+             <Dialog open={isModalOpen} onOpenChange={(isOpen) => { if (!isOpen) setJobToEdit(null); setIsModalOpen(isOpen);}}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Add Loading/Unloading Job</DialogTitle>
-                        <DialogDescription>Enter the details for the new job.</DialogDescription>
+                        <DialogTitle>{isEditMode ? 'Edit' : 'Add'} Loading/Unloading Job</DialogTitle>
+                        <DialogDescription>Enter the details for the job.</DialogDescription>
                     </DialogHeader>
                      <Form {...form}>
                         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -272,7 +304,7 @@ export default function LoadingUnloadingJobPage() {
                             <div className="p-2 rounded-md bg-muted text-muted-foreground text-sm font-semibold">Total Cost: ₹{(watch('totalCost') || 0).toLocaleString()}</div>
                             <FormField control={form.control} name="advancePaid" render={({ field }) => (<FormItem><FormLabel>Advance Paid (₹)</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>)} />
                             
-                             <FormField
+                             {!isEditMode && (<FormField
                                 control={form.control}
                                 name="slipFile"
                                 render={({ field: { onChange, value, ...rest } }) => (
@@ -280,7 +312,7 @@ export default function LoadingUnloadingJobPage() {
                                         <FormLabel>
                                             <div className="flex items-center gap-2">
                                                 <Upload className="h-4 w-4" />
-                                                <span>Upload Slip</span>
+                                                <span>Upload Slip *</span>
                                             </div>
                                         </FormLabel>
                                         <FormControl>
@@ -294,7 +326,7 @@ export default function LoadingUnloadingJobPage() {
                                         <FormMessage />
                                     </FormItem>
                                 )}
-                            />
+                            />)}
 
                              <DialogFooter>
                                 <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button>
@@ -321,7 +353,7 @@ export default function LoadingUnloadingJobPage() {
                                 Back
                             </Link>
                         </Button>
-                        <Button onClick={() => setIsModalOpen(true)}>
+                        <Button onClick={() => handleOpenModal(null)}>
                             <PlusCircle className="mr-2 h-4 w-4" />
                             Add Job
                         </Button>
@@ -362,22 +394,18 @@ export default function LoadingUnloadingJobPage() {
                                                 {job.pendingPayment > 0 ? `₹${job.pendingPayment.toLocaleString()}` : <Badge>Paid</Badge>}
                                             </TableCell>
                                             <TableCell className="text-right">
-                                                <Button
-                                                  variant="ghost"
-                                                  size="icon"
-                                                  disabled={job.paymentStatus !== 'Pending'}
-                                                  onClick={() => toast({ title: "Coming soon!", description: "Editing will be enabled in a future update."})}
-                                                >
-                                                  <Pencil className="h-4 w-4" />
-                                                </Button>
-                                                <Button
-                                                  variant="ghost"
-                                                  size="icon"
-                                                  disabled={job.paymentStatus !== 'Pending'}
-                                                  onClick={() => setJobToDelete(job)}
-                                                >
-                                                  <Trash2 className="h-4 w-4 text-destructive" />
-                                                </Button>
+                                                {job.paymentStatus === 'Pending' ? (
+                                                <>
+                                                    <Button variant="ghost" size="icon" onClick={() => handleOpenModal(job)}>
+                                                        <Pencil className="h-4 w-4" />
+                                                    </Button>
+                                                    <Button variant="ghost" size="icon" onClick={() => setJobToDelete(job)}>
+                                                        <Trash2 className="h-4 w-4 text-destructive" />
+                                                    </Button>
+                                                </>
+                                                ) : job.paymentStatus === 'Paid' ? (
+                                                    <Badge variant="outline">Paid</Badge>
+                                                ) : null}
                                             </TableCell>
                                         </TableRow>
                                     ))}

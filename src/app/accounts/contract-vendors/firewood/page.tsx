@@ -13,7 +13,7 @@ import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { ContractVendor, FirewoodSupply } from "@/lib/types";
-import { getContractVendors, addFirewoodSupply, getFirewoodSupplies, deleteFirewoodSupply } from "@/data/contract-vendor-data";
+import { getContractVendors, addFirewoodSupply, getFirewoodSupplies, deleteFirewoodSupply, updateFirewoodSupply } from "@/data/contract-vendor-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -44,7 +44,7 @@ const supplySchema = z.object({
     costPerKg: z.coerce.number().min(0.01, "Cost must be greater than zero."),
     totalCost: z.coerce.number(),
     advancePaid: z.coerce.number().optional().default(0),
-    slipFile: z.instanceof(File, { message: "Firewood slip is required." }).refine(file => file.size > 0, "Firewood slip is required."),
+    slipFile: z.instanceof(File).optional(),
 });
 
 type SupplyFormValues = z.infer<typeof supplySchema>;
@@ -57,16 +57,19 @@ export default function FirewoodSupplyPage() {
     const [loading, setLoading] = React.useState(true);
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const [isModalOpen, setIsModalOpen] = React.useState(false);
+    const [supplyToEdit, setSupplyToEdit] = React.useState<FirewoodSupply | null>(null);
     const [isPopoverOpen, setIsPopoverOpen] = React.useState(false);
     const [isDatePickerOpen, setIsDatePickerOpen] = React.useState(false);
     const [supplyToDelete, setSupplyToDelete] = React.useState<FirewoodSupply | null>(null);
+    
+    const isEditMode = !!supplyToEdit;
 
     const form = useForm<SupplyFormValues>({
         resolver: zodResolver(supplySchema),
-        defaultValues: { date: new Date() }
+        defaultValues: { date: new Date(), slipFile: undefined }
     });
 
-    const { watch, setValue } = form;
+    const { watch, setValue, reset } = form;
     const watchedWeight = watch('totalWeight');
     const watchedCostPerKg = watch('costPerKg');
 
@@ -95,20 +98,50 @@ export default function FirewoodSupplyPage() {
     React.useEffect(() => {
         fetchInitialData();
     }, [fetchInitialData]);
+    
+    const handleOpenModal = (supply: FirewoodSupply | null) => {
+        if (supply) {
+            setSupplyToEdit(supply);
+            reset({
+                ...supply,
+                date: new Date(supply.date),
+                slipFile: undefined, // Don't allow re-uploading file on edit for now
+            });
+        } else {
+            setSupplyToEdit(null);
+            reset({ date: new Date(), vendorId: '', vendorName: '', totalWeight: undefined, costPerKg: undefined, totalCost: 0, advancePaid: 0, slipFile: undefined });
+        }
+        setIsModalOpen(true);
+    };
 
     const onSubmit = async (data: SupplyFormValues) => {
         setIsSubmitting(true);
         try {
-            await addFirewoodSupply({
-                ...data,
-                date: format(data.date, "yyyy-MM-dd"),
-            });
-            toast({ title: "Success", description: "New firewood supply added." });
+            if (isEditMode && supplyToEdit) {
+                 await updateFirewoodSupply(supplyToEdit.id, {
+                    ...data,
+                    date: format(data.date, "yyyy-MM-dd"),
+                 });
+                 toast({ title: "Success", description: "Supply details updated." });
+            } else {
+                 if (!data.slipFile) {
+                    toast({ title: "Error", description: "Firewood slip is required for new entries.", variant: "destructive" });
+                    setIsSubmitting(false);
+                    return;
+                }
+                await addFirewoodSupply({
+                    ...data,
+                    slipFile: data.slipFile,
+                    date: format(data.date, "yyyy-MM-dd"),
+                });
+                toast({ title: "Success", description: "New firewood supply added." });
+            }
+            
             setIsModalOpen(false);
-            form.reset({ date: new Date() });
+            setSupplyToEdit(null);
             fetchInitialData();
         } catch (error) {
-            toast({ title: "Error", description: "Failed to save supply details.", variant: "destructive" });
+            toast({ title: "Error", description: `Failed to save supply details.`, variant: "destructive" });
         } finally {
             setIsSubmitting(false);
         }
@@ -146,11 +179,11 @@ export default function FirewoodSupplyPage() {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
-             <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+             <Dialog open={isModalOpen} onOpenChange={(isOpen) => { if (!isOpen) setSupplyToEdit(null); setIsModalOpen(isOpen);}}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Add Firewood Supply</DialogTitle>
-                        <DialogDescription>Enter the details for the new consignment.</DialogDescription>
+                        <DialogTitle>{isEditMode ? 'Edit' : 'Add'} Firewood Supply</DialogTitle>
+                        <DialogDescription>Enter the details for the consignment.</DialogDescription>
                     </DialogHeader>
                      <Form {...form}>
                         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -230,7 +263,7 @@ export default function FirewoodSupplyPage() {
                             <div className="p-2 rounded-md bg-muted text-muted-foreground text-sm font-semibold">Total Cost: ₹{(watch('totalCost') || 0).toLocaleString()}</div>
                             <FormField control={form.control} name="advancePaid" render={({ field }) => (<FormItem><FormLabel>Advance Paid (₹)</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>)} />
                             
-                             <FormField
+                             {!isEditMode && (<FormField
                                 control={form.control}
                                 name="slipFile"
                                 render={({ field: { onChange, value, ...rest } }) => (
@@ -238,7 +271,7 @@ export default function FirewoodSupplyPage() {
                                         <FormLabel>
                                             <div className="flex items-center gap-2">
                                                 <Upload className="h-4 w-4" />
-                                                <span>Upload Slip</span>
+                                                <span>Upload Slip *</span>
                                             </div>
                                         </FormLabel>
                                         <FormControl>
@@ -252,7 +285,7 @@ export default function FirewoodSupplyPage() {
                                         <FormMessage />
                                     </FormItem>
                                 )}
-                            />
+                            />)}
 
                              <DialogFooter>
                                 <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button>
@@ -279,7 +312,7 @@ export default function FirewoodSupplyPage() {
                                 Back
                             </Link>
                         </Button>
-                        <Button onClick={() => setIsModalOpen(true)}>
+                        <Button onClick={() => handleOpenModal(null)}>
                             <PlusCircle className="mr-2 h-4 w-4" />
                             Add Supply
                         </Button>
@@ -318,22 +351,18 @@ export default function FirewoodSupplyPage() {
                                                 {supply.pendingPayment > 0 ? `₹${supply.pendingPayment.toLocaleString()}` : <Badge>Paid</Badge>}
                                             </TableCell>
                                             <TableCell className="text-right">
-                                                <Button
-                                                  variant="ghost"
-                                                  size="icon"
-                                                  disabled={supply.paymentStatus !== 'Pending'}
-                                                  onClick={() => toast({ title: "Coming soon!", description: "Editing will be enabled in a future update."})}
-                                                >
-                                                  <Pencil className="h-4 w-4" />
-                                                </Button>
-                                                <Button
-                                                  variant="ghost"
-                                                  size="icon"
-                                                  disabled={supply.paymentStatus !== 'Pending'}
-                                                  onClick={() => setSupplyToDelete(supply)}
-                                                >
-                                                  <Trash2 className="h-4 w-4 text-destructive" />
-                                                </Button>
+                                                {supply.paymentStatus === 'Pending' ? (
+                                                <>
+                                                    <Button variant="ghost" size="icon" onClick={() => handleOpenModal(supply)}>
+                                                        <Pencil className="h-4 w-4" />
+                                                    </Button>
+                                                    <Button variant="ghost" size="icon" onClick={() => setSupplyToDelete(supply)}>
+                                                        <Trash2 className="h-4 w-4 text-destructive" />
+                                                    </Button>
+                                                </>
+                                                ) : supply.paymentStatus === 'Paid' ? (
+                                                    <Badge variant="outline">Paid</Badge>
+                                                ) : null}
                                             </TableCell>
                                         </TableRow>
                                     ))}

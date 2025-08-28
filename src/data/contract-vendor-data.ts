@@ -84,38 +84,39 @@ export async function uploadFirewoodSlip(supplyId: string, file: File): Promise<
     return { url: downloadUrl, fileName: file.name };
 }
 
-export async function addFirewoodSupply(supply: Omit<FirewoodSupply, 'id' | 'createdAt' | 'pendingPayment' | 'paymentStatus' | 'slipUrl' | 'slipFileName'> & { slipFile?: File }): Promise<FirewoodSupply> {
+export async function addFirewoodSupply(supply: Omit<FirewoodSupply, 'id' | 'createdAt' | 'pendingPayment' | 'paymentStatus' | 'slipUrl' | 'slipFileName'> & { slipFile: File }): Promise<FirewoodSupply> {
     const newSupplyRef = push(firewoodPaymentsRef);
     const newId = newSupplyRef.key;
     if (!newId) throw new Error("Failed to generate a new supply ID.");
     
-    const pendingPayment = supply.totalCost - supply.advancePaid;
-    let slipUrl, slipFileName;
-
-    if (supply.slipFile) {
-        const uploadResult = await uploadFirewoodSlip(newId, supply.slipFile);
-        slipUrl = uploadResult.url;
-        slipFileName = uploadResult.fileName;
-    }
+    const pendingPayment = supply.totalCost - (supply.advancePaid || 0);
+    const uploadResult = await uploadFirewoodSlip(newId, supply.slipFile);
 
     const newSupplyData: FirewoodSupply = {
-        vendorId: supply.vendorId,
-        vendorName: supply.vendorName,
-        date: supply.date,
-        totalWeight: supply.totalWeight,
-        costPerKg: supply.costPerKg,
-        totalCost: supply.totalCost,
-        advancePaid: supply.advancePaid,
+        ...supply,
         id: newId,
         pendingPayment,
         paymentStatus: pendingPayment <= 0 ? 'Paid' : 'Pending',
         createdAt: new Date().toISOString(),
-        slipUrl,
-        slipFileName,
+        slipUrl: uploadResult.url,
+        slipFileName: uploadResult.fileName,
     };
     
     await set(newSupplyRef, newSupplyData);
     return newSupplyData;
+}
+
+export async function updateFirewoodSupply(id: string, supply: Omit<FirewoodSupply, 'id' | 'createdAt' | 'pendingPayment' | 'paymentStatus' | 'slipUrl' | 'slipFileName'>): Promise<void> {
+    const supplyRef = ref(db, `vendorPayments/firewood/${id}`);
+    const pendingPayment = supply.totalCost - (supply.advancePaid || 0);
+    
+    const updates = {
+        ...supply,
+        pendingPayment,
+        paymentStatus: pendingPayment <= 0 ? 'Paid' : 'Pending',
+    };
+
+    return update(supplyRef, updates);
 }
 
 export async function getFirewoodSupplies(): Promise<FirewoodSupply[]> {
@@ -167,38 +168,39 @@ export async function uploadWaterCanSlip(supplyId: string, file: File): Promise<
     return { url: downloadUrl, fileName: file.name };
 }
 
-export async function addWaterCanSupply(supply: Omit<WaterCanSupply, 'id' | 'createdAt' | 'pendingPayment' | 'paymentStatus' | 'slipUrl' | 'slipFileName'> & { slipFile?: File }): Promise<WaterCanSupply> {
+export async function addWaterCanSupply(supply: Omit<WaterCanSupply, 'id' | 'createdAt' | 'pendingPayment' | 'paymentStatus' | 'slipUrl' | 'slipFileName'> & { slipFile: File }): Promise<WaterCanSupply> {
     const newSupplyRef = push(waterCanPaymentsRef);
     const newId = newSupplyRef.key;
     if (!newId) throw new Error("Failed to generate a new supply ID.");
     
-    const pendingPayment = supply.totalCost - supply.advancePaid;
-    let slipUrl, slipFileName;
-
-    if (supply.slipFile) {
-        const uploadResult = await uploadWaterCanSlip(newId, supply.slipFile);
-        slipUrl = uploadResult.url;
-        slipFileName = uploadResult.fileName;
-    }
+    const pendingPayment = supply.totalCost - (supply.advancePaid || 0);
+    const uploadResult = await uploadWaterCanSlip(newId, supply.slipFile);
 
     const newSupplyData: WaterCanSupply = {
-        vendorId: supply.vendorId,
-        vendorName: supply.vendorName,
-        date: supply.date,
-        totalCans: supply.totalCans,
-        costPerCan: supply.costPerCan,
-        totalCost: supply.totalCost,
-        advancePaid: supply.advancePaid,
+        ...supply,
         id: newId,
         pendingPayment,
         paymentStatus: pendingPayment <= 0 ? 'Paid' : 'Pending',
         createdAt: new Date().toISOString(),
-        slipUrl,
-        slipFileName,
+        slipUrl: uploadResult.url,
+        slipFileName: uploadResult.fileName,
     };
     
     await set(newSupplyRef, newSupplyData);
     return newSupplyData;
+}
+
+export async function updateWaterCanSupply(id: string, supply: Omit<WaterCanSupply, 'id' | 'createdAt' | 'pendingPayment' | 'paymentStatus' | 'slipUrl' | 'slipFileName'>): Promise<void> {
+    const supplyRef = ref(db, `vendorPayments/waterCan/${id}`);
+    const pendingPayment = supply.totalCost - (supply.advancePaid || 0);
+    
+    const updates = {
+        ...supply,
+        pendingPayment,
+        paymentStatus: pendingPayment <= 0 ? 'Paid' : 'Pending',
+    };
+
+    return update(supplyRef, updates);
 }
 
 export async function getWaterCanSupplies(): Promise<WaterCanSupply[]> {
@@ -249,19 +251,13 @@ export async function uploadLoadingUnloadingSlip(jobId: string, file: File): Pro
     return { url: downloadUrl, fileName: file.name };
 }
 
-export async function addLoadingUnloadingJob(job: Omit<LoadingUnloadingJob, 'id' | 'createdAt' | 'pendingPayment' | 'paymentStatus' | 'slipUrl' | 'slipFileName'> & { slipFile?: File }): Promise<LoadingUnloadingJob> {
+export async function addLoadingUnloadingJob(job: Omit<LoadingUnloadingJob, 'id' | 'createdAt' | 'pendingPayment' | 'paymentStatus' | 'slipUrl' | 'slipFileName'> & { slipFile: File }): Promise<LoadingUnloadingJob> {
     const newJobRef = push(loadingUnloadingPaymentsRef);
     const newId = newJobRef.key;
     if (!newId) throw new Error("Failed to generate a new job ID.");
 
-    const pendingPayment = job.totalCost - job.advancePaid;
-    let slipUrl, slipFileName;
-
-    if (job.slipFile) {
-        const uploadResult = await uploadLoadingUnloadingSlip(newId, job.slipFile);
-        slipUrl = uploadResult.url;
-        slipFileName = uploadResult.fileName;
-    }
+    const pendingPayment = job.totalCost - (job.advancePaid || 0);
+    const uploadResult = await uploadLoadingUnloadingSlip(newId, job.slipFile);
 
     const newJobData: LoadingUnloadingJob = {
         ...job,
@@ -269,12 +265,25 @@ export async function addLoadingUnloadingJob(job: Omit<LoadingUnloadingJob, 'id'
         pendingPayment,
         paymentStatus: pendingPayment <= 0 ? 'Paid' : 'Pending',
         createdAt: new Date().toISOString(),
-        slipUrl,
-        slipFileName,
+        slipUrl: uploadResult.url,
+        slipFileName: uploadResult.fileName,
     };
 
     await set(newJobRef, newJobData);
     return newJobData;
+}
+
+export async function updateLoadingUnloadingJob(id: string, job: Omit<LoadingUnloadingJob, 'id' | 'createdAt' | 'pendingPayment' | 'paymentStatus' | 'slipUrl' | 'slipFileName'>): Promise<void> {
+    const jobRef = ref(db, `vendorPayments/loadingUnloading/${id}`);
+    const pendingPayment = job.totalCost - (job.advancePaid || 0);
+    
+    const updates = {
+        ...job,
+        pendingPayment,
+        paymentStatus: pendingPayment <= 0 ? 'Paid' : 'Pending',
+    };
+    
+    return update(jobRef, updates);
 }
 
 export async function getLoadingUnloadingJobs(): Promise<LoadingUnloadingJob[]> {
