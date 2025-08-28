@@ -417,26 +417,40 @@ export default function EmployeeFormPage() {
             return;
         }
 
-        const loadImage = (src: string) => new Promise<HTMLImageElement>((resolve, reject) => {
-            const img = new Image();
-            img.crossOrigin = "anonymous";
-            img.onload = () => resolve(img);
-            img.onerror = (e) => {
-                console.error("Image failed to load:", src, e);
-                reject(new Error(`Failed to load image from ${src}`));
-            };
-            img.src = src;
+        const loadImage = (src: string) => new Promise<HTMLImageElement>(async (resolve, reject) => {
+            try {
+                const response = await fetch(src);
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                const blob = await response.blob();
+                const blobUrl = URL.createObjectURL(blob);
+                
+                const img = new Image();
+                img.onload = () => {
+                    URL.revokeObjectURL(blobUrl);
+                    resolve(img);
+                };
+                img.onerror = (e) => {
+                    URL.revokeObjectURL(blobUrl);
+                    console.error("Image failed to load from blob:", src, e);
+                    reject(new Error(`Failed to load image from ${src}`));
+                };
+                img.src = blobUrl;
+            } catch (error) {
+                 console.error("Image fetch failed:", src, error);
+                 reject(error);
+            }
         });
 
         try {
-            const logoUrl = "https://img1.wsimg.com/isteam/ip/e9d35c00-7097-44c7-b6ce-a35f0a588585/Logo-9619b9d.png";
-            
+            // Using a direct, more open CORS proxy for the logo as a fallback
+            const logoUrl = "https://api.allorigins.win/raw?url=https%3A%2F%2Fimg1.wsimg.com%2Fisteam%2Fip%2Fe9d35c00-7097-44c7-b6ce-a35f0a588585%2FLogo-9619b9d.png";
             const photoUrl = data.photoURL || 'https://placehold.co/400x400.png';
-            const proxiedPhotoUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(photoUrl)}`;
-
+            
             const [logoImg, profilePicImg] = await Promise.all([
                 loadImage(logoUrl),
-                loadImage(proxiedPhotoUrl)
+                loadImage(photoUrl)
             ]);
 
             const cardWidth = 600;
