@@ -45,11 +45,11 @@ export default function AccountsDashboardPage() {
             disabled: false,
         },
         {
-            title: "Cash Expenses",
-            description: "Track and manage cash expenses.",
-            icon: Wallet,
-            link: "#",
-            disabled: true,
+            title: "Contract Vendors",
+            description: "Manage contract supplies and jobs.",
+            icon: HardHat,
+            link: "/accounts/contract-vendors",
+            disabled: false,
         },
         {
             title: "Vehicle Payment",
@@ -66,11 +66,11 @@ export default function AccountsDashboardPage() {
             disabled: false,
         },
         {
-            title: "Contract Vendors",
-            description: "Manage contract supplies and jobs.",
-            icon: HardHat,
-            link: "/accounts/contract-vendors",
-            disabled: false,
+            title: "Cash Expenses",
+            description: "Track and manage cash expenses.",
+            icon: Wallet,
+            link: "#",
+            disabled: true,
         },
     ];
 
