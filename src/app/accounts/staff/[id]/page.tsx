@@ -53,6 +53,7 @@ export default function EmployeeFormPage() {
     const profilePicInputRef = React.useRef<HTMLInputElement>(null);
     const [isGeneratingCard, setIsGeneratingCard] = React.useState(false);
     const [isGeneratingForm, setIsGeneratingForm] = React.useState(false);
+    const [isGeneratingResignationForm, setIsGeneratingResignationForm] = React.useState(false);
     const [isDobPickerOpen, setIsDobPickerOpen] = React.useState(false);
     const [isDojPickerOpen, setIsDojPickerOpen] = React.useState(false);
     
@@ -519,6 +520,60 @@ export default function EmployeeFormPage() {
             setIsGeneratingCard(false);
         }
     };
+
+     const handleGenerateResignationForm = async () => {
+        setIsGeneratingResignationForm(true);
+        try {
+            const { default: jsPDF } = await import('jspdf');
+            const data = form.getValues();
+            const doc = new jsPDF();
+            const leftMargin = 20;
+            const rightMargin = 210 - leftMargin;
+            let y = 30;
+            const lineHeight = 7;
+
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(12);
+            
+            doc.text('Date:', leftMargin, y);
+            y += lineHeight * 2;
+            
+            doc.text('To', leftMargin, y);
+            y += lineHeight;
+            doc.text('The Manager', leftMargin, y);
+            y += lineHeight;
+            doc.text('J.U. Polymers Pvt. Ltd.', leftMargin, y);
+            y += lineHeight;
+            doc.text('Rani, Guwahati', leftMargin, y);
+            y += lineHeight * 3;
+
+            doc.text('Dear Manager,', leftMargin, y);
+            y += lineHeight * 2;
+
+            const line1 = 'I am writing to formally resign from my position effective __________________________________.';
+            doc.text(line1, leftMargin, y);
+            y += lineHeight * 2;
+
+            const line2 = 'Thank you for the opportunities and support during my time here. I’ve appreciated being part of the team and wish the company continued success.';
+            const line2Split = doc.splitTextToSize(line2, rightMargin - leftMargin);
+            doc.text(line2Split, leftMargin, y);
+            y += (line2Split.length * lineHeight) + (lineHeight * 2);
+
+            doc.text('Sincerely,', leftMargin, y);
+            y += lineHeight * 3;
+
+            const fullName = `${data.firstName} ${data.middleName || ''} ${data.lastName}`.trim();
+            doc.text(fullName, leftMargin, y);
+
+            doc.save(`ResignationForm-${data.employeeNumber}-${data.firstName}.pdf`);
+
+        } catch (error) {
+            console.error("PDF generation failed", error);
+            toast({ title: "Error", description: "Could not generate resignation form PDF.", variant: "destructive"});
+        } finally {
+            setIsGeneratingResignationForm(false);
+        }
+    };
     
     if (loading) {
         return (
@@ -565,11 +620,13 @@ export default function EmployeeFormPage() {
                             isLocked={isLocked}
                             isGeneratingCard={isGeneratingCard}
                             isGeneratingForm={isGeneratingForm}
+                            isGeneratingResignationForm={isGeneratingResignationForm}
                             employeeStatus={form.watch('employeeStatus')}
                             userRole={userDetails?.role}
                             onDelete={() => setIsAlertOpen(true)}
                             onGenerateIdCard={handleGenerateIdCard}
                             onGenerateJoiningForm={handleGenerateJoiningForm}
+                            onGenerateResignationForm={handleGenerateResignationForm}
                             onStatusUpdate={handleStatusUpdate}
                             onSaveChanges={form.handleSubmit(onSubmit, onFormError)}
                             onNavClick={() => setIsNavigating(true)}

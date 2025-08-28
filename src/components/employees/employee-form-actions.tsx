@@ -14,11 +14,13 @@ interface EmployeeFormActionsProps {
     isLocked: boolean;
     isGeneratingCard: boolean;
     isGeneratingForm: boolean;
+    isGeneratingResignationForm: boolean;
     employeeStatus?: EmployeeStatus;
     userRole?: UserRole;
     onDelete: () => void;
     onGenerateIdCard: () => void;
     onGenerateJoiningForm: () => void;
+    onGenerateResignationForm: () => void;
     onStatusUpdate: (status: EmployeeStatus) => void;
     onSaveChanges: () => void;
     onNavClick: () => void;
@@ -31,11 +33,13 @@ export function EmployeeFormActions({
     isLocked,
     isGeneratingCard,
     isGeneratingForm,
+    isGeneratingResignationForm,
     employeeStatus,
     userRole,
     onDelete,
     onGenerateIdCard,
     onGenerateJoiningForm,
+    onGenerateResignationForm,
     onStatusUpdate,
     onSaveChanges,
     onNavClick
@@ -57,6 +61,10 @@ export function EmployeeFormActions({
                     <Button type="button" variant="secondary" onClick={onGenerateJoiningForm} disabled={isGeneratingForm || isLocked}>
                         {isGeneratingForm ? <Loader2 className="animate-spin"/> : <FileText />}
                         Joining Form
+                    </Button>
+                    <Button type="button" variant="secondary" onClick={onGenerateResignationForm} disabled={isGeneratingResignationForm || isLocked}>
+                        {isGeneratingResignationForm ? <Loader2 className="animate-spin"/> : <FileText />}
+                        Resignation Form
                     </Button>
                     <Button type="button" variant="secondary" onClick={onGenerateIdCard} disabled={isGeneratingCard || isLocked}>
                         {isGeneratingCard ? <Loader2 className="animate-spin"/> : <CreditCard />}
