@@ -5,7 +5,7 @@ import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType
 import { get, ref, remove, set, update, push, increment } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, listAll, deleteObject } from "firebase/storage";
 import { designOptions as defaultDesignOptions } from "./design-options";
-import { updateRawBoardStockForOrderEdit, revertRawBoardStock, revertReadyBoardStockQuantity, updateReadyBoardStockForFulfillment } from "./inventory-data";
+import { updateRawBoardStockForOrderEdit, revertReadyBoardStockQuantity, updateReadyBoardStockForFulfillment } from "./inventory-data";
 
 const ordersRef = ref(db, 'orders');
 const customersRef = ref(db, 'customers');
@@ -106,6 +106,7 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
     savableUpdates.updatedAt = new Date().toISOString();
 
     const inventoryPromises: Promise<any>[] = [];
+    const fullNewOrderData = { ...oldOrder, ...updates, id: orderId } as Order; // For context
 
     if (oldOrder && updates.items) {
         // Handle raw stock changes for items that are not fulfilled from ready stock
@@ -114,24 +115,25 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
         // Revert stock for items that were fulfilled but are no longer
         const revertedItems = oldOrder.items.filter(oldItem => {
             const newItem = updates.items!.find(ni => ni.id === oldItem.id);
+            // Revert if the old item was fulfilled and the new one is either gone or no longer fulfilled.
             return oldItem.isFulfilledFromStock && (!newItem || !newItem.isFulfilledFromStock);
         });
 
         for (const item of revertedItems) {
             if (item.fulfilledFromStockId) {
-                inventoryPromises.push(revertReadyBoardStockQuantity(item.fulfilledFromStockId, item.quantity));
+                inventoryPromises.push(revertReadyBoardStockQuantity(item, item.fulfilledFromStockId, item.quantity));
             }
         }
         
         // Handle newly fulfilled items
         const newlyFulfilledItems = updates.items.filter(newItem => {
             const oldItem = oldOrder.items.find(oi => oi.id === newItem.id);
-            return newItem.isFulfilledFromStock && newItem.fulfilledFromStockId && !oldItem?.isFulfilledFromStock;
+            // Fulfill if the new item is marked for fulfillment and either the old one didn't exist or wasn't marked.
+            return newItem.isFulfilledFromStock && newItem.fulfilledFromStockId && (!oldItem || !oldItem.isFulfilledFromStock);
         });
 
-        const fullOrderData = { ...oldOrder, ...updates, id: orderId } as Order; // For context
         for (const item of newlyFulfilledItems) {
-            inventoryPromises.push(updateReadyBoardStockForFulfillment(item, item.fulfilledFromStockId!, item.quantity, fullOrderData));
+            inventoryPromises.push(updateReadyBoardStockForFulfillment(item, item.fulfilledFromStockId!, item.quantity, fullNewOrderData));
         }
     }
 

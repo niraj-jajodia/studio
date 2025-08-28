@@ -185,15 +185,14 @@ export async function updateReadyBoardStockForFulfillment(
     const newFulfilledId = newFulfilledRef.key;
     if (!newFulfilledId) throw new Error("Could not generate a new ID for fulfilled stock record.");
     
-    // We update the order item's fulfilledFromStockId on the client and save it with the order
-    // But we need to create a new record in ready stock to represent the fulfilled item.
+    // This record tracks where the stock went.
     const fulfilledRecord: ReadyBoardStockItem = {
         ...orderItem, // Inherit all properties from the order item
         id: newFulfilledId,
         orderId: order.id,
         customerName: order.customerName,
         orderItemId: orderItem.id, // Link back to the original order item
-        readyQuantity: fulfilledQuantity,
+        readyQuantity: fulfilledQuantity, // The quantity that was fulfilled
         orderQuantity: orderItem.quantity, // Store original order quantity for context
         createdAt: new Date().toISOString(),
     };
@@ -221,7 +220,7 @@ export async function revertReadyBoardStockQuantity(orderItem: OrderItem, fulfil
     if(snapshot.exists()) {
         const allReadyStock: Record<string, ReadyBoardStockItem> = snapshot.val();
         const fulfilledRecordKey = Object.keys(allReadyStock).find(key => 
-            allReadyStock[key].orderItemId === orderItem.id
+            allReadyStock[key].orderItemId === orderItem.id && allReadyStock[key].orderId === orderItem.orderId
         );
 
         if (fulfilledRecordKey) {
