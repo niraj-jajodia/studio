@@ -6,7 +6,7 @@ import { format, isAfter, startOfTomorrow } from "date-fns";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Calendar } from "@/components/ui/calendar";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Flame, Layers, Package, ChevronRight, PowerOff, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -174,26 +174,23 @@ export default function ProductionPlanPage() {
             />
             <div className="flex flex-col gap-4 mt-4">
                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
-                    {/* Left Column */}
-                    <Card>
-                        <CardContent className="p-0 flex justify-center">
-                            <Calendar
-                                mode="single"
-                                selected={selectedDate}
-                                onSelect={handleDateSelect}
-                                disabled={(date) => isAfter(date, startOfTomorrow()) || loadingReports || loading}
-                                loading={loadingReports}
-                                modifiers={{ hasShutdown: datesWithShutdown }}
-                                modifiersClassNames={{ hasShutdown: 'has-shutdown' }}
-                                captionLayout="dropdown-nav"
-                                fromYear={2010}
-                                toYear={new Date().getFullYear() + 1}
-                            />
-                        </CardContent>
-                    </Card>
-
-                    {/* Right Column */}
                     <div className="space-y-4">
+                        <Card>
+                            <CardContent className="p-0 flex justify-center">
+                                <Calendar
+                                    mode="single"
+                                    selected={selectedDate}
+                                    onSelect={handleDateSelect}
+                                    disabled={(date) => isAfter(date, startOfTomorrow()) || loadingReports || loading}
+                                    loading={loadingReports}
+                                    modifiers={{ hasShutdown: datesWithShutdown }}
+                                    modifiersClassNames={{ hasShutdown: 'has-shutdown' }}
+                                    captionLayout="dropdown-nav"
+                                    fromYear={2010}
+                                    toYear={new Date().getFullYear() + 1}
+                                />
+                            </CardContent>
+                        </Card>
                         <Card>
                             <CardHeader>
                                 <div className="flex justify-between items-start">
@@ -229,6 +226,9 @@ export default function ProductionPlanPage() {
                             </CardContent>
                             )}
                         </Card>
+                    </div>
+
+                    <div className="space-y-4">
                         {!isShutdown && (
                             <div className="space-y-4">
                                 <Card>
