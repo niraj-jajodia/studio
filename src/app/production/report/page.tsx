@@ -172,62 +172,64 @@ export default function ProductionReportPage() {
         title="Production Reports"
         description="Select a date and a section to view or add production reports."
       />
-      <div className="grid grid-cols-1 gap-4 mt-4">
-        <Card>
-          <CardContent className="p-0 flex justify-center">
-             <Calendar
-                mode="single"
-                selected={selectedDate}
-                onSelect={handleDateSelect}
-                disabled={(date) => isAfter(date, startOfTomorrow()) || loadingReports || loading}
-                loading={loadingReports}
-                modifiers={{ hasReport: datesWithReports, hasShutdown: datesWithShutdown }}
-                modifiersClassNames={{ hasReport: 'has-report', hasShutdown: 'has-shutdown' }}
-                captionLayout="dropdown-nav"
-                fromYear={2010}
-                toYear={new Date().getFullYear() + 1}
-            />
-          </CardContent>
-        </Card>
+      <div className="flex flex-col gap-4 mt-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Card>
+              <CardContent className="p-0 flex justify-center">
+                 <Calendar
+                    mode="single"
+                    selected={selectedDate}
+                    onSelect={handleDateSelect}
+                    disabled={(date) => isAfter(date, startOfTomorrow()) || loadingReports || loading}
+                    loading={loadingReports}
+                    modifiers={{ hasReport: datesWithReports, hasShutdown: datesWithShutdown }}
+                    modifiersClassNames={{ hasReport: 'has-report', hasShutdown: 'has-shutdown' }}
+                    captionLayout="dropdown-nav"
+                    fromYear={2010}
+                    toYear={new Date().getFullYear() + 1}
+                />
+              </CardContent>
+            </Card>
 
-        <Card>
-            <CardHeader>
-                <div className="flex justify-between items-start">
-                    <div>
-                        <CardTitle>Production Status</CardTitle>
-                        <CardDescription>
-                            {selectedDate ? format(selectedDate, 'PPP') : '...'}
-                        </CardDescription>
+            <Card>
+                <CardHeader>
+                    <div className="flex justify-between items-start">
+                        <div>
+                            <CardTitle>Production Status</CardTitle>
+                            <CardDescription>
+                                {selectedDate ? format(selectedDate, 'PPP') : '...'}
+                            </CardDescription>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                            <Label htmlFor="shutdown-switch" className="text-sm font-medium text-destructive">
+                                Shut Down
+                            </Label>
+                            <Switch
+                                id="shutdown-switch"
+                                checked={isShutdown}
+                                onCheckedChange={handleShutdownToggle}
+                                disabled={!selectedDate || loading}
+                            />
+                        </div>
                     </div>
-                    <div className="flex items-center space-x-2">
-                        <Label htmlFor="shutdown-switch" className="text-sm font-medium text-destructive">
-                            Shut Down
-                        </Label>
-                        <Switch
-                            id="shutdown-switch"
-                            checked={isShutdown}
-                            onCheckedChange={handleShutdownToggle}
-                            disabled={!selectedDate || loading}
-                        />
+                </CardHeader>
+                {isShutdown && (
+                <CardContent>
+                    <div className="flex flex-col items-center justify-center text-center gap-4 p-8 rounded-lg bg-muted/50 border border-dashed">
+                        <PowerOff className="h-10 w-10 text-destructive" />
+                        <h3 className="font-bold">Production was Shut Down</h3>
+                        {reportForSelectedDate?.shutdownReason && (
+                              <p className="text-sm text-muted-foreground">Reason: <span className="font-medium text-foreground">{reportForSelectedDate.shutdownReason}</span></p>
+                        )}
+                        <p className="text-sm text-muted-foreground">Toggle the switch above to change this status.</p>
                     </div>
-                </div>
-            </CardHeader>
-            {isShutdown && (
-            <CardContent>
-                <div className="flex flex-col items-center justify-center text-center gap-4 p-8 rounded-lg bg-muted/50 border border-dashed">
-                    <PowerOff className="h-10 w-10 text-destructive" />
-                    <h3 className="font-bold">Production was Shut Down</h3>
-                    {reportForSelectedDate?.shutdownReason && (
-                          <p className="text-sm text-muted-foreground">Reason: <span className="font-medium text-foreground">{reportForSelectedDate.shutdownReason}</span></p>
-                    )}
-                    <p className="text-sm text-muted-foreground">Toggle the switch above to change this status.</p>
-                </div>
-            </CardContent>
-            )}
-        </Card>
+                </CardContent>
+                )}
+            </Card>
+        </div>
 
          {!isShutdown && (
-            <>
+            <div className="space-y-4">
                 <Card>
                     <CardHeader>
                         <CardTitle>Log Report for {selectedDate ? format(selectedDate, 'PPP') : '...'}</CardTitle>
@@ -254,7 +256,7 @@ export default function ProductionReportPage() {
                     </CardContent>
                 </Card>
                 {selectedDate && <Attachments selectedDate={selectedDate} />}
-            </>
+            </div>
         )}
       </div>
     </MainLayout>
