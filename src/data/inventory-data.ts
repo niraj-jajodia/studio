@@ -1,4 +1,5 @@
 
+
 import { db, storage } from "@/lib/firebase";
 import { AcRoomPaperStockItem, ChemicalStockItem, OrderItem, PaperRollSupply, PvcStockItem, RawBoardStockItem, RawBoardSupply, ReadyBoardStockItem, ChemicalSupply, PvcSupply } from "@/lib/types";
 import { get, ref, update, push, set, increment, remove } from "firebase/database";
@@ -153,6 +154,12 @@ export async function updateReadyBoardStock(updates: Record<string, number>): Pr
     if (Object.keys(stockUpdates).length > 0) {
         return update(readyBoardStockRef, stockUpdates);
     }
+}
+
+export async function revertReadyBoardStockQuantity(stockItemId: string, quantity: number): Promise<void> {
+    if (!stockItemId || !quantity) return;
+    const stockItemRef = ref(db, `inventory/readyBoardStock/${stockItemId}/readyQuantity`);
+    return update(stockItemRef, { readyQuantity: increment(quantity) });
 }
 
 export async function setReadyBoardStock(items: ReadyBoardStockItem[]): Promise<void> {

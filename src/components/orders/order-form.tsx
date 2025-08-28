@@ -50,7 +50,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
-import { getRawBoardStock, updateReadyBoardStock, revertRawBoardStock } from "@/data/inventory-data";
+import { getRawBoardStock, updateReadyBoardStock, revertRawBoardStock, revertReadyBoardStockQuantity } from "@/data/inventory-data";
 import { ReadyStockSuggestionModal, SuggestedMatch } from "./ready-stock-suggestion-modal";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
@@ -381,11 +381,17 @@ export function OrderForm({ order }: OrderFormProps) {
                 ...orderData,
                 status,
             };
+            
             // Revert stock for any items that were fulfilled but are now not
             for (const oldItem of order.items) {
                 const newItem = itemsWithId.find(i => i.id === oldItem.id);
                 if (oldItem.isFulfilledFromStock && (!newItem || !newItem.isFulfilledFromStock)) {
-                    await revertRawBoardStock(oldItem); // Revert raw stock logic needs to be robust
+                    // This item was un-fulfilled. We need to return its quantity to the ready stock.
+                    if (oldItem.fulfilledFromStockId) {
+                        await revertReadyBoardStockQuantity(oldItem.fulfilledFromStockId, oldItem.quantity);
+                    }
+                    // Since it's no longer from ready stock, we also need to revert the raw board stock
+                    await revertRawBoardStock(oldItem);
                 }
             }
 
@@ -688,18 +694,22 @@ export function OrderForm({ order }: OrderFormProps) {
   
   const handleUpdateItem = (itemData: z.infer<typeof orderItemSchema>) => {
     if (editingItemIndex === null) return;
-    
+
     const originalItem = fields[editingItemIndex];
-    if (originalItem.isFulfilledFromStock) {
-       // Find the allocation and revert the client-side stock quantity
-        const allocation = stockAllocations.find(a => a.orderItemId === originalItem.id);
-        if (allocation) {
-            setReadyStock(prevStock => prevStock.map(rs => 
-                rs.id === allocation.stockItemId ? { ...rs, readyQuantity: rs.readyQuantity + allocation.quantity } : rs
-            ));
-            // Remove the allocation from state
-            setStockAllocations(prev => prev.filter(a => a.orderItemId !== originalItem.id));
-        }
+    // If the item was previously fulfilled from stock, we need to return that stock
+    if (originalItem.isFulfilledFromStock && originalItem.fulfilledFromStockId) {
+        const stockToRevertId = originalItem.fulfilledFromStockId;
+        const quantityToRevert = originalItem.quantity;
+        
+        // Return stock quantity on the client-side state
+        setReadyStock(prevStock => prevStock.map(rs => 
+            rs.id === stockToRevertId 
+                ? { ...rs, readyQuantity: (rs.readyQuantity || 0) + quantityToRevert } 
+                : rs
+        ));
+        
+        // Remove any client-side allocation tracking for this item
+        setStockAllocations(prev => prev.filter(a => a.orderItemId !== originalItem.id));
     }
 
     const updatedItem = {
@@ -723,16 +733,28 @@ export function OrderForm({ order }: OrderFormProps) {
   }
 
   const handleDeleteItem = (index: number) => {
-    const item = fields[index];
-    if (item.isFulfilledFromStock) {
-       const allocation = stockAllocations.find(a => a.orderItemId === item.id);
-        if (allocation) {
-            setReadyStock(prevStock => prevStock.map(rs => 
-                rs.id === allocation.stockItemId ? { ...rs, readyQuantity: rs.readyQuantity + allocation.quantity } : rs
-            ));
-            setStockAllocations(prev => prev.filter(a => a.orderItemId !== item.id));
-        }
+    const itemToDelete = fields[index];
+    
+    // If the deleted item was fulfilled from stock, return the quantity
+    if (itemToDelete.isFulfilledFromStock && itemToDelete.fulfilledFromStockId) {
+        const stockToRevertId = itemToDelete.fulfilledFromStockId;
+        const quantityToRevert = itemToDelete.quantity;
+        
+        // Return stock quantity on the client-side state for immediate UI feedback
+        setReadyStock(prevStock => prevStock.map(rs => 
+            rs.id === stockToRevertId 
+                ? { ...rs, readyQuantity: (rs.readyQuantity || 0) + quantityToRevert } 
+                : rs
+        ));
+        
+        // If there was an allocation being tracked, remove it
+        setStockAllocations(prev => prev.filter(a => a.orderItemId !== itemToDelete.id));
+
+        // Note: The actual database update for reverting stock will happen on form submission.
+        // We might need to track deletions if the user can save without a full client-side state.
+        // For now, this handles the client state.
     }
+    
     remove(index);
 };
 
