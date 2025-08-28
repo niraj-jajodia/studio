@@ -454,7 +454,7 @@ export function OrderForm({ order }: OrderFormProps) {
     for (const item of data.items) {
         if(item.isFulfilledFromStock) continue; // Skip stock check for fulfilled items
 
-        const thicknessString = String(item.thickness).replace(/\./g, '_');
+        const thicknessString = String(item.thickness).replace('.', '_');
         const key = `${item.boardType}-${thicknessString}-${item.size}`;
         const stockItem = rawBoardStock[key];
 
@@ -731,64 +731,6 @@ export function OrderForm({ order }: OrderFormProps) {
     setEditingItemIndex(null); // Ensure we are not in edit mode
     setItemToDuplicate({ ...item, id: `new-${Date.now()}` });
     setShowNewItemForm(true);
-  };
-  
-  const addDummyItems = () => {
-    if (!productConfig || !productConfig.boardTypes.length) {
-        toast({ title: "Please wait", description: "Product options are still loading."});
-        return;
-    }
-
-    const randomCustomerNames = ["ABC Plywood", "Krishna Decor", "Shri Balaji Traders", "Veneer World", "Laminate Palace"];
-    
-    const getRandom = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
-    
-    remove();
-
-    form.setValue('customerName', getRandom(randomCustomerNames));
-    form.setValue('contactNumber', `98${String(Math.floor(Math.random() * 100000000)).padStart(8, '0')}`);
-    const date = new Date();
-    date.setDate(date.getDate() + Math.floor(Math.random() * 10) + 1);
-    form.setValue('expectedDispatchDate', date);
-    form.setValue('specialNotes', 'This is a test order for demonstration purposes. Please handle with care.');
-
-    const itemCount = Math.floor(Math.random() * 3) + 2; // 2 to 4 items
-    for (let i = 0; i < itemCount; i++) {
-        const boardType = getRandom(productConfig.boardTypes);
-        if (!boardType?.thicknesses || boardType.thicknesses.length === 0) continue;
-
-        const thickness = getRandom(boardType.thicknesses);
-        if (!thickness?.sizes || thickness.sizes.length === 0) continue;
-
-        const size = getRandom(thickness.sizes);
-        if (!productConfig.laminationOptions || productConfig.laminationOptions.length === 0) continue;
-        if (!productConfig.designOptions || productConfig.designOptions.length === 0) continue;
-        if (!productConfig.finishOptions || productConfig.finishOptions.length === 0) continue;
-        if (!productConfig.pvcOptions || productConfig.pvcOptions.length === 0) continue;
-        
-        const lamination = getRandom(productConfig.laminationOptions);
-        const side1 = getRandom(productConfig.designOptions);
-        const side2 = lamination.value === 'BSL' && Math.random() > 0.5 ? side1 : getRandom(productConfig.designOptions);
-        const quantity = Math.floor(Math.random() * 41) + 10; // 10 to 50
-
-        const item: z.infer<typeof orderItemSchema> = {
-            id: `new-${Date.now()}-${i}`,
-            boardType: boardType.value,
-            thickness: thickness.value,
-            size: size.value,
-            quantity: quantity,
-            lamination: lamination.value,
-            laminateFinish: lamination.value !== 'Plain' ? getRandom(productConfig.finishOptions).value : "",
-            pvc: lamination.value !== 'Plain' ? getRandom(productConfig.pvcOptions).value : "No PVC",
-            side1Design: lamination.value !== 'Plain' ? side1.value : "",
-            side2Design: lamination.value !== 'Plain' ? side2.value : "",
-            weight: 0,
-            remainingqty: quantity,
-        };
-        handleAddNewItem(item);
-    }
-    
-    setShowNewItemForm(false);
   };
 
   const handleProceedWithStockWarning = () => {
@@ -1116,7 +1058,6 @@ export function OrderForm({ order }: OrderFormProps) {
           
           <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={handleCancel}>Cancel</Button>
-              <Button type="button" variant="secondary" onClick={addDummyItems}>Test</Button>
               
               {isEditMode && order?.status === 'draft' && (
                 <>
