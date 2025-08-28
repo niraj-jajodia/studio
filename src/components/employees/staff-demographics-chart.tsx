@@ -93,7 +93,7 @@ export function StaffDemographicsChart({ employees }: { employees: Employee[] })
                  <ChartTooltip
                     cursor={false}
                     content={<ChartTooltipContent 
-                        formatter={(value) => `${value.toLocaleString()} employee(s)`}
+                        formatter={(value, name) => [`${value.toLocaleString()} employee(s)`, name]}
                         nameKey="name" 
                         hideLabel 
                     />}
