@@ -221,9 +221,9 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
               <ChartTooltip
                   cursor={false}
                   content={<ChartTooltipContent 
-                      formatter={(value, name, item) => {
-                          const configLabel = chartConfig[name]?.label || name;
-                          return `${configLabel}: ${value.toLocaleString()} pcs`;
+                      formatter={(value, name) => {
+                          const configLabel = chartConfig[name as keyof typeof chartConfig]?.label || name;
+                          return [`${(value as number).toLocaleString()} pcs`, configLabel];
                       }}
                       nameKey="name" 
                       hideLabel
