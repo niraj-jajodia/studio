@@ -77,7 +77,8 @@ export function DispatchPlanCard({ plan, onPlanChange }: DispatchPlanCardProps) 
             return false;
         }
         const permittedWeightKg = plan.permittedWeight * 1000;
-        return totalWeight > permittedWeightKg * 1.1;
+        // Check if total weight is more than 10% over the permitted weight
+        return totalWeight > (permittedWeightKg * 1.10);
     }, [totalWeight, plan.permittedWeight]);
 
 
