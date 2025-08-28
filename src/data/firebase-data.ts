@@ -1,7 +1,7 @@
 
 
 import { db, storage } from "@/lib/firebase";
-import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem, BoardPhoto, StockAllocation } from "@/lib/types";
+import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem, BoardPhoto, StockAllocation, OrderItem } from "@/lib/types";
 import { get, ref, remove, set, update, push, increment } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, listAll, deleteObject } from "firebase/storage";
 import { designOptions as defaultDesignOptions } from "./design-options";
@@ -49,7 +49,7 @@ export async function getOrdersFirebase(): Promise<Order[]> {
     }
 }
 
-export async function addOrderFirebase(order: Omit<Order, 'id'>, stockAllocations?: StockAllocation[]): Promise<Order> {
+export async function addOrderFirebase(order: Omit<Order, 'id'>): Promise<Order> {
     const newOrderRef = push(ordersRef);
     const newId = newOrderRef.key;
     if (!newId) throw new Error("Failed to generate a new order ID.");
@@ -78,8 +78,11 @@ export async function addOrderFirebase(order: Omit<Order, 'id'>, stockAllocation
     inventoryUpdatePromises.push(updateRawBoardStockForOrderEdit(null, savableOrder.items));
     
     // Handle ready stock fulfillment
-    if (stockAllocations && stockAllocations.length > 0) {
-        inventoryUpdatePromises.push(updateReadyBoardStockForFulfillment(stockAllocations, newOrder));
+    const fulfilledItems = newOrder.items.filter(i => i.isFulfilledFromStock && i.fulfilledFromStockId);
+    if(fulfilledItems.length > 0) {
+        for(const item of fulfilledItems) {
+            inventoryUpdatePromises.push(updateReadyBoardStockForFulfillment(item, item.fulfilledFromStockId!, item.quantity, newOrder));
+        }
     }
 
 
@@ -91,7 +94,7 @@ export async function addOrderFirebase(order: Omit<Order, 'id'>, stockAllocation
     return newOrder;
 }
 
-export async function updateOrderFirebase(orderId: string, updates: Partial<Omit<Order, 'id' | 'createdAt'>>, oldOrder?: Order, stockAllocations?: StockAllocation[]): Promise<void> {
+export async function updateOrderFirebase(orderId: string, updates: Partial<Omit<Order, 'id' | 'createdAt'>>, oldOrder?: Order): Promise<void> {
     const orderRef = ref(db, `orders/${orderId}`);
     
     const savableUpdates: Record<string, any> = { ...updates };
@@ -111,6 +114,7 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
         const revertPromises: Promise<void>[] = [];
         for (const oldItem of oldOrder.items) {
             const newItem = updates.items.find(i => i.id === oldItem.id);
+            // If item was fulfilled but is no longer, revert stock
             if (oldItem.isFulfilledFromStock && (!newItem || !newItem.isFulfilledFromStock)) {
                 if (oldItem.fulfilledFromStockId) {
                     revertPromises.push(revertReadyBoardStockQuantity(oldItem.fulfilledFromStockId, oldItem.quantity));
@@ -120,10 +124,16 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
         updatePromises.push(Promise.all(revertPromises));
     }
 
-    // Handle new ready stock fulfillments
-    if (stockAllocations && stockAllocations.length > 0) {
+    // Handle new ready stock fulfillments in the update
+    const newlyFulfilledItems = updates.items?.filter(
+        i => i.isFulfilledFromStock && i.fulfilledFromStockId && (!oldOrder?.items.find(oi => oi.id === i.id)?.isFulfilledFromStock)
+    ) || [];
+
+    if(newlyFulfilledItems.length > 0) {
         const fullOrderData = { ...oldOrder, ...updates, id: orderId } as Order; // Construct a complete order object for context
-        updatePromises.push(updateReadyBoardStockForFulfillment(stockAllocations, fullOrderData));
+        for(const item of newlyFulfilledItems) {
+            updatePromises.push(updateReadyBoardStockForFulfillment(item, item.fulfilledFromStockId!, item.quantity, fullOrderData));
+        }
     }
 
 

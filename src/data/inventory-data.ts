@@ -168,40 +168,40 @@ export async function addReadyBoardStock(item: Omit<ReadyBoardStockItem, 'id' | 
     return newEntry;
 }
 
-export async function updateReadyBoardStockForFulfillment(allocations: StockAllocation[], order: Order): Promise<void> {
-    const stockUpdates: Record<string, any> = {};
+export async function updateReadyBoardStockForFulfillment(
+    orderItem: OrderItem, 
+    sourceStockItemId: string, 
+    fulfilledQuantity: number,
+    order: Order
+): Promise<void> {
+    const updates: Record<string, any> = {};
 
-    for (const alloc of allocations) {
-        const { stockItemId, quantity, orderItemId } = alloc;
-        
-        // 1. Decrement the source stock item
-        stockUpdates[`${stockItemId}/readyQuantity`] = increment(-quantity);
+    // 1. Decrement the source stock item
+    const sourceStockRef = `inventory/readyBoardStock/${sourceStockItemId}/readyQuantity`;
+    updates[sourceStockRef] = increment(-fulfilledQuantity);
 
-        // 2. Create the new fulfilled record
-        const newFulfilledRef = push(readyBoardStockRef);
-        const newFulfilledId = newFulfilledRef.key;
-        if (!newFulfilledId) continue; // Should not happen
+    // 2. Create the new fulfilled record
+    const newFulfilledRef = push(readyBoardStockRef);
+    const newFulfilledId = newFulfilledRef.key;
+    if (!newFulfilledId) throw new Error("Could not generate a new ID for fulfilled stock record.");
 
-        const orderItem = order.items.find(i => i.id === orderItemId);
-        if (!orderItem) continue;
+    const newFulfilledItem: ReadyBoardStockItem = {
+        ...orderItem, // Inherit all properties from the order item
+        id: newFulfilledId,
+        orderId: order.id,
+        orderItemId: orderItem.id,
+        customerName: order.customerName,
+        readyQuantity: fulfilledQuantity,
+        orderQuantity: orderItem.quantity,
+        createdAt: new Date().toISOString(),
+    };
+    updates[`inventory/readyBoardStock/${newFulfilledId}`] = newFulfilledItem;
 
-        const newFulfilledItem: ReadyBoardStockItem = {
-            ...orderItem, // Inherit all properties from the order item
-            id: newFulfilledId,
-            orderId: order.id,
-            orderItemId: orderItem.id,
-            customerName: order.customerName,
-            readyQuantity: quantity,
-            orderQuantity: orderItem.quantity,
-            createdAt: new Date().toISOString(),
-        };
-        stockUpdates[newFulfilledId] = newFulfilledItem;
-    }
-
-    if (Object.keys(stockUpdates).length > 0) {
-        return update(readyBoardStockRef, stockUpdates);
+    if (Object.keys(updates).length > 0) {
+        return update(ref(db), updates);
     }
 }
+
 
 
 export async function revertReadyBoardStockQuantity(stockItemId: string, quantity: number): Promise<void> {
