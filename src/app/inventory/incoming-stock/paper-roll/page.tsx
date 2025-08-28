@@ -106,10 +106,10 @@ export default function PaperRollSupplyPage() {
             setSupplyToEdit(supply);
             reset({
                 ...supply,
-                receivingDate: parseISO(supply.receivingDate),
-                supplierInvoiceDate: parseISO(supply.supplierInvoiceDate),
-                arrivalDateTime: parseISO(supply.arrivalDateTime),
-                completedDateTime: parseISO(supply.completedDateTime),
+                receivingDate: supply.receivingDate ? parseISO(supply.receivingDate) : new Date(),
+                supplierInvoiceDate: supply.supplierInvoiceDate ? parseISO(supply.supplierInvoiceDate) : new Date(),
+                arrivalDateTime: supply.arrivalDateTime ? parseISO(supply.arrivalDateTime) : new Date(),
+                completedDateTime: supply.completedDateTime ? parseISO(supply.completedDateTime) : new Date(),
                 reportFile: undefined,
                 items: supply.items || [],
             });
@@ -134,12 +134,20 @@ export default function PaperRollSupplyPage() {
 
     const onSubmit = async (data: SupplyFormValues) => {
         setIsSubmitting(true);
+        const dataForSaving = {
+            ...data,
+            receivingDate: data.receivingDate.toISOString(),
+            supplierInvoiceDate: data.supplierInvoiceDate.toISOString(),
+            arrivalDateTime: data.arrivalDateTime.toISOString(),
+            completedDateTime: data.completedDateTime.toISOString(),
+        };
+
         try {
             if (isEditMode && supplyToEdit) {
-                 await updatePaperRollSupply(supplyToEdit.id, data);
+                 await updatePaperRollSupply(supplyToEdit.id, dataForSaving);
                  toast({ title: "Success", description: "Supply details updated." });
             } else {
-                await addPaperRollSupply(data);
+                await addPaperRollSupply(dataForSaving);
                 toast({ title: "Success", description: "New paper roll supply added." });
             }
             
@@ -185,14 +193,14 @@ export default function PaperRollSupplyPage() {
                     <DialogHeader>
                         <DialogTitle>Supply from {supply.supplier}</DialogTitle>
                         <DialogDescription>
-                            Received on {format(parseISO(supply.receivingDate), 'PPP')}. Invoice: {supply.supplierInvoiceNumber}
+                            Received on {supply.receivingDate ? format(parseISO(supply.receivingDate), 'PPP') : 'N/A'}. Invoice: {supply.supplierInvoiceNumber}
                         </DialogDescription>
                     </DialogHeader>
                     <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-4">
                         <Table>
                             <TableBody>
-                                <TableRow><TableCell>Arrival</TableCell><TableCell>{format(parseISO(supply.arrivalDateTime), 'PPp')}</TableCell></TableRow>
-                                <TableRow><TableCell>Unloading Completed</TableCell><TableCell>{format(parseISO(supply.completedDateTime), 'PPp')}</TableCell></TableRow>
+                                <TableRow><TableCell>Arrival</TableCell><TableCell>{supply.arrivalDateTime ? format(parseISO(supply.arrivalDateTime), 'PPp') : 'N/A'}</TableCell></TableRow>
+                                <TableRow><TableCell>Unloading Completed</TableCell><TableCell>{supply.completedDateTime ? format(parseISO(supply.completedDateTime), 'PPp') : 'N/A'}</TableCell></TableRow>
                                 <TableRow><TableCell>Transport</TableCell><TableCell>{supply.transportName}</TableCell></TableRow>
                                 <TableRow><TableCell>Vehicle</TableCell><TableCell>{supply.vehicleNumber}</TableCell></TableRow>
                             </TableBody>
@@ -235,7 +243,7 @@ export default function PaperRollSupplyPage() {
                         <AlertDialogTitle>Are you sure?</AlertDialogTitle>
                         <AlertDialogDescription>
                             This action cannot be undone. This will permanently delete the supply record
-                            {supplyToDelete ? ` from ${format(parseISO(supplyToDelete.receivingDate), 'PPP')}` : ''} and update the inventory stock levels.
+                            {supplyToDelete?.receivingDate ? ` from ${format(parseISO(supplyToDelete.receivingDate), 'PPP')}` : ''} and update the inventory stock levels.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -399,8 +407,8 @@ export default function PaperRollSupplyPage() {
                                                 <div className="flex justify-between items-start gap-4">
                                                     <div className="flex-1 space-y-1">
                                                          <p className="text-sm font-medium">
-                                                            {format(parseISO(supply.receivingDate), 'PPP')}, {supply.supplier} 
-                                                            <span className="text-muted-foreground"> ({format(parseISO(supply.supplierInvoiceDate), 'PP')} | {supply.supplierInvoiceNumber})</span>
+                                                            {supply.receivingDate ? format(parseISO(supply.receivingDate), 'PPP') : 'Invalid Date'}, {supply.supplier} 
+                                                            <span className="text-muted-foreground"> ({supply.supplierInvoiceDate ? format(parseISO(supply.supplierInvoiceDate), 'PP') : 'N/A'} | {supply.supplierInvoiceNumber})</span>
                                                         </p>
                                                         <p className="text-xs text-muted-foreground">
                                                             {itemSummary}
