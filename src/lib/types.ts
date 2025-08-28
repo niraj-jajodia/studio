@@ -1,5 +1,4 @@
 
-
 import type { ThemeName } from "./themes";
 import { SortOption, FilterValues } from "./types-ui";
 
@@ -362,4 +361,17 @@ export type DispatchPlan = {
     invoiceNumbers?: string[];
     totalFare?: number;
     advancePaid?: number;
+}
+
+export type ContractVendorType = "Firewood" | "Loading/Unloading" | "Water Can";
+
+export type ContractVendor = {
+    id: string;
+    name: string;
+    contactNumber?: string;
+    gstNumber?: string;
+    vendorType: ContractVendorType;
+    bankDetails?: BankDetails;
+    createdAt: string;
+    updatedAt: string;
 }

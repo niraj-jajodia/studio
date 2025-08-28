@@ -1,12 +1,11 @@
 
-
 "use client";
 
 import * as React from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { ModuleCard } from "@/components/module-card";
 import { PageHeader } from "@/components/layout/page-header";
-import { Users, Wallet, ClipboardCheck, HandCoins, ClipboardList, Truck, Flame } from "lucide-react";
+import { Users, Wallet, ClipboardCheck, HandCoins, ClipboardList, Truck, Flame, HardHat } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/auth-context";
 
@@ -65,6 +64,13 @@ export default function AccountsDashboardPage() {
             icon: Flame,
             link: "#",
             disabled: true,
+        },
+        {
+            title: "Contract Vendors",
+            description: "Manage contract supplies and jobs.",
+            icon: HardHat,
+            link: "/accounts/contract-vendors",
+            disabled: false,
         },
     ];
 
