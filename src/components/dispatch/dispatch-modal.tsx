@@ -17,7 +17,7 @@ import { Loader2, Upload, PlusCircle, Trash2 } from "lucide-react";
 import type { Attachment, DispatchPlan } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
 import { updateDispatchPlanAttachments, uploadDispatchFile } from "@/data/dispatch-data";
-import { getYear, getMonth } from "date-fns";
+import { getYear, getMonth, format } from "date-fns";
 
 interface DispatchModalProps {
   plan: DispatchPlan;
@@ -83,7 +83,7 @@ export function DispatchModal({ plan, isOpen, onClose, onPlanChange }: DispatchM
   }
 
   const handleSubmit = async () => {
-    const allInvoicesFilled = invoiceNumbers.every(num => num.trim() !== "");
+    const allInvoicesFilled = invoiceNumbers.every(num => num.trim() !== "" && num.trim() !== invoicePrefix.trim());
     if (!allInvoicesFilled) {
         toast({ title: "Missing Information", description: "Please enter all invoice numbers.", variant: "destructive" });
         return;
@@ -111,7 +111,12 @@ export function DispatchModal({ plan, isOpen, onClose, onPlanChange }: DispatchM
         if(uploadedSlips.length > 0) updates.loadingSlips = [...(plan.loadingSlips || []), ...uploadedSlips];
         if(uploadedInvoices.length > 0) updates.invoices = [...(plan.invoices || []), ...uploadedInvoices];
 
-        await updateDispatchPlanAttachments(plan, updates);
+        const planWithFormattedDate = {
+            ...plan,
+            dispatchDate: format(new Date(plan.dispatchDate), 'yyyy-MM-dd'),
+        };
+
+        await updateDispatchPlanAttachments(planWithFormattedDate, updates);
       
         toast({ title: "Success", description: "Dispatch documents uploaded." });
         onPlanChange(); // Refresh the card on the dashboard
@@ -246,7 +251,7 @@ export function DispatchModal({ plan, isOpen, onClose, onPlanChange }: DispatchM
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={isUploading}>Cancel</Button>
-          <Button onClick={handleSubmit} disabled={isUploading || invoiceNumbers.some(num => num.trim() === "")}>
+          <Button onClick={handleSubmit} disabled={isUploading || invoiceNumbers.some(num => num.trim() === "" || num.trim() === invoicePrefix.trim())}>
             {isUploading ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />

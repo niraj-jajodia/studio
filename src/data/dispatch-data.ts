@@ -118,7 +118,8 @@ export async function uploadDispatchFile(plan: DispatchPlan, file: File, fileTyp
 }
 
 export async function updateDispatchPlanAttachments(plan: DispatchPlan, updates: Partial<Pick<DispatchPlan, 'invoiceNumbers' | 'loadingSlips' | 'invoices' | 'totalFare' | 'advancePaid'>>): Promise<void> {
-    const planRef = ref(db, `dispatchPlans/${plan.dispatchDate}/${plan.id}`);
+    const safeDate = format(new Date(plan.dispatchDate), 'yyyy-MM-dd');
+    const planRef = ref(db, `dispatchPlans/${safeDate}/${plan.id}`);
     
     const dbUpdates: Partial<DispatchPlan> = { ...updates };
     
