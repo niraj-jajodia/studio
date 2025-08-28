@@ -417,7 +417,7 @@ async function uploadPaperRollReport(supplyId: string, file: File): Promise<{ ur
     return { url: downloadUrl, fileName: file.name };
 }
 
-export async function addPaperRollSupply(supplyData: Omit<PaperRollSupply, 'id' | 'createdAt' | 'updatedAt'> & { reportFile?: File }): Promise<PaperRollSupply> {
+export async function addPaperRollSupply(supplyData: Omit<PaperRollSupply, 'id' | 'createdAt' | 'updatedAt' | 'isApproved'> & { reportFile?: File }): Promise<PaperRollSupply> {
     const newSupplyRef = push(paperRollSupplyRef);
     const newId = newSupplyRef.key;
     if (!newId) throw new Error("Failed to generate a new supply ID.");
@@ -434,6 +434,7 @@ export async function addPaperRollSupply(supplyData: Omit<PaperRollSupply, 'id' 
         id: newId,
         createdAt: now,
         updatedAt: now,
+        isApproved: false,
         ...(uploadResult && { reportUrl: uploadResult.url, reportFileName: uploadResult.fileName }),
     };
 
@@ -451,11 +452,15 @@ export async function addPaperRollSupply(supplyData: Omit<PaperRollSupply, 'id' 
     return newSupply;
 }
 
-export async function updatePaperRollSupply(supplyId: string, supplyData: Omit<PaperRollSupply, 'id' | 'createdAt' | 'updatedAt' | 'reportUrl' | 'reportFileName'> & { reportFile?: File }): Promise<void> {
+export async function updatePaperRollSupply(supplyId: string, supplyData: Omit<PaperRollSupply, 'id' | 'createdAt' | 'updatedAt' | 'reportUrl' | 'reportFileName' | 'isApproved'> & { reportFile?: File }): Promise<void> {
     const supplyRef = ref(db, `incomingStock/paperRollSupply/${supplyId}`);
     const oldSupplySnapshot = await get(supplyRef);
     if (!oldSupplySnapshot.exists()) throw new Error("Supply to update does not exist.");
     const oldSupply: PaperRollSupply = oldSupplySnapshot.val();
+
+    if (oldSupply.isApproved) {
+        throw new Error("Cannot update an approved supply record.");
+    }
 
     const { reportFile, ...restOfData } = supplyData;
     const updates: Partial<PaperRollSupply> = {
@@ -509,6 +514,10 @@ export async function deletePaperRollSupply(supplyId: string): Promise<void> {
     const snapshot = await get(supplyRef);
     if (snapshot.exists()) {
         const supplyData = snapshot.val() as PaperRollSupply;
+
+        if (supplyData.isApproved) {
+            throw new Error("Cannot delete an approved supply record.");
+        }
         
         const stockUpdates: Record<string, any> = {};
         supplyData.items.forEach(item => {
@@ -530,4 +539,9 @@ export async function deletePaperRollSupply(supplyId: string): Promise<void> {
             update(paperRollStockRef, stockUpdates)
         ]);
     }
+}
+
+export async function approvePaperRollSupply(supplyId: string): Promise<void> {
+    const supplyRef = ref(db, `incomingStock/paperRollSupply/${supplyId}`);
+    return update(supplyRef, { isApproved: true, updatedAt: new Date().toISOString() });
 }

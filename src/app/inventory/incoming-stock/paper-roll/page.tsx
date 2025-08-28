@@ -9,12 +9,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, PlusCircle, Check, ChevronsUpDown, CalendarIcon, Pencil, Trash2, Upload, Eye } from "lucide-react";
+import { ArrowLeft, Loader2, PlusCircle, Check, ChevronsUpDown, CalendarIcon, Pencil, Trash2, Upload, Eye, CheckCircle } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { PaperRollSupply } from "@/lib/types";
-import { getPaperRollSupplies, addPaperRollSupply, updatePaperRollSupply, deletePaperRollSupply } from "@/data/inventory-data";
+import { getPaperRollSupplies, addPaperRollSupply, updatePaperRollSupply, deletePaperRollSupply, approvePaperRollSupply } from "@/data/inventory-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -57,7 +57,7 @@ type SupplyFormValues = z.infer<typeof supplySchema>;
 const widthOptions = [3, 4];
 
 export default function PaperRollSupplyPage() {
-    const { setIsNavigating } = useAuth();
+    const { setIsNavigating, userDetails } = useAuth();
     const { toast } = useToast();
     const { productConfig } = useOrderFormData();
     
@@ -70,6 +70,7 @@ export default function PaperRollSupplyPage() {
     const [supplyToDelete, setSupplyToDelete] = React.useState<PaperRollSupply | null>(null);
     const [openDesignPopovers, setOpenDesignPopovers] = React.useState<Record<number, boolean>>({});
 
+    const isAdmin = userDetails?.role === 'Admin';
     const isEditMode = !!supplyToEdit;
 
     const form = useForm<SupplyFormValues>({
@@ -166,6 +167,16 @@ export default function PaperRollSupplyPage() {
         }
     };
 
+    const handleApprove = async (supplyId: string) => {
+        try {
+            await approvePaperRollSupply(supplyId);
+            toast({ title: "Success", description: "Supply has been approved and locked." });
+            fetchInitialData();
+        } catch (error) {
+             toast({ title: "Error", description: "Could not approve supply.", variant: "destructive"});
+        }
+    }
+
     const ViewSupplyModal = ({ supply, onClose }: { supply: PaperRollSupply | null; onClose: () => void; }) => {
         if (!supply) return null;
         return (
@@ -244,101 +255,105 @@ export default function PaperRollSupplyPage() {
                     </DialogHeader>
                      <Form {...form}>
                         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 max-h-[70vh] overflow-y-auto pr-4">
-                            <Card>
-                                <CardHeader><CardTitle>Receiving Details</CardTitle></CardHeader>
-                                <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                    <FormField control={form.control} name="receivingDate" render={({ field }) => (<FormItem className="flex flex-col"><FormLabel>Receiving Date</FormLabel><Popover><PopoverTrigger asChild><FormControl><Button variant={"outline"} className={cn("pl-3 text-left font-normal",!field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : (<span>Pick a date</span>)}</Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover><FormMessage /></FormItem>)} />
-                                    <FormField control={form.control} name="supplier" render={({ field }) => (<FormItem><FormLabel>Supplier Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                    <FormField control={form.control} name="supplierInvoiceNumber" render={({ field }) => (<FormItem><FormLabel>Supplier Invoice No.</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                    <FormField control={form.control} name="supplierInvoiceDate" render={({ field }) => (<FormItem className="flex flex-col"><FormLabel>Supplier Invoice Date</FormLabel><Popover><PopoverTrigger asChild><FormControl><Button variant={"outline"} className={cn("pl-3 text-left font-normal",!field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : (<span>Pick a date</span>)}</Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover><FormMessage /></FormItem>)} />
-                                    <FormField control={form.control} name="transportName" render={({ field }) => (<FormItem><FormLabel>Transport Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                    <FormField control={form.control} name="vehicleNumber" render={({ field }) => (<FormItem><FormLabel>Vehicle Number</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                    <FormField control={form.control} name="arrivalDateTime" render={({ field }) => (<FormItem className="flex flex-col"><FormLabel>Arrival Date & Time</FormLabel><DateTimePicker date={field.value} setDate={field.onChange} /><FormMessage /></FormItem>)} />
-                                    <FormField control={form.control} name="completedDateTime" render={({ field }) => (<FormItem className="flex flex-col"><FormLabel>Unloading Completed Date & Time</FormLabel><DateTimePicker date={field.value} setDate={field.onChange} /><FormMessage /></FormItem>)} />
-                                </CardContent>
-                            </Card>
+                            <fieldset disabled={supplyToEdit?.isApproved}>
+                                <Card>
+                                    <CardHeader><CardTitle>Receiving Details</CardTitle></CardHeader>
+                                    <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                        <FormField control={form.control} name="receivingDate" render={({ field }) => (<FormItem className="flex flex-col"><FormLabel>Receiving Date</FormLabel><Popover><PopoverTrigger asChild><FormControl><Button variant={"outline"} className={cn("pl-3 text-left font-normal",!field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : (<span>Pick a date</span>)}</Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover><FormMessage /></FormItem>)} />
+                                        <FormField control={form.control} name="supplier" render={({ field }) => (<FormItem><FormLabel>Supplier Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                        <FormField control={form.control} name="supplierInvoiceNumber" render={({ field }) => (<FormItem><FormLabel>Supplier Invoice No.</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                        <FormField control={form.control} name="supplierInvoiceDate" render={({ field }) => (<FormItem className="flex flex-col"><FormLabel>Supplier Invoice Date</FormLabel><Popover><PopoverTrigger asChild><FormControl><Button variant={"outline"} className={cn("pl-3 text-left font-normal",!field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : (<span>Pick a date</span>)}</Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover><FormMessage /></FormItem>)} />
+                                        <FormField control={form.control} name="transportName" render={({ field }) => (<FormItem><FormLabel>Transport Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                        <FormField control={form.control} name="vehicleNumber" render={({ field }) => (<FormItem><FormLabel>Vehicle Number</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                        <FormField control={form.control} name="arrivalDateTime" render={({ field }) => (<FormItem className="flex flex-col"><FormLabel>Arrival Date & Time</FormLabel><DateTimePicker date={field.value} setDate={field.onChange} /><FormMessage /></FormItem>)} />
+                                        <FormField control={form.control} name="completedDateTime" render={({ field }) => (<FormItem className="flex flex-col"><FormLabel>Unloading Completed Date & Time</FormLabel><DateTimePicker date={field.value} setDate={field.onChange} /><FormMessage /></FormItem>)} />
+                                    </CardContent>
+                                </Card>
 
-                            <Card>
-                                <CardHeader className="flex flex-row items-center justify-between">
-                                    <CardTitle>Paper Roll Details</CardTitle>
-                                    <Button type="button" size="sm" onClick={() => append({ id: `new-${Date.now()}`, designName: '', width: undefined, quantity: undefined })}>
-                                        <PlusCircle className="mr-2 h-4 w-4" /> Add Item
-                                    </Button>
-                                </CardHeader>
-                                <CardContent className="space-y-4">
-                                    {fields.map((field, index) => {
-                                        return (
-                                            <div key={field.id} className="p-4 border rounded-lg space-y-4 relative">
-                                                <Button type="button" variant="ghost" size="icon" className="absolute top-1 right-1" onClick={() => remove(index)}>
-                                                    <Trash2 className="h-4 w-4 text-destructive" />
-                                                </Button>
-                                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                                    <FormField control={control} name={`items.${index}.designName`} render={({ field }) => (
-                                                        <FormItem className="flex flex-col">
-                                                            <FormLabel>Design Name</FormLabel>
-                                                            <Popover open={openDesignPopovers[index]} onOpenChange={(isOpen) => setOpenDesignPopovers(prev => ({...prev, [index]: isOpen}))}>
-                                                                <PopoverTrigger asChild>
-                                                                    <FormControl>
-                                                                        <Button variant="outline" role="combobox" className={cn("justify-between", !field.value && "text-muted-foreground")}>
-                                                                            {field.value || "Select design"}
-                                                                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                                        </Button>
-                                                                    </FormControl>
-                                                                </PopoverTrigger>
-                                                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                                                    <Command>
-                                                                        <CommandInput placeholder="Search design..." />
-                                                                        <CommandList>
-                                                                            <CommandEmpty>No design found.</CommandEmpty>
-                                                                            <CommandGroup>
-                                                                                {productConfig?.designOptions.map(d => (
-                                                                                    <CommandItem value={d.value} key={d.id} onSelect={() => { form.setValue(`items.${index}.designName`, d.value); setOpenDesignPopovers(prev => ({...prev, [index]: false})) }}>
-                                                                                        {d.value}<Check className={cn("ml-auto h-4 w-4", d.value === field.value ? "opacity-100" : "opacity-0")} />
-                                                                                    </CommandItem>
-                                                                                ))}
-                                                                            </CommandGroup>
-                                                                        </CommandList>
-                                                                    </Command>
-                                                                </PopoverContent>
-                                                            </Popover>
-                                                            <FormMessage />
-                                                        </FormItem>
-                                                    )} />
-                                                    <FormField control={control} name={`items.${index}.width`} render={({ field }) => (
-                                                        <FormItem>
-                                                            <FormLabel>Width (ft)</FormLabel>
-                                                            <Select onValueChange={(value) => field.onChange(Number(value))} value={String(field.value ?? '')}>
-                                                                <FormControl><SelectTrigger><SelectValue placeholder="Select width" /></SelectTrigger></FormControl>
-                                                                <SelectContent>
-                                                                    {widthOptions.map(w => <SelectItem key={w} value={String(w)}>{w} feet</SelectItem>)}
-                                                                </SelectContent>
-                                                            </Select>
-                                                            <FormMessage />
-                                                        </FormItem>
-                                                    )} />
-                                                    <FormField control={control} name={`items.${index}.quantity`} render={({ field }) => (
-                                                        <FormItem><FormLabel>Quantity (kgs)</FormLabel><FormControl><Input type="number" {...field} onChange={(e) => field.onChange(Number(e.target.value))} /></FormControl><FormMessage /></FormItem>
-                                                    )} />
+                                <Card>
+                                    <CardHeader className="flex flex-row items-center justify-between">
+                                        <CardTitle>Paper Roll Details</CardTitle>
+                                        <Button type="button" size="sm" onClick={() => append({ id: `new-${Date.now()}`, designName: '', width: undefined, quantity: undefined })}>
+                                            <PlusCircle className="mr-2 h-4 w-4" /> Add Item
+                                        </Button>
+                                    </CardHeader>
+                                    <CardContent className="space-y-4">
+                                        {fields.map((field, index) => {
+                                            return (
+                                                <div key={field.id} className="p-4 border rounded-lg space-y-4 relative">
+                                                    <Button type="button" variant="ghost" size="icon" className="absolute top-1 right-1" onClick={() => remove(index)}>
+                                                        <Trash2 className="h-4 w-4 text-destructive" />
+                                                    </Button>
+                                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                                        <FormField control={control} name={`items.${index}.designName`} render={({ field }) => (
+                                                            <FormItem className="flex flex-col">
+                                                                <FormLabel>Design Name</FormLabel>
+                                                                <Popover open={openDesignPopovers[index]} onOpenChange={(isOpen) => setOpenDesignPopovers(prev => ({...prev, [index]: isOpen}))}>
+                                                                    <PopoverTrigger asChild>
+                                                                        <FormControl>
+                                                                            <Button variant="outline" role="combobox" className={cn("justify-between", !field.value && "text-muted-foreground")}>
+                                                                                {field.value || "Select design"}
+                                                                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                                            </Button>
+                                                                        </FormControl>
+                                                                    </PopoverTrigger>
+                                                                    <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                                                        <Command>
+                                                                            <CommandInput placeholder="Search design..." />
+                                                                            <CommandList>
+                                                                                <CommandEmpty>No design found.</CommandEmpty>
+                                                                                <CommandGroup>
+                                                                                    {productConfig?.designOptions.map(d => (
+                                                                                        <CommandItem value={d.value} key={d.id} onSelect={() => { form.setValue(`items.${index}.designName`, d.value); setOpenDesignPopovers(prev => ({...prev, [index]: false})) }}>
+                                                                                            {d.value}<Check className={cn("ml-auto h-4 w-4", d.value === field.value ? "opacity-100" : "opacity-0")} />
+                                                                                        </CommandItem>
+                                                                                    ))}
+                                                                                </CommandGroup>
+                                                                            </CommandList>
+                                                                        </Command>
+                                                                    </PopoverContent>
+                                                                </Popover>
+                                                                <FormMessage />
+                                                            </FormItem>
+                                                        )} />
+                                                        <FormField control={control} name={`items.${index}.width`} render={({ field }) => (
+                                                            <FormItem>
+                                                                <FormLabel>Width (ft)</FormLabel>
+                                                                <Select onValueChange={(value) => field.onChange(Number(value))} value={String(field.value ?? '')}>
+                                                                    <FormControl><SelectTrigger><SelectValue placeholder="Select width" /></SelectTrigger></FormControl>
+                                                                    <SelectContent>
+                                                                        {widthOptions.map(w => <SelectItem key={w} value={String(w)}>{w} feet</SelectItem>)}
+                                                                    </SelectContent>
+                                                                </Select>
+                                                                <FormMessage />
+                                                            </FormItem>
+                                                        )} />
+                                                        <FormField control={control} name={`items.${index}.quantity`} render={({ field }) => (
+                                                            <FormItem><FormLabel>Quantity (kgs)</FormLabel><FormControl><Input type="number" {...field} onChange={(e) => field.onChange(Number(e.target.value))} /></FormControl><FormMessage /></FormItem>
+                                                        )} />
+                                                    </div>
                                                 </div>
-                                            </div>
-                                        );
-                                    })}
-                                </CardContent>
-                            </Card>
+                                            );
+                                        })}
+                                    </CardContent>
+                                </Card>
 
-                            <Card>
-                                <CardHeader><CardTitle>Notes & Report</CardTitle></CardHeader>
-                                <CardContent className="space-y-4">
-                                    <FormField control={form.control} name="notes" render={({ field }) => (<FormItem><FormLabel>Notes (Optional)</FormLabel><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                    <FormField control={form.control} name="reportFile" render={({ field: { onChange, value, ...rest } }) => (<FormItem><FormLabel><div className="flex items-center gap-2"><Upload className="h-4 w-4" /><span>Upload Report (PDF)</span></div></FormLabel><FormControl><Input type="file" accept=".pdf" onChange={(e) => onChange(e.target.files?.[0])} {...rest} /></FormControl>{supplyToEdit?.reportUrl && <Link href={supplyToEdit.reportUrl} target="_blank" className="text-xs text-primary underline">View current report</Link>}<FormMessage /></FormItem>)} />
-                                </CardContent>
-                            </Card>
+                                <Card>
+                                    <CardHeader><CardTitle>Notes & Report</CardTitle></CardHeader>
+                                    <CardContent className="space-y-4">
+                                        <FormField control={form.control} name="notes" render={({ field }) => (<FormItem><FormLabel>Notes (Optional)</FormLabel><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                        <FormField control={form.control} name="reportFile" render={({ field: { onChange, value, ...rest } }) => (<FormItem><FormLabel><div className="flex items-center gap-2"><Upload className="h-4 w-4" /><span>Upload Report (PDF)</span></div></FormLabel><FormControl><Input type="file" accept=".pdf" onChange={(e) => onChange(e.target.files?.[0])} {...rest} /></FormControl>{supplyToEdit?.reportUrl && <Link href={supplyToEdit.reportUrl} target="_blank" className="text-sm text-primary underline">View current report</Link>}<FormMessage /></FormItem>)} />
+                                    </CardContent>
+                                </Card>
+                            </fieldset>
                              <DialogFooter>
                                 <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button>
-                                <Button type="submit" disabled={isSubmitting}>
-                                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                    Save Supply
-                                </Button>
+                                {!supplyToEdit?.isApproved && (
+                                    <Button type="submit" disabled={isSubmitting}>
+                                        {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                        Save Supply
+                                    </Button>
+                                )}
                             </DialogFooter>
                         </form>
                     </Form>
@@ -379,7 +394,7 @@ export default function PaperRollSupplyPage() {
                                 {supplies.map(supply => {
                                     const itemSummary = supply.items.map(i => `${i.designName} ${i.width}ft: ${i.quantity}kgs`).join(', ');
                                     return (
-                                        <Card key={supply.id}>
+                                        <Card key={supply.id} className={cn("hover:border-primary/50 transition-colors", supply.isApproved && "bg-green-500/10 border-green-500/20")}>
                                             <CardContent className="p-4">
                                                 <div className="flex justify-between items-start gap-4">
                                                     <div className="flex-1 space-y-1">
@@ -395,12 +410,21 @@ export default function PaperRollSupplyPage() {
                                                         <Button variant="ghost" size="icon" onClick={() => setSupplyToView(supply)}>
                                                             <Eye className="h-4 w-4" />
                                                         </Button>
-                                                        <Button variant="ghost" size="icon" onClick={() => handleOpenModal(supply)}>
-                                                            <Pencil className="h-4 w-4" />
-                                                        </Button>
-                                                        <Button variant="ghost" size="icon" onClick={() => setSupplyToDelete(supply)}>
-                                                            <Trash2 className="h-4 w-4 text-destructive" />
-                                                        </Button>
+                                                        {!supply.isApproved && (
+                                                            <>
+                                                                <Button variant="ghost" size="icon" onClick={() => handleOpenModal(supply)}>
+                                                                    <Pencil className="h-4 w-4" />
+                                                                </Button>
+                                                                <Button variant="ghost" size="icon" onClick={() => setSupplyToDelete(supply)}>
+                                                                    <Trash2 className="h-4 w-4 text-destructive" />
+                                                                </Button>
+                                                            </>
+                                                        )}
+                                                         {isAdmin && !supply.isApproved && (
+                                                            <Button variant="ghost" size="icon" onClick={() => handleApprove(supply.id)}>
+                                                                <CheckCircle className="h-4 w-4 text-green-600"/>
+                                                            </Button>
+                                                        )}
                                                     </div>
                                                 </div>
                                             </CardContent>

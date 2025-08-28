@@ -1,4 +1,5 @@
 
+
 import type { ThemeName } from "./themes";
 import { SortOption, FilterValues } from "./types-ui";
 
@@ -497,4 +498,5 @@ export type PaperRollSupply = {
     reportFileName?: string;
     createdAt: string;
     updatedAt: string;
+    isApproved?: boolean;
 };
