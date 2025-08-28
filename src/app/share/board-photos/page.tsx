@@ -119,37 +119,49 @@ export default function BoardPhotosPage() {
             return;
         }
         setSharing(photo.id);
+
+        const shareData = {
+            title: 'Board Design Photo',
+            text: `Design: ${photo.designName}\n\nView here: ${photo.url}`,
+            url: photo.url,
+        };
+        
         try {
-            const proxyUrl = `https://cors-anywhere.herokuapp.com/${photo.url}`;
-            const response = await fetch(proxyUrl);
-            if (!response.ok) throw new Error("Failed to fetch image via proxy.");
+            // Attempt to fetch and share the image as a file first
+            const response = await fetch(photo.url);
+            if (!response.ok) throw new Error("CORS or network issue, falling back to URL share.");
+
             const blob = await response.blob();
             const file = new File([blob], photo.fileName, { type: blob.type });
-
-            const message = `Design: ${photo.designName}`;
 
             if (navigator.canShare && navigator.canShare({ files: [file] })) {
                 await navigator.share({
                     files: [file],
-                    title: 'Board Design Photo',
-                    text: message,
+                    title: shareData.title,
+                    text: `Design: ${photo.designName}`,
                 });
             } else {
-                 await navigator.share({
-                    title: 'Board Design Photo',
-                    text: `${message}\n\nView here: ${photo.url}`,
-                    url: photo.url,
-                });
+                // If file sharing is not supported, share the URL.
+                await navigator.share(shareData);
             }
         } catch (error: any) {
-             if (error.name !== 'AbortError') {
-                console.error("Error sharing photo:", error);
-                toast({ title: "Error", description: "Could not share photo.", variant: "destructive" });
-             }
+            if (error.name !== 'AbortError') {
+                 console.warn("Could not share file directly, falling back to URL:", error);
+                // If fetching the file fails (e.g., CORS), fallback to sharing the URL.
+                try {
+                    await navigator.share(shareData);
+                } catch (shareError: any) {
+                    if (shareError.name !== 'AbortError') {
+                        console.error("Error sharing URL:", shareError);
+                        toast({ title: "Error", description: "Could not share photo.", variant: "destructive" });
+                    }
+                }
+            }
         } finally {
             setSharing(null);
         }
     };
+
 
     return (
         <MainLayout>
