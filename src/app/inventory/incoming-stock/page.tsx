@@ -17,7 +17,7 @@ export default function IncomingStockPage() {
         { name: "Raw Board", description: "Log new supplies of raw boards.", link: "/inventory/incoming-stock/raw-board", icon: Warehouse, disabled: false },
         { name: "Paper Roll", description: "Track new consignments of paper rolls.", link: "/inventory/incoming-stock/paper-roll", icon: ScrollText, disabled: false },
         { name: "Chemicals", description: "Record incoming chemical supplies.", link: "/inventory/incoming-stock/chemical", icon: Beaker, disabled: false },
-        { name: "PVC", description: "Manage new supplies of PVC materials.", link: "#", icon: Layers, disabled: true },
+        { name: "PVC", description: "Manage new supplies of PVC materials.", link: "/inventory/incoming-stock/pvc", icon: Layers, disabled: false },
     ];
 
     return (

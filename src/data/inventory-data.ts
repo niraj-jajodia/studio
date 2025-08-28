@@ -1,6 +1,6 @@
 
 import { db, storage } from "@/lib/firebase";
-import { AcRoomPaperStockItem, ChemicalStockItem, OrderItem, PaperRollSupply, PvcStockItem, RawBoardStockItem, RawBoardSupply, ReadyBoardStockItem, ChemicalSupply } from "@/lib/types";
+import { AcRoomPaperStockItem, ChemicalStockItem, OrderItem, PaperRollSupply, PvcStockItem, RawBoardStockItem, RawBoardSupply, ReadyBoardStockItem, ChemicalSupply, PvcSupply } from "@/lib/types";
 import { get, ref, update, push, set, increment, remove } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
 
@@ -14,6 +14,7 @@ const pvcStockRef = ref(db, 'inventory/pvcStock');
 const rawBoardSupplyRef = ref(db, 'incomingStock/rawBoardSupply');
 const paperRollSupplyRef = ref(db, 'incomingStock/paperRollSupply');
 const chemicalSupplyRef = ref(db, 'incomingStock/chemicalSupply');
+const pvcSupplyRef = ref(db, 'incomingStock/pvcSupply');
 
 
 export async function getRawBoardStock(): Promise<Record<string, RawBoardStockItem>> {
@@ -689,5 +690,149 @@ export async function deleteChemicalSupply(supplyId: string): Promise<void> {
 
 export async function approveChemicalSupply(supplyId: string): Promise<void> {
     const supplyRef = ref(db, `incomingStock/chemicalSupply/${supplyId}`);
+    return update(supplyRef, { isApproved: true, updatedAt: new Date().toISOString() });
+}
+
+// --- PVC Supply ---
+
+const getStockKeyForPvcItem = (item: { pvcType: string; width: number; }) => {
+    return `${item.pvcType.replace(/ /g, '_')}-${item.width}`;
+};
+
+async function uploadPvcReport(supplyId: string, file: File): Promise<{ url: string; fileName: string }> {
+    const filePath = `incomingStock/pvcSupply/${supplyId}/${file.name}`;
+    const fileStorageRef = storageRef(storage, filePath);
+    await uploadBytes(fileStorageRef, file);
+    const downloadUrl = await getDownloadURL(fileStorageRef);
+    return { url: downloadUrl, fileName: file.name };
+}
+
+export async function addPvcSupply(supplyData: Omit<PvcSupply, 'id' | 'createdAt' | 'updatedAt' | 'isApproved'> & { reportFile?: File }): Promise<PvcSupply> {
+    const newSupplyRef = push(pvcSupplyRef);
+    const newId = newSupplyRef.key;
+    if (!newId) throw new Error("Failed to generate a new supply ID.");
+
+    const { reportFile, ...restOfData } = supplyData;
+    let uploadResult: { url?: string; fileName?: string } | null = null;
+    if (reportFile) {
+        uploadResult = await uploadPvcReport(newId, reportFile);
+    }
+
+    const now = new Date().toISOString();
+    const newSupply: PvcSupply = {
+        ...restOfData,
+        id: newId,
+        createdAt: now,
+        updatedAt: now,
+        isApproved: false,
+        ...(uploadResult?.url && { reportUrl: uploadResult.url }),
+        ...(uploadResult?.fileName && { reportFileName: uploadResult.fileName }),
+    };
+
+    const stockUpdates: Record<string, any> = {};
+    newSupply.items.forEach(item => {
+        const key = getStockKeyForPvcItem(item);
+        stockUpdates[`${key}/quantity`] = increment(item.quantity);
+    });
+
+    await Promise.all([
+        set(newSupplyRef, newSupply),
+        Object.keys(stockUpdates).length > 0 ? update(pvcStockRef, stockUpdates) : Promise.resolve(),
+    ]);
+
+    return newSupply;
+}
+
+export async function updatePvcSupply(supplyId: string, supplyData: Omit<PvcSupply, 'id' | 'createdAt' | 'updatedAt' | 'reportUrl' | 'reportFileName' | 'isApproved'> & { reportFile?: File }): Promise<void> {
+    const supplyRef = ref(db, `incomingStock/pvcSupply/${supplyId}`);
+    const oldSupplySnapshot = await get(supplyRef);
+    if (!oldSupplySnapshot.exists()) throw new Error("Supply to update does not exist.");
+    const oldSupply: PvcSupply = oldSupplySnapshot.val();
+
+    if (oldSupply.isApproved) {
+        throw new Error("Cannot update an approved supply record.");
+    }
+
+    const { reportFile, ...restOfData } = supplyData;
+    const updates: Partial<PvcSupply> = {
+        ...restOfData,
+        updatedAt: new Date().toISOString(),
+    };
+    if (reportFile) {
+        const uploadResult = await uploadPvcReport(supplyId, reportFile);
+        updates.reportUrl = uploadResult.url;
+        updates.reportFileName = uploadResult.fileName;
+    }
+
+    const stockUpdates: Record<string, any> = {};
+    const allItemsKeys = new Set([...oldSupply.items.map(getStockKeyForPvcItem), ...supplyData.items.map(getStockKeyForPvcItem)]);
+
+    allItemsKeys.forEach(key => {
+        const oldItem = oldSupply.items.find(item => getStockKeyForPvcItem(item) === key);
+        const newItem = supplyData.items.find(item => getStockKeyForPvcItem(item) === key);
+        const oldQty = oldItem?.quantity || 0;
+        const newQty = newItem?.quantity || 0;
+        const diff = newQty - oldQty;
+
+        if (diff !== 0) {
+            stockUpdates[`${key}/quantity`] = increment(diff);
+        }
+    });
+
+    await Promise.all([
+        update(supplyRef, updates),
+        Object.keys(stockUpdates).length > 0 ? update(pvcStockRef, stockUpdates) : Promise.resolve(),
+    ]);
+}
+
+export async function getPvcSupplies(): Promise<PvcSupply[]> {
+    try {
+        const snapshot = await get(pvcSupplyRef);
+        if (snapshot.exists()) {
+            const data = snapshot.val();
+            const supplies = Object.values(data) as PvcSupply[];
+            return supplies.sort((a, b) => new Date(b.receivingDate).getTime() - new Date(a.receivingDate).getTime());
+        }
+        return [];
+    } catch (error) {
+        console.error("Firebase: Could not fetch PVC supplies", error);
+        throw error;
+    }
+}
+
+export async function deletePvcSupply(supplyId: string): Promise<void> {
+    const supplyRef = ref(db, `incomingStock/pvcSupply/${supplyId}`);
+    const snapshot = await get(supplyRef);
+    if (snapshot.exists()) {
+        const supplyData = snapshot.val() as PvcSupply;
+
+        if (supplyData.isApproved) {
+            throw new Error("Cannot delete an approved supply record.");
+        }
+        
+        const stockUpdates: Record<string, any> = {};
+        supplyData.items.forEach(item => {
+            const key = getStockKeyForPvcItem(item);
+            stockUpdates[`${key}/quantity`] = increment(-item.quantity);
+        });
+
+        if (supplyData.reportUrl) {
+            try {
+                const reportStorageRef = storageRef(storage, supplyData.reportUrl);
+                await deleteObject(reportStorageRef);
+            } catch (e) {
+                console.warn(`Could not delete report for supply ${supplyId}, continuing deletion.`, e);
+            }
+        }
+        
+        await Promise.all([
+            remove(supplyRef),
+            update(pvcStockRef, stockUpdates)
+        ]);
+    }
+}
+
+export async function approvePvcSupply(supplyId: string): Promise<void> {
+    const supplyRef = ref(db, `incomingStock/pvcSupply/${supplyId}`);
     return update(supplyRef, { isApproved: true, updatedAt: new Date().toISOString() });
 }

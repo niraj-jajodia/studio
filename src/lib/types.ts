@@ -524,3 +524,29 @@ export type ChemicalSupply = {
     updatedAt: string;
     isApproved?: boolean;
 };
+
+export type PvcItem = {
+  id: string;
+  pvcType: string;
+  width: number;
+  quantity: number;
+};
+
+export type PvcSupply = {
+  id: string;
+  receivingDate: string;
+  supplier: string;
+  supplierInvoiceNumber: string;
+  supplierInvoiceDate: string;
+  transportName: string;
+  vehicleNumber: string;
+  arrivalDateTime: string;
+  completedDateTime: string;
+  items: PvcItem[];
+  notes?: string;
+  reportUrl?: string;
+  reportFileName?: string;
+  createdAt: string;
+  updatedAt: string;
+  isApproved?: boolean;
+};
