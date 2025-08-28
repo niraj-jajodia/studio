@@ -119,35 +119,36 @@ export default function BoardPhotosPage() {
             return;
         }
         setSharing(photo.id);
-
+        
         const shareData = {
             title: 'Board Design Photo',
-            text: `Design: ${photo.designName}\n\nView here: ${photo.url}`,
+            text: `Design: ${photo.designName}`,
             url: photo.url,
         };
-        
+
         try {
-            // Attempt to fetch and share the image as a file first
+            // First, try to fetch the image and share it as a file
             const response = await fetch(photo.url);
             if (!response.ok) throw new Error("CORS or network issue, falling back to URL share.");
 
             const blob = await response.blob();
             const file = new File([blob], photo.fileName, { type: blob.type });
-
+            
             if (navigator.canShare && navigator.canShare({ files: [file] })) {
                 await navigator.share({
                     files: [file],
                     title: shareData.title,
-                    text: `Design: ${photo.designName}`,
+                    text: shareData.text,
                 });
             } else {
-                // If file sharing is not supported, share the URL.
+                // If file sharing specifically is not supported, share the URL.
                 await navigator.share(shareData);
             }
         } catch (error: any) {
+            // If fetching the file fails (e.g., CORS), fallback to sharing the URL.
+            // Don't show an error if the user cancels the share dialog
             if (error.name !== 'AbortError') {
                  console.warn("Could not share file directly, falling back to URL:", error);
-                // If fetching the file fails (e.g., CORS), fallback to sharing the URL.
                 try {
                     await navigator.share(shareData);
                 } catch (shareError: any) {
