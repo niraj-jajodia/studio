@@ -153,7 +153,8 @@ export default function WaterCanSupplyPage() {
                     <AlertDialogHeader>
                         <AlertDialogTitle>Are you sure?</AlertDialogTitle>
                         <AlertDialogDescription>
-                           This action cannot be undone. This will permanently delete the supply record from {format(new Date(supplyToDelete?.date || ''), 'PPP')}.
+                           This action cannot be undone. This will permanently delete the supply record
+                           {supplyToDelete ? ` from ${format(new Date(supplyToDelete.date), 'PPP')}` : ''}.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>

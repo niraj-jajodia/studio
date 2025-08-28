@@ -154,7 +154,8 @@ export default function LoadingUnloadingJobPage() {
                     <AlertDialogHeader>
                         <AlertDialogTitle>Are you sure?</AlertDialogTitle>
                         <AlertDialogDescription>
-                            This action cannot be undone. This will permanently delete the job record from {format(new Date(jobToDelete?.date || ''), 'PPP')}.
+                            This action cannot be undone. This will permanently delete the job record
+                            {jobToDelete ? ` from ${format(new Date(jobToDelete.date), 'PPP')}` : ''}.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
