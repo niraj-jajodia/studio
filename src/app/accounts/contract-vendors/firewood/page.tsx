@@ -149,7 +149,7 @@ export default function FirewoodSupplyPage() {
                                 <FormField control={form.control} name="totalWeight" render={({ field }) => (<FormItem><FormLabel>Total Weight (kg)</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>)} />
                                 <FormField control={form.control} name="costPerKg" render={({ field }) => (<FormItem><FormLabel>Cost per Kg (₹)</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>)} />
                             </div>
-                            <div className="p-2 rounded-md bg-muted text-muted-foreground text-sm font-semibold">Total Cost: ₹{watch('totalCost').toLocaleString()}</div>
+                            <div className="p-2 rounded-md bg-muted text-muted-foreground text-sm font-semibold">Total Cost: ₹{(watch('totalCost') || 0).toLocaleString()}</div>
                             <FormField control={form.control} name="advancePaid" render={({ field }) => (<FormItem><FormLabel>Advance Paid (₹)</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>)} />
 
                              <DialogFooter>
