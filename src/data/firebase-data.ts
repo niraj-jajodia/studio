@@ -1,7 +1,7 @@
 
 
 import { db, storage } from "@/lib/firebase";
-import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem } from "@/lib/types";
+import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem, BoardPhoto } from "@/lib/types";
 import { get, ref, remove, set, update, push, increment } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, listAll, deleteObject } from "firebase/storage";
 import { designOptions as defaultDesignOptions } from "./design-options";
@@ -202,6 +202,59 @@ export async function getDocumentUrl(docType: SharedDocument): Promise<string | 
         return null;
     }
 }
+
+// --- Board Photos ---
+const boardPhotosRef = ref(db, 'boardPhotos');
+
+export async function uploadBoardPhoto(designName: string, file: File): Promise<BoardPhoto> {
+    const newPhotoRef = push(boardPhotosRef);
+    const newId = newPhotoRef.key;
+    if (!newId) throw new Error("Failed to generate new photo ID.");
+
+    const filePath = `boardPhotos/${designName}/${newId}-${file.name}`;
+    const fileStorageRef = storageRef(storage, filePath);
+    await uploadBytes(fileStorageRef, file);
+    const downloadUrl = await getDownloadURL(fileStorageRef);
+
+    const newPhoto: BoardPhoto = {
+        id: newId,
+        designName,
+        url: downloadUrl,
+        fileName: file.name,
+        uploadedAt: new Date().toISOString(),
+    };
+
+    await set(newPhotoRef, newPhoto);
+    return newPhoto;
+}
+
+export async function getBoardPhotos(): Promise<BoardPhoto[]> {
+    try {
+        const snapshot = await get(boardPhotosRef);
+        if (snapshot.exists()) {
+            return Object.values(snapshot.val() as Record<string, BoardPhoto>);
+        }
+        return [];
+    } catch (error) {
+        console.error("Firebase: Could not fetch board photos", error);
+        return [];
+    }
+}
+
+export async function deleteBoardPhoto(photo: BoardPhoto): Promise<void> {
+    const photoDbRef = ref(db, `boardPhotos/${photo.id}`);
+    const photoStorageRef = storageRef(storage, photo.url);
+    try {
+        await deleteObject(photoStorageRef);
+    } catch (error: any) {
+        if (error.code !== 'storage/object-not-found') {
+            console.error("Failed to delete photo from storage:", error);
+            throw error;
+        }
+    }
+    await remove(photoDbRef);
+}
+
 
 // --- User Details ---
 

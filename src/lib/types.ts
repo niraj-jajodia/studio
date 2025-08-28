@@ -1,4 +1,5 @@
 
+
 import type { ThemeName } from "./themes";
 import { SortOption, FilterValues } from "./types-ui";
 
@@ -549,4 +550,12 @@ export type PvcSupply = {
   createdAt: string;
   updatedAt: string;
   isApproved?: boolean;
+};
+
+export type BoardPhoto = {
+  id: string;
+  designName: string;
+  url: string;
+  fileName: string;
+  uploadedAt: string;
 };

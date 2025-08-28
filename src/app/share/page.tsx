@@ -6,11 +6,12 @@ import * as React from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { FileText, Share2, Banknote, BookOpen, Loader2 } from "lucide-react";
+import { FileText, Share2, Banknote, BookOpen, Loader2, Images } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { getDocumentUrl, SharedDocument } from "@/data/firebase-data";
 import { MainLayout } from "@/components/layout/main-layout";
 import Link from 'next/link';
+import { useAuth } from "@/context/auth-context";
 
 const shareableDocs: { type: SharedDocument, title: string, icon: React.ElementType, message: string }[] = [
     {
@@ -35,6 +36,7 @@ const shareableDocs: { type: SharedDocument, title: string, icon: React.ElementT
 
 export default function SharePage() {
     const { toast } = useToast();
+    const { setIsNavigating } = useAuth();
     const [loading, setLoading] = React.useState<Record<SharedDocument, boolean>>({
         productCatalogue: false,
         priceList: false,
@@ -64,7 +66,7 @@ export default function SharePage() {
             }
             
             // Use a more reliable CORS proxy to bypass browser restrictions.
-            const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
+            const proxyUrl = `https://cors-anywhere.herokuapp.com/${url}`;
 
             // Fetch the file from the URL via the proxy
             const response = await fetch(proxyUrl);
@@ -115,7 +117,7 @@ export default function SharePage() {
     return (
         <MainLayout>
             <div className="flex flex-col gap-8">
-                <PageHeader title="Share Documents" description="Easily share documents with your customers via WhatsApp." />
+                <PageHeader title="Share Documents" description="Easily share documents and photos with your customers via WhatsApp." />
 
                 <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                     {shareableDocs.map(({ type, title, icon: Icon, message }) => (
@@ -147,6 +149,22 @@ export default function SharePage() {
                             </CardContent>
                         </Card>
                     ))}
+                    <Card>
+                        <CardHeader className="flex flex-row items-center gap-4 space-y-0">
+                             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+                                <Images className="h-6 w-6" />
+                            </div>
+                            <CardTitle>Board Photos</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <Button asChild className="w-full" onClick={() => setIsNavigating(true)}>
+                                <Link href="/share/board-photos">
+                                    <Share2 />
+                                    <span>Share Photos</span>
+                                </Link>
+                            </Button>
+                        </CardContent>
+                    </Card>
                 </div>
             </div>
         </MainLayout>
