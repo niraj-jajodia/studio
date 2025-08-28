@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -78,7 +77,7 @@ export function DispatchPlanCard({ plan, onPlanChange }: DispatchPlanCardProps) 
             return false;
         }
         const permittedWeightKg = plan.permittedWeight * 1000;
-        return totalWeight > (permittedWeightKg * 1.10);
+        return totalWeight > permittedWeightKg;
     }, [totalWeight, plan.permittedWeight]);
 
 
