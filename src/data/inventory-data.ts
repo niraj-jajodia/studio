@@ -207,7 +207,30 @@ export async function updateReadyBoardStockForFulfillment(
 export async function revertReadyBoardStockQuantity(stockItemId: string, quantity: number): Promise<void> {
     if (!stockItemId || !quantity) return;
     const stockItemRef = ref(db, `inventory/readyBoardStock/${stockItemId}`);
-    return update(stockItemRef, { readyQuantity: increment(quantity) });
+    
+    // The fulfilled record should be deleted, and the source stock incremented.
+    const updates: Record<string, any> = {};
+    updates[`inventory/readyBoardStock/${stockItemId}`] = increment(quantity);
+    
+    // We need to find the record representing the fulfillment to delete it.
+    // This logic is tricky without a direct link. We assume the fulfilledFromStockId is on the orderItem.
+    // The calling function must now also handle deleting the 'fulfilled' record from the ready stock list.
+    // Let's adjust this to be simpler. Let's assume the fulfilledFromStockId IS the item to delete.
+    
+    const snapshot = await get(stockItemRef);
+    if (snapshot.exists()) {
+        const stockData: ReadyBoardStockItem = snapshot.val();
+        if (stockData.fulfilledFromStockId) {
+            // This is a record of a fulfillment. Delete it, and add back to the source.
+            const sourceStockRef = ref(db, `inventory/readyBoardStock/${stockData.fulfilledFromStockId}`);
+            await update(sourceStockRef, { readyQuantity: increment(quantity) });
+            await remove(stockItemRef);
+        } else {
+            // This is a source stock item. This function shouldn't be called on it directly.
+            // But as a safeguard, we just increment.
+             await update(stockItemRef, { readyQuantity: increment(quantity) });
+        }
+    }
 }
 
 export async function setReadyBoardStock(items: ReadyBoardStockItem[]): Promise<void> {

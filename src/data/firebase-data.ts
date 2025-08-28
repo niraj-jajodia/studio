@@ -105,43 +105,41 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
     
     savableUpdates.updatedAt = new Date().toISOString();
 
-    const updatePromises: Promise<any>[] = [];
+    const inventoryPromises: Promise<any>[] = [];
 
-    // If an old order is provided, calculate and apply raw stock changes
     if (oldOrder && updates.items) {
-        updatePromises.push(updateRawBoardStockForOrderEdit(oldOrder.items, updates.items));
-        
-        const revertPromises: Promise<void>[] = [];
-        for (const oldItem of oldOrder.items) {
-            const newItem = updates.items.find(i => i.id === oldItem.id);
-            // If item was fulfilled but is no longer, revert stock
-            if (oldItem.isFulfilledFromStock && (!newItem || !newItem.isFulfilledFromStock)) {
-                if (oldItem.fulfilledFromStockId) {
-                    revertPromises.push(revertReadyBoardStockQuantity(oldItem.fulfilledFromStockId, oldItem.quantity));
-                }
+        // Handle raw stock changes for items that are not fulfilled from ready stock
+        inventoryPromises.push(updateRawBoardStockForOrderEdit(oldOrder.items, updates.items));
+
+        // Revert stock for items that were fulfilled but are no longer
+        const revertedItems = oldOrder.items.filter(oldItem => {
+            const newItem = updates.items!.find(ni => ni.id === oldItem.id);
+            return oldItem.isFulfilledFromStock && (!newItem || !newItem.isFulfilledFromStock);
+        });
+
+        for (const item of revertedItems) {
+            if (item.fulfilledFromStockId) {
+                inventoryPromises.push(revertReadyBoardStockQuantity(item.fulfilledFromStockId, item.quantity));
             }
         }
-        updatePromises.push(Promise.all(revertPromises));
-    }
+        
+        // Handle newly fulfilled items
+        const newlyFulfilledItems = updates.items.filter(newItem => {
+            const oldItem = oldOrder.items.find(oi => oi.id === newItem.id);
+            return newItem.isFulfilledFromStock && newItem.fulfilledFromStockId && !oldItem?.isFulfilledFromStock;
+        });
 
-    // Handle new ready stock fulfillments in the update
-    const newlyFulfilledItems = updates.items?.filter(
-        i => i.isFulfilledFromStock && i.fulfilledFromStockId && (!oldOrder?.items.find(oi => oi.id === i.id)?.isFulfilledFromStock)
-    ) || [];
-
-    if(newlyFulfilledItems.length > 0) {
-        const fullOrderData = { ...oldOrder, ...updates, id: orderId } as Order; // Construct a complete order object for context
-        for(const item of newlyFulfilledItems) {
-            updatePromises.push(updateReadyBoardStockForFulfillment(item, item.fulfilledFromStockId!, item.quantity, fullOrderData));
+        const fullOrderData = { ...oldOrder, ...updates, id: orderId } as Order; // For context
+        for (const item of newlyFulfilledItems) {
+            inventoryPromises.push(updateReadyBoardStockForFulfillment(item, item.fulfilledFromStockId!, item.quantity, fullOrderData));
         }
     }
-
 
     delete savableUpdates.id;
 
-    updatePromises.push(update(orderRef, savableUpdates));
+    inventoryPromises.push(update(orderRef, savableUpdates));
 
-    await Promise.all(updatePromises);
+    await Promise.all(inventoryPromises);
 }
 
 export async function deleteOrderFirebase(orderId: string): Promise<void> {
