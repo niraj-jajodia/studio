@@ -1,8 +1,8 @@
 
-
 import { db } from "@/lib/firebase";
-import { Vehicle } from "@/lib/types";
+import { Vehicle, PendingPayment } from "@/lib/types";
 import { get, ref, set, update } from "firebase/database";
+import { format } from "date-fns";
 
 const vehiclesRef = ref(db, 'vehicles');
 
@@ -58,9 +58,40 @@ export async function addPendingPaymentToVehicle(vehicleNumber: string, dispatch
     const safeVehicleNumber = vehicleNumber.replace(/[.#$[\]/]/g, "_");
     const pendingPaymentRef = ref(db, `vehicles/${safeVehicleNumber}/pendingPayments/${dispatchId}`);
     try {
-        await set(pendingPaymentRef, pendingAmount);
+        const paymentData: PendingPayment = {
+            id: dispatchId,
+            dispatchDate: format(new Date(), 'yyyy-MM-dd'),
+            amount: pendingAmount,
+            status: 'Pending'
+        };
+        await set(pendingPaymentRef, paymentData);
     } catch (error) {
         console.error(`Firebase: Could not add pending payment for vehicle ${vehicleNumber}`, error);
+        throw error;
+    }
+}
+
+export async function updatePendingPaymentStatus(vehicleNumber: string, dispatchId: string, status: 'Approved' | 'Paid'): Promise<void> {
+    const safeVehicleNumber = vehicleNumber.replace(/[.#$[\]/]/g, "_");
+    const paymentStatusRef = ref(db, `vehicles/${safeVehicleNumber}/pendingPayments/${dispatchId}/status`);
+    try {
+        await set(paymentStatusRef, status);
+    } catch (error) {
+        console.error(`Firebase: Could not update payment status for vehicle ${vehicleNumber}`, error);
+        throw error;
+    }
+}
+
+export async function batchUpdatePendingPaymentStatus(vehicleNumber: string, dispatchIds: string[], status: 'Paid'): Promise<void> {
+    const safeVehicleNumber = vehicleNumber.replace(/[.#$[\]/]/g, "_");
+    const updates: Record<string, any> = {};
+    dispatchIds.forEach(id => {
+        updates[`vehicles/${safeVehicleNumber}/pendingPayments/${id}/status`] = status;
+    });
+    try {
+        await update(ref(db), updates);
+    } catch (error) {
+         console.error(`Firebase: Could not batch update payment status for vehicle ${vehicleNumber}`, error);
         throw error;
     }
 }

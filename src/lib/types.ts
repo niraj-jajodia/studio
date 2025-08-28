@@ -1,4 +1,5 @@
 
+
 import type { ThemeName } from "./themes";
 import { SortOption, FilterValues } from "./types-ui";
 
@@ -309,6 +310,13 @@ export type BankDetails = {
     accountNumber?: string;
 };
 
+export type PendingPayment = {
+    id: string;
+    dispatchDate: string;
+    amount: number;
+    status: 'Pending' | 'Approved' | 'Paid';
+};
+
 export type Vehicle = {
     vehicleNumber: string; // This will be the key/ID
     vehicleType: "Truck" | "DI";
@@ -317,7 +325,7 @@ export type Vehicle = {
     ownerName: string;
     ownerContactNumber?: string;
     ownerBankDetails?: BankDetails;
-    pendingPayments?: Record<string, number>; // { dispatchId: pendingAmount }
+    pendingPayments?: Record<string, PendingPayment>; // { dispatchId: paymentDetails }
     createdAt: string;
     updatedAt: string;
 };

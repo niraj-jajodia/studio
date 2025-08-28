@@ -1,7 +1,7 @@
 
 
 import { db, storage } from "@/lib/firebase";
-import { DispatchPlan, Vehicle, Attachment, Order } from "@/lib/types";
+import { DispatchPlan, Vehicle, Attachment, Order, PendingPayment } from "@/lib/types";
 import { get, ref, push, set, remove, update, serverTimestamp } from "firebase/database";
 import { format } from "date-fns";
 import { addOrUpdateVehicle, addPendingPaymentToVehicle } from "./vehicle-data";
