@@ -29,7 +29,7 @@ import { cn, generateWhatsAppMessage, sendWhatsAppMessage } from "@/lib/utils";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
-import type { Order, Customer, OrderStatus, ProductConfig, RawBoardStockItem, OrderItem, ReadyBoardStockItem } from "@/lib/types";
+import type { Order, Customer, OrderStatus, ProductConfig, RawBoardStockItem, OrderItem, ReadyBoardStockItem, StockAllocation } from "@/lib/types";
 import React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { OrderItemForm } from "./order-item-form";
@@ -50,7 +50,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
-import { getRawBoardStock, updateReadyBoardStock, updateRawBoardStockOnOrderSubmit } from "@/data/inventory-data";
+import { getRawBoardStock, updateReadyBoardStock, updateRawBoardStockOnOrderSubmit, revertReadyBoardStockQuantity } from "@/data/inventory-data";
 import { ReadyStockSuggestionModal, SuggestedMatch } from "./ready-stock-suggestion-modal";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
@@ -123,12 +123,6 @@ type FailingItemInfo = {
     orderQuantity: number;
     netQuantity: number;
 }
-
-export type StockAllocation = {
-  orderItemId: string;
-  stockItemId: string;
-  quantity: number;
-};
 
 
 export function OrderForm({ order }: OrderFormProps) {
@@ -368,26 +362,13 @@ export function OrderForm({ order }: OrderFormProps) {
 
         let savedOrder: Order;
 
-        // Update raw board stock for items not fulfilled from ready stock
-        await updateRawBoardStockOnOrderSubmit(oldOrder, orderData);
-
-        // Update ready board stock for items that ARE fulfilled from ready stock
-        if (stockAllocations.length > 0) {
-            const stockUpdates: Record<string, number> = {};
-            stockAllocations.forEach(alloc => {
-                stockUpdates[alloc.stockItemId] = (stockUpdates[alloc.stockItemId] || 0) + alloc.quantity;
-            });
-            await updateReadyBoardStock(stockUpdates);
-        }
-
-        // Now save the order
         if (isEditMode && order) {
             const updatedData: Partial<Order> = {
                 ...orderData,
                 status,
             };
             
-            await updateOrderFirebase(order.id, updatedData, oldOrder || undefined);
+            await updateOrderFirebase(order.id, updatedData, oldOrder || undefined, stockAllocations);
             savedOrder = { ...order, ...updatedData } as Order;
 
             toast({
@@ -412,7 +393,7 @@ export function OrderForm({ order }: OrderFormProps) {
                 updatedAt: new Date(),
                 contactNumber: orderData.contactNumber || '',
             } as Omit<Order, 'id'>;
-            savedOrder = await addOrderFirebase(newOrderData);
+            savedOrder = await addOrderFirebase(newOrderData, stockAllocations);
             
             toast({
                 title: "Order Saved!",

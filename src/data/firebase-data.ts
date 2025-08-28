@@ -1,11 +1,11 @@
 
 
 import { db, storage } from "@/lib/firebase";
-import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem, BoardPhoto } from "@/lib/types";
+import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem, BoardPhoto, StockAllocation } from "@/lib/types";
 import { get, ref, remove, set, update, push, increment } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, listAll, deleteObject } from "firebase/storage";
 import { designOptions as defaultDesignOptions } from "./design-options";
-import { updateRawBoardStockForOrderEdit, revertRawBoardStock, revertReadyBoardStockQuantity } from "./inventory-data";
+import { updateRawBoardStockForOrderEdit, revertRawBoardStock, revertReadyBoardStockQuantity, updateReadyBoardStockForFulfillment } from "./inventory-data";
 
 const ordersRef = ref(db, 'orders');
 const customersRef = ref(db, 'customers');
@@ -49,7 +49,7 @@ export async function getOrdersFirebase(): Promise<Order[]> {
     }
 }
 
-export async function addOrderFirebase(order: Omit<Order, 'id'>): Promise<Order> {
+export async function addOrderFirebase(order: Omit<Order, 'id'>, stockAllocations?: StockAllocation[]): Promise<Order> {
     const newOrderRef = push(ordersRef);
     const newId = newOrderRef.key;
     if (!newId) throw new Error("Failed to generate a new order ID.");
@@ -70,31 +70,44 @@ export async function addOrderFirebase(order: Omit<Order, 'id'>): Promise<Order>
         createdAt: newOrder.createdAt.toISOString(),
         updatedAt: newOrder.updatedAt.toISOString(),
     };
+    
+    // Perform inventory updates in parallel with saving the order
+    const inventoryUpdatePromises: Promise<any>[] = [];
+
+    // Update raw board stock for items not fulfilled from ready stock
+    inventoryUpdatePromises.push(updateRawBoardStockForOrderEdit(null, savableOrder.items));
+    
+    // Handle ready stock fulfillment
+    if (stockAllocations && stockAllocations.length > 0) {
+        inventoryUpdatePromises.push(updateReadyBoardStockForFulfillment(stockAllocations, newOrder));
+    }
 
 
-    await set(newOrderRef, savableOrder);
+    await Promise.all([
+        set(newOrderRef, savableOrder),
+        ...inventoryUpdatePromises
+    ]);
+
     return newOrder;
 }
 
-export async function updateOrderFirebase(orderId: string, updates: Partial<Omit<Order, 'id' | 'createdAt'>>, oldOrder?: Order): Promise<void> {
+export async function updateOrderFirebase(orderId: string, updates: Partial<Omit<Order, 'id' | 'createdAt'>>, oldOrder?: Order, stockAllocations?: StockAllocation[]): Promise<void> {
     const orderRef = ref(db, `orders/${orderId}`);
     
-    // Create a new object for Firebase with only the fields to be updated
     const savableUpdates: Record<string, any> = { ...updates };
     
-    // Convert any Date objects in updates to ISO strings
     if (updates.expectedDispatchDate instanceof Date) {
         savableUpdates.expectedDispatchDate = updates.expectedDispatchDate.toISOString();
     }
     
-    // Always update the 'updatedAt' timestamp
     savableUpdates.updatedAt = new Date().toISOString();
 
-    // If an old order is provided, calculate and apply stock changes
+    const updatePromises: Promise<any>[] = [];
+
+    // If an old order is provided, calculate and apply raw stock changes
     if (oldOrder && updates.items) {
-        await updateRawBoardStockForOrderEdit(oldOrder.items, updates.items);
+        updatePromises.push(updateRawBoardStockForOrderEdit(oldOrder.items, updates.items));
         
-        // Handle reversion of ready board stock for items that are no longer fulfilled
         const revertPromises: Promise<void>[] = [];
         for (const oldItem of oldOrder.items) {
             const newItem = updates.items.find(i => i.id === oldItem.id);
@@ -104,14 +117,21 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
                 }
             }
         }
-        await Promise.all(revertPromises);
+        updatePromises.push(Promise.all(revertPromises));
+    }
+
+    // Handle new ready stock fulfillments
+    if (stockAllocations && stockAllocations.length > 0) {
+        const fullOrderData = { ...oldOrder, ...updates, id: orderId } as Order; // Construct a complete order object for context
+        updatePromises.push(updateReadyBoardStockForFulfillment(stockAllocations, fullOrderData));
     }
 
 
-    // Remove id from updates if it exists to avoid writing it to the database record
     delete savableUpdates.id;
 
-    return update(orderRef, savableUpdates);
+    updatePromises.push(update(orderRef, savableUpdates));
+
+    await Promise.all(updatePromises);
 }
 
 export async function deleteOrderFirebase(orderId: string): Promise<void> {

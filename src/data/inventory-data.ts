@@ -1,7 +1,7 @@
 
 
 import { db, storage } from "@/lib/firebase";
-import { AcRoomPaperStockItem, ChemicalStockItem, OrderItem, PaperRollSupply, PvcStockItem, RawBoardStockItem, RawBoardSupply, ReadyBoardStockItem, ChemicalSupply, PvcSupply } from "@/lib/types";
+import { AcRoomPaperStockItem, ChemicalStockItem, OrderItem, PaperRollSupply, PvcStockItem, RawBoardStockItem, RawBoardSupply, ReadyBoardStockItem, ChemicalSupply, PvcSupply, StockAllocation, Order } from "@/lib/types";
 import { get, ref, update, push, set, increment, remove } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
 
@@ -168,17 +168,41 @@ export async function addReadyBoardStock(item: Omit<ReadyBoardStockItem, 'id' | 
     return newEntry;
 }
 
-export async function updateReadyBoardStock(updates: Record<string, number>): Promise<void> {
+export async function updateReadyBoardStockForFulfillment(allocations: StockAllocation[], order: Order): Promise<void> {
     const stockUpdates: Record<string, any> = {};
-    for (const stockItemId in updates) {
-        const quantityChange = updates[stockItemId];
-        stockUpdates[`${stockItemId}/readyQuantity`] = increment(quantityChange > 0 ? -quantityChange : quantityChange);
+
+    for (const alloc of allocations) {
+        const { stockItemId, quantity, orderItemId } = alloc;
+        
+        // 1. Decrement the source stock item
+        stockUpdates[`${stockItemId}/readyQuantity`] = increment(-quantity);
+
+        // 2. Create the new fulfilled record
+        const newFulfilledRef = push(readyBoardStockRef);
+        const newFulfilledId = newFulfilledRef.key;
+        if (!newFulfilledId) continue; // Should not happen
+
+        const orderItem = order.items.find(i => i.id === orderItemId);
+        if (!orderItem) continue;
+
+        const newFulfilledItem: ReadyBoardStockItem = {
+            ...orderItem, // Inherit all properties from the order item
+            id: newFulfilledId,
+            orderId: order.id,
+            orderItemId: orderItem.id,
+            customerName: order.customerName,
+            readyQuantity: quantity,
+            orderQuantity: orderItem.quantity,
+            createdAt: new Date().toISOString(),
+        };
+        stockUpdates[newFulfilledId] = newFulfilledItem;
     }
-    
+
     if (Object.keys(stockUpdates).length > 0) {
         return update(readyBoardStockRef, stockUpdates);
     }
 }
+
 
 export async function revertReadyBoardStockQuantity(stockItemId: string, quantity: number): Promise<void> {
     if (!stockItemId || !quantity) return;

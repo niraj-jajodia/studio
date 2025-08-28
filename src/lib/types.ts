@@ -46,6 +46,13 @@ export type Order = {
   totalWeight?: number;
 };
 
+export type StockAllocation = {
+  orderItemId: string;
+  stockItemId: string;
+  quantity: number;
+};
+
+
 export type UserRole = 'Admin' | 'Sales' | 'Accounts' | 'Manager' | 'Employee' | string;
 
 export interface UserDetails {
