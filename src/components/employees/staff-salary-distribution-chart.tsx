@@ -34,10 +34,11 @@ export function StaffSalaryDistributionChart({ employees }: { employees: Employe
 
     const ranges: Record<string, number> = {};
     const binSize = 5000;
-
+    
+    // Initialize salary bins from 5k up to the max salary
     for (let i = 5000; i < maxSalary + binSize; i += binSize) {
         const rangeStart = i;
-        const rangeEnd = i + binSize - 1;
+        const rangeEnd = i + binSize -1;
         const rangeKey = `${(rangeStart / 1000)}k-${(rangeEnd / 1000)}k`;
         ranges[rangeKey] = 0;
     }
@@ -46,10 +47,12 @@ export function StaffSalaryDistributionChart({ employees }: { employees: Employe
         const salary = employee.salary || 0;
         if(salary < 5000) return;
 
-        const binStart = Math.floor((salary - 1) / binSize) * binSize + 1;
-        const rangeStart = binStart < 5000 ? 5000 : binStart;
-        const rangeEnd = rangeStart + binSize - 1;
-        const rangeKey = `${(rangeStart / 1000)}k-${(rangeEnd / 1000)}k`;
+        // Correctly calculate the starting point of the bin.
+        // A salary of 10000 should fall into the bin starting at 10000.
+        // Math.floor((10000 - 5000) / 5000) * 5000 + 5000 = 1 * 5000 + 5000 = 10000.
+        const binStart = Math.floor((salary - 5000) / binSize) * binSize + 5000;
+        const rangeEnd = binStart + binSize - 1;
+        const rangeKey = `${(binStart / 1000)}k-${(rangeEnd / 1000)}k`;
 
         if (ranges[rangeKey] !== undefined) {
              ranges[rangeKey]++;
