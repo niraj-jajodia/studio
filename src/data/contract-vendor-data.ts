@@ -203,3 +203,16 @@ export async function getWaterCanSupplies(): Promise<WaterCanSupply[]> {
         throw error;
     }
 }
+
+export async function updateWaterCanPaymentStatus(supplyId: string, status: 'Approved' | 'Paid'): Promise<void> {
+    const supplyRef = ref(db, `vendorPayments/waterCan/${supplyId}`);
+    return update(supplyRef, { paymentStatus: status });
+}
+
+export async function batchUpdateWaterCanPaymentStatus(supplyIds: string[], status: 'Paid'): Promise<void> {
+    const updates: Record<string, any> = {};
+    supplyIds.forEach(id => {
+        updates[`vendorPayments/waterCan/${id}/paymentStatus`] = status;
+    });
+    return update(ref(db), updates);
+}
