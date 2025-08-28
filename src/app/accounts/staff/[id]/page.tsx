@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -416,39 +417,36 @@ export default function EmployeeFormPage() {
             setIsGeneratingCard(false);
             return;
         }
-        
+
         const loadImage = (src: string): Promise<HTMLImageElement> => {
             return new Promise(async (resolve, reject) => {
                 try {
-                    // This proxy helps with CORS issues, especially for Firebase Storage URLs
-                    const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(src)}`;
-                    const response = await fetch(proxyUrl);
+                    const response = await fetch(src);
                     if (!response.ok) {
-                        throw new Error(`Failed to fetch image via proxy: ${response.statusText}`);
+                        throw new Error(`Failed to fetch image: ${response.statusText}`);
                     }
-                    const imageBlob = await response.blob();
-                    const url = URL.createObjectURL(imageBlob);
+                    const blob = await response.blob();
+                    const blobUrl = URL.createObjectURL(blob);
                     const img = new Image();
                     img.onload = () => {
-                        URL.revokeObjectURL(url); // Clean up the object URL
+                        URL.revokeObjectURL(blobUrl);
                         resolve(img);
                     };
                     img.onerror = (e) => {
-                        URL.revokeObjectURL(url);
-                        console.error("Image failed to load from blob:", src, e);
+                        URL.revokeObjectURL(blobUrl);
+                        console.error("Image failed to load:", src, e);
                         reject(new Error(`Failed to load image from ${src}`));
                     };
-                    img.src = url;
+                    img.src = blobUrl;
                 } catch (error) {
-                    console.error("Image fetch failed:", src, error);
-                    reject(error);
+                     console.error("Image fetch failed:", src, error);
+                     reject(error);
                 }
             });
         };
 
 
         try {
-            // Using a direct, more open CORS proxy for the logo as a fallback
             const logoUrl = "https://img1.wsimg.com/isteam/ip/e9d35c00-7097-44c7-b6ce-a35f0a588585/Logo-9619b9d.png";
             const photoUrl = data.photoURL || 'https://placehold.co/400x400.png';
             
@@ -458,35 +456,69 @@ export default function EmployeeFormPage() {
             ]);
 
             const cardWidth = 600;
-            const cardHeight = 1050;
-            const headerHeight = 220; 
+            const cardHeight = 950;
+            const primaryColor = "#004A99";
+            const secondaryColor = "#6c757d";
+
             canvas.width = cardWidth;
             canvas.height = cardHeight;
 
             // --- Drawing Logic ---
             ctx.fillStyle = '#FFFFFF';
             ctx.fillRect(0, 0, cardWidth, cardHeight);
+
+            // Header Shapes
+            ctx.fillStyle = primaryColor;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(cardWidth, 0);
+            ctx.lineTo(cardWidth, 60);
+            ctx.lineTo(0, 110);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = secondaryColor;
+            ctx.beginPath();
+            ctx.moveTo(0, 120);
+            ctx.lineTo(cardWidth, 70);
+            ctx.lineTo(cardWidth, 90);
+            ctx.lineTo(0, 140);
+            ctx.closePath();
+            ctx.fill();
             
-            // Header bar
-            ctx.fillStyle = '#E8EFFF';
-            ctx.fillRect(0, 0, cardWidth, headerHeight);
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 145, cardWidth, 5);
 
-            // Company Logo
+            // Footer Shapes
+            const footerY = 820;
+            ctx.fillStyle = primaryColor;
+            ctx.beginPath();
+            ctx.moveTo(0, footerY + 20);
+            ctx.lineTo(cardWidth, footerY - 30);
+            ctx.lineTo(cardWidth, cardHeight);
+            ctx.lineTo(0, cardHeight);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = secondaryColor;
+            ctx.beginPath();
+            ctx.moveTo(0, footerY);
+            ctx.lineTo(cardWidth, footerY - 50);
+            ctx.lineTo(cardWidth, footerY - 25);
+            ctx.lineTo(0, footerY + 25);
+            ctx.closePath();
+            ctx.fill();
+
+            // Logo
             const logoAspectRatio = logoImg.width / logoImg.height;
-            const logoHeight = 80;
+            const logoHeight = 70;
             const logoWidth = logoHeight * logoAspectRatio;
-            ctx.drawImage(logoImg, (cardWidth - logoWidth) / 2, 20, logoWidth, logoHeight);
+            ctx.drawImage(logoImg, (cardWidth - logoWidth) / 2, 200, logoWidth, logoHeight);
 
-            // "EMPLOYEE ID" text
-            ctx.font = 'bold 30px Arial';
-            ctx.fillStyle = '#004A99';
-            ctx.textAlign = 'center';
-            ctx.fillText("EMPLOYEE ID", cardWidth / 2, 145);
-
-            // Profile picture
-            const picSize = 200;
+            // Profile Picture
+            const picSize = 250;
             const picX = (cardWidth - picSize) / 2;
-            const picY = headerHeight - (picSize / 2) + 20; 
+            const picY = 300;
             ctx.save();
             ctx.beginPath();
             ctx.arc(picX + picSize / 2, picY + picSize / 2, picSize / 2, 0, Math.PI * 2, true);
@@ -496,30 +528,52 @@ export default function EmployeeFormPage() {
             ctx.beginPath();
             ctx.arc(picX + picSize / 2, picY + picSize / 2, picSize / 2, 0, Math.PI * 2, true);
             ctx.strokeStyle = '#FFFFFF';
-            ctx.lineWidth = 8;
+            ctx.lineWidth = 10;
             ctx.stroke();
             ctx.restore();
-
-            // Text content
+            
+            // Text Content
             let textYStart = picY + picSize + 60;
             ctx.textAlign = 'center';
             
             const fullName = `${data.firstName} ${data.middleName || ''} ${data.lastName}`.replace(/ +/g, ' ');
-            ctx.font = 'bold 48px Arial';
-            ctx.fillStyle = '#000000';
-            ctx.fillText(fullName, cardWidth / 2, textYStart);
-            textYStart += 60;
-            
-            ctx.font = '36px Arial';
-            ctx.fillStyle = '#555555';
-            ctx.fillText(data.jobTitle, cardWidth / 2, textYStart);
-            textYStart += 60;
-            
-            ctx.font = 'bold 36px Arial';
-            ctx.fillStyle = '#004A99';
-            ctx.fillText(data.employeeNumber, cardWidth / 2, textYStart);
-            textYStart += 80;
 
+            // Employee Number
+            ctx.font = 'bold 36px Arial';
+            ctx.fillStyle = primaryColor;
+            ctx.fillText(`[${data.employeeNumber}]`, cardWidth / 2, textYStart);
+            textYStart += 50;
+
+            // Name
+            ctx.font = 'bold 42px Arial';
+            ctx.fillStyle = '#000000';
+            ctx.fillText(fullName.toUpperCase(), cardWidth / 2, textYStart);
+            textYStart += 35;
+
+            // Job Title
+            ctx.font = '28px Arial';
+            ctx.fillStyle = '#555555';
+            ctx.fillText(`[${data.jobTitle}]`, cardWidth / 2, textYStart);
+            textYStart += 35;
+
+            // Contact Number
+            if (data.contactNumber) {
+                ctx.fillText(`[${data.contactNumber}]`, cardWidth / 2, textYStart);
+                textYStart += 35;
+            }
+
+            // Email
+            if (data.email) {
+                ctx.fillText(`[${data.email}]`, cardWidth / 2, textYStart);
+                textYStart += 35;
+            }
+
+            // Website
+            textYStart += 10; // Extra space
+            ctx.font = '24px Arial';
+            ctx.fillStyle = '#000000';
+            ctx.fillText('www.jupolymers.com', cardWidth / 2, textYStart);
+            
             const dataUri = canvas.toDataURL('image/png');
             const link = document.createElement('a');
             link.download = `ID-Card-${data.employeeNumber}-${data.firstName}.png`;
