@@ -1,5 +1,4 @@
 
-
 import type { ThemeName } from "./themes";
 import { SortOption, FilterValues } from "./types-ui";
 
@@ -473,4 +472,29 @@ export type RawBoardSupply = {
     createdAt: string;
     updatedAt: string;
     isApproved?: boolean;
+};
+
+export type PaperRollItem = {
+    id: string;
+    designName: string;
+    width: number;
+    quantity: number;
+}
+
+export type PaperRollSupply = {
+    id: string;
+    receivingDate: string;
+    supplier: string;
+    supplierInvoiceNumber: string;
+    supplierInvoiceDate: string;
+    transportName: string;
+    vehicleNumber: string;
+    arrivalDateTime: string;
+    completedDateTime: string;
+    items: PaperRollItem[];
+    notes?: string;
+    reportUrl?: string;
+    reportFileName?: string;
+    createdAt: string;
+    updatedAt: string;
 };

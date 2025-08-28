@@ -1,7 +1,7 @@
 
 
 import { db, storage } from "@/lib/firebase";
-import { AcRoomPaperStockItem, ChemicalStockItem, OrderItem, PvcStockItem, RawBoardStockItem, RawBoardSupply, ReadyBoardStockItem } from "@/lib/types";
+import { AcRoomPaperStockItem, ChemicalStockItem, OrderItem, PaperRollSupply, PvcStockItem, RawBoardStockItem, RawBoardSupply, ReadyBoardStockItem } from "@/lib/types";
 import { get, ref, update, push, set, increment, remove } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
 
@@ -13,6 +13,7 @@ const acRoomPaperStockRef = ref(db, 'inventory/acRoomPaperStock');
 const chemicalStockRef = ref(db, 'inventory/chemicalStock');
 const pvcStockRef = ref(db, 'inventory/pvcStock');
 const rawBoardSupplyRef = ref(db, 'incomingStock/rawBoardSupply');
+const paperRollSupplyRef = ref(db, 'incomingStock/paperRollSupply');
 
 
 export async function getRawBoardStock(): Promise<Record<string, RawBoardStockItem>> {
@@ -243,7 +244,7 @@ export async function updatePvcStock(updates: Record<string, Partial<PvcStockIte
 
 // --- Raw Board Supply ---
 
-const getStockKeyForItem = (item: { boardType: string; thickness: number; size: string; }) => {
+const getStockKeyForRawBoardItem = (item: { boardType: string; thickness: number; size: string; }) => {
     return `${item.boardType}-${String(item.thickness).replace(/\./g, '_')}-${item.size}`;
 }
 
@@ -274,21 +275,21 @@ export async function addRawBoardSupply(supplyData: Omit<RawBoardSupply, 'id' | 
         id: newId,
         createdAt: now,
         updatedAt: now,
-        isApproved: false, // Always starts as not approved
+        isApproved: false,
         ...(uploadResult && { reportUrl: uploadResult.url, reportFileName: uploadResult.fileName }),
     };
     
     // Update raw board stock
     const stockUpdates: Record<string, any> = {};
     newSupply.items.forEach(item => {
-        const key = getStockKeyForItem(item);
+        const key = getStockKeyForRawBoardItem(item);
         stockUpdates[`${key}/totalProcured`] = increment(item.aGradeQuantity);
         stockUpdates[`${key}/totalBGrade`] = increment(item.bGradeQuantity);
     });
     
     await Promise.all([
         set(newSupplyRef, newSupply),
-        update(rawBoardStockRef, stockUpdates)
+        Object.keys(stockUpdates).length > 0 ? update(rawBoardStockRef, stockUpdates) : Promise.resolve(),
     ]);
     
     return newSupply;
@@ -297,7 +298,6 @@ export async function addRawBoardSupply(supplyData: Omit<RawBoardSupply, 'id' | 
 export async function updateRawBoardSupply(supplyId: string, supplyData: Omit<RawBoardSupply, 'id' | 'createdAt' | 'updatedAt' | 'reportUrl' | 'reportFileName' | 'isApproved'> & { reportFile?: File }): Promise<void> {
     const supplyRef = ref(db, `incomingStock/rawBoardSupply/${supplyId}`);
     
-    // Get the old supply data to calculate differences
     const oldSupplySnapshot = await get(supplyRef);
     if (!oldSupplySnapshot.exists()) {
         throw new Error("Supply to update does not exist.");
@@ -321,13 +321,12 @@ export async function updateRawBoardSupply(supplyId: string, supplyData: Omit<Ra
         updates.reportFileName = uploadResult.fileName;
     }
 
-    // Calculate stock changes
     const stockUpdates: Record<string, any> = {};
-    const allItemsKeys = new Set([...oldSupply.items.map(getStockKeyForItem), ...supplyData.items.map(getStockKeyForItem)]);
+    const allItemsKeys = new Set([...oldSupply.items.map(getStockKeyForRawBoardItem), ...supplyData.items.map(getStockKeyForRawBoardItem)]);
 
     allItemsKeys.forEach(key => {
-        const oldItem = oldSupply.items.find(item => getStockKeyForItem(item) === key);
-        const newItem = supplyData.items.find(item => getStockKeyForItem(item) === key);
+        const oldItem = oldSupply.items.find(item => getStockKeyForRawBoardItem(item) === key);
+        const newItem = supplyData.items.find(item => getStockKeyForRawBoardItem(item) === key);
         
         const oldA = oldItem?.aGradeQuantity || 0;
         const newA = newItem?.aGradeQuantity || 0;
@@ -376,15 +375,13 @@ export async function deleteRawBoardSupply(supplyId: string): Promise<void> {
             throw new Error("Cannot delete an approved supply record.");
         }
 
-        // Revert stock changes
         const stockUpdates: Record<string, any> = {};
         supplyData.items.forEach(item => {
-            const key = getStockKeyForItem(item);
+            const key = getStockKeyForRawBoardItem(item);
             stockUpdates[`${key}/totalProcured`] = increment(-item.aGradeQuantity);
             stockUpdates[`${key}/totalBGrade`] = increment(-item.bGradeQuantity);
         });
 
-        // Delete report from storage if it exists
         if (supplyData.reportUrl) {
             try {
                 const reportStorageRef = storageRef(storage, supplyData.reportUrl);
@@ -404,4 +401,133 @@ export async function deleteRawBoardSupply(supplyId: string): Promise<void> {
 export async function approveRawBoardSupply(supplyId: string): Promise<void> {
     const supplyRef = ref(db, `incomingStock/rawBoardSupply/${supplyId}`);
     return update(supplyRef, { isApproved: true, updatedAt: new Date().toISOString() });
+}
+
+// --- Paper Roll Supply ---
+
+const getStockKeyForPaperRollItem = (item: { designName: string; width: number; }) => {
+    return `${item.designName.replace(/[.$#\[\]\/]/g, '_')}-${item.width}`;
+};
+
+async function uploadPaperRollReport(supplyId: string, file: File): Promise<{ url: string; fileName: string }> {
+    const filePath = `incomingStock/paperRollSupply/${supplyId}/${file.name}`;
+    const fileStorageRef = storageRef(storage, filePath);
+    await uploadBytes(fileStorageRef, file);
+    const downloadUrl = await getDownloadURL(fileStorageRef);
+    return { url: downloadUrl, fileName: file.name };
+}
+
+export async function addPaperRollSupply(supplyData: Omit<PaperRollSupply, 'id' | 'createdAt' | 'updatedAt'> & { reportFile?: File }): Promise<PaperRollSupply> {
+    const newSupplyRef = push(paperRollSupplyRef);
+    const newId = newSupplyRef.key;
+    if (!newId) throw new Error("Failed to generate a new supply ID.");
+
+    const { reportFile, ...restOfData } = supplyData;
+    let uploadResult: { url?: string; fileName?: string } | null = null;
+    if (reportFile) {
+        uploadResult = await uploadPaperRollReport(newId, reportFile);
+    }
+
+    const now = new Date().toISOString();
+    const newSupply: PaperRollSupply = {
+        ...restOfData,
+        id: newId,
+        createdAt: now,
+        updatedAt: now,
+        ...(uploadResult && { reportUrl: uploadResult.url, reportFileName: uploadResult.fileName }),
+    };
+
+    const stockUpdates: Record<string, any> = {};
+    newSupply.items.forEach(item => {
+        const key = getStockKeyForPaperRollItem(item);
+        stockUpdates[`${key}/totalProcured`] = increment(item.quantity);
+    });
+
+    await Promise.all([
+        set(newSupplyRef, newSupply),
+        Object.keys(stockUpdates).length > 0 ? update(paperRollStockRef, stockUpdates) : Promise.resolve(),
+    ]);
+
+    return newSupply;
+}
+
+export async function updatePaperRollSupply(supplyId: string, supplyData: Omit<PaperRollSupply, 'id' | 'createdAt' | 'updatedAt' | 'reportUrl' | 'reportFileName'> & { reportFile?: File }): Promise<void> {
+    const supplyRef = ref(db, `incomingStock/paperRollSupply/${supplyId}`);
+    const oldSupplySnapshot = await get(supplyRef);
+    if (!oldSupplySnapshot.exists()) throw new Error("Supply to update does not exist.");
+    const oldSupply: PaperRollSupply = oldSupplySnapshot.val();
+
+    const { reportFile, ...restOfData } = supplyData;
+    const updates: Partial<PaperRollSupply> = {
+        ...restOfData,
+        updatedAt: new Date().toISOString(),
+    };
+    if (reportFile) {
+        const uploadResult = await uploadPaperRollReport(supplyId, reportFile);
+        updates.reportUrl = uploadResult.url;
+        updates.reportFileName = uploadResult.fileName;
+    }
+
+    const stockUpdates: Record<string, any> = {};
+    const allItemsKeys = new Set([...oldSupply.items.map(getStockKeyForPaperRollItem), ...supplyData.items.map(getStockKeyForPaperRollItem)]);
+
+    allItemsKeys.forEach(key => {
+        const oldItem = oldSupply.items.find(item => getStockKeyForPaperRollItem(item) === key);
+        const newItem = supplyData.items.find(item => getStockKeyForPaperRollItem(item) === key);
+        const oldQty = oldItem?.quantity || 0;
+        const newQty = newItem?.quantity || 0;
+        const diff = newQty - oldQty;
+
+        if (diff !== 0) {
+            stockUpdates[`${key}/totalProcured`] = increment(diff);
+        }
+    });
+
+    await Promise.all([
+        update(supplyRef, updates),
+        Object.keys(stockUpdates).length > 0 ? update(paperRollStockRef, stockUpdates) : Promise.resolve(),
+    ]);
+}
+
+export async function getPaperRollSupplies(): Promise<PaperRollSupply[]> {
+    try {
+        const snapshot = await get(paperRollSupplyRef);
+        if (snapshot.exists()) {
+            const data = snapshot.val();
+            const supplies = Object.values(data) as PaperRollSupply[];
+            return supplies.sort((a, b) => new Date(b.receivingDate).getTime() - new Date(a.receivingDate).getTime());
+        }
+        return [];
+    } catch (error) {
+        console.error("Firebase: Could not fetch paper roll supplies", error);
+        throw error;
+    }
+}
+
+export async function deletePaperRollSupply(supplyId: string): Promise<void> {
+    const supplyRef = ref(db, `incomingStock/paperRollSupply/${supplyId}`);
+    const snapshot = await get(supplyRef);
+    if (snapshot.exists()) {
+        const supplyData = snapshot.val() as PaperRollSupply;
+        
+        const stockUpdates: Record<string, any> = {};
+        supplyData.items.forEach(item => {
+            const key = getStockKeyForPaperRollItem(item);
+            stockUpdates[`${key}/totalProcured`] = increment(-item.quantity);
+        });
+
+        if (supplyData.reportUrl) {
+            try {
+                const reportStorageRef = storageRef(storage, supplyData.reportUrl);
+                await deleteObject(reportStorageRef);
+            } catch (e) {
+                console.warn(`Could not delete report for supply ${supplyId}, continuing deletion.`, e);
+            }
+        }
+        
+        await Promise.all([
+            remove(supplyRef),
+            update(paperRollStockRef, stockUpdates)
+        ]);
+    }
 }

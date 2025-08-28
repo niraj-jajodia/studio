@@ -15,7 +15,7 @@ export default function IncomingStockPage() {
     
     const supplyTypes = [
         { name: "Raw Board", description: "Log new supplies of raw boards.", link: "/inventory/incoming-stock/raw-board", icon: Warehouse, disabled: false },
-        { name: "Paper Roll", description: "Track new consignments of paper rolls.", link: "#", icon: ScrollText, disabled: true },
+        { name: "Paper Roll", description: "Track new consignments of paper rolls.", link: "/inventory/incoming-stock/paper-roll", icon: ScrollText, disabled: false },
         { name: "Chemicals", description: "Record incoming chemical supplies.", link: "#", icon: Beaker, disabled: true },
         { name: "PVC", description: "Manage new supplies of PVC materials.", link: "#", icon: Layers, disabled: true },
     ];
