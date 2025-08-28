@@ -419,7 +419,9 @@ export default function EmployeeFormPage() {
 
         const loadImage = (src: string) => new Promise<HTMLImageElement>(async (resolve, reject) => {
             try {
-                const response = await fetch(src);
+                // Use a CORS proxy to bypass browser restrictions
+                const proxyUrl = `https://cors-anywhere.herokuapp.com/${src}`;
+                const response = await fetch(proxyUrl);
                 if (!response.ok) {
                     throw new Error(`HTTP error! status: ${response.status}`);
                 }
@@ -445,7 +447,7 @@ export default function EmployeeFormPage() {
 
         try {
             // Using a direct, more open CORS proxy for the logo as a fallback
-            const logoUrl = "https://api.allorigins.win/raw?url=https%3A%2F%2Fimg1.wsimg.com%2Fisteam%2Fip%2Fe9d35c00-7097-44c7-b6ce-a35f0a588585%2FLogo-9619b9d.png";
+            const logoUrl = "https://img1.wsimg.com/isteam/ip/e9d35c00-7097-44c7-b6ce-a35f0a588585/Logo-9619b9d.png";
             const photoUrl = data.photoURL || 'https://placehold.co/400x400.png';
             
             const [logoImg, profilePicImg] = await Promise.all([
