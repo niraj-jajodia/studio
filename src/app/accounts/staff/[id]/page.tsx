@@ -23,7 +23,7 @@ import { Employee, EmployeeStatus, IdProofDocument, UserRole } from "@/lib/types
 import { EmployeeFormValues, employeeSchema } from "@/lib/employee-schema";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/auth-context";
-import { addEmployee, updateEmployee, getEmployee, deleteEmployee, uploadEmployeeFile, deleteEmployeeIdProof, getNextEmployeeNumber } from "@/data/employee-data";
+import { addEmployee, updateEmployee, getEmployee, deleteEmployee, uploadEmployeeFile, deleteEmployeeIdProof, getNextEmployeeNumber, deleteEmployeeProfilePicture } from "@/data/employee-data";
 import { EmployeeFormActions } from "@/components/employees/employee-form-actions";
 import { EmployeeFormPersonalDetails } from "@/components/employees/employee-form-personal-details";
 import { EmployeeFormEmploymentDetails } from "@/components/employees/employee-form-employment-details";
@@ -526,10 +526,13 @@ export default function EmployeeFormPage() {
         try {
             const { default: jsPDF } = await import('jspdf');
             const data = form.getValues();
-            const doc = new jsPDF();
+            const doc = new jsPDF({ compress: true });
+
+            doc.addImage(letterheadDataUri, 'PNG', 0, 0, 210, 297);
+
             const leftMargin = 20;
             const rightMargin = 210 - leftMargin;
-            let y = 30;
+            let y = 70;
             const lineHeight = 7;
 
             doc.setFont('helvetica', 'normal');
