@@ -256,7 +256,7 @@ export async function uploadRawBoardReport(supplyId: string, file: File): Promis
     return { url: downloadUrl, fileName: file.name };
 }
 
-export async function addRawBoardSupply(supplyData: Omit<RawBoardSupply, 'id' | 'createdAt' | 'updatedAt'> & { reportFile?: File }): Promise<RawBoardSupply> {
+export async function addRawBoardSupply(supplyData: Omit<RawBoardSupply, 'id' | 'createdAt' | 'updatedAt' | 'isApproved'> & { reportFile?: File }): Promise<RawBoardSupply> {
     const newSupplyRef = push(rawBoardSupplyRef);
     const newId = newSupplyRef.key;
     if (!newId) throw new Error("Failed to generate a new supply ID.");
@@ -274,6 +274,7 @@ export async function addRawBoardSupply(supplyData: Omit<RawBoardSupply, 'id' | 
         id: newId,
         createdAt: now,
         updatedAt: now,
+        isApproved: false, // Always starts as not approved
         ...(uploadResult && { reportUrl: uploadResult.url, reportFileName: uploadResult.fileName }),
     };
     
@@ -293,7 +294,7 @@ export async function addRawBoardSupply(supplyData: Omit<RawBoardSupply, 'id' | 
     return newSupply;
 }
 
-export async function updateRawBoardSupply(supplyId: string, supplyData: Omit<RawBoardSupply, 'id' | 'createdAt' | 'updatedAt' | 'reportUrl' | 'reportFileName'> & { reportFile?: File }): Promise<void> {
+export async function updateRawBoardSupply(supplyId: string, supplyData: Omit<RawBoardSupply, 'id' | 'createdAt' | 'updatedAt' | 'reportUrl' | 'reportFileName' | 'isApproved'> & { reportFile?: File }): Promise<void> {
     const supplyRef = ref(db, `incomingStock/rawBoardSupply/${supplyId}`);
     
     // Get the old supply data to calculate differences
@@ -302,6 +303,10 @@ export async function updateRawBoardSupply(supplyId: string, supplyData: Omit<Ra
         throw new Error("Supply to update does not exist.");
     }
     const oldSupply: RawBoardSupply = oldSupplySnapshot.val();
+
+    if (oldSupply.isApproved) {
+        throw new Error("Cannot update an approved supply record.");
+    }
 
     const { reportFile, ...restOfData } = supplyData;
     
@@ -367,6 +372,10 @@ export async function deleteRawBoardSupply(supplyId: string): Promise<void> {
     if (snapshot.exists()) {
         const supplyData = snapshot.val() as RawBoardSupply;
 
+        if (supplyData.isApproved) {
+            throw new Error("Cannot delete an approved supply record.");
+        }
+
         // Revert stock changes
         const stockUpdates: Record<string, any> = {};
         supplyData.items.forEach(item => {
@@ -390,4 +399,9 @@ export async function deleteRawBoardSupply(supplyId: string): Promise<void> {
             update(rawBoardStockRef, stockUpdates)
         ]);
     }
+}
+
+export async function approveRawBoardSupply(supplyId: string): Promise<void> {
+    const supplyRef = ref(db, `incomingStock/rawBoardSupply/${supplyId}`);
+    return update(supplyRef, { isApproved: true, updatedAt: new Date().toISOString() });
 }

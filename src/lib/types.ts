@@ -1,4 +1,5 @@
 
+
 import type { ThemeName } from "./themes";
 import { SortOption, FilterValues } from "./types-ui";
 
@@ -471,4 +472,5 @@ export type RawBoardSupply = {
     reportFileName?: string;
     createdAt: string;
     updatedAt: string;
+    isApproved?: boolean;
 };
