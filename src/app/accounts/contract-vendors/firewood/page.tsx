@@ -8,7 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, PlusCircle, Flame, Check } from "lucide-react";
+import { ArrowLeft, Loader2, PlusCircle, Flame, Check, Upload } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
@@ -34,6 +34,7 @@ const supplySchema = z.object({
     costPerKg: z.coerce.number().min(0.01, "Cost must be greater than zero."),
     totalCost: z.coerce.number(),
     advancePaid: z.coerce.number().optional().default(0),
+    slipFile: z.instanceof(File).optional(),
 });
 
 type SupplyFormValues = z.infer<typeof supplySchema>;
@@ -151,6 +152,30 @@ export default function FirewoodSupplyPage() {
                             </div>
                             <div className="p-2 rounded-md bg-muted text-muted-foreground text-sm font-semibold">Total Cost: ₹{(watch('totalCost') || 0).toLocaleString()}</div>
                             <FormField control={form.control} name="advancePaid" render={({ field }) => (<FormItem><FormLabel>Advance Paid (₹)</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                            
+                             <FormField
+                                control={form.control}
+                                name="slipFile"
+                                render={({ field: { onChange, value, ...rest } }) => (
+                                    <FormItem>
+                                        <FormLabel>
+                                            <div className="flex items-center gap-2">
+                                                <Upload className="h-4 w-4" />
+                                                <span>Upload Slip (Optional)</span>
+                                            </div>
+                                        </FormLabel>
+                                        <FormControl>
+                                            <Input
+                                                type="file"
+                                                accept="image/*,.pdf"
+                                                onChange={(e) => onChange(e.target.files?.[0])}
+                                                {...rest}
+                                            />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
 
                              <DialogFooter>
                                 <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button>

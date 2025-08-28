@@ -1,7 +1,8 @@
 
-import { db } from "@/lib/firebase";
+import { db, storage } from "@/lib/firebase";
 import { ContractVendor, FirewoodSupply } from "@/lib/types";
 import { get, ref, remove, set, push, update } from "firebase/database";
+import { uploadBytes, ref as storageRef, getDownloadURL } from "firebase/storage";
 
 const vendorsRef = ref(db, 'contractVendors');
 const vendorPaymentsRef = ref(db, 'vendorPayments');
@@ -72,20 +73,43 @@ export async function deleteContractVendor(id: string): Promise<void> {
 
 // --- Firewood Payments ---
 
-export async function addFirewoodSupply(supply: Omit<FirewoodSupply, 'id' | 'createdAt' | 'pendingPayment' | 'paymentStatus'>): Promise<FirewoodSupply> {
+export async function uploadFirewoodSlip(supplyId: string, file: File): Promise<{ url: string; fileName: string }> {
+    const filePath = `vendorPayments/firewood/${supplyId}/${file.name}`;
+    const fileStorageRef = storageRef(storage, filePath);
+    await uploadBytes(fileStorageRef, file);
+    const downloadUrl = await getDownloadURL(fileStorageRef);
+    return { url: downloadUrl, fileName: file.name };
+}
+
+export async function addFirewoodSupply(supply: Omit<FirewoodSupply, 'id' | 'createdAt' | 'pendingPayment' | 'paymentStatus' | 'slipUrl' | 'slipFileName'> & { slipFile?: File }): Promise<FirewoodSupply> {
     const firewoodPaymentsRef = ref(db, 'vendorPayments/firewood');
     const newSupplyRef = push(firewoodPaymentsRef);
     const newId = newSupplyRef.key;
     if (!newId) throw new Error("Failed to generate a new supply ID.");
     
     const pendingPayment = supply.totalCost - supply.advancePaid;
+    let slipUrl, slipFileName;
+
+    if (supply.slipFile) {
+        const uploadResult = await uploadFirewoodSlip(newId, supply.slipFile);
+        slipUrl = uploadResult.url;
+        slipFileName = uploadResult.fileName;
+    }
 
     const newSupplyData: FirewoodSupply = {
-        ...supply,
+        vendorId: supply.vendorId,
+        vendorName: supply.vendorName,
+        date: supply.date,
+        totalWeight: supply.totalWeight,
+        costPerKg: supply.costPerKg,
+        totalCost: supply.totalCost,
+        advancePaid: supply.advancePaid,
         id: newId,
         pendingPayment,
         paymentStatus: pendingPayment <= 0 ? 'Paid' : 'Pending',
         createdAt: new Date().toISOString(),
+        slipUrl,
+        slipFileName,
     };
     
     await set(newSupplyRef, newSupplyData);

@@ -388,9 +388,10 @@ export type FirewoodSupply = {
     pendingPayment: number;
     paymentStatus: 'Pending' | 'Paid';
     createdAt: string;
+    slipUrl?: string;
+    slipFileName?: string;
 };
 
 export type VendorPayment = {
     firewood: Record<string, FirewoodSupply>;
 }
-
