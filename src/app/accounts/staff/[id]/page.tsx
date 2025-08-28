@@ -63,6 +63,7 @@ export default function EmployeeFormPage() {
             middleName: '',
             lastName: '',
             locale: 'Local',
+            employmentType: 'Permanent',
             dateOfBirth: undefined,
             gender: undefined,
             fatherName: '',

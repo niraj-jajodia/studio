@@ -207,6 +207,7 @@ export type IdProofDocument = {
 
 export type EmployeeStatus = 'Active' | 'On Leave' | 'Resigned' | 'Draft' | 'Pending Approval to Join';
 export type EmployeeLocale = 'Local' | 'Non-Local';
+export type EmploymentType = 'Permanent' | 'Contract';
 
 export type SalaryAdvanceStatus = 'Pending Approval' | 'Approved' | 'Dispatched' | 'Rejected';
 
@@ -246,6 +247,7 @@ export type Employee = {
     middleName?: string;
     lastName: string;
     locale?: EmployeeLocale;
+    employmentType?: EmploymentType;
     dateOfBirth: string; // ISO string
     gender: 'Male' | 'Female' | 'Other';
     fatherName?: string;

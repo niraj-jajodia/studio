@@ -48,7 +48,7 @@ export function EmployeeFormPersonalDetails({
                     <CardTitle>Personal Details</CardTitle>
                 </CardHeader>
                 <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    <div className="lg:col-span-3">
+                    <div className="lg:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-6">
                         <FormField
                             control={form.control}
                             name="locale"
@@ -69,6 +69,33 @@ export function EmployeeFormPersonalDetails({
                                             <FormItem className="flex items-center space-x-2 space-y-0">
                                                 <FormControl><RadioGroupItem value="Non-Local" /></FormControl>
                                                 <FormLabel className="font-normal">Non-Local</FormLabel>
+                                            </FormItem>
+                                        </RadioGroup>
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                         <FormField
+                            control={form.control}
+                            name="employmentType"
+                            render={({ field }) => (
+                                <FormItem className="space-y-3">
+                                    <FormLabel>Employment Type</FormLabel>
+                                    <FormControl>
+                                        <RadioGroup
+                                            onValueChange={field.onChange}
+                                            value={field.value}
+                                            className="flex space-x-4"
+                                            defaultValue="Permanent"
+                                        >
+                                            <FormItem className="flex items-center space-x-2 space-y-0">
+                                                <FormControl><RadioGroupItem value="Permanent" /></FormControl>
+                                                <FormLabel className="font-normal">Permanent</FormLabel>
+                                            </FormItem>
+                                            <FormItem className="flex items-center space-x-2 space-y-0">
+                                                <FormControl><RadioGroupItem value="Contract" /></FormControl>
+                                                <FormLabel className="font-normal">Contract</FormLabel>
                                             </FormItem>
                                         </RadioGroup>
                                     </FormControl>
