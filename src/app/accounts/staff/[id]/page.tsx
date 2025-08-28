@@ -419,16 +419,15 @@ export default function EmployeeFormPage() {
         }
 
         const loadImage = (src: string): Promise<HTMLImageElement> => {
-            return new Promise(async (resolve, reject) => {
-                const proxyUrl = `https://cors-anywhere.herokuapp.com/${src}`;
+            return new Promise((resolve, reject) => {
                 const img = new Image();
-                img.crossOrigin = "anonymous";
+                img.crossOrigin = "anonymous"; // This is crucial for CORS
                 img.onload = () => resolve(img);
                 img.onerror = (e) => {
                     console.error("Image failed to load:", src, e);
                     reject(new Error(`Failed to load image from ${src}`));
                 };
-                img.src = proxyUrl;
+                img.src = src;
             });
         };
 
