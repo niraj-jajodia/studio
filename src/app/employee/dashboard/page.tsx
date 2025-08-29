@@ -6,11 +6,12 @@ import { CreditCard, ClipboardCheck, HandCoins, Loader2, Copy } from "lucide-rea
 import { MainLayout } from "@/components/layout/main-layout";
 import { ModuleCard } from "@/components/module-card";
 import { useAuth } from "@/context/auth-context";
-import { getEmployees, getEmployee, uploadIdCard } from "@/data/employee-data";
+import { getEmployees, getEmployee } from "@/data/employee-data";
 import { Employee } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
+import { uploadIdCard } from "@/data/employee-data";
 
 export default function EmployeeDashboardPage() {
     const { userDetails } = useAuth();

@@ -134,6 +134,17 @@ export async function uploadEmployeeFile(employeeId: string, file: File, fileTyp
     return { downloadUrl, fileName: file.name };
 }
 
+export async function uploadIdCard(employeeId: string, dataUri: string): Promise<{ downloadUrl: string }> {
+    const filePath = `employees/${employeeId}/idCard/ID-Card.png`;
+    const fileStorageRef = storageRef(storage, filePath);
+    // Convert data URI to blob
+    const response = await fetch(dataUri);
+    const blob = await response.blob();
+    
+    await uploadBytes(fileStorageRef, blob, { contentType: 'image/png' });
+    const downloadUrl = await getDownloadURL(fileStorageRef);
+    return { downloadUrl };
+}
 
 export async function deleteEmployeeIdProof(employeeId: string, proof: IdProofDocument): Promise<void> {
     if(!proof.fileName) return; // Nothing to delete
