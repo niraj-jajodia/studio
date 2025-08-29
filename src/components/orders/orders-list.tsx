@@ -205,21 +205,30 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
     doc.text("Order Details", 14, 22);
 
     doc.setFontSize(11);
-    doc.text(`Order ID: ${order.id}`, 14, 32);
-    doc.text(`Customer: ${order.customerName}`, 14, 38);
-    doc.text(`Contact: ${order.contactNumber || 'N/A'}`, 14, 44);
+    doc.text(`Customer: ${order.customerName}`, 14, 32);
+    doc.text(`Contact: ${order.contactNumber || 'N/A'}`, 14, 38);
+    doc.text(`Created At: ${format(new Date(order.createdAt), 'P, p')}`, 14, 44);
     doc.text(`Expected Dispatch: ${format(new Date(order.expectedDispatchDate), 'PPP')}`, 14, 50);
 
     const tableColumn = ["Item Description", "Order Qty", "Rem. Qty", "Status"];
     const tableRows: any[][] = [];
 
     order.items.forEach(item => {
+        let designString = '';
+        if (item.side1Design && item.side2Design && item.side1Design === item.side2Design) {
+            designString = item.side1Design;
+        } else if (item.side1Design) {
+            designString = `S1: ${item.side1Design}`;
+            if (item.side2Design) {
+                designString += ` / S2: ${item.side2Design}`;
+            }
+        }
+
         const itemDescription = [
             `${item.boardType} ${item.thickness}mm ${item.size}ft`,
             item.lamination !== 'Plain' ? `${item.lamination}, ${item.laminateFinish}` : 'Plain',
-            item.side1Design && `S1: ${item.side1Design}`,
-            item.side2Design && !(item.lamination === 'BSL' && item.side1Design === item.side2Design) && `S2: ${item.side2Design}`,
-            item.pvc && `PVC: ${item.pvc}`
+            designString,
+            item.pvc && item.pvc !== 'No PVC' ? item.pvc : null
         ].filter(Boolean).join('\n');
 
         const itemRow = [
