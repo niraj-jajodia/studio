@@ -203,7 +203,7 @@ export async function addPress1PlanEntry(date: string, entry: Omit<Press1PlanEnt
     const newEntryRef = push(press1PlanRef);
     const newId = newEntryRef.key;
     if (!newId) throw new Error("Failed to generate a new Press 1 plan entry ID.");
-
+    
     const { selectedPaper, ...planData } = entry;
 
     const newEntry: Press1PlanEntry = {
@@ -218,15 +218,11 @@ export async function addPress1PlanEntry(date: string, entry: Omit<Press1PlanEnt
     const updates: Record<string, any> = {};
     updates[`productionPlan/${date}/press1/${newId}`] = newEntry;
     
-    // Get current stock values before building updates
     const rawBoardKey = getStockKeyForItem(newEntry.item);
-    const currentRawStockSnap = await get(ref(db, `inventory/rawBoardStock/${rawBoardKey}`));
-    const currentRawStock = currentRawStockSnap.val() || { totalOrder: 0 };
-    updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = (currentRawStock.totalOrder || 0) + newEntry.plannedQuantity;
+    updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(newEntry.plannedQuantity);
 
-    // This function now internally reads stock before updating, making it safe
-    if(selectedPaper){
-        await updateBlockedPaperForPress(updates, selectedPaper || {}, 1);
+    if (selectedPaper && Object.keys(selectedPaper).length > 0) {
+        await updateBlockedPaperForPress(updates, selectedPaper, 1);
     }
     
     await update(ref(db), updates);
@@ -311,9 +307,7 @@ export async function addPress2PlanEntry(date: string, entry: Omit<Press2PlanEnt
     updates[`productionPlan/${date}/press2/${newId}`] = newEntry;
     
     const rawBoardKey = getStockKeyForItem(newEntry.item);
-    const currentRawStockSnap = await get(ref(db, `inventory/rawBoardStock/${rawBoardKey}`));
-    const currentRawStock = currentRawStockSnap.val() || { totalOrder: 0 };
-    updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = (currentRawStock.totalOrder || 0) + newEntry.plannedQuantity;
+    updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(newEntry.plannedQuantity);
 
     if (selectedPaper && Object.keys(selectedPaper).length > 0) {
         await updateBlockedPaperForPress(updates, selectedPaper, 1);
