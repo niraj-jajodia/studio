@@ -43,8 +43,12 @@ export function Press2PlanClientPage() {
     const [editingEntry, setEditingEntry] = React.useState<Press2PlanEntry | null>(null);
 
 
-    const fetchPlannedItems = React.useCallback(async () => {
-        if (!dateParam) return;
+    const fetchAllData = React.useCallback(async () => {
+        if (!dateParam) {
+            toast({ title: "Error", description: "Date not specified.", variant: "destructive" });
+            router.push("/production/plan");
+            return;
+        }
         setLoading(true);
         try {
             const [press1Items, press2Items, packingItems, allOrders, config] = await Promise.all([
@@ -58,8 +62,8 @@ export function Press2PlanClientPage() {
             setPlannedItems(Object.values(press2Items));
             setProductConfig(config);
 
-            const allPressItems = [...Object.values(press1Items), ...Object.values(press2Items), ...Object.values(packingItems)];
-            const newPlannedQtyMap = allPressItems.reduce((acc, entry) => {
+            const allPlannedItems = [...Object.values(press1Items), ...Object.values(press2Items), ...Object.values(packingItems)];
+            const plannedQtyMap = allPlannedItems.reduce((acc, entry) => {
                 acc[entry.item.id] = (acc[entry.item.id] || 0) + entry.plannedQuantity;
                 return acc;
             }, {} as Record<string, number>);
@@ -70,29 +74,29 @@ export function Press2PlanClientPage() {
                     ...order,
                     items: order.items.map(item => ({
                         ...item,
-                        remainingqty: item.quantity - (newPlannedQtyMap[item.id] || 0)
+                        remainingqty: item.quantity - (plannedQtyMap[item.id] || 0)
                     }))
                 }));
             
             setOrders(activeOrders);
-            if (selectedOrder) {
-                const refreshedOrder = activeOrders.find(o => o.id === selectedOrder.id);
-                setSelectedOrder(refreshedOrder || null);
-            }
-
         } catch (error) {
-            toast({ title: "Error", description: "Could not load existing plan for production.", variant: "destructive" });
+            toast({ title: "Error", description: "Could not load production plan data.", variant: "destructive" });
         } finally {
             setLoading(false);
         }
-    }, [dateParam, toast, selectedOrder]);
-    
+    }, [dateParam, toast, router]);
+
     React.useEffect(() => {
-        fetchPlannedItems();
-    }, [fetchPlannedItems]);
+        fetchAllData();
+    }, [fetchAllData]);
     
-    const handleOrderSelection = (order: Order | null) => {
-        setSelectedOrder(order);
+    const handleOrderSelection = (orderId: string | null) => {
+        if (orderId === null) {
+            setSelectedOrder(null);
+            return;
+        }
+        const order = orders.find(o => o.id === orderId);
+        setSelectedOrder(order || null);
     };
     
     const handleAddItemToPlan = async (itemData: { orderId: string; customerName: string; item: OrderItem; plannedQuantity: number; plannedLamination: string; shift: ProductionShift; selectedPaper: Record<string, Record<string, number>>; }) => {
@@ -112,7 +116,7 @@ export function Press2PlanClientPage() {
             }
 
             toast({ title: "Item Added", description: `Added ${itemData.item.boardType} to the plan.` });
-            await fetchPlannedItems();
+            await fetchAllData();
         } catch(error) {
             toast({ title: "Error", description: "Could not add item to plan.", variant: "destructive" });
         }
@@ -124,8 +128,7 @@ export function Press2PlanClientPage() {
         try {
             await deletePress2PlanEntry(dateParam, entryToDelete.id);
             toast({ title: "Entry Deleted", description: "The item has been removed from the plan." });
-
-            await fetchPlannedItems();
+            await fetchAllData();
         } catch (error) {
             console.error(error);
             toast({ title: "Error", description: "Failed to delete the plan entry.", variant: "destructive" });
@@ -138,7 +141,7 @@ export function Press2PlanClientPage() {
             await updatePress2PlanEntry(dateParam, entry.id, updates);
             toast({ title: "Entry Updated", description: "The plan item has been updated." });
             setEditingEntry(null);
-            await fetchPlannedItems();
+            await fetchAllData();
         } catch (error) {
             toast({ title: "Error", description: "Failed to update the plan entry.", variant: "destructive" });
         }
@@ -248,7 +251,7 @@ export function Press2PlanClientPage() {
                                             <CommandGroup>
                                                 {orders.map((order) => (
                                                     <CommandItem value={`${order.id} ${order.customerName}`} key={order.id} onSelect={() => {
-                                                        handleOrderSelection(order);
+                                                        handleOrderSelection(order.id);
                                                         setOrderPopoverOpen(false);
                                                     }}>
                                                         <Check className={cn("mr-2 h-4 w-4", order.id === selectedOrder?.id ? "opacity-100" : "opacity-0")} />
@@ -298,35 +301,33 @@ export function Press2PlanClientPage() {
                         <CardDescription>Items already scheduled for Press 2 on {format(selectedDate, 'PPP')}.</CardDescription>
                     </CardHeader>
                     <CardContent>
-                       <Tabs defaultValue="day">
-                           <TabsList className="grid w-full grid-cols-2">
-                               <TabsTrigger value="day">Day Shift</TabsTrigger>
-                               <TabsTrigger value="night">Night Shift</TabsTrigger>
-                           </TabsList>
-                           <TabsContent value="day">
-                                {loading ? (
-                                    <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-                                ) : dayShiftItems.length > 0 ? (
-                                    renderPlannedItemsTable(dayShiftItems)
-                                ) : (
-                                    <div className="text-center text-muted-foreground py-8">No items planned for Day Shift.</div>
-                                )}
-                           </TabsContent>
-                           <TabsContent value="night">
-                                 {loading ? (
-                                    <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-                                ) : nightShiftItems.length > 0 ? (
-                                    renderPlannedItemsTable(nightShiftItems)
-                                ) : (
-                                    <div className="text-center text-muted-foreground py-8">No items planned for Night Shift.</div>
-                                )}
-                           </TabsContent>
-                       </Tabs>
+                       {loading ? (
+                           <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+                       ) : (
+                           <Tabs defaultValue="day">
+                               <TabsList className="grid w-full grid-cols-2">
+                                   <TabsTrigger value="day">Day Shift</TabsTrigger>
+                                   <TabsTrigger value="night">Night Shift</TabsTrigger>
+                               </TabsList>
+                               <TabsContent value="day">
+                                    {dayShiftItems.length > 0 ? (
+                                        renderPlannedItemsTable(dayShiftItems)
+                                    ) : (
+                                        <div className="text-center text-muted-foreground py-8">No items planned for Day Shift.</div>
+                                    )}
+                               </TabsContent>
+                               <TabsContent value="night">
+                                    {nightShiftItems.length > 0 ? (
+                                        renderPlannedItemsTable(nightShiftItems)
+                                    ) : (
+                                        <div className="text-center text-muted-foreground py-8">No items planned for Night Shift.</div>
+                                    )}
+                               </TabsContent>
+                           </Tabs>
+                       )}
                     </CardContent>
                 </Card>
             </div>
         </MainLayout>
     );
 }
-
-    
