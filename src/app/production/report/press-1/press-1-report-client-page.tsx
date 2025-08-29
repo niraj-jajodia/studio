@@ -8,7 +8,7 @@ import { format, parseISO } from "date-fns";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, Trash2, Pencil, AlertTriangle, FileText } from "lucide-react";
+import { ArrowLeft, ChevronsUpDown, Check, Loader2, Trash2, Pencil, AlertTriangle, FileText } from "lucide-react";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -103,7 +103,7 @@ export function Press1ReportClientPage() {
             ]);
             
             const press1Items = Object.values(press1Data) as Press1PlanEntry[];
-            const press2Items = Object.values(press2Data) as Press2PlanEntry[];
+            const press2Items = Object.values(press2Data) as Press1PlanEntry[];
             const packingItems = Object.values(packingData) as PackingPlanEntry[];
 
             const reportsMap = new Map(reports.map(r => [r.planId, r]));
@@ -281,7 +281,7 @@ export function Press1ReportClientPage() {
     };
 
     const renderPlannedItemsTable = (items: ExtendedPress1PlanEntry[], shift: 'Day' | 'Night') => (
-        <Card>
+         <Card>
             <CardHeader>
                 <div className="flex items-center justify-between">
                     <CardTitle>{shift} Shift</CardTitle>
