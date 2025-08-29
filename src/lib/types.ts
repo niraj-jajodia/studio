@@ -317,6 +317,7 @@ export type ProductionReportEntry = {
     closingWeight?: number;
     // Common
     notes?: string;
+    readyBoardStockId?: string; // ID of the created ready board stock item
 }
 
 export type BankDetails = {
@@ -585,7 +586,7 @@ export type FulfillPaperInventoryMapping = {
     mappingId: string;
     orderId: string;
     orderItemId: string;
-    orderItem: Omit<PressPlanEntry, 'item'> & { item: OrderItem };
+    orderItem: OrderItem;
     productionPlanId: string;
     productionPlanDate: string; // YYYY-MM-DD
     machine: 'press1' | 'press2';

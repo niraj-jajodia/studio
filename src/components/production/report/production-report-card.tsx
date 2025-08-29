@@ -124,7 +124,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
     const handleSubmit = async () => {
         setIsLoading(true);
         try {
-            const reportEntry: Omit<ProductionReportEntry, 'id'> = { planId: item.id };
+            const reportEntry: Omit<ProductionReportEntry, 'id'> = { planId: item.id, producedQty: 0 };
             
             if(machine === 'dryer') {
                  const numericProduced = Number(producedQty) || 0;
@@ -153,7 +153,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                 reportEntry.notes = notes;
             }
 
-            await addProductionReportEntry(dateString, machine, item.id, reportEntry);
+            await addProductionReportEntry(dateString, machine, item.id, reportEntry, item);
             toast({ title: "Success", description: "Production report has been saved." });
             setIsModalOpen(false);
             fetchReport(); // Refetch to update the card display
@@ -326,4 +326,5 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
 }
 
     
+
 

@@ -4,7 +4,10 @@ import { db, storage } from "@/lib/firebase";
 import { get, ref, remove, set } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL } from "firebase/storage";
 import { format } from "date-fns";
-import type { ProductionReportEntry } from "@/lib/types";
+import type { ProductionReportEntry, DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry } from "@/lib/types";
+import { addReadyBoardStock } from "./inventory-data";
+
+type ItemType = DryerPlanEntry | Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
 
 const reportsRef = ref(db, 'production-reports');
 
@@ -129,13 +132,36 @@ export async function addProductionReportEntry(
   date: string,
   machine: 'dryer' | 'press1' | 'press2' | 'packing',
   planId: string,
-  entry: Omit<ProductionReportEntry, 'id'>
+  entry: Omit<ProductionReportEntry, 'id'>,
+  planItem: ItemType
 ): Promise<void> {
   const reportEntryRef = ref(db, `production-reports/${date}/${machine}/${planId}`);
   const newEntry: ProductionReportEntry = {
     id: planId, // Use plan ID as the report ID for 1-to-1 mapping
     ...entry,
   };
+
+  // If this is for a press or packing, create a ready board stock item
+  if ((machine === 'press1' || machine === 'press2' || machine === 'packing') && entry.producedQty > 0) {
+      const pressOrPackingItem = planItem as Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
+      const readyStockItem = await addReadyBoardStock({
+          orderId: pressOrPackingItem.orderId,
+          orderItemId: pressOrPackingItem.item.id,
+          customerName: pressOrPackingItem.customerName,
+          boardType: pressOrPackingItem.item.boardType,
+          thickness: pressOrPackingItem.item.thickness,
+          size: pressOrPackingItem.item.size,
+          lamination: pressOrPackingItem.item.lamination,
+          side1Design: pressOrPackingItem.item.side1Design,
+          side2Design: pressOrPackingItem.item.side2Design,
+          laminateFinish: pressOrPackingItem.item.laminateFinish,
+          pvc: pressOrPackingItem.item.pvc,
+          readyQuantity: entry.producedQty,
+          orderQuantity: pressOrPackingItem.item.quantity
+      });
+      newEntry.readyBoardStockId = readyStockItem.id;
+  }
+
   await set(reportEntryRef, newEntry);
 }
 
