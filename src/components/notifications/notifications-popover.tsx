@@ -64,7 +64,7 @@ export function NotificationsPopover() {
                 <Tooltip>
                     <TooltipTrigger asChild>
                          <PopoverTrigger asChild>
-                            <Button variant="ghost" size="icon" className="relative">
+                            <Button variant="ghost" size="icon" className="relative text-black dark:text-white">
                                 <Bell />
                                 {unreadCount > 0 && (
                                     <span className="absolute top-0 right-0 flex h-2 w-2">

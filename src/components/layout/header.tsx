@@ -103,7 +103,7 @@ export function Header() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <header className="sticky top-0 z-40 w-full border-b bg-header-background text-primary-foreground">
+      <header className="sticky top-0 z-40 w-full border-b bg-header-background">
         <div className="container flex h-20 items-center justify-between">
           <div className="flex items-center space-x-2 md:space-x-6">
             <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
@@ -127,12 +127,12 @@ export function Header() {
             <NavMenu />
           </div>
           
-          <div className="flex items-center space-x-2 rounded-full bg-primary/10 p-1">
+          <div className="flex items-center space-x-2 rounded-full bg-primary/20 p-1 text-primary-foreground">
               {(isAdmin || isManager) && <NotificationsPopover />}
               {user && (
                   <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" className="relative h-8 w-8 rounded-full">
+                          <Button variant="ghost" className="relative h-8 w-8 rounded-full text-black dark:text-white">
                               <Avatar className="h-8 w-8">
                                   <AvatarImage src={userDetails?.photoURL || user?.photoURL || ''} alt={getDisplayName() || 'User'} />
                                   <AvatarFallback>{getFallback()}</AvatarFallback>
