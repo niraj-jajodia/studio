@@ -54,6 +54,7 @@ import { getRawBoardStock, revertReadyBoardStockQuantity, updateReadyBoardStockF
 import { ReadyStockSuggestionModal, SuggestedMatch } from "./ready-stock-suggestion-modal";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "../ui/table";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
+import { useAuth } from "@/context/auth-context";
 
 
 export const orderItemSchema = z.object({
@@ -131,6 +132,7 @@ export function OrderForm({ order }: OrderFormProps) {
     const { toast } = useToast();
     const router = useRouter();
     const { customers, productConfig, readyStock: initialReadyStock, loading: dataLoading } = useOrderFormData();
+    const { setIsNavigating } = useAuth();
     
     const [editingItemIndex, setEditingItemIndex] = React.useState<number | null>(null);
     const [showNewItemForm, setShowNewItemForm] = React.useState(false);
@@ -217,10 +219,14 @@ export function OrderForm({ order }: OrderFormProps) {
     useBeforeUnload(isDirty);
 
     const handleCancel = async () => {
+        const path = isEditMode 
+            ? (order?.status === 'draft' ? '/orders/draft' : '/orders')
+            : '/orders/dashboard';
+        
         if (isDirty) {
-            showDialog(isEditMode ? `/orders` : '/orders/dashboard');
+            showDialog(path);
         } else {
-            router.push(isEditMode ? `/orders` : '/orders/dashboard');
+            router.push(path);
         }
     }
 
@@ -425,7 +431,7 @@ export function OrderForm({ order }: OrderFormProps) {
         }
         
         form.reset({}, { keepValues: false });
-        router.push('/orders');
+        router.push(status === 'draft' ? '/orders/draft' : '/orders');
     } catch (error) {
         console.error("Failed to save order", error);
         toast({
@@ -741,12 +747,6 @@ export function OrderForm({ order }: OrderFormProps) {
     setEditingItemIndex(null);
     setShowNewItemForm(false);
 };
-
-  const handleEditItem = (index: number) => {
-    setEditingItemIndex(index);
-    setShowNewItemForm(true);
-  };
-
 
   const handleDeleteItem = async (index: number) => {
     const itemToDelete = { ...fields[index] }; // Create a copy
@@ -1133,6 +1133,7 @@ export function OrderForm({ order }: OrderFormProps) {
     </>
   );
 }
+
 
 
 
