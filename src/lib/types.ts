@@ -317,7 +317,7 @@ export type ProductionReportEntry = {
     closingWeight?: number;
     // Common
     notes?: string;
-    readyBoardStockId?: string; // ID of the created ready board stock item
+    readyBoardStockId?: string; // ID of the created ready board stock item for this specific order item
 }
 
 export type BankDetails = {
@@ -590,7 +590,7 @@ export type FulfillPaperInventoryMapping = {
     productionPlanId: string;
     productionPlanDate: string; // YYYY-MM-DD
     machine: 'press1' | 'press2';
-    paperAllocations: Record<string, Record<string, number>>;
+    paperAllocations: Record<string, Record<string, number>>; // { designName: { stockKey: qty } }
     createdAt: string; // ISO string
 };
 

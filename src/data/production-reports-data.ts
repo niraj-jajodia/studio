@@ -5,7 +5,7 @@ import { get, ref, remove, set, update } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL } from "firebase/storage";
 import { format } from "date-fns";
 import type { ProductionReportEntry, DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry } from "@/lib/types";
-import { addReadyBoardStock, updateReadyBoardStockQuantity, deleteReadyBoardStock } from "./inventory-data";
+import { addReadyBoardStock, updateReadyBoardStockQuantity, deleteReadyBoardStock, findOrCreateGenericReadyStock, incrementReadyBoardStockQuantity } from "./inventory-data";
 
 type ItemType = DryerPlanEntry | Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
 
@@ -147,13 +147,16 @@ export async function addProductionReportEntry(
   // If this is for a press or packing, create or update a ready board stock item
   if ((machine === 'press1' || machine === 'press2' || machine === 'packing') && entry.producedQty > 0) {
       const pressOrPackingItem = planItem as Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
-      
+      const orderQty = pressOrPackingItem.item.quantity;
+      const producedForOrder = Math.min(entry.producedQty, orderQty);
+      const excessQty = entry.producedQty - producedForOrder;
+
       if (existingReport && existingReport.readyBoardStockId) {
-          // Report exists, update the ready stock
-          await updateReadyBoardStockQuantity(existingReport.readyBoardStockId, entry.producedQty);
+          // Report exists, update the ready stock for the order
+          await updateReadyBoardStockQuantity(existingReport.readyBoardStockId, producedForOrder);
           newEntry.readyBoardStockId = existingReport.readyBoardStockId;
       } else {
-          // Report is new, create new ready stock
+          // Report is new, create new ready stock for the order
           const readyStockItem = await addReadyBoardStock({
               orderId: pressOrPackingItem.orderId,
               orderItemId: pressOrPackingItem.item.id,
@@ -166,10 +169,26 @@ export async function addProductionReportEntry(
               side2Design: pressOrPackingItem.item.side2Design,
               laminateFinish: pressOrPackingItem.item.laminateFinish,
               pvc: pressOrPackingItem.item.pvc,
-              readyQuantity: entry.producedQty,
+              readyQuantity: producedForOrder,
               orderQuantity: pressOrPackingItem.item.quantity
           });
           newEntry.readyBoardStockId = readyStockItem.id;
+      }
+      
+      // Handle excess quantity
+      if(excessQty > 0) {
+        const itemSpec = {
+            boardType: pressOrPackingItem.item.boardType,
+            thickness: pressOrPackingItem.item.thickness,
+            size: pressOrPackingItem.item.size,
+            lamination: pressOrPackingItem.item.lamination,
+            side1Design: pressOrPackingItem.item.side1Design,
+            side2Design: pressOrPackingItem.item.side2Design,
+            laminateFinish: pressOrPackingItem.item.laminateFinish,
+            pvc: pressOrPackingItem.item.pvc,
+        };
+        const genericStockId = await findOrCreateGenericReadyStock(itemSpec);
+        await incrementReadyBoardStockQuantity(genericStockId, excessQty);
       }
   } else if ((machine === 'press1' || machine === 'press2' || machine === 'packing') && existingReport?.readyBoardStockId) {
     // If the new quantity is 0 but there was an old report, delete the old stock item

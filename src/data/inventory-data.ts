@@ -2,7 +2,7 @@
 
 import { db, storage } from "@/lib/firebase";
 import { AcRoomPaperStockItem, ChemicalStockItem, OrderItem, PaperRollSupply, PvcStockItem, RawBoardStockItem, RawBoardSupply, ReadyBoardStockItem, ChemicalSupply, PvcSupply, StockAllocation, Order, FulfillInventoryMapping } from "@/lib/types";
-import { get, ref, update, push, set, increment, remove } from "firebase/database";
+import { get, ref, update, push, set, increment, remove, query, orderByChild, equalTo, onValue } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
 
 const inventoryRef = ref(db, 'inventory');
@@ -127,10 +127,54 @@ export async function updateReadyBoardStockQuantity(stockId: string, newQuantity
     return set(stockItemRef, newQuantity);
 }
 
+export async function incrementReadyBoardStockQuantity(stockId: string, quantityToAdd: number): Promise<void> {
+    const stockItemRef = ref(db, `inventory/readyBoardStock/${stockId}/readyQuantity`);
+    return set(stockItemRef, increment(quantityToAdd));
+}
+
 export async function deleteReadyBoardStock(stockId: string): Promise<void> {
     const stockItemRef = ref(db, `inventory/readyBoardStock/${stockId}`);
     return remove(stockItemRef);
 }
+
+
+export async function findOrCreateGenericReadyStock(itemSpec: Omit<ReadyBoardStockItem, 'id' | 'createdAt' | 'orderId' | 'orderItemId' | 'customerName' | 'readyQuantity' | 'orderQuantity'>): Promise<string> {
+    const q = query(readyBoardStockRef, orderByChild('orderId'), equalTo('Stock'));
+    const snapshot = await get(q);
+
+    let foundKey: string | null = null;
+    if (snapshot.exists()) {
+        const stockItems = snapshot.val();
+        foundKey = Object.keys(stockItems).find(key => {
+            const stockItem = stockItems[key];
+            return (
+                stockItem.boardType === itemSpec.boardType &&
+                stockItem.thickness === itemSpec.thickness &&
+                stockItem.size === itemSpec.size &&
+                stockItem.lamination === itemSpec.lamination &&
+                stockItem.laminateFinish === itemSpec.laminateFinish &&
+                stockItem.side1Design === itemSpec.side1Design &&
+                stockItem.side2Design === itemSpec.side2Design &&
+                stockItem.pvc === itemSpec.pvc
+            );
+        }) || null;
+    }
+
+    if (foundKey) {
+        return foundKey;
+    } else {
+        const newStockItem = await addReadyBoardStock({
+            ...itemSpec,
+            orderId: 'Stock',
+            orderItemId: '',
+            customerName: '',
+            readyQuantity: 0,
+            orderQuantity: 0,
+        });
+        return newStockItem.id;
+    }
+}
+
 
 
 export async function updateReadyBoardStockForFulfillment(
@@ -257,7 +301,8 @@ export async function getAcRoomPaperStock(): Promise<Record<string, AcRoomPaperS
                 const lastHyphenIndex = key.lastIndexOf('-');
                 if (lastHyphenIndex === -1) continue;
 
-                const designName = key.substring(0, lastHyphenIndex);
+                const designNameWithUnderscores = key.substring(0, lastHyphenIndex);
+                const designName = designNameWithUnderscores.replace(/_/g, '.');
                 const size = key.substring(lastHyphenIndex + 1);
                 
                 processedData[key] = {
@@ -916,4 +961,3 @@ export async function approvePvcSupply(supplyId: string): Promise<void> {
     const supplyRef = ref(db, `incomingStock/pvcSupply/${supplyId}`);
     return update(supplyRef, { isApproved: true, updatedAt: new Date().toISOString() });
 }
-
