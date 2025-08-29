@@ -37,6 +37,7 @@ import * as React from "react";
 import { useToast } from "@/hooks/use-toast";
 import { resetAllData } from "@/data/firebase-data";
 import { cn } from "@/lib/utils";
+import { NotificationsPopover } from "../notifications/notifications-popover";
 
 export function Header() {
   const { user, userDetails, logout } = useAuth();
@@ -44,6 +45,7 @@ export function Header() {
   const { toast } = useToast();
   const [isResetAlertOpen, setIsResetAlertOpen] = React.useState(false);
   const isAdmin = userDetails?.role === 'Admin';
+  const isManager = userDetails?.role === 'Manager';
   const [isSheetOpen, setIsSheetOpen] = React.useState(false);
 
   const getDisplayName = () => {
@@ -126,6 +128,7 @@ export function Header() {
           </div>
           
           <div className="flex items-center space-x-2">
+              {(isAdmin || isManager) && <NotificationsPopover />}
               {user && (
                   <DropdownMenu>
                       <DropdownMenuTrigger asChild>

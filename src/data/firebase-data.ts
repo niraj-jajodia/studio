@@ -2,7 +2,7 @@
 
 import { db, storage } from "@/lib/firebase";
 import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem, BoardPhoto, StockAllocation, OrderItem, FulfillInventoryMapping, Notification } from "@/lib/types";
-import { get, ref, remove, set, update, push, increment } from "firebase/database";
+import { get, ref, remove, set, update, push, increment, query, orderByChild, equalTo } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, listAll, deleteObject } from "firebase/storage";
 import { designOptions as defaultDesignOptions } from "./design-options";
 import { updateRawBoardStockForOrderEdit, revertReadyBoardStockQuantity, updateReadyBoardStockForFulfillment } from "./inventory-data";
@@ -414,6 +414,41 @@ export async function uploadProfilePicture(uid: string, file: File): Promise<str
     await uploadBytes(fileStorageRef, file);
     return getDownloadURL(fileStorageRef);
 }
+
+// --- Notifications ---
+
+export async function getNotificationsForUser(uid: string): Promise<Notification[]> {
+    try {
+        const userNotificationsRef = ref(db, `notifications/${uid}`);
+        const snapshot = await get(query(userNotificationsRef, orderByChild('createdAt')));
+        if (snapshot.exists()) {
+            const notifications = Object.values(snapshot.val()) as Notification[];
+            return notifications.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        }
+        return [];
+    } catch (error) {
+        console.error("Error fetching notifications:", error);
+        return [];
+    }
+}
+
+export async function markNotificationAsRead(uid: string, notificationId: string): Promise<void> {
+    const notificationRef = ref(db, `notifications/${uid}/${notificationId}/read`);
+    return set(notificationRef, true);
+}
+
+export async function markAllNotificationsAsRead(uid: string): Promise<void> {
+    const userNotificationsRef = ref(db, `notifications/${uid}`);
+    const snapshot = await get(query(userNotificationsRef, orderByChild('read'), equalTo(false)));
+    if (snapshot.exists()) {
+        const updates: Record<string, any> = {};
+        snapshot.forEach(childSnapshot => {
+            updates[`${childSnapshot.key}/read`] = true;
+        });
+        return update(userNotificationsRef, updates);
+    }
+}
+
 
 // --- Product Configuration ---
 
