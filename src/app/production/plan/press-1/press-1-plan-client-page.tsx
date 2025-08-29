@@ -22,6 +22,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useAuth } from "@/context/auth-context";
 import { EditPressPlanEntryModal } from "@/components/production/press/edit-press-plan-entry-modal";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ShiftSelectionModal } from "@/components/production/press/shift-selection-modal";
 
 
 export function Press1PlanClientPage() {
@@ -40,7 +41,6 @@ export function Press1PlanClientPage() {
     const [plannedItems, setPlannedItems] = React.useState<Press1PlanEntry[]>([]);
     const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
     const [editingEntry, setEditingEntry] = React.useState<Press1PlanEntry | null>(null);
-    const [plannedQtyMap, setPlannedQtyMap] = React.useState<Record<string, number>>({});
 
 
     const fetchPlannedItems = React.useCallback(async () => {
@@ -63,7 +63,6 @@ export function Press1PlanClientPage() {
                 acc[entry.item.id] = (acc[entry.item.id] || 0) + entry.plannedQuantity;
                 return acc;
             }, {} as Record<string, number>);
-            setPlannedQtyMap(newPlannedQtyMap);
 
             const activeOrders = allOrders
                 .filter(o => o.status === 'active' || o.status === 'completed')
@@ -76,26 +75,36 @@ export function Press1PlanClientPage() {
                 }));
             
             setOrders(activeOrders);
-            // Refresh selected order data if it's already selected
-            if (selectedOrder) {
-                const refreshedOrder = activeOrders.find(o => o.id === selectedOrder.id);
-                if (refreshedOrder) {
-                    setSelectedOrder(refreshedOrder);
-                } else {
-                    setSelectedOrder(null);
-                }
-            }
 
         } catch (error) {
             toast({ title: "Error", description: "Could not load existing plan for production.", variant: "destructive" });
         } finally {
             setLoading(false);
         }
-    }, [dateParam, toast, selectedOrder]);
+    }, [dateParam, toast]);
     
     React.useEffect(() => {
         fetchPlannedItems();
     }, [fetchPlannedItems]);
+    
+    const handleOrderSelection = (order: Order | null) => {
+        if (!order) {
+            setSelectedOrder(null);
+            return;
+        }
+
+        // Re-fetch everything to ensure remaining quantities are accurate
+        setLoading(true);
+        fetchPlannedItems().then(() => {
+            // After fetching, find the most up-to-date version of the selected order
+            setOrders(currentOrders => {
+                 const refreshedOrder = currentOrders.find(o => o.id === order.id);
+                 setSelectedOrder(refreshedOrder || null);
+                 return currentOrders;
+            });
+            setLoading(false);
+        });
+    }
     
     const handleAddItemToPlan = async (itemData: { orderId: string; customerName: string; item: OrderItem; plannedQuantity: number; plannedLamination: string; shift: ProductionShift; }) => {
         if (!dateParam) return;
@@ -267,7 +276,7 @@ export function Press1PlanClientPage() {
                                             <CommandGroup>
                                                 {orders.map((order) => (
                                                     <CommandItem value={`${order.id} ${order.customerName}`} key={order.id} onSelect={() => {
-                                                        setSelectedOrder(order);
+                                                        handleOrderSelection(order);
                                                         setOrderPopoverOpen(false);
                                                     }}>
                                                         <Check className={cn("mr-2 h-4 w-4", order.id === selectedOrder?.id ? "opacity-100" : "opacity-0")} />
