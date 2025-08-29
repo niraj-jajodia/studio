@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -182,7 +183,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
             plannedQuantity: quantity,
             plannedLamination: lamination,
             shift: shift,
-            selectedPaper: selectedPaper,
+            selectedPaper: selectedPaper || {},
         };
         await onAddItemToPlan(itemData);
         setIsSaving(false);

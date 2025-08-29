@@ -150,14 +150,16 @@ export async function updateBlockedWeightForDesign(designName: string, weightToB
     }
 }
 
-async function updateBlockedPaperForPress(updates: Record<string, any>, selectedPapers: Record<string, Record<string, number>>): Promise<void> {
+async function updateBlockedPaperForPress(updates: Record<string, any>, selectedPapers: Record<string, Record<string, number>>, incrementValue: number): Promise<void> {
     if (!selectedPapers || Object.keys(selectedPapers).length === 0) return;
 
     for (const designName in selectedPapers) {
         for (const stockKey in selectedPapers[designName]) {
             const qty = selectedPapers[designName][stockKey];
             if(qty > 0) {
-                updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(qty);
+                const currentStockSnapshot = await get(ref(db, `inventory/acRoomPaperStock/${stockKey}`));
+                const currentStock = currentStockSnapshot.val() || { blocked: 0 };
+                updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = (currentStock.blocked || 0) + (qty * incrementValue);
             }
         }
     }
@@ -192,23 +194,25 @@ export async function addPress1PlanEntry(date: string, entry: Omit<Press1PlanEnt
         id: newId,
         date: date,
         createdAt: new Date().toISOString(),
-        item: sanitizeItem(planData.item), // Sanitize item
+        item: sanitizeItem(planData.item),
         selectedPaper: selectedPaper || {},
     };
     
-    const stockUpdates: Record<string, any> = {};
-    if (selectedPaper && Object.keys(selectedPaper).length > 0) {
-        await updateBlockedPaperForPress(stockUpdates, selectedPaper);
-    }
-    
+    const updates: Record<string, any> = {};
+    updates[`productionPlan/${date}/press1/${newId}`] = newEntry;
+
     // Also block the raw board stock
     const rawBoardKey = getStockKeyForItem(newEntry.item);
-    stockUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(newEntry.plannedQuantity);
+    const currentRawStockSnap = await get(ref(db, `inventory/rawBoardStock/${rawBoardKey}`));
+    const currentRawStock = currentRawStockSnap.val() || { totalOrder: 0 };
+    updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = (currentRawStock.totalOrder || 0) + newEntry.plannedQuantity;
     
-    await Promise.all([
-        set(newEntryRef, newEntry),
-        Object.keys(stockUpdates).length > 0 ? update(ref(db), stockUpdates) : Promise.resolve(),
-    ]);
+    // Block AC room paper stock
+    if (selectedPaper && Object.keys(selectedPaper).length > 0) {
+        await updateBlockedPaperForPress(updates, selectedPaper, 1);
+    }
+    
+    await update(ref(db), updates);
 
     return newEntry;
 }
@@ -243,12 +247,7 @@ export async function deletePress1PlanEntry(date: string, entryId: string): Prom
 
     // Revert blocked AC room paper stock
     if (entryToDelete.selectedPaper) {
-        for (const designName in entryToDelete.selectedPaper) {
-            for (const stockKey in entryToDelete.selectedPaper[designName]) {
-                const qty = entryToDelete.selectedPaper[designName][stockKey];
-                updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(-qty);
-            }
-        }
+        await updateBlockedPaperForPress(updates, entryToDelete.selectedPaper, -1);
     }
 
     // Delete the plan entry itself
@@ -264,15 +263,14 @@ export async function updatePress1PlanEntry(date: string, entryId: string, updat
     
     const originalEntry: Press1PlanEntry = snapshot.val();
 
-    // Revert original raw board quantity
     const dbUpdates: Record<string, any> = {};
     const rawBoardKey = getStockKeyForItem(originalEntry.item);
-    dbUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(-originalEntry.plannedQuantity);
+
+    const quantityDifference = updates.plannedQuantity - originalEntry.plannedQuantity;
+    if(quantityDifference !== 0) {
+        dbUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(quantityDifference);
+    }
     
-    // Add new raw board quantity
-    dbUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(updates.plannedQuantity);
-    
-    // Update plan entry
     dbUpdates[`productionPlan/${date}/press1/${entryId}`] = { ...originalEntry, ...updates };
 
     return update(ref(db), dbUpdates);
@@ -293,23 +291,23 @@ export async function addPress2PlanEntry(date: string, entry: Omit<Press2PlanEnt
         id: newId,
         date: date,
         createdAt: new Date().toISOString(),
-        item: sanitizeItem(planData.item), // Sanitize item
+        item: sanitizeItem(planData.item),
         selectedPaper: selectedPaper || {},
     };
     
-    const stockUpdates: Record<string, any> = {};
-    if (selectedPaper && Object.keys(selectedPaper).length > 0) {
-        await updateBlockedPaperForPress(stockUpdates, selectedPaper);
-    }
-
-     // Also block the raw board stock
-    const rawBoardKey = getStockKeyForItem(newEntry.item);
-    stockUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(newEntry.plannedQuantity);
+    const updates: Record<string, any> = {};
+    updates[`productionPlan/${date}/press2/${newId}`] = newEntry;
     
-    await Promise.all([
-        set(newEntryRef, newEntry),
-        Object.keys(stockUpdates).length > 0 ? update(ref(db), stockUpdates) : Promise.resolve(),
-    ]);
+    const rawBoardKey = getStockKeyForItem(newEntry.item);
+    const currentRawStockSnap = await get(ref(db, `inventory/rawBoardStock/${rawBoardKey}`));
+    const currentRawStock = currentRawStockSnap.val() || { totalOrder: 0 };
+    updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = (currentRawStock.totalOrder || 0) + newEntry.plannedQuantity;
+
+    if (selectedPaper && Object.keys(selectedPaper).length > 0) {
+        await updateBlockedPaperForPress(updates, selectedPaper, 1);
+    }
+    
+    await update(ref(db), updates);
     
     return newEntry;
 }
@@ -344,12 +342,7 @@ export async function deletePress2PlanEntry(date: string, entryId: string): Prom
 
     // Revert blocked AC room paper stock
     if (entryToDelete.selectedPaper) {
-        for (const designName in entryToDelete.selectedPaper) {
-            for (const stockKey in entryToDelete.selectedPaper[designName]) {
-                const qty = entryToDelete.selectedPaper[designName][stockKey];
-                updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(-qty);
-            }
-        }
+        await updateBlockedPaperForPress(updates, entryToDelete.selectedPaper, -1);
     }
 
     // Delete the plan entry itself
@@ -365,15 +358,14 @@ export async function updatePress2PlanEntry(date: string, entryId: string, updat
     
     const originalEntry: Press2PlanEntry = snapshot.val();
 
-    // Revert original raw board quantity
     const dbUpdates: Record<string, any> = {};
     const rawBoardKey = getStockKeyForItem(originalEntry.item);
-    dbUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(-originalEntry.plannedQuantity);
+
+    const quantityDifference = updates.plannedQuantity - originalEntry.plannedQuantity;
+    if(quantityDifference !== 0) {
+        dbUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(quantityDifference);
+    }
     
-    // Add new raw board quantity
-    dbUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(updates.plannedQuantity);
-    
-    // Update plan entry
     dbUpdates[`productionPlan/${date}/press2/${entryId}`] = { ...originalEntry, ...updates };
 
     return update(ref(db), dbUpdates);
