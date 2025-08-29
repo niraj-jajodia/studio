@@ -300,8 +300,17 @@ export async function deletePress1PlanEntry(date: string, entryId: string): Prom
         const updatedItems = order.items.map(item => {
             if (item.id === mapping.orderItemId) {
                 itemUpdated = true;
-                const newRemainingQty = (item.remainingqty ?? item.quantity) + mapping.orderItem.plannedQuantity;
-                const newStatus = newRemainingQty === item.quantity ? 'Draft' : item.orderItemStatus;
+                const currentRemaining = typeof item.remainingqty === 'number' ? item.remainingqty : item.quantity;
+                const plannedQty = typeof mapping.orderItem.plannedQuantity === 'number' ? mapping.orderItem.plannedQuantity : 0;
+                
+                const newRemainingQty = currentRemaining + plannedQty;
+
+                if (isNaN(newRemainingQty)) {
+                    console.error("NaN detected in remaining quantity calculation.", { currentRemaining, plannedQty });
+                    throw new Error("Calculation for remaining quantity resulted in NaN.");
+                }
+
+                const newStatus = newRemainingQty >= item.quantity ? 'Draft' : item.orderItemStatus;
                 return { ...item, remainingqty: newRemainingQty, orderItemStatus: newStatus };
             }
             return item;
@@ -311,7 +320,7 @@ export async function deletePress1PlanEntry(date: string, entryId: string): Prom
             await updateOrderFirebase(order.id, { items: updatedItems }, order);
         }
     } else {
-            throw new Error(`Original order ${mapping.orderId} not found for item update.`);
+        throw new Error(`Original order ${mapping.orderId} not found for item update.`);
     }
     // Delete the mapping record
     stockUpdates[`fulfillPaperInventoryMapping/${mappingKey}`] = null;
@@ -322,8 +331,7 @@ export async function deletePress1PlanEntry(date: string, entryId: string): Prom
     if (Object.keys(stockUpdates).length > 0) {
         await update(ref(db), stockUpdates);
     } else {
-            // This case should ideally not be hit if we throw an error when mapping is not found
-            await remove(entryRef);
+        await remove(entryRef);
     }
 }
 
@@ -409,8 +417,17 @@ export async function deletePress2PlanEntry(date: string, entryId: string): Prom
         const updatedItems = order.items.map(item => {
             if (item.id === mapping.orderItemId) {
                 itemUpdated = true;
-                const newRemainingQty = (item.remainingqty ?? item.quantity) + mapping.orderItem.plannedQuantity;
-                const newStatus = newRemainingQty === item.quantity ? 'Draft' : item.orderItemStatus;
+                const currentRemaining = typeof item.remainingqty === 'number' ? item.remainingqty : item.quantity;
+                const plannedQty = typeof mapping.orderItem.plannedQuantity === 'number' ? mapping.orderItem.plannedQuantity : 0;
+                
+                const newRemainingQty = currentRemaining + plannedQty;
+
+                if (isNaN(newRemainingQty)) {
+                    console.error("NaN detected in remaining quantity calculation.", { currentRemaining, plannedQty });
+                    throw new Error("Calculation for remaining quantity resulted in NaN.");
+                }
+
+                const newStatus = newRemainingQty >= item.quantity ? 'Draft' : item.orderItemStatus;
                 return { ...item, remainingqty: newRemainingQty, orderItemStatus: newStatus };
             }
             return item;
