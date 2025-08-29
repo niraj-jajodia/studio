@@ -55,10 +55,10 @@ export function Press1PlanClientPage() {
                 getProductConfig()
             ]);
             
-            setPlannedItems(press1Items);
+            setPlannedItems(Object.values(press1Items));
             setProductConfig(config);
 
-            const allPressItems = [...press1Items, ...press2Items, ...packingItems];
+            const allPressItems = [...Object.values(press1Items), ...Object.values(press2Items), ...Object.values(packingItems)];
             const newPlannedQtyMap = allPressItems.reduce((acc, entry) => {
                 acc[entry.item.id] = (acc[entry.item.id] || 0) + entry.plannedQuantity;
                 return acc;
@@ -88,23 +88,13 @@ export function Press1PlanClientPage() {
     }, [fetchPlannedItems]);
     
     const handleOrderSelection = (order: Order | null) => {
-        if (!order) {
-            setSelectedOrder(null);
-            return;
+        setSelectedOrder(order);
+        if (order) {
+            // Re-fetch to ensure quantities are accurate at the moment of selection.
+            setLoading(true);
+            fetchPlannedItems().finally(() => setLoading(false));
         }
-
-        // Re-fetch everything to ensure remaining quantities are accurate
-        setLoading(true);
-        fetchPlannedItems().then(() => {
-            // After fetching, find the most up-to-date version of the selected order
-            setOrders(currentOrders => {
-                 const refreshedOrder = currentOrders.find(o => o.id === order.id);
-                 setSelectedOrder(refreshedOrder || null);
-                 return currentOrders;
-            });
-            setLoading(false);
-        });
-    }
+    };
     
     const handleAddItemToPlan = async (itemData: { orderId: string; customerName: string; item: OrderItem; plannedQuantity: number; plannedLamination: string; shift: ProductionShift; }) => {
         if (!dateParam) return;
@@ -142,7 +132,7 @@ export function Press1PlanClientPage() {
                 getPackingPlanEntries(dateParam)
             ]);
             
-            const allPlanned = [...press1Items, ...press2Items, ...packingItems];
+            const allPlanned = [...Object.values(press1Items), ...Object.values(press2Items), ...Object.values(packingItems)];
 
             const itemStillPlanned = allPlanned.some(p => p.item.id === entryToDelete.item.id);
 
@@ -177,13 +167,17 @@ export function Press1PlanClientPage() {
 
     const itemsForSelectedOrder = React.useMemo(() => {
         if (!selectedOrder) return [];
-        return selectedOrder.items
+        // After fetching, find the most up-to-date version of the selected order from the state
+        const refreshedOrder = orders.find(o => o.id === selectedOrder.id);
+        if (!refreshedOrder) return [];
+
+        return refreshedOrder.items
             .filter(item => 
                 item.lamination !== 'Plain' && 
                 item.orderItemStatus !== 'Fulfilled from Ready Stock' && 
                 (item.remainingqty ?? item.quantity) > 0
             );
-    }, [selectedOrder]);
+    }, [selectedOrder, orders]);
     
     const dayShiftItems = React.useMemo(() => plannedItems.filter(item => item.shift === 'Day'), [plannedItems]);
     const nightShiftItems = React.useMemo(() => plannedItems.filter(item => item.shift === 'Night'), [plannedItems]);
@@ -354,3 +348,5 @@ export function Press1PlanClientPage() {
         </MainLayout>
     );
 }
+
+    
