@@ -389,10 +389,14 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
                                         </TableHeader>
                                         <TableBody>
                                             {order.items.map((item, index) => {
+                                                const designString = [
+                                                    item.side1Design,
+                                                    (item.side2Design && !(item.lamination === 'BSL' && item.side1Design === item.side2Design)) ? item.side2Design : null
+                                                ].filter(Boolean).join(' / ');
+
                                                 const details = [
                                                     item.lamination,
-                                                    item.side1Design,
-                                                    (item.side2Design && !(item.lamination === 'BSL' && item.side1Design === item.side2Design)) ? item.side2Design : null,
+                                                    designString,
                                                     item.laminateFinish,
                                                     item.pvc,
                                                 ].filter(Boolean).join(' - ');
