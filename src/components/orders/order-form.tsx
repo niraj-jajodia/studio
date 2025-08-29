@@ -737,8 +737,16 @@ export function OrderForm({ order }: OrderFormProps) {
 
 
   const handleDuplicateItem = (index: number) => {
-    const item = watchedItems[index];
+    const item = { ...watchedItems[index] };
     setEditingItemIndex(null); // Ensure we are not in edit mode
+    
+    if (item.orderItemStatus === 'Fulfilled from Ready Stock') {
+        item.orderItemStatus = 'Draft';
+        item.isFulfilledFromStock = false;
+        item.fulfilledFromStockId = '';
+        item.remainingqty = item.quantity;
+    }
+    
     setItemToDuplicate({ ...item, id: `new-${Date.now()}` });
     setShowNewItemForm(true);
   };
@@ -1093,5 +1101,6 @@ export function OrderForm({ order }: OrderFormProps) {
     </>
   );
 }
+
 
 
