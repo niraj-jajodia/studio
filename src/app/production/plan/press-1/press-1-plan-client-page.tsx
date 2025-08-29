@@ -120,7 +120,7 @@ export function Press1PlanClientPage() {
         if (!dateParam) return;
         
         try {
-            await deletePress1PlanEntry(dateParam, entryToDelete);
+            await deletePress1PlanEntry(dateParam, entryToDelete.id);
             toast({ title: "Entry Deleted", description: "The item has been removed from the plan." });
 
             // Re-fetch all plans to determine if the item's status should change
@@ -138,7 +138,7 @@ export function Press1PlanClientPage() {
                 if (order) {
                     const originalOrderItem = order.items.find(i => i.id === entryToDelete.item.id);
                     // Check if remaining quantity equals total quantity
-                    if (originalOrderItem && originalOrderItem.quantity === (originalOrderItem.remainingqty ?? originalOrderItem.quantity)) {
+                    if (originalOrderItem && (originalOrderItem.remainingqty ?? originalOrderItem.quantity) === originalOrderItem.quantity) {
                         const updatedItems = order.items.map(i => 
                             i.id === entryToDelete.item.id ? { ...i, orderItemStatus: 'Draft' } : i
                         );
@@ -197,7 +197,7 @@ export function Press1PlanClientPage() {
                         <TableCell className="font-medium">{entry.customerName}</TableCell>
                         <TableCell>
                             <div className="font-medium">{entry.item.boardType} {entry.item.thickness}mm {entry.item.size}ft</div>
-                            <div className="text-muted-foreground text-xs">{entry.item.side1Design}{entry.item.side2Design && !(entry.item.lamination === 'BSL' && entry.item.side1Design === item.side2Design) ? ` / ${entry.item.side2Design}` : ''}</div>
+                            <div className="text-muted-foreground text-xs">{entry.item.side1Design}{entry.item.side2Design && !(entry.item.lamination === 'BSL' && entry.item.side1Design === entry.item.side2Design) ? ` / ${entry.item.side2Design}` : ''}</div>
                         </TableCell>
                         <TableCell className="font-medium">{entry.plannedLamination}</TableCell>
                         <TableCell className="font-medium">{entry.item.laminateFinish || 'N/A'}</TableCell>
