@@ -272,69 +272,58 @@ async function findMappingByPlanId(planId: string): Promise<{key: string, mappin
 }
 
 export async function deletePress1PlanEntry(date: string, entryId: string): Promise<void> {
-    console.log(`[DELETE_PRESS_1] Starting deletion for plan entry ID: ${entryId} on date: ${date}`);
     const entryRef = ref(db, `productionPlan/${date}/press1/${entryId}`);
     const snapshot = await get(entryRef);
     if (!snapshot.exists()) {
-        console.warn(`[DELETE_PRESS_1] Plan entry ${entryId} not found for deletion.`);
-        return;
+        throw new Error(`Plan entry ${entryId} not found for deletion.`);
     }
     
     const stockUpdates: Record<string, any> = {};
 
-    console.log(`[DELETE_PRESS_1] Searching for fulfillment mapping for plan ID: ${entryId}`);
     const mappingResult = await findMappingByPlanId(entryId);
     
-    if (mappingResult) {
-        const { key: mappingKey, mapping } = mappingResult;
-        console.log(`[DELETE_PRESS_1] Found mapping: ${mappingKey}`);
-        
-        // Revert AC Room paper stock
-        if (mapping.paperAllocations) {
-            console.log(`[DELETE_PRESS_1] Reverting paper stock allocations:`, mapping.paperAllocations);
-            await updateBlockedPaperForPress(stockUpdates, mapping.paperAllocations, -1);
-        }
-
-        // Revert order item quantity and status
-        const order = await getOrderByIdFirebase(mapping.orderId);
-        if (order) {
-            console.log(`[DELETE_PRESS_1] Found original order: ${order.id}`);
-            let itemUpdated = false;
-            const updatedItems = order.items.map(item => {
-                if (item.id === mapping.orderItemId) {
-                    itemUpdated = true;
-                    const newRemainingQty = (item.remainingqty ?? item.quantity) + mapping.orderItem.plannedQuantity;
-                    const newStatus = newRemainingQty === item.quantity ? 'Draft' : item.orderItemStatus;
-                    console.log(`[DELETE_PRESS_1] Updating item ${item.id}. New remaining: ${newRemainingQty}, New status: ${newStatus}`);
-                    return { ...item, remainingqty: newRemainingQty, orderItemStatus: newStatus };
-                }
-                return item;
-            });
-
-            if (itemUpdated) {
-                await updateOrderFirebase(order.id, { items: updatedItems }, order);
-                console.log(`[DELETE_PRESS_1] Order ${order.id} updated.`);
-            }
-        } else {
-             console.warn(`[DELETE_PRESS_1] Original order ${mapping.orderId} not found for item update.`);
-        }
-        // Delete the mapping record
-        stockUpdates[`fulfillPaperInventoryMapping/${mappingKey}`] = null;
-        console.log(`[DELETE_PRESS_1] Marked mapping ${mappingKey} for deletion.`);
-    } else {
-        console.warn(`[DELETE_PRESS_1] No fulfillment mapping found for plan ID: ${entryId}. Stock may not be reverted correctly.`);
+    if (!mappingResult) {
+        throw new Error(`Fulfillment mapping not found for plan ID: ${entryId}. Cannot safely delete.`);
     }
+
+    const { key: mappingKey, mapping } = mappingResult;
+        
+    // Revert AC Room paper stock
+    if (mapping.paperAllocations) {
+        await updateBlockedPaperForPress(stockUpdates, mapping.paperAllocations, -1);
+    }
+
+    // Revert order item quantity and status
+    const order = await getOrderByIdFirebase(mapping.orderId);
+    if (order) {
+        let itemUpdated = false;
+        const updatedItems = order.items.map(item => {
+            if (item.id === mapping.orderItemId) {
+                itemUpdated = true;
+                const newRemainingQty = (item.remainingqty ?? item.quantity) + mapping.orderItem.plannedQuantity;
+                const newStatus = newRemainingQty === item.quantity ? 'Draft' : item.orderItemStatus;
+                return { ...item, remainingqty: newRemainingQty, orderItemStatus: newStatus };
+            }
+            return item;
+        });
+
+        if (itemUpdated) {
+            await updateOrderFirebase(order.id, { items: updatedItems }, order);
+        }
+    } else {
+            throw new Error(`Original order ${mapping.orderId} not found for item update.`);
+    }
+    // Delete the mapping record
+    stockUpdates[`fulfillPaperInventoryMapping/${mappingKey}`] = null;
     
     // Delete the plan entry itself
     stockUpdates[`productionPlan/${date}/press1/${entryId}`] = null;
-     console.log(`[DELETE_PRESS_1] Marked plan entry ${entryId} for deletion.`);
 
     if (Object.keys(stockUpdates).length > 0) {
-        console.log(`[DELETE_PRESS_1] Applying all database updates...`, stockUpdates);
         await update(ref(db), stockUpdates);
-        console.log(`[DELETE_PRESS_1] Deletion process complete for ${entryId}.`);
     } else {
-         console.log(`[DELETE_PRESS_1] No database updates were necessary. Process finished.`);
+            // This case should ideally not be hit if we throw an error when mapping is not found
+            await remove(entryRef);
     }
 }
 
@@ -392,69 +381,57 @@ export async function getPress2PlanEntries(date: string): Promise<Press2PlanEntr
 }
 
 export async function deletePress2PlanEntry(date: string, entryId: string): Promise<void> {
-    console.log(`[DELETE_PRESS_2] Starting deletion for plan entry ID: ${entryId} on date: ${date}`);
     const entryRef = ref(db, `productionPlan/${date}/press2/${entryId}`);
     const snapshot = await get(entryRef);
     if (!snapshot.exists()) {
-        console.warn(`[DELETE_PRESS_2] Plan entry ${entryId} not found for deletion.`);
-        return;
+        throw new Error(`Plan entry ${entryId} not found for deletion.`);
     }
     
     const stockUpdates: Record<string, any> = {};
 
-    console.log(`[DELETE_PRESS_2] Searching for fulfillment mapping for plan ID: ${entryId}`);
     const mappingResult = await findMappingByPlanId(entryId);
     
-    if (mappingResult) {
-        const { key: mappingKey, mapping } = mappingResult;
-        console.log(`[DELETE_PRESS_2] Found mapping: ${mappingKey}`);
-        
-        // Revert AC Room paper stock
-        if (mapping.paperAllocations) {
-            console.log(`[DELETE_PRESS_2] Reverting paper stock allocations:`, mapping.paperAllocations);
-            await updateBlockedPaperForPress(stockUpdates, mapping.paperAllocations, -1);
-        }
-
-        // Revert order item quantity and status
-        const order = await getOrderByIdFirebase(mapping.orderId);
-        if (order) {
-            console.log(`[DELETE_PRESS_2] Found original order: ${order.id}`);
-            let itemUpdated = false;
-            const updatedItems = order.items.map(item => {
-                if (item.id === mapping.orderItemId) {
-                    itemUpdated = true;
-                    const newRemainingQty = (item.remainingqty ?? item.quantity) + mapping.orderItem.plannedQuantity;
-                    const newStatus = newRemainingQty === item.quantity ? 'Draft' : item.orderItemStatus;
-                    console.log(`[DELETE_PRESS_2] Updating item ${item.id}. New remaining: ${newRemainingQty}, New status: ${newStatus}`);
-                    return { ...item, remainingqty: newRemainingQty, orderItemStatus: newStatus };
-                }
-                return item;
-            });
-
-            if (itemUpdated) {
-                await updateOrderFirebase(order.id, { items: updatedItems }, order);
-                console.log(`[DELETE_PRESS_2] Order ${order.id} updated.`);
-            }
-        } else {
-             console.warn(`[DELETE_PRESS_2] Original order ${mapping.orderId} not found for item update.`);
-        }
-        // Delete the mapping record
-        stockUpdates[`fulfillPaperInventoryMapping/${mappingKey}`] = null;
-        console.log(`[DELETE_PRESS_2] Marked mapping ${mappingKey} for deletion.`);
-    } else {
-        console.warn(`[DELETE_PRESS_2] No fulfillment mapping found for plan ID: ${entryId}. Stock may not be reverted correctly.`);
+    if (!mappingResult) {
+        throw new Error(`Fulfillment mapping not found for plan ID: ${entryId}. Cannot safely delete.`);
     }
+
+    const { key: mappingKey, mapping } = mappingResult;
+        
+    // Revert AC Room paper stock
+    if (mapping.paperAllocations) {
+        await updateBlockedPaperForPress(stockUpdates, mapping.paperAllocations, -1);
+    }
+
+    // Revert order item quantity and status
+    const order = await getOrderByIdFirebase(mapping.orderId);
+    if (order) {
+        let itemUpdated = false;
+        const updatedItems = order.items.map(item => {
+            if (item.id === mapping.orderItemId) {
+                itemUpdated = true;
+                const newRemainingQty = (item.remainingqty ?? item.quantity) + mapping.orderItem.plannedQuantity;
+                const newStatus = newRemainingQty === item.quantity ? 'Draft' : item.orderItemStatus;
+                return { ...item, remainingqty: newRemainingQty, orderItemStatus: newStatus };
+            }
+            return item;
+        });
+
+        if (itemUpdated) {
+            await updateOrderFirebase(order.id, { items: updatedItems }, order);
+        }
+    } else {
+        throw new Error(`Original order ${mapping.orderId} not found for item update.`);
+    }
+    // Delete the mapping record
+    stockUpdates[`fulfillPaperInventoryMapping/${mappingKey}`] = null;
     
     // Delete the plan entry itself
     stockUpdates[`productionPlan/${date}/press2/${entryId}`] = null;
-    console.log(`[DELETE_PRESS_2] Marked plan entry ${entryId} for deletion.`);
 
     if (Object.keys(stockUpdates).length > 0) {
-        console.log(`[DELETE_PRESS_2] Applying all database updates...`, stockUpdates);
         await update(ref(db), stockUpdates);
-        console.log(`[DELETE_PRESS_2] Deletion process complete for ${entryId}.`);
     } else {
-         console.log(`[DELETE_PRESS_2] No database updates were necessary. Process finished.`);
+        await remove(entryRef);
     }
 }
 

@@ -8,7 +8,7 @@ import { format, parseISO } from "date-fns";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, ChevronsUpDown, Check, Loader2, Trash2, Pencil } from "lucide-react";
+import { ArrowLeft, ChevronsUpDown, Check, Loader2, Trash2, Pencil, AlertTriangle } from "lucide-react";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -24,6 +24,39 @@ import { useAuth } from "@/context/auth-context";
 import { EditPressPlanEntryModal } from "@/components/production/press/edit-press-plan-entry-modal";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ShiftSelectionModal } from "@/components/production/press/shift-selection-modal";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+
+function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: () => void }) {
+    if (!error) return null;
+    return (
+        <Dialog open={!!error} onOpenChange={onClose}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2">
+                        <AlertTriangle className="text-destructive" />
+                        An Error Occurred
+                    </DialogTitle>
+                    <DialogDescription>
+                        The following error was encountered during the operation.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm overflow-y-auto max-h-60">
+                    {error}
+                </div>
+                <DialogFooter>
+                    <Button onClick={onClose}>Close</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    )
+}
 
 export function Press2PlanClientPage() {
     const router = useRouter();
@@ -41,6 +74,7 @@ export function Press2PlanClientPage() {
     const [plannedItems, setPlannedItems] = React.useState<Press2PlanEntry[]>([]);
     const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
     const [editingEntry, setEditingEntry] = React.useState<Press2PlanEntry | null>(null);
+    const [error, setError] = React.useState<string | null>(null);
 
 
     const fetchAllData = React.useCallback(async () => {
@@ -123,8 +157,7 @@ export function Press2PlanClientPage() {
             await fetchAllData();
         } catch(error: any) {
             console.error("Failed to add item to plan", error);
-            toast({ title: "Error", description: `Failed to save plan entry: ${error.message}`, variant: "destructive" });
-            throw error;
+            setError(error.message || "An unknown error occurred.");
         }
     };
     
@@ -135,9 +168,9 @@ export function Press2PlanClientPage() {
             await deletePress2PlanEntry(dateParam, entryId);
             toast({ title: "Entry Deleted", description: "The item has been removed from the plan." });
             await fetchAllData();
-        } catch (error) {
+        } catch (error: any) {
             console.error(error);
-            toast({ title: "Error", description: "Failed to delete the plan entry.", variant: "destructive" });
+            setError(error.message || "An unknown error occurred during deletion.");
         }
     };
 
@@ -148,8 +181,8 @@ export function Press2PlanClientPage() {
             toast({ title: "Entry Updated", description: "The plan item has been updated." });
             setEditingEntry(null);
             await fetchAllData();
-        } catch (error) {
-            toast({ title: "Error", description: "Failed to update the plan entry.", variant: "destructive" });
+        } catch (error: any) {
+            setError(error.message || "An unknown error occurred during update.");
         }
     };
 
@@ -211,6 +244,7 @@ export function Press2PlanClientPage() {
 
     return (
         <MainLayout>
+             <ErrorDetailModal error={error} onClose={() => setError(null)} />
              <EditPressPlanEntryModal
                 entry={editingEntry}
                 isOpen={!!editingEntry}
