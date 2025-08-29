@@ -34,7 +34,7 @@ import { OrderDetailsModal } from "./order-details-modal";
 import { Badge } from "../ui/badge";
 import { cn } from "@/lib/utils";
 import { Accordion, AccordionContent, AccordionItem, AccordionHeader, AccordionTrigger } from "../ui/accordion";
-import { revertRawBoardStockQuantity, updateRawBoardStockForOrderEdit } from "@/data/inventory-data";
+import { updateRawBoardStockForOrderEdit, revertReadyBoardStockQuantity } from "@/data/inventory-data";
 import { useAuth } from "@/context/auth-context";
 import { useRouter } from "next/navigation";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -72,21 +72,15 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
         }
         
         let updates: Partial<Order> = { status };
-
+        
         if (status === 'cancelled') {
-            // Revert fulfilled items from ready stock
+            await updateRawBoardStockForOrderEdit(order.items, []);
             for (const item of order.items) {
                 if (item.isFulfilledFromStock) {
                     await revertReadyBoardStockQuantity(order.id, item.id);
                 }
             }
             
-            // Revert draft items from raw board stock
-            const draftItems = order.items.filter(item => item.orderItemStatus === 'Draft' || !item.orderItemStatus);
-            if (draftItems.length > 0) {
-                 await updateRawBoardStockForOrderEdit(draftItems, []);
-            }
-             
              const updatedItems = order.items.map(item => ({...item, orderItemStatus: 'Cancelled'}));
              updates.items = updatedItems;
         }
