@@ -84,7 +84,7 @@ export async function addOrderFirebase(order: Omit<Order, 'id'>): Promise<Order>
     const fulfilledItems = newOrder.items.filter(i => i.isFulfilledFromStock && i.fulfilledFromStockId);
     if(fulfilledItems.length > 0) {
         for(const item of fulfilledItems) {
-            inventoryUpdatePromises.push(updateReadyBoardStockForFulfillment(item, item.fulfilledFromStockId!, item.quantity, newOrder));
+            inventoryUpdatePromises.push(updateReadyBoardStockForFulfillment(item, newOrder));
         }
     }
 
@@ -99,40 +99,55 @@ export async function addOrderFirebase(order: Omit<Order, 'id'>): Promise<Order>
 
 export async function updateOrderFirebase(orderId: string, updates: Partial<Omit<Order, 'id' | 'createdAt'>>, oldOrder?: Order): Promise<void> {
     if (!oldOrder) {
-        // If there's no old order to compare against, just update. This is not ideal for stock management.
+        // Fallback for cases where oldOrder isn't provided (less ideal for stock)
         const orderRef = ref(db, `orders/${orderId}`);
         await update(orderRef, { ...updates, updatedAt: new Date().toISOString() });
         return;
     }
-    
-    const newItems = updates.items || [];
-    const oldItems = oldOrder.items || [];
 
-    // 1. Revert stock for items that were fulfilled but are now not.
-    const revertPromises = oldItems
-        .filter(oldItem => oldItem.isFulfilledFromStock && oldItem.fulfilledFromStockId)
-        .filter(oldItem => {
+    const newItems = updates.items || oldOrder.items;
+    const oldItems = oldOrder.items || [];
+    const updatePromises: Promise<void>[] = [];
+
+    // --- Start Inventory Reversion Logic ---
+    const oldItemsMap = new Map(oldItems.map(item => [item.id, item]));
+
+    for (const oldItem of oldItems) {
+        if (oldItem.isFulfilledFromStock && oldItem.fulfilledFromStockId) {
             const newItem = newItems.find(ni => ni.id === oldItem.id);
             // Revert if: item is deleted, no longer fulfilled, or fulfilled from a *different* stock item
-            return !newItem || !newItem.isFulfilledFromStock || newItem.fulfilledFromStockId !== oldItem.fulfilledFromStockId;
-        })
-        .map(itemToRevert => revertReadyBoardStockQuantity(itemToRevert, itemToRevert.fulfilledFromStockId!, itemToRevert.quantity));
+            if (!newItem || !newItem.isFulfilledFromStock || newItem.fulfilledFromStockId !== oldItem.fulfilledFromStockId) {
+                updatePromises.push(revertReadyBoardStockQuantity(oldItem));
+            }
+        }
+    }
+    // --- End Inventory Reversion Logic ---
 
-    // 2. Fulfill stock for items that are newly marked as fulfilled.
-    const fulfillPromises = newItems
-        .filter(newItem => newItem.isFulfilledFromStock && newItem.fulfilledFromStockId)
-        .filter(newItem => {
-            const oldItem = oldItems.find(oi => oi.id === newItem.id);
-            // Fulfill if: it's a new item, or it was not fulfilled before, or it was fulfilled from a different stock.
-            return !oldItem || !oldItem.isFulfilledFromStock || oldItem.fulfilledFromStockId !== newItem.fulfilledFromStockId;
-        })
-        .map(itemToFulfill => updateReadyBoardStockForFulfillment(itemToFulfill, itemToFulfill.fulfilledFromStockId!, itemToFulfill.quantity, { ...oldOrder, ...updates, id: orderId } as Order));
+    // --- Start New Fulfillment and Raw Stock Logic ---
+    const rawItemsToUpdate: OrderItem[] = [];
+    const oldRawItems: OrderItem[] = [];
 
-    // 3. Update raw board stock based on changes to non-fulfilled items
-    const rawStockUpdatePromise = updateRawBoardStockForOrderEdit(
-        oldItems.filter(item => !item.isFulfilledFromStock),
-        newItems.filter(item => !item.isFulfilledFromStock)
-    );
+    for (const newItem of newItems) {
+        const oldItem = oldItemsMap.get(newItem.id);
+
+        // Check for new fulfillments
+        if (newItem.isFulfilledFromStock && newItem.fulfilledFromStockId && (!oldItem || !oldItem.isFulfilledFromStock || oldItem.fulfilledFromStockId !== newItem.fulfilledFromStockId)) {
+            updatePromises.push(updateReadyBoardStockForFulfillment(newItem, { ...oldOrder, ...updates, id: orderId } as Order));
+        }
+        
+        // Collect raw items for batch update
+        if (!newItem.isFulfilledFromStock) {
+            rawItemsToUpdate.push(newItem);
+        }
+        if (oldItem && !oldItem.isFulfilledFromStock) {
+            oldRawItems.push(oldItem);
+        }
+    }
+    
+    // Batch update raw board stock
+    updatePromises.push(updateRawBoardStockForOrderEdit(oldRawItems, rawItemsToUpdate));
+    // --- End New Fulfillment and Raw Stock Logic ---
+
 
     // 4. Update the order data itself
     const orderRef = ref(db, `orders/${orderId}`);
@@ -143,15 +158,10 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
     savableUpdates.updatedAt = new Date().toISOString();
     delete savableUpdates.id;
 
-    const updateOrderPromise = update(orderRef, savableUpdates);
+    updatePromises.push(update(orderRef, savableUpdates));
 
     // Execute all promises
-    await Promise.all([
-        ...revertPromises,
-        ...fulfillPromises,
-        rawStockUpdatePromise,
-        updateOrderPromise
-    ]);
+    await Promise.all(updatePromises);
 }
 
 export async function deleteOrderFirebase(orderId: string): Promise<void> {

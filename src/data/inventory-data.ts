@@ -136,30 +136,30 @@ export async function addReadyBoardStock(item: Omit<ReadyBoardStockItem, 'id' | 
 
 export async function updateReadyBoardStockForFulfillment(
     orderItem: OrderItem, 
-    sourceStockItemId: string, 
-    fulfilledQuantity: number,
-    order: Order
+    order: Order,
 ): Promise<void> {
+    const { fulfilledFromStockId, quantity } = orderItem;
+    if (!fulfilledFromStockId || !quantity) return;
+
     const updates: Record<string, any> = {};
 
     // 1. Decrement the source stock item
-    const sourceStockRefKey = `inventory/readyBoardStock/${sourceStockItemId}/readyQuantity`;
-    updates[sourceStockRefKey] = increment(-fulfilledQuantity);
+    const sourceStockRefKey = `inventory/readyBoardStock/${fulfilledFromStockId}/readyQuantity`;
+    updates[sourceStockRefKey] = increment(-quantity);
 
     // 2. Create the new fulfilled record
     const newFulfilledRef = push(readyBoardStockRef);
     const newFulfilledId = newFulfilledRef.key;
     if (!newFulfilledId) throw new Error("Could not generate a new ID for fulfilled stock record.");
     
-    // This record tracks where the stock went.
     const fulfilledRecord: ReadyBoardStockItem = {
-        ...orderItem, // Inherit all properties from the order item
+        ...orderItem, 
         id: newFulfilledId,
         orderId: order.id,
         customerName: order.customerName,
-        orderItemId: orderItem.id, // Link back to the original order item
-        readyQuantity: fulfilledQuantity, // The quantity that was fulfilled
-        orderQuantity: orderItem.quantity, // Store original order quantity for context
+        orderItemId: orderItem.id,
+        readyQuantity: quantity, 
+        orderQuantity: orderItem.quantity,
         createdAt: new Date().toISOString(),
     };
     updates[`inventory/readyBoardStock/${newFulfilledId}`] = fulfilledRecord;
@@ -171,7 +171,8 @@ export async function updateReadyBoardStockForFulfillment(
 
 
 
-export async function revertReadyBoardStockQuantity(orderItem: OrderItem, fulfilledFromStockId: string, quantity: number): Promise<void> {
+export async function revertReadyBoardStockQuantity(orderItem: OrderItem): Promise<void> {
+    const { fulfilledFromStockId, quantity, id: orderItemId, orderId } = orderItem;
     if (!fulfilledFromStockId || !quantity) return;
 
     const updates: Record<string, any> = {};
@@ -185,7 +186,7 @@ export async function revertReadyBoardStockQuantity(orderItem: OrderItem, fulfil
     if(snapshot.exists()) {
         const allReadyStock: Record<string, ReadyBoardStockItem> = snapshot.val();
         const fulfilledRecordKey = Object.keys(allReadyStock).find(key => 
-            allReadyStock[key].orderItemId === orderItem.id && allReadyStock[key].orderId === orderItem.orderId
+            allReadyStock[key].orderItemId === orderItemId && allReadyStock[key].orderId === orderId
         );
 
         if (fulfilledRecordKey) {

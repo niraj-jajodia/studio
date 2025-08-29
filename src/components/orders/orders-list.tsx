@@ -75,7 +75,7 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
         if (status === 'cancelled') {
             for (const item of order.items) {
                 if (item.isFulfilledFromStock && item.fulfilledFromStockId) {
-                    await revertReadyBoardStockQuantity(item, item.fulfilledFromStockId, item.quantity);
+                    await revertReadyBoardStockQuantity(item);
                 } else {
                     await revertRawBoardStock(item);
                 }
@@ -85,14 +85,14 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
              updates.items = updatedItems;
         }
 
-        await updateOrderFirebase(order.id, updates);
+        await updateOrderFirebase(order.id, updates, order);
         onOrdersChange();
 
         let actionText: string = status.charAt(0).toUpperCase() + status.slice(1);
         if (status === 'active') actionText = 'Resumed';
         if (status === 'on-hold') actionText = 'On Hold';
         
-        const updatedOrderForMessage = { ...order, ...updates };
+        const updatedOrderForMessage = { ...order, ...updates } as Order;
 
         toast({
           title: "Order Updated",
