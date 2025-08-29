@@ -167,6 +167,16 @@ const getStockKeyForItem = (item: { boardType: string; thickness: number; size: 
     return `${item.boardType}-${String(item.thickness).replace(/\./g, '_')}-${item.size}`;
 }
 
+const sanitizeItem = (item: OrderItem): OrderItem => {
+    return {
+        ...item,
+        laminateFinish: item.laminateFinish || '',
+        pvc: item.pvc || '',
+        side1Design: item.side1Design || '',
+        side2Design: item.side2Design || '',
+    };
+};
+
 // --- Press 1 Plan ---
 
 export async function addPress1PlanEntry(date: string, entry: Omit<Press1PlanEntry, 'id' | 'createdAt' | 'date'> & { selectedPaper?: Record<string, Record<string, number>> }): Promise<Press1PlanEntry> {
@@ -182,18 +192,19 @@ export async function addPress1PlanEntry(date: string, entry: Omit<Press1PlanEnt
         id: newId,
         date: date,
         createdAt: new Date().toISOString(),
+        item: sanitizeItem(planData.item), // Sanitize item
         selectedPaper: selectedPaper || {},
     };
     
     const stockUpdates: Record<string, any> = {};
-    if (selectedPaper) {
+    if (selectedPaper && Object.keys(selectedPaper).length > 0) {
         await updateBlockedPaperForPress(stockUpdates, selectedPaper);
     }
     
     // Also block the raw board stock
     const rawBoardKey = getStockKeyForItem(newEntry.item);
     stockUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(newEntry.plannedQuantity);
-
+    
     await Promise.all([
         set(newEntryRef, newEntry),
         Object.keys(stockUpdates).length > 0 ? update(ref(db), stockUpdates) : Promise.resolve(),
@@ -282,11 +293,12 @@ export async function addPress2PlanEntry(date: string, entry: Omit<Press2PlanEnt
         id: newId,
         date: date,
         createdAt: new Date().toISOString(),
+        item: sanitizeItem(planData.item), // Sanitize item
         selectedPaper: selectedPaper || {},
     };
     
     const stockUpdates: Record<string, any> = {};
-    if (selectedPaper) {
+    if (selectedPaper && Object.keys(selectedPaper).length > 0) {
         await updateBlockedPaperForPress(stockUpdates, selectedPaper);
     }
 
