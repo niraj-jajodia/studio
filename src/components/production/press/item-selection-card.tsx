@@ -50,58 +50,6 @@ type DesignRequirement = {
     availableStock: AcRoomPaperStockItem[];
 };
 
-function ConfirmPlanEntryModal({ isOpen, onClose, onConfirm, itemData, isSaving }: { isOpen: boolean; onClose: () => void; onConfirm: () => void; itemData: ItemData | null; isSaving: boolean; }) {
-    if (!itemData) return null;
-    return (
-        <Dialog open={isOpen} onOpenChange={onClose}>
-            <DialogContent className="max-w-2xl">
-                <DialogHeader>
-                    <DialogTitle>Confirm Database Record</DialogTitle>
-                    <DialogDescription>
-                        Review the JSON object that will be created in the database.
-                    </DialogDescription>
-                </DialogHeader>
-                <div className="py-4 bg-muted rounded-md max-h-[50vh] overflow-y-auto">
-                    <pre className="text-xs p-4">
-                        {JSON.stringify(itemData, null, 2)}
-                    </pre>
-                </div>
-                <DialogFooter>
-                    <Button variant="outline" onClick={onClose} disabled={isSaving}>Cancel</Button>
-                    <Button onClick={onConfirm} disabled={isSaving}>
-                         {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        Confirm & Save
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
-    )
-}
-
-function DebugModal({ isOpen, onClose, keys }: { isOpen: boolean; onClose: () => void; keys: string[] }) {
-    if (!isOpen) return null;
-    return (
-        <Dialog open={isOpen} onOpenChange={onClose}>
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>AC-Room Paper Stock Lookup Keys</DialogTitle>
-                    <DialogDescription>
-                        The following keys (design names) will be used to search for available paper stock.
-                    </DialogDescription>
-                </DialogHeader>
-                <div className="py-4 space-y-2">
-                    {keys.map((key, index) => (
-                        <pre key={index} className="text-sm p-2 bg-muted rounded-md">{key}</pre>
-                    ))}
-                </div>
-                <DialogFooter>
-                    <Button onClick={onClose}>Continue</Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
-    );
-}
-
 export function ItemSelectionCard({ orderId, customerName, item, remainingQuantity, laminationOptions, onAddItemToPlan }: ItemSelectionCardProps) {
     const { toast } = useToast();
     const [isSelected, setIsSelected] = React.useState(false);
@@ -110,14 +58,10 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
     const [loadingStock, setLoadingStock] = React.useState(false);
     const [isSaving, setIsSaving] = React.useState(false);
     const [designRequirements, setDesignRequirements] = React.useState<DesignRequirement[]>([]);
-    const [selectedPaper, setSelectedPaper] = React.useState<Record<string, Record<string, number>>>({}); // { designName_safe: { stockKey: qty } }
+    const [selectedPaper, setSelectedPaper] = React.useState<Record<string, Record<string, number>>>({}); // { designName: { stockKey: qty } }
     const [isModalOpen, setIsModalOpen] = React.useState(false);
     const [isShiftModalOpen, setIsShiftModalOpen] = React.useState(false);
     const [currentDesignForModal, setCurrentDesignForModal] = React.useState<DesignRequirement | null>(null);
-    const [itemDataToConfirm, setItemDataToConfirm] = React.useState<ItemData | null>(null);
-    const [isConfirmModalOpen, setIsConfirmModalOpen] = React.useState(false);
-    const [isDebugModalOpen, setIsDebugModalOpen] = React.useState(false);
-    const [debugKeys, setDebugKeys] = React.useState<string[]>([]);
 
     const availableLaminations = laminationOptions.filter(opt => opt.value !== "Plain");
     
@@ -133,18 +77,17 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                 const [itemLength, itemWidth] = item.size.split('x').map(Number);
                 
                 const requiredDesignsMap = new Map<string, number>();
-
                 const designsToProcess: string[] = [];
-                 if (lamination && lamination !== 'Plain') {
-                    if(item.side1Design) designsToProcess.push(item.side1Design);
-                    if(item.side2Design) designsToProcess.push(item.side2Design);
-                } else {
-                     if (lamination) {
-                        const laminationMapping: Record<string, string> = { "BSL": "S. White", "OSL": "S. White", "OSR": "Plain Paper"};
-                        const designName = laminationMapping[lamination];
-                        if (designName) designsToProcess.push(designName);
-                    }
+
+                if (lamination && lamination !== 'Plain') {
+                    if (item.side1Design) designsToProcess.push(item.side1Design);
+                    if (item.side2Design) designsToProcess.push(item.side2Design);
+                } else if (lamination) {
+                    const laminationMapping: Record<string, string> = { "BSL": "S. White", "OSL": "S. White", "OSR": "Plain Paper"};
+                    const designName = laminationMapping[lamination];
+                    if(designName) designsToProcess.push(designName);
                 }
+
 
                 designsToProcess.forEach(designName => {
                     const currentQty = requiredDesignsMap.get(designName) || 0;
@@ -218,24 +161,6 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
         if (nextSelectedState) {
             setQuantity(remainingQuantity);
             setLamination(item.lamination);
-            
-            // Debugging logic
-            const designsToProcess: string[] = [];
-            const currentLamination = item.lamination;
-            if (currentLamination !== 'Plain') {
-                if(item.side1Design) designsToProcess.push(item.side1Design);
-                if(item.side2Design) designsToProcess.push(item.side2Design);
-            } else {
-                 if (currentLamination) {
-                    const laminationMapping: Record<string, string> = { "BSL": "S. White", "OSL": "S. White", "OSR": "Plain Paper"};
-                    const designName = laminationMapping[currentLamination];
-                    if (designName) designsToProcess.push(designName);
-                }
-            }
-            setDebugKeys(designsToProcess.map(d => d.replace(/\./g, '_')));
-            setIsDebugModalOpen(true);
-
-
         } else {
             setQuantity(undefined);
             setLamination(undefined);
@@ -266,47 +191,40 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
         setIsModalOpen(false);
     };
 
-    const handleAddToPlan = (shift: ProductionShift) => {
+    const handleAddToPlan = async (shift: ProductionShift) => {
         if (!quantity || !lamination) return;
         
         setIsShiftModalOpen(false);
-        const itemData: ItemData = {
-            orderId: orderId,
-            customerName: customerName,
-            item: {
-                ...item,
-                orderItemStatus: "In Production",
-                isFulfilledFromStock: item.isFulfilledFromStock || false,
-                fulfilledFromStockId: item.fulfilledFromStockId || '',
-            },
-            plannedQuantity: quantity,
-            plannedLamination: lamination,
-            shift: shift,
-            selectedPaper: selectedPaper || {},
-        };
-        setItemDataToConfirm(itemData);
-        setIsConfirmModalOpen(true);
-    };
-
-    const executeSave = async () => {
-        if (!itemDataToConfirm) return;
         setIsSaving(true);
         try {
-            await onAddItemToPlan(itemDataToConfirm);
+            const itemData: ItemData = {
+                orderId: orderId,
+                customerName: customerName,
+                item: {
+                    ...item,
+                    orderItemStatus: "In Production",
+                    isFulfilledFromStock: item.isFulfilledFromStock || false,
+                    fulfilledFromStockId: item.fulfilledFromStockId || '',
+                },
+                plannedQuantity: quantity,
+                plannedLamination: lamination,
+                shift: shift,
+                selectedPaper: selectedPaper || {},
+            };
+            
+            await onAddItemToPlan(itemData);
              // Reset the card state after adding
             setIsSelected(false);
             setQuantity(undefined);
             setLamination(undefined);
             setSelectedPaper({});
         } catch (error) {
-            // Error is handled in the parent component where the toast is shown
-            // No need to show a toast here as well
+            // Error is handled in the parent component
         } finally {
             setIsSaving(false);
-            setIsConfirmModalOpen(false);
-            setItemDataToConfirm(null);
         }
-    }
+    };
+
 
     const shouldShowSide2 = item.side2Design && !(item.lamination === 'BSL' && item.side1Design === item.side2Design);
 
@@ -328,18 +246,6 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                 onClose={() => setIsShiftModalOpen(false)}
                 onConfirm={handleAddToPlan}
             />
-             <ConfirmPlanEntryModal
-                isOpen={isConfirmModalOpen}
-                onClose={() => setIsConfirmModalOpen(false)}
-                onConfirm={executeSave}
-                itemData={itemDataToConfirm}
-                isSaving={isSaving}
-            />
-             <DebugModal
-                isOpen={isDebugModalOpen}
-                onClose={() => setIsDebugModalOpen(false)}
-                keys={debugKeys}
-             />
 
             <Card className={isSelected ? 'border-primary' : ''}>
                 <CardContent className="p-4 flex flex-col gap-4">

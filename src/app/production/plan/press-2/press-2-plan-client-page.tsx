@@ -24,34 +24,6 @@ import { useAuth } from "@/context/auth-context";
 import { EditPressPlanEntryModal } from "@/components/production/press/edit-press-plan-entry-modal";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ShiftSelectionModal } from "@/components/production/press/shift-selection-modal";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-
-function ErrorDetailModal({ error, onClose }: { error: Error | null; onClose: () => void; }) {
-    if (!error) return null;
-    return (
-        <Dialog open={!!error} onOpenChange={onClose}>
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle className="text-destructive">Save Operation Failed</DialogTitle>
-                    <DialogDescription>
-                        There was a problem saving the plan to the database. Here are the details.
-                    </DialogDescription>
-                </DialogHeader>
-                <div className="py-4 bg-muted rounded-md max-h-[50vh] overflow-y-auto">
-                    <pre className="text-xs p-4 whitespace-pre-wrap">
-                        <p><strong>Error Type:</strong> {error.name}</p>
-                        <p><strong>Message:</strong> {error.message}</p>
-                        <p><strong>Stack:</strong></p>
-                        <p>{error.stack}</p>
-                    </pre>
-                </div>
-                 <DialogFooter>
-                    <Button variant="outline" onClick={onClose}>Close</Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
-    )
-}
 
 export function Press2PlanClientPage() {
     const router = useRouter();
@@ -69,7 +41,6 @@ export function Press2PlanClientPage() {
     const [plannedItems, setPlannedItems] = React.useState<Press2PlanEntry[]>([]);
     const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
     const [editingEntry, setEditingEntry] = React.useState<Press2PlanEntry | null>(null);
-    const [saveError, setSaveError] = React.useState<Error | null>(null);
 
 
     const fetchAllData = React.useCallback(async () => {
@@ -152,7 +123,7 @@ export function Press2PlanClientPage() {
             await fetchAllData();
         } catch(error: any) {
             console.error("Failed to add item to plan", error);
-            setSaveError(error);
+            toast({ title: "Error", description: `Failed to save plan entry: ${error.message}`, variant: "destructive" });
             throw error;
         }
     };
@@ -240,7 +211,6 @@ export function Press2PlanClientPage() {
 
     return (
         <MainLayout>
-             <ErrorDetailModal error={saveError} onClose={() => setSaveError(null)} />
              <EditPressPlanEntryModal
                 entry={editingEntry}
                 isOpen={!!editingEntry}
