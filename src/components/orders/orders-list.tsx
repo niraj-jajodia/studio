@@ -213,6 +213,7 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
     const tableRows: any[][] = [];
 
     const totalQty = order.items.reduce((sum, item) => sum + (item.quantity || 0), 0);
+    const totalRemainingQty = order.items.reduce((sum, item) => sum + (item.remainingqty ?? item.quantity), 0);
     const totalWeight = order.items.reduce((sum, item) => sum + (item.weight || 0), 0);
 
     order.items.forEach(item => {
@@ -243,7 +244,12 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
         head: [tableColumn],
         body: tableRows,
         startY: 54,
-        foot: [['Total', totalQty.toLocaleString(), '', '', totalWeight.toFixed(2)]],
+        foot: [['Total', 
+            { content: totalQty.toLocaleString(), styles: { halign: 'right' } },
+            { content: totalRemainingQty.toLocaleString(), styles: { halign: 'right' } }, 
+            '', 
+            { content: totalWeight.toFixed(2), styles: { halign: 'right' } }
+        ]],
         showFoot: 'lastPage',
         footStyles: { fontStyle: 'bold', fillColor: [230, 230, 230], textColor: 20 },
         columnStyles: {
