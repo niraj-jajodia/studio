@@ -14,6 +14,7 @@ import { useAuth } from "@/context/auth-context";
 import { DryerPlanEntry } from "@/lib/types";
 import { getDryerPlanEntries } from "@/data/production-plan-data";
 import { ProductionReportCard } from "@/components/production/report/production-report-card";
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 
 export function DryerReportClientPage() {
     const { toast } = useToast();
@@ -74,13 +75,19 @@ export function DryerReportClientPage() {
                     </Button>
                 </div>
                 
-                <div className="space-y-4">
-                    {plannedItems.length === 0 ? (
-                        <div className="text-center text-muted-foreground p-8">No items planned for the dryer on this date.</div>
-                    ) : plannedItems.map(item => (
-                        <ProductionReportCard key={item.id} item={item} machine="dryer" date={selectedDate} />
-                    ))}
-                </div>
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Planned Items</CardTitle>
+                        <CardDescription>File reports for items planned for the dryer on this date.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        {plannedItems.length === 0 ? (
+                            <div className="text-center text-muted-foreground p-8">No items planned for the dryer on this date.</div>
+                        ) : plannedItems.map(item => (
+                            <ProductionReportCard key={item.id} item={item} machine="dryer" date={selectedDate} />
+                        ))}
+                    </CardContent>
+                </Card>
 
             </div>
         </MainLayout>

@@ -14,6 +14,9 @@ import { useAuth } from "@/context/auth-context";
 import { Press2PlanEntry } from "@/lib/types";
 import { getPress2PlanEntries } from "@/data/production-plan-data";
 import { ProductionReportCard } from "@/components/production/report/production-report-card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
 
 export function Press2ReportClientPage() {
     const { toast } = useToast();
@@ -48,6 +51,17 @@ export function Press2ReportClientPage() {
 
     }, [dateParam, toast, router]);
     
+    const dayShiftItems = React.useMemo(() => plannedItems.filter(item => item.shift === 'Day'), [plannedItems]);
+    const nightShiftItems = React.useMemo(() => plannedItems.filter(item => item.shift === 'Night'), [plannedItems]);
+    
+    const renderReportCards = (items: Press2PlanEntry[]) => (
+        <div className="space-y-4">
+            {items.map(item => (
+                <ProductionReportCard key={item.id} item={item} machine="press2" date={selectedDate} />
+            ))}
+        </div>
+    );
+    
     if (loading) {
         return (
             <MainLayout>
@@ -74,13 +88,40 @@ export function Press2ReportClientPage() {
                     </Button>
                 </div>
                 
-                 <div className="space-y-4">
-                    {plannedItems.length === 0 ? (
-                        <div className="text-center text-muted-foreground p-8">No items planned for Press 2 on this date.</div>
-                    ) : plannedItems.map(item => (
-                        <ProductionReportCard key={item.id} item={item} machine="press2" date={selectedDate} />
-                    ))}
-                </div>
+                 <Card>
+                    <CardHeader>
+                        <CardTitle>Planned Items</CardTitle>
+                        <CardDescription>File reports for items planned on Press 2 for this date.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                       {loading ? (
+                           <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+                       ) : plannedItems.length > 0 ? (
+                           <Tabs defaultValue="day">
+                               <TabsList className="grid w-full grid-cols-2">
+                                   <TabsTrigger value="day">Day Shift</TabsTrigger>
+                                   <TabsTrigger value="night">Night Shift</TabsTrigger>
+                               </TabsList>
+                               <TabsContent value="day" className="pt-4">
+                                    {dayShiftItems.length > 0 ? (
+                                        renderReportCards(dayShiftItems)
+                                    ) : (
+                                        <div className="text-center text-muted-foreground py-8">No items planned for Day Shift.</div>
+                                    )}
+                               </TabsContent>
+                               <TabsContent value="night" className="pt-4">
+                                    {nightShiftItems.length > 0 ? (
+                                        renderReportCards(nightShiftItems)
+                                    ) : (
+                                        <div className="text-center text-muted-foreground py-8">No items planned for Night Shift.</div>
+                                    )}
+                               </TabsContent>
+                           </Tabs>
+                       ) : (
+                           <div className="text-center text-muted-foreground p-8">No items planned for Press 2 on this date.</div>
+                       )}
+                   </CardContent>
+                </Card>
 
             </div>
         </MainLayout>
