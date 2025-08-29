@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { PlusCircle, ChevronsUpDown, Check, Weight, Share2, Loader2 } from "lucide-react";
+import { PlusCircle, ChevronsUpDown, Check, Weight, Share2, Loader2, Pencil } from "lucide-react";
 import { Textarea } from "../ui/textarea";
 import {
   Popover,
@@ -654,7 +654,7 @@ export function OrderForm({ order }: OrderFormProps) {
         item.orderItemStatus === itemData.orderItemStatus
     );
 
-    if (existingItemIndex !== -1 && !itemData.isFulfilledFromStock) {
+    if (existingItemIndex !== -1) {
         const existingItem = currentItems[existingItemIndex];
         const newQuantity = existingItem.quantity + itemData.quantity;
         const newRemaining = (existingItem.remainingqty ?? existingItem.quantity) + itemData.quantity;
@@ -673,29 +673,38 @@ export function OrderForm({ order }: OrderFormProps) {
     setEditingItemIndex(null);
   };
   
-  const handleUpdateItem = async (itemData: z.infer<typeof orderItemSchema>) => {
+  const handleUpdateItem = (itemData: z.infer<typeof orderItemSchema>) => {
     if (editingItemIndex === null) return;
     
-    const originalItem = fields[editingItemIndex];
-    if (originalItem.isFulfilledFromStock && originalItem.fulfilledFromStockId) {
-        await revertReadyBoardStockQuantity(order!.id, originalItem.id!);
-        
-        setReadyStock(prevStock => prevStock.map(rs => 
-            rs.id === originalItem.fulfilledFromStockId 
-                ? { ...rs, readyQuantity: (rs.readyQuantity || 0) + originalItem.quantity } 
-                : rs
-        ));
+    const currentItems = getValues('items');
+    const existingItemIndex = currentItems.findIndex((item, index) =>
+        index !== editingItemIndex && // Don't compare the item to itself
+        !item.isFulfilledFromStock && // Don't merge into fulfilled items
+        item.boardType === itemData.boardType &&
+        item.thickness === itemData.thickness &&
+        item.size === itemData.size &&
+        item.lamination === itemData.lamination &&
+        item.laminateFinish === itemData.laminateFinish &&
+        item.pvc === itemData.pvc &&
+        item.side1Design === itemData.side1Design &&
+        item.side2Design === itemData.side2Design &&
+        item.orderItemStatus === itemData.orderItemStatus
+    );
+
+    if (existingItemIndex !== -1) {
+        // Merge with the existing item
+        const existingItem = currentItems[existingItemIndex];
+        const newQuantity = existingItem.quantity + itemData.quantity;
+        const newRemaining = (existingItem.remainingqty ?? existingItem.quantity) + itemData.quantity;
+        const newWeight = (existingItem.weight ?? 0) + (itemData.weight ?? 0);
+        update(existingItemIndex, { ...existingItem, quantity: newQuantity, remainingqty: newRemaining, weight: newWeight });
+        // Remove the item that was being edited
+        remove(editingItemIndex);
+        toast({ title: "Item Merged", description: "The updated item matched another item and their quantities were combined." });
+    } else {
+        // No match found, just update the item in place
+        update(editingItemIndex, { ...itemData, remainingqty: itemData.quantity });
     }
-    
-    const updatedItem = {
-        ...itemData,
-        remainingqty: itemData.quantity,
-        isFulfilledFromStock: false,
-        fulfilledFromStockId: '',
-        orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || "Draft",
-    };
-    
-    update(editingItemIndex, updatedItem);
     
     setEditingItemIndex(null);
     setShowNewItemForm(false);
@@ -1084,4 +1093,5 @@ export function OrderForm({ order }: OrderFormProps) {
     </>
   );
 }
+
 
