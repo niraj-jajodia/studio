@@ -119,6 +119,8 @@ export type DryerPlanEntry = {
     date: string;
 }
 
+export type ProductionShift = 'Day' | 'Night';
+
 export type PressPlanEntry = {
     id: string;
     orderId: string;
@@ -127,6 +129,7 @@ export type PressPlanEntry = {
     plannedQuantity: number;
     createdAt: string;
     date: string;
+    shift?: ProductionShift;
 }
 
 export type Press1PlanEntry = PressPlanEntry & { plannedLamination: string };

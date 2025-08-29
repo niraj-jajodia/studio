@@ -1,7 +1,7 @@
 
 
 import { db } from "@/lib/firebase";
-import { DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PaperRollStockItem, PackingPlanEntry, OrderItem } from "@/lib/types";
+import { DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PaperRollStockItem, PackingPlanEntry, OrderItem, ProductionShift } from "@/lib/types";
 import { get, ref, remove, set, push, update, increment } from "firebase/database";
 
 const getDryerPlanRefForDate = (date: string) => ref(db, `productionPlan/${date}/dryer`);
@@ -67,15 +67,11 @@ export async function getDryerPlanEntries(date: string): Promise<DryerPlanEntry[
 }
 
 export async function getDryerPlanEntry(date: string, entryId: string): Promise<DryerPlanEntry | null> {
-    const dryerPlanRef = getDryerPlanRefForDate(date);
+    const entryRef = ref(db, `productionPlan/${date}/dryer/${entryId}`);
     try {
-        const snapshot = await get(dryerPlanRef);
+        const snapshot = await get(entryRef);
         if (snapshot.exists()) {
-            const data = snapshot.val();
-            const entryKey = Object.keys(data).find(key => data[key].id === entryId);
-            if (entryKey) {
-                return data[entryKey] as DryerPlanEntry;
-            }
+            return snapshot.val() as DryerPlanEntry;
         }
         return null;
     } catch (error) {
@@ -85,37 +81,22 @@ export async function getDryerPlanEntry(date: string, entryId: string): Promise<
 }
 
 
-export async function deleteDryerPlanEntry(date: string, entryId: string): Promise<void> {
-    const dryerPlanRef = getDryerPlanRefForDate(date);
-    const snapshot = await get(dryerPlanRef);
-    if(snapshot.exists()){
-        const data = snapshot.val();
-        const entryKey = Object.keys(data).find(key => data[key].id === entryId);
-        if (entryKey) {
-            const entryToDelete = data[entryKey] as DryerPlanEntry;
+export async function deleteDryerPlanEntry(date: string, entryToDelete: DryerPlanEntry): Promise<void> {
+     const entryToDeleteRef = ref(db, `productionPlan/${date}/dryer/${entryToDelete.id}`);
             
-            // Revert the blocked weight from inventory
-            const weightToRevert = calculateWeight(entryToDelete);
-            if (weightToRevert > 0) {
-                await updateBlockedWeightForDesign(entryToDelete.design, -weightToRevert, entryToDelete.width);
-            }
-
-            // Delete the plan entry
-            const entryToDeleteRef = ref(db, `productionPlan/${date}/dryer/${entryKey}`);
-            return remove(entryToDeleteRef);
-        }
+    // Revert the blocked weight from inventory
+    const weightToRevert = calculateWeight(entryToDelete);
+    if (weightToRevert > 0) {
+        await updateBlockedWeightForDesign(entryToDelete.design, -weightToRevert, entryToDelete.width);
     }
+
+    // Delete the plan entry
+    return remove(entryToDeleteRef);
 }
 
 
 export async function updateDryerPlanEntry(date: string, originalEntry: DryerPlanEntry, newEntryData: Omit<DryerPlanEntry, 'id' | 'createdAt' | 'date'>): Promise<void> {
-    const dryerPlanRef = getDryerPlanRefForDate(date);
-    const snapshot = await get(dryerPlanRef);
-    if (!snapshot.exists()) throw new Error("Plan not found for the given date.");
-    
-    const data = snapshot.val();
-    const entryKey = Object.keys(data).find(key => data[key].id === originalEntry.id);
-    if (!entryKey) throw new Error("Original plan entry not found.");
+    const entryToUpdateRef = ref(db, `productionPlan/${date}/dryer/${originalEntry.id}`);
 
     const originalWeight = calculateWeight(originalEntry);
     const newWeight = calculateWeight(newEntryData);
@@ -132,7 +113,6 @@ export async function updateDryerPlanEntry(date: string, originalEntry: DryerPla
         updates.push(updateBlockedWeightForDesign(newEntryData.design, weightDifference, newEntryData.width));
     }
 
-    const entryToUpdateRef = ref(db, `productionPlan/${date}/dryer/${entryKey}`);
     updates.push(update(entryToUpdateRef, newEntryData));
 
     await Promise.all(updates);
@@ -197,29 +177,12 @@ export async function getPress1PlanEntries(date: string): Promise<Press1PlanEntr
 }
 
 export async function deletePress1PlanEntry(date: string, entryId: string): Promise<void> {
-    const press1PlanRef = getPress1PlanRefForDate(date);
-    const snapshot = await get(press1PlanRef);
-    if(snapshot.exists()){
-        const data = snapshot.val();
-        const entryKey = Object.keys(data).find(key => data[key].id === entryId);
-        if (entryKey) {
-            const entryToDeleteRef = ref(db, `productionPlan/${date}/press1/${entryKey}`);
-            return remove(entryToDeleteRef);
-        }
-    }
-    throw new Error(`Could not find Press 1 plan entry with ID ${entryId} to delete.`);
+    const entryToDeleteRef = ref(db, `productionPlan/${date}/press1/${entryId}`);
+    return remove(entryToDeleteRef);
 }
 
 export async function updatePress1PlanEntry(date: string, entryId: string, updates: { plannedQuantity: number; plannedLamination: string; }): Promise<void> {
-    const press1PlanRef = getPress1PlanRefForDate(date);
-    const snapshot = await get(press1PlanRef);
-    if (!snapshot.exists()) throw new Error("Plan not found for the given date.");
-    
-    const data = snapshot.val();
-    const entryKey = Object.keys(data).find(key => data[key].id === entryId);
-    if (!entryKey) throw new Error("Original plan entry not found.");
-    
-    const entryToUpdateRef = ref(db, `productionPlan/${date}/press1/${entryKey}`);
+    const entryToUpdateRef = ref(db, `productionPlan/${date}/press1/${entryId}`);
     return update(entryToUpdateRef, updates);
 }
 
@@ -260,29 +223,12 @@ export async function getPress2PlanEntries(date: string): Promise<Press2PlanEntr
 }
 
 export async function deletePress2PlanEntry(date: string, entryId: string): Promise<void> {
-    const press2PlanRef = getPress2PlanRefForDate(date);
-    const snapshot = await get(press2PlanRef);
-    if(snapshot.exists()){
-        const data = snapshot.val();
-        const entryKey = Object.keys(data).find(key => data[key].id === entryId);
-        if (entryKey) {
-            const entryToDeleteRef = ref(db, `productionPlan/${date}/press2/${entryKey}`);
-            return remove(entryToDeleteRef);
-        }
-    }
-    throw new Error(`Could not find Press 2 plan entry with ID ${entryId} to delete.`);
+     const entryToDeleteRef = ref(db, `productionPlan/${date}/press2/${entryId}`);
+    return remove(entryToDeleteRef);
 }
 
 export async function updatePress2PlanEntry(date: string, entryId: string, updates: { plannedQuantity: number; plannedLamination: string; }): Promise<void> {
-    const press2PlanRef = getPress2PlanRefForDate(date);
-    const snapshot = await get(press2PlanRef);
-    if (!snapshot.exists()) throw new Error("Plan not found for the given date.");
-    
-    const data = snapshot.val();
-    const entryKey = Object.keys(data).find(key => data[key].id === entryId);
-    if (!entryKey) throw new Error("Original plan entry not found.");
-    
-    const entryToUpdateRef = ref(db, `productionPlan/${date}/press2/${entryKey}`);
+     const entryToUpdateRef = ref(db, `productionPlan/${date}/press2/${entryId}`);
     return update(entryToUpdateRef, updates);
 }
 
@@ -323,14 +269,6 @@ export async function getPackingPlanEntries(date: string): Promise<PackingPlanEn
 }
 
 export async function deletePackingPlanEntry(date: string, entryId: string): Promise<void> {
-    const packingPlanRef = getPackingPlanRefForDate(date);
-     const snapshot = await get(packingPlanRef);
-    if(snapshot.exists()){
-        const data = snapshot.val();
-        const entryKey = Object.keys(data).find(key => data[key].id === entryId);
-        if (entryKey) {
-            const entryToDeleteRef = ref(db, `productionPlan/${date}/packing/${entryKey}`);
-            return remove(entryToDeleteRef);
-        }
-    }
+    const entryToDeleteRef = ref(db, `productionPlan/${date}/packing/${entryId}`);
+    return remove(entryToDeleteRef);
 }
