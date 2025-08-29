@@ -3,6 +3,14 @@
 "use client";
 
 import * as React from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { AcRoomPaperStockItem, OrderItem, ProductionShift, ProductVariable } from "@/lib/types";
@@ -14,14 +22,6 @@ import { Loader2, Edit } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { PaperSelectionModal } from "./paper-selection-modal";
 import { ShiftSelectionModal } from "./shift-selection-modal";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 
 
@@ -127,7 +127,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                 const reqs: DesignRequirement[] = Array.from(requiredDesignsMap.entries()).map(([designName, requiredQty]) => {
                     const usableStock = Object.values(allStock)
                         .filter(stock => {
-                            if (stock.designName.replace(/\./g, '_') !== designName.replace(/\./g, '_')) return false;
+                            if (stock.designName !== designName) return false;
                             
                             const netQuantity = (stock.quantity || 0) - (stock.blocked || 0);
                             if (netQuantity <= 0) return false;
@@ -173,7 +173,8 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
     
      React.useEffect(() => {
         setDesignRequirements(prev => prev.map(req => {
-            const selectedForDesign = selectedPaper[req.designName] || {};
+            const safeDesignName = req.designName.replace(/\./g, '_');
+            const selectedForDesign = selectedPaper[safeDesignName] || {};
             const totalSelected = Object.values(selectedForDesign).reduce((sum, qty) => sum + qty, 0);
             return { ...req, selectedQty: totalSelected };
         }));
@@ -209,9 +210,10 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
     };
 
     const handleConfirmQuantities = (designName: string, newQuantities: Record<string, number>) => {
+        const safeDesignName = designName.replace(/\./g, '_');
         setSelectedPaper(prev => ({
             ...prev,
-            [designName]: newQuantities
+            [safeDesignName]: newQuantities
         }));
         setIsModalOpen(false);
     };
@@ -228,7 +230,6 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                 orderItemStatus: "In Production",
                 isFulfilledFromStock: item.isFulfilledFromStock || false,
                 fulfilledFromStockId: item.fulfilledFromStockId || '',
-                shift: shift
             },
             plannedQuantity: quantity,
             plannedLamination: lamination,
@@ -271,7 +272,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                     onClose={() => setIsModalOpen(false)}
                     requirement={currentDesignForModal}
                     onConfirm={handleConfirmQuantities}
-                    initialSelections={selectedPaper[currentDesignForModal.designName] || {}}
+                    initialSelections={selectedPaper[currentDesignForModal.designName.replace(/\./g, '_')] || {}}
                 />
             )}
             <ShiftSelectionModal
@@ -362,7 +363,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                                             </div>
                                                 {req.availableStock.length > 0 ? (
                                                     <div className="flex flex-wrap gap-2">
-                                                        {Object.entries(selectedPaper[req.designName] || {}).map(([key, qty]) => {
+                                                        {Object.entries(selectedPaper[req.designName.replace(/\./g, '_')] || {}).map(([key, qty]) => {
                                                             const stockItem = req.availableStock.find(s => s.key === key);
                                                             if (!stockItem) return null;
                                                             return <Badge key={key} variant="secondary">{stockItem.size} - {qty} pcs</Badge>;

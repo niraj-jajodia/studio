@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -38,9 +39,10 @@ export function PaperSelectionModal({ isOpen, onClose, requirement, onConfirm, i
     React.useEffect(() => {
         const initialState: Record<string, { selected: boolean; qty: number }> = {};
         requirement.availableStock.forEach(stock => {
-            initialState[stock.key] = {
-                selected: initialSelections[stock.key] !== undefined,
-                qty: initialSelections[stock.key] || 0
+            const safeKey = stock.key.replace(/\./g, '_');
+            initialState[safeKey] = {
+                selected: initialSelections[safeKey] !== undefined,
+                qty: initialSelections[safeKey] || 0
             };
         });
         setSelectedStocks(initialState);
@@ -49,7 +51,7 @@ export function PaperSelectionModal({ isOpen, onClose, requirement, onConfirm, i
     const handleToggleSelect = (key: string) => {
         setSelectedStocks(prev => {
             const current = prev[key];
-            const newQty = !current.selected ? (requirement.availableStock.find(s=>s.key === key)?.quantity || 0) : 0;
+            const newQty = !current.selected ? (requirement.availableStock.find(s=>s.key.replace(/\./g, '_') === key)?.quantity || 0) : 0;
             return {
                 ...prev,
                 [key]: { selected: !current.selected, qty: newQty }
@@ -59,7 +61,7 @@ export function PaperSelectionModal({ isOpen, onClose, requirement, onConfirm, i
     
     const handleQuantityChange = (key: string, value: string) => {
         const qty = value === '' ? 0 : Number(value);
-        const maxQty = requirement.availableStock.find(s => s.key === key)?.quantity || 0;
+        const maxQty = requirement.availableStock.find(s => s.key.replace(/\./g, '_') === key)?.quantity || 0;
         
         if (qty > maxQty) {
             // Optionally provide feedback to the user
@@ -114,12 +116,14 @@ export function PaperSelectionModal({ isOpen, onClose, requirement, onConfirm, i
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {requirement.availableStock.map(stock => (
+                            {requirement.availableStock.map(stock => {
+                                const safeKey = stock.key.replace(/\./g, '_');
+                                return (
                                 <TableRow key={stock.key}>
                                     <TableCell>
                                         <Checkbox 
-                                            checked={selectedStocks[stock.key]?.selected}
-                                            onCheckedChange={() => handleToggleSelect(stock.key)}
+                                            checked={selectedStocks[safeKey]?.selected}
+                                            onCheckedChange={() => handleToggleSelect(safeKey)}
                                         />
                                     </TableCell>
                                     <TableCell>{stock.size}</TableCell>
@@ -127,14 +131,14 @@ export function PaperSelectionModal({ isOpen, onClose, requirement, onConfirm, i
                                     <TableCell>
                                         <Input
                                             type="number"
-                                            disabled={!selectedStocks[stock.key]?.selected}
-                                            value={selectedStocks[stock.key]?.qty || ''}
-                                            onChange={(e) => handleQuantityChange(stock.key, e.target.value)}
+                                            disabled={!selectedStocks[safeKey]?.selected}
+                                            value={selectedStocks[safeKey]?.qty || ''}
+                                            onChange={(e) => handleQuantityChange(safeKey, e.target.value)}
                                             max={stock.quantity}
                                         />
                                     </TableCell>
                                 </TableRow>
-                            ))}
+                            )})}
                         </TableBody>
                     </Table>
                     </div>
@@ -149,4 +153,3 @@ export function PaperSelectionModal({ isOpen, onClose, requirement, onConfirm, i
         </Dialog>
     );
 }
-
