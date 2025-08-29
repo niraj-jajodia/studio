@@ -155,7 +155,7 @@ export async function findOrCreateGenericReadyStock(itemSpec: Omit<ReadyBoardSto
                 stockItem.laminateFinish === itemSpec.laminateFinish &&
                 stockItem.side1Design === itemSpec.side1Design &&
                 stockItem.side2Design === itemSpec.side2Design &&
-                stockItem.pvc === itemSpec.pvc
+                stockItem.pvc === "No PVC"
             );
         }) || null;
     }
@@ -164,7 +164,14 @@ export async function findOrCreateGenericReadyStock(itemSpec: Omit<ReadyBoardSto
         return foundKey;
     } else {
         const newStockItem = await addReadyBoardStock({
-            ...itemSpec,
+            boardType: itemSpec.boardType,
+            thickness: itemSpec.thickness,
+            size: itemSpec.size,
+            lamination: itemSpec.lamination,
+            side1Design: itemSpec.side1Design,
+            side2Design: itemSpec.side2Design,
+            laminateFinish: itemSpec.laminateFinish,
+            pvc: 'No PVC',
             orderId: 'Stock',
             orderItemId: '',
             customerName: '',
