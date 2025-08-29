@@ -181,7 +181,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
             customerName: customerName,
             item: {
                 ...item,
-                orderItemStatus: item.orderItemStatus || "In Production",
+                orderItemStatus: "In Production",
             },
             plannedQuantity: quantity,
             plannedLamination: lamination,

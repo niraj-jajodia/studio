@@ -337,6 +337,3 @@ export function Press1PlanClientPage() {
         </MainLayout>
     );
 }
-
-
-
