@@ -26,6 +26,7 @@ export type OrderItem = {
   remainingqty?: number;
   isFulfilledFromStock?: boolean;
   fulfilledFromStockId?: string; // ID of the generic stock item it was fulfilled from
+  plannedQuantity?: number;
 };
 
 export type OrderStatus = 'active' | 'on-hold' | 'completed' | 'dispatched' | 'cancelled' | 'draft';
@@ -584,7 +585,7 @@ export type FulfillPaperInventoryMapping = {
     mappingId: string;
     orderId: string;
     orderItemId: string;
-    orderItem: OrderItem;
+    orderItem: Omit<PressPlanEntry, 'item'> & { item: OrderItem };
     productionPlanId: string;
     productionPlanDate: string; // YYYY-MM-DD
     machine: 'press1' | 'press2';

@@ -1,8 +1,9 @@
 
 
 import { db } from "@/lib/firebase";
-import { DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PaperRollStockItem, PackingPlanEntry, OrderItem, ProductionShift, RawBoardStockItem, AcRoomPaperStockItem, FulfillPaperInventoryMapping } from "@/lib/types";
-import { get, ref, remove, set, push, update, increment } from "firebase/database";
+import { DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PaperRollStockItem, PackingPlanEntry, OrderItem, ProductionShift, RawBoardStockItem, AcRoomPaperStockItem, FulfillPaperInventoryMapping, Order } from "@/lib/types";
+import { get, ref, remove, set, push, update, increment, query, orderByChild, equalTo } from "firebase/database";
+import { getOrderByIdFirebase, updateOrderFirebase } from "./firebase-data";
 
 const getDryerPlanRefForDate = (date: string) => ref(db, `productionPlan/${date}/dryer`);
 const getPress1PlanRefForDate = (date: string) => ref(db, `productionPlan/${date}/press1`);
@@ -158,9 +159,6 @@ async function updateBlockedPaperForPress(updates: Record<string, any>, selected
         for (const stockKey in selectedPapers[designName]) {
             const qty = selectedPapers[designName][stockKey];
             if(qty > 0) {
-                // Firebase does not allow '.' in keys, but our stockKey might have it.
-                // It was replaced with '_' before being stored in selectedPapers.
-                // So, `stockKey` is already safe for database operations.
                 updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(qty * incrementValue);
             }
         }
@@ -262,6 +260,17 @@ export async function getPress1PlanEntries(date: string): Promise<Press1PlanEntr
     }
 }
 
+async function findMappingByPlanId(planId: string): Promise<{key: string, mapping: FulfillPaperInventoryMapping} | null> {
+    const queryRef = query(fulfillPaperInventoryMappingRef, orderByChild('productionPlanId'), equalTo(planId));
+    const snapshot = await get(queryRef);
+    if (snapshot.exists()) {
+        const mappings = snapshot.val();
+        const key = Object.keys(mappings)[0];
+        return { key, mapping: mappings[key] };
+    }
+    return null;
+}
+
 export async function deletePress1PlanEntry(date: string, entryId: string): Promise<void> {
     const entryRef = ref(db, `productionPlan/${date}/press1/${entryId}`);
     const snapshot = await get(entryRef);
@@ -270,14 +279,44 @@ export async function deletePress1PlanEntry(date: string, entryId: string): Prom
     const entryToDelete: Press1PlanEntry = snapshot.val();
     const stockUpdates: Record<string, any> = {};
 
-    if (entryToDelete.selectedPaper) {
-        await updateBlockedPaperForPress(stockUpdates, entryToDelete.selectedPaper, -1);
+    const mappingResult = await findMappingByPlanId(entryId);
+    
+    if (mappingResult) {
+        const { key: mappingKey, mapping } = mappingResult;
+        
+        // Revert AC Room paper stock
+        if (mapping.paperAllocations) {
+            await updateBlockedPaperForPress(stockUpdates, mapping.paperAllocations, -1);
+        }
+
+        // Revert order item quantity and status
+        const order = await getOrderByIdFirebase(mapping.orderId);
+        if (order) {
+            let itemUpdated = false;
+            const updatedItems = order.items.map(item => {
+                if (item.id === mapping.orderItemId) {
+                    itemUpdated = true;
+                    const newRemainingQty = (item.remainingqty ?? item.quantity) + mapping.orderItem.plannedQuantity;
+                    const newStatus = newRemainingQty === item.quantity ? 'Draft' : item.orderItemStatus;
+                    return { ...item, remainingqty: newRemainingQty, orderItemStatus: newStatus };
+                }
+                return item;
+            });
+
+            if (itemUpdated) {
+                await updateOrderFirebase(order.id, { items: updatedItems }, order);
+            }
+        }
+        // Delete the mapping record
+        stockUpdates[`fulfillPaperInventoryMapping/${mappingKey}`] = null;
     }
     
-    await Promise.all([
-        remove(entryRef),
-        Object.keys(stockUpdates).length > 0 ? update(ref(db), stockUpdates) : Promise.resolve(),
-    ]);
+    // Delete the plan entry itself
+    stockUpdates[`productionPlan/${date}/press1/${entryId}`] = null;
+
+    if (Object.keys(stockUpdates).length > 0) {
+        await update(ref(db), stockUpdates);
+    }
 }
 
 export async function updatePress1PlanEntry(date: string, entryId: string, updates: { plannedQuantity: number; plannedLamination: string; shift?: ProductionShift }): Promise<void> {
@@ -341,14 +380,44 @@ export async function deletePress2PlanEntry(date: string, entryId: string): Prom
     const entryToDelete: Press2PlanEntry = snapshot.val();
     const stockUpdates: Record<string, any> = {};
 
-    if (entryToDelete.selectedPaper) {
-        await updateBlockedPaperForPress(stockUpdates, entryToDelete.selectedPaper, -1);
+    const mappingResult = await findMappingByPlanId(entryId);
+    
+    if (mappingResult) {
+        const { key: mappingKey, mapping } = mappingResult;
+        
+        // Revert AC Room paper stock
+        if (mapping.paperAllocations) {
+            await updateBlockedPaperForPress(stockUpdates, mapping.paperAllocations, -1);
+        }
+
+        // Revert order item quantity and status
+        const order = await getOrderByIdFirebase(mapping.orderId);
+        if (order) {
+            let itemUpdated = false;
+            const updatedItems = order.items.map(item => {
+                if (item.id === mapping.orderItemId) {
+                    itemUpdated = true;
+                    const newRemainingQty = (item.remainingqty ?? item.quantity) + mapping.orderItem.plannedQuantity;
+                    const newStatus = newRemainingQty === item.quantity ? 'Draft' : item.orderItemStatus;
+                    return { ...item, remainingqty: newRemainingQty, orderItemStatus: newStatus };
+                }
+                return item;
+            });
+
+            if (itemUpdated) {
+                await updateOrderFirebase(order.id, { items: updatedItems }, order);
+            }
+        }
+        // Delete the mapping record
+        stockUpdates[`fulfillPaperInventoryMapping/${mappingKey}`] = null;
     }
     
-    await Promise.all([
-        remove(entryRef),
-        Object.keys(stockUpdates).length > 0 ? update(ref(db), stockUpdates) : Promise.resolve(),
-    ]);
+    // Delete the plan entry itself
+    stockUpdates[`productionPlan/${date}/press2/${entryId}`] = null;
+
+    if (Object.keys(stockUpdates).length > 0) {
+        await update(ref(db), stockUpdates);
+    }
 }
 
 export async function updatePress2PlanEntry(date: string, entryId: string, updates: { plannedQuantity: number; plannedLamination: string; shift?: ProductionShift }): Promise<void> {
