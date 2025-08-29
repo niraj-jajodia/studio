@@ -78,6 +78,29 @@ function ConfirmPlanEntryModal({ isOpen, onClose, onConfirm, itemData, isSaving 
     )
 }
 
+function DebugModal({ isOpen, onClose, keys }: { isOpen: boolean; onClose: () => void; keys: string[] }) {
+    if (!isOpen) return null;
+    return (
+        <Dialog open={isOpen} onOpenChange={onClose}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>AC-Room Paper Stock Lookup Keys</DialogTitle>
+                    <DialogDescription>
+                        The following keys (design names) will be used to search for available paper stock.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="py-4 space-y-2">
+                    {keys.map((key, index) => (
+                        <pre key={index} className="text-sm p-2 bg-muted rounded-md">{key}</pre>
+                    ))}
+                </div>
+                <DialogFooter>
+                    <Button onClick={onClose}>Continue</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
 
 export function ItemSelectionCard({ orderId, customerName, item, remainingQuantity, laminationOptions, onAddItemToPlan }: ItemSelectionCardProps) {
     const { toast } = useToast();
@@ -87,17 +110,18 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
     const [loadingStock, setLoadingStock] = React.useState(false);
     const [isSaving, setIsSaving] = React.useState(false);
     const [designRequirements, setDesignRequirements] = React.useState<DesignRequirement[]>([]);
-    const [selectedPaper, setSelectedPaper] = React.useState<Record<string, Record<string, number>>>({}); // { designName: { stockKey: qty } }
+    const [selectedPaper, setSelectedPaper] = React.useState<Record<string, Record<string, number>>>({}); // { designName_safe: { stockKey: qty } }
     const [isModalOpen, setIsModalOpen] = React.useState(false);
     const [isShiftModalOpen, setIsShiftModalOpen] = React.useState(false);
     const [currentDesignForModal, setCurrentDesignForModal] = React.useState<DesignRequirement | null>(null);
     const [itemDataToConfirm, setItemDataToConfirm] = React.useState<ItemData | null>(null);
     const [isConfirmModalOpen, setIsConfirmModalOpen] = React.useState(false);
+    const [isDebugModalOpen, setIsDebugModalOpen] = React.useState(false);
+    const [debugKeys, setDebugKeys] = React.useState<string[]>([]);
 
     const availableLaminations = laminationOptions.filter(opt => opt.value !== "Plain");
     
-    React.useEffect(() => {
-        const fetchStockAndCalculateReqs = async () => {
+    const fetchStockAndCalculateReqs = React.useCallback(async () => {
             if (!isSelected || !quantity || quantity <= 0) {
                 setDesignRequirements([]);
                 return;
@@ -111,11 +135,15 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                 const requiredDesignsMap = new Map<string, number>();
 
                 const designsToProcess: string[] = [];
-                if (item.lamination === 'Plain') {
-                    if (item.boardType) designsToProcess.push(item.boardType);
-                } else {
+                 if (item.lamination !== 'Plain') {
                     if(item.side1Design) designsToProcess.push(item.side1Design);
                     if(item.side2Design) designsToProcess.push(item.side2Design);
+                } else {
+                     if (lamination) {
+                        const laminationMapping: Record<string, string> = { "BSL": "S. White", "OSL": "S. White", "OSR": "Plain Paper"};
+                        const designName = laminationMapping[lamination];
+                        if (designName) designsToProcess.push(designName);
+                    }
                 }
 
                 designsToProcess.forEach(designName => {
@@ -166,10 +194,11 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
             } finally {
                 setLoadingStock(false);
             }
-        };
-
+        }, [isSelected, quantity, item, lamination]);
+        
+    React.useEffect(() => {
         fetchStockAndCalculateReqs();
-    }, [isSelected, quantity, item]);
+    }, [fetchStockAndCalculateReqs]);
     
      React.useEffect(() => {
         setDesignRequirements(prev => prev.map(req => {
@@ -188,6 +217,24 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
         if (nextSelectedState) {
             setQuantity(remainingQuantity);
             setLamination(item.lamination);
+            
+            // Debugging logic
+            const designsToProcess: string[] = [];
+            const currentLamination = item.lamination;
+            if (currentLamination !== 'Plain') {
+                if(item.side1Design) designsToProcess.push(item.side1Design);
+                if(item.side2Design) designsToProcess.push(item.side2Design);
+            } else {
+                 if (currentLamination) {
+                    const laminationMapping: Record<string, string> = { "BSL": "S. White", "OSL": "S. White", "OSR": "Plain Paper"};
+                    const designName = laminationMapping[currentLamination];
+                    if (designName) designsToProcess.push(designName);
+                }
+            }
+            setDebugKeys(designsToProcess);
+            setIsDebugModalOpen(true);
+
+
         } else {
             setQuantity(undefined);
             setLamination(undefined);
@@ -287,6 +334,12 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                 itemData={itemDataToConfirm}
                 isSaving={isSaving}
             />
+             <DebugModal
+                isOpen={isDebugModalOpen}
+                onClose={() => setIsDebugModalOpen(false)}
+                keys={debugKeys}
+             />
+
             <Card className={isSelected ? 'border-primary' : ''}>
                 <CardContent className="p-4 flex flex-col gap-4">
                     <div className="flex justify-between items-start">
@@ -353,6 +406,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                                 <h3 className="font-semibold text-sm">AC Room Paper Requirement</h3>
                                 {designRequirements.map(req => {
                                     const isRequirementMet = req.selectedQty >= req.requiredQty;
+                                    const acRoomStockDisplayKey = `${req.designName}-${req.availableStock.length > 0 ? req.availableStock[0].size : ''}`;
                                     return (
                                         <div key={req.designName} className="space-y-2">
                                             <div className="flex justify-between items-center">
