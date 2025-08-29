@@ -24,8 +24,8 @@ export default function ProductionDashboardPage() {
   const { setIsNavigating } = useAuth();
   const router = useRouter();
   const [dryerPlan, setDryerPlan] = React.useState<DryerPlanEntry[]>([]);
-  const [press1Plan, setPress1Plan] = React.useState<Press1PlanEntry[]>([]);
-  const [press2Plan, setPress2Plan] = React.useState<Press2PlanEntry[]>([]);
+  const [press1Plan, setPress1Plan] = React.useState<Record<string, Press1PlanEntry>>({});
+  const [press2Plan, setPress2Plan] = React.useState<Record<string, Press2PlanEntry>>({});
   const [dryerReports, setDryerReports] = React.useState<ProductionReportEntry[]>([]);
   const [press1Reports, setPress1Reports] = React.useState<ProductionReportEntry[]>([]);
   const [press2Reports, setPress2Reports] = React.useState<ProductionReportEntry[]>([]);
@@ -68,8 +68,8 @@ export default function ProductionDashboardPage() {
   }, [dateString, toast]);
 
   const dryerPlanTotal = React.useMemo(() => dryerPlan.reduce((sum, entry) => sum + entry.quantity, 0), [dryerPlan]);
-  const press1PlanTotal = React.useMemo(() => press1Plan.reduce((sum, entry) => sum + entry.plannedQuantity, 0), [press1Plan]);
-  const press2PlanTotal = React.useMemo(() => press2Plan.reduce((sum, entry) => sum + entry.plannedQuantity, 0), [press2Plan]);
+  const press1PlanTotal = React.useMemo(() => Object.values(press1Plan).reduce((sum, entry) => sum + entry.plannedQuantity, 0), [press1Plan]);
+  const press2PlanTotal = React.useMemo(() => Object.values(press2Plan).reduce((sum, entry) => sum + entry.plannedQuantity, 0), [press2Plan]);
 
   const dryerReportTotals = React.useMemo(() => {
     return dryerReports.reduce((acc, report) => {
@@ -149,12 +149,12 @@ export default function ProductionDashboardPage() {
                 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                     <ProductionPlanVsReportChart 
-                    dryerPlan={dryerPlan}
-                    press1Plan={press1Plan}
-                    press2Plan={press2Plan}
-                    dryerReports={dryerReports}
-                    press1Reports={press1Reports}
-                    press2Reports={press2Reports}
+                        dryerPlan={dryerPlan}
+                        press1Plan={Object.values(press1Plan)}
+                        press2Plan={Object.values(press2Plan)}
+                        dryerReports={dryerReports}
+                        press1Reports={press1Reports}
+                        press2Reports={press2Reports}
                     />
                     <Card>
                         <ProductionTrendsChart reports={allReports} />
@@ -200,10 +200,10 @@ export default function ProductionDashboardPage() {
                             </div>
                             </CardHeader>
                             <CardContent>
-                            {press1Plan.length > 0 ? (
+                            {Object.keys(press1Plan).length > 0 ? (
                                 <Table>
                                     <TableBody>
-                                        <TableRow><TableCell>Total Items Planned</TableCell><TableCell className="text-right font-bold">{press1Plan.length}</TableCell></TableRow>
+                                        <TableRow><TableCell>Total Items Planned</TableCell><TableCell className="text-right font-bold">{Object.keys(press1Plan).length}</TableCell></TableRow>
                                         <TableRow><TableCell>Total Quantity Planned</TableCell><TableCell className="text-right font-bold">{press1PlanTotal.toLocaleString()} pcs</TableCell></TableRow>
                                     </TableBody>
                                 </Table>
@@ -226,10 +226,10 @@ export default function ProductionDashboardPage() {
                             </div>
                             </CardHeader>
                             <CardContent>
-                            {press2Plan.length > 0 ? (
+                            {Object.keys(press2Plan).length > 0 ? (
                                 <Table>
                                     <TableBody>
-                                        <TableRow><TableCell>Total Items Planned</TableCell><TableCell className="text-right font-bold">{press2Plan.length}</TableCell></TableRow>
+                                        <TableRow><TableCell>Total Items Planned</TableCell><TableCell className="text-right font-bold">{Object.keys(press2Plan).length}</TableCell></TableRow>
                                         <TableRow><TableCell>Total Quantity Planned</TableCell><TableCell className="text-right font-bold">{press2PlanTotal.toLocaleString()} pcs</TableCell></TableRow>
                                     </TableBody>
                                 </Table>
