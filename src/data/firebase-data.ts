@@ -1,7 +1,7 @@
 
 
 import { db, storage } from "@/lib/firebase";
-import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem, BoardPhoto, StockAllocation, OrderItem, FulfillInventoryMapping } from "@/lib/types";
+import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem, BoardPhoto, StockAllocation, OrderItem, FulfillInventoryMapping, Notification } from "@/lib/types";
 import { get, ref, remove, set, update, push, increment } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, listAll, deleteObject } from "firebase/storage";
 import { designOptions as defaultDesignOptions } from "./design-options";
@@ -10,6 +10,8 @@ import { updateRawBoardStockForOrderEdit, revertReadyBoardStockQuantity, updateR
 const ordersRef = ref(db, 'orders');
 const customersRef = ref(db, 'customers');
 const configRef = ref(db, 'productConfiguration');
+const usersRef = ref(db, 'users');
+const notificationsRef = ref(db, 'notifications');
 
 
 export type SharedDocument = 'productCatalogue' | 'priceList' | 'bankDetails';
@@ -47,6 +49,40 @@ export async function getOrdersFirebase(): Promise<Order[]> {
         console.error("Firebase read failed:", error);
         return [];
     }
+}
+
+async function sendNewOrderNotification(newOrder: Order) {
+  try {
+    const usersSnapshot = await get(usersRef);
+    if (!usersSnapshot.exists()) return;
+
+    const allUsers = usersSnapshot.val() as Record<string, UserDetails>;
+    const notificationPromises: Promise<void>[] = [];
+    
+    Object.values(allUsers).forEach(user => {
+      if (user.role === 'Manager' || user.role === 'Admin') {
+        const userNotificationsRef = ref(db, `notifications/${user.uid}`);
+        const newNotificationRef = push(userNotificationsRef);
+
+        const notification: Notification = {
+          id: newNotificationRef.key!,
+          type: 'new_order',
+          title: `New Order: ${newOrder.customerName}`,
+          message: `A new order #${newOrder.id.substring(0, 6)} has been created.`,
+          orderId: newOrder.id,
+          createdAt: new Date().toISOString(),
+          read: false,
+        };
+        
+        notificationPromises.push(set(newNotificationRef, notification));
+      }
+    });
+
+    await Promise.all(notificationPromises);
+  } catch (error) {
+    console.error("Failed to send new order notifications:", error);
+    // Non-fatal error, so we don't re-throw.
+  }
 }
 
 export async function addOrderFirebase(order: Omit<Order, 'id'>): Promise<Order> {
@@ -92,6 +128,11 @@ export async function addOrderFirebase(order: Omit<Order, 'id'>): Promise<Order>
         set(newOrderRef, savableOrder),
         ...inventoryUpdatePromises
     ]);
+
+    // Send notifications if the order is not a draft
+    if (newOrder.status !== 'draft') {
+        await sendNewOrderNotification(newOrder);
+    }
 
     return newOrder;
 }

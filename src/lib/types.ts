@@ -576,3 +576,13 @@ export type FulfillInventoryMapping = {
     sourceStockItem: ReadyBoardStockItem;
     fulfilledRecord: ReadyBoardStockItem;
 }
+
+export type Notification = {
+  id: string;
+  type: 'new_order' | 'status_update';
+  title: string;
+  message: string;
+  orderId: string;
+  createdAt: string;
+  read: boolean;
+};
