@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import { Logo } from "@/components/logo";
@@ -87,11 +86,7 @@ export function Header() {
   };
 
   const handleRefresh = () => {
-    router.refresh();
-    toast({
-        title: "Page Refreshed",
-        description: "The content has been updated.",
-    })
+    window.location.reload();
   }
 
 
