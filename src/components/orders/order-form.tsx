@@ -49,7 +49,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
-import { getRawBoardStock, revertReadyBoardStockQuantity } from "@/data/inventory-data";
+import { getRawBoardStock, revertReadyBoardStockQuantity, updateReadyBoardStockForFulfillment } from "@/data/inventory-data";
 import { ReadyStockSuggestionModal, SuggestedMatch } from "./ready-stock-suggestion-modal";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
@@ -699,6 +699,11 @@ export function OrderForm({ order }: OrderFormProps) {
     setEditingItemIndex(null);
     setShowNewItemForm(false);
 };
+
+  const handleEditItem = (index: number) => {
+    setEditingItemIndex(index);
+    setShowNewItemForm(true);
+  };
 
 
   const handleDeleteItem = async (index: number) => {
