@@ -28,33 +28,87 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 
 interface ExtendedPress1PlanEntry extends Press1PlanEntry {
     report?: ProductionReportEntry;
 }
 
+type PdfData = {
+    title: string;
+    dateAndShift: string;
+    columns: string[];
+    rows: any[][];
+}
+
+function PdfPreviewModal({ data, isOpen, onClose, onConfirm }: { data: PdfData | null, isOpen: boolean, onClose: () => void, onConfirm: () => void }) {
+    if (!data) return null;
+
+    return (
+        <Dialog open={isOpen} onOpenChange={onClose}>
+            <DialogContent className="max-w-4xl">
+                <DialogHeader>
+                    <DialogTitle>{data.title}</DialogTitle>
+                    <DialogDescription>{data.dateAndShift}</DialogDescription>
+                </DialogHeader>
+                <div className="max-h-[60vh] overflow-y-auto">
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                {data.columns.map((col, i) => <TableHead key={i}>{col}</TableHead>)}
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {data.rows.map((row, i) => (
+                                <TableRow key={i}>
+                                    {row.map((cell, j) => <TableCell key={j}>{typeof cell === 'object' ? cell.content : cell}</TableCell>)}
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" onClick={onClose}>Cancel</Button>
+                    <Button onClick={onConfirm}>Confirm & Download</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+
 function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: () => void }) {
     if (!error) return null;
     return (
-        <Dialog open={!!error} onOpenChange={onClose}>
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle className="flex items-center gap-2">
+        <AlertDialog open={!!error} onOpenChange={onClose}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle className="flex items-center gap-2">
                         <AlertTriangle className="text-destructive" />
                         An Error Occurred
                     </DialogTitle>
                     <DialogDescription>
                         The following error was encountered during the operation.
                     </DialogDescription>
-                </DialogHeader>
+                </AlertDialogHeader>
                 <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm overflow-y-auto max-h-60">
                     {error}
                 </div>
                 <DialogFooter>
                     <Button onClick={onClose}>Close</Button>
                 </DialogFooter>
-            </DialogContent>
+            </AlertDialogContent>
         </Dialog>
     )
 }
@@ -71,6 +125,8 @@ export function Press1ReportClientPage() {
     const [loading, setLoading] = React.useState(true);
     const [plannedItems, setPlannedItems] = React.useState<ExtendedPress1PlanEntry[]>([]);
     const [error, setError] = React.useState<string | null>(null);
+    const [pdfPreviewData, setPdfPreviewData] = React.useState<PdfData | null>(null);
+
 
     const fetchAllData = React.useCallback(async () => {
         if (!dateParam) {
@@ -109,18 +165,10 @@ export function Press1ReportClientPage() {
     const dayShiftItems = React.useMemo(() => plannedItems.filter(item => item.shift === 'Day'), [plannedItems]);
     const nightShiftItems = React.useMemo(() => plannedItems.filter(item => item.shift === 'Night'), [plannedItems]);
 
-     const handleGeneratePdf = (shift: 'Day' | 'Night', shiftItems: ExtendedPress1PlanEntry[]) => {
-        const doc = new jsPDF({ orientation: 'landscape', compress: true });
+     const preparePdfData = (shift: 'Day' | 'Night', shiftItems: ExtendedPress1PlanEntry[]): PdfData => {
+        const title = "Press 1 Production Report";
+        const dateAndShift = `Date: ${format(selectedDate, 'PPP')} | Shift: ${shift}`;
         
-        doc.addImage(letterheadDataUri, 'PNG', 0, 0, 297, 210);
-
-        doc.setFontSize(16);
-        doc.setFont('helvetica', 'bold');
-        doc.text("Press 1 Production Report", 148.5, 30, { align: 'center' });
-        doc.setFontSize(12);
-        doc.setFont('helvetica', 'normal');
-        doc.text(`Date: ${format(selectedDate, 'PPP')} | Shift: ${shift}`, 148.5, 38, { align: 'center'});
-
         const tableColumn = ["Customer", "Order Date", "Item", "Produced", "B-Grade", "Notes"];
         const tableRows: any[][] = [];
 
@@ -159,10 +207,32 @@ export function Press1ReportClientPage() {
             ''
         ];
         tableRows.push(footerRow as any);
+        
+        return { title, dateAndShift, columns: tableColumn, rows: tableRows };
+    };
+
+    const handleGeneratePdf = (shift: 'Day' | 'Night', shiftItems: ExtendedPress1PlanEntry[]) => {
+        const data = preparePdfData(shift, shiftItems);
+        setPdfPreviewData(data);
+    }
+    
+    const confirmAndDownloadPdf = () => {
+        if (!pdfPreviewData) return;
+
+        const doc = new jsPDF({ orientation: 'landscape', compress: true });
+        
+        doc.addImage(letterheadDataUri, 'PNG', 0, 0, 297, 210);
+
+        doc.setFontSize(16);
+        doc.setFont('helvetica', 'bold');
+        doc.text(pdfPreviewData.title, 148.5, 30, { align: 'center' });
+        doc.setFontSize(12);
+        doc.setFont('helvetica', 'normal');
+        doc.text(pdfPreviewData.dateAndShift, 148.5, 38, { align: 'center'});
 
         autoTable(doc, {
-            head: [tableColumn],
-            body: tableRows,
+            head: [pdfPreviewData.columns],
+            body: pdfPreviewData.rows,
             startY: 50,
             headStyles: { fillColor: [48, 107, 172] },
             columnStyles: {
@@ -175,8 +245,10 @@ export function Press1ReportClientPage() {
             },
         });
         
-        doc.save(`Press1_Report_${dateParam}_${shift}.pdf`);
-    };
+        doc.save(`Press1_Report_${dateParam}_${pdfPreviewData.dateAndShift.split('Shift: ')[1]}.pdf`);
+        setPdfPreviewData(null); // Close modal after download
+    }
+
 
     const renderShiftContent = (items: ExtendedPress1PlanEntry[], shift: 'Day' | 'Night') => (
         <CardContent>
@@ -200,7 +272,13 @@ export function Press1ReportClientPage() {
 
     return (
         <MainLayout>
-            <ErrorDetailModal error={error} onClose={() => setError(null)} />
+             <ErrorDetailModal error={error} onClose={() => setError(null)} />
+             <PdfPreviewModal 
+                isOpen={!!pdfPreviewData}
+                onClose={() => setPdfPreviewData(null)}
+                onConfirm={confirmAndDownloadPdf}
+                data={pdfPreviewData}
+             />
             <div className="flex flex-col gap-4">
                 <div className="flex items-center justify-between">
                     <PageHeader 
