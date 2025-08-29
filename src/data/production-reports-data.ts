@@ -1,7 +1,7 @@
 
 
 import { db, storage } from "@/lib/firebase";
-import { get, ref, remove, set, update } from "firebase/database";
+import { get, ref, remove, set, update, increment } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL } from "firebase/storage";
 import { format } from "date-fns";
 import type { ProductionReportEntry, DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry } from "@/lib/types";
