@@ -110,22 +110,27 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
     const updatePromises: Promise<void>[] = [];
 
     // --- Inventory Reversion & Fulfillment Logic ---
+    // Iterate over old items to see if they were changed or deleted
     oldItemsMap.forEach(oldItem => {
         const newItem = newItemsMap.get(oldItem.id);
         const wasFulfilled = oldItem.isFulfilledFromStock && oldItem.fulfilledFromStockId;
 
-        // Revert if: item was fulfilled but is now deleted, OR its status changed, OR it's fulfilled from a different stock item.
-        if (wasFulfilled && (!newItem || !newItem.isFulfilledFromStock || newItem.fulfilledFromStockId !== oldItem.fulfilledFromStockId)) {
-            updatePromises.push(revertReadyBoardStockQuantity(orderId, oldItem.id));
+        if (wasFulfilled) {
+            // Revert if: item was fulfilled but is now deleted, OR its status changed, OR it's fulfilled from a different stock item.
+            const needsReversion = !newItem || !newItem.isFulfilledFromStock || newItem.fulfilledFromStockId !== oldItem.fulfilledFromStockId;
+            if (needsReversion) {
+                updatePromises.push(revertReadyBoardStockQuantity(orderId, oldItem.id));
+            }
         }
     });
     
-    // Identify newly fulfilled items
+    // Iterate over new items to see what needs to be fulfilled
     newItemsMap.forEach(newItem => {
         const oldItem = oldItemsMap.get(newItem.id);
         const isNewlyFulfilled = newItem.isFulfilledFromStock && (!oldItem || !oldItem.isFulfilledFromStock);
-        
-        if (isNewlyFulfilled) {
+        const isReallocated = newItem.isFulfilledFromStock && oldItem?.isFulfilledFromStock && (newItem.quantity !== oldItem.quantity || newItem.fulfilledFromStockId !== oldItem.fulfilledFromStockId);
+
+        if (isNewlyFulfilled || isReallocated) {
             const updatedOrder = { ...originalOrder, ...updates, items: newItems } as Order;
             updatePromises.push(updateReadyBoardStockForFulfillment(newItem, updatedOrder));
         }
@@ -544,3 +549,4 @@ export async function resetAllData(): Promise<void> {
         throw error;
     }
 }
+

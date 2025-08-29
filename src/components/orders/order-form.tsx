@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -677,7 +678,7 @@ export function OrderForm({ order }: OrderFormProps) {
     
     const originalItem = fields[editingItemIndex];
     if (originalItem.isFulfilledFromStock && originalItem.fulfilledFromStockId) {
-        await revertReadyBoardStockQuantity({ ...originalItem, orderId: order!.id }); // Ensure orderId is present
+        await revertReadyBoardStockQuantity(order!.id, originalItem.id!);
         
         setReadyStock(prevStock => prevStock.map(rs => 
             rs.id === originalItem.fulfilledFromStockId 
@@ -714,7 +715,7 @@ export function OrderForm({ order }: OrderFormProps) {
     }
 
     if (itemToDelete.isFulfilledFromStock && itemToDelete.fulfilledFromStockId) {
-        await revertReadyBoardStockQuantity(itemToDelete);
+        await revertReadyBoardStockQuantity(itemToDelete.orderId!, itemToDelete.id!);
         setReadyStock(prevStock => prevStock.map(rs => 
             rs.id === itemToDelete.fulfilledFromStockId 
                 ? { ...rs, readyQuantity: (rs.readyQuantity || 0) + itemToDelete.quantity } 
@@ -1083,3 +1084,4 @@ export function OrderForm({ order }: OrderFormProps) {
     </>
   );
 }
+

@@ -147,7 +147,7 @@ export async function updateReadyBoardStockForFulfillment(
     if (!sourceStockSnap.exists()) {
         throw new Error(`Source stock item ${fulfilledFromStockId} not found.`);
     }
-    const sourceStockItem = sourceStockSnap.val();
+    const sourceStockItem = { ...sourceStockSnap.val(), id: fulfilledFromStockId };
 
     const updates: Record<string, any> = {};
 
@@ -182,7 +182,7 @@ export async function updateReadyBoardStockForFulfillment(
         orderItemId: orderItem.id,
         timestamp: new Date().toISOString(),
         fulfilledQuantity: quantity,
-        sourceStockItem: { ...sourceStockItem, id: fulfilledFromStockId },
+        sourceStockItem: sourceStockItem,
         fulfilledRecord: fulfilledRecord,
     };
     updates[`fulfillInventoryMapping/${fulfillmentId}`] = mappingRecord;
@@ -918,3 +918,4 @@ export async function approvePvcSupply(supplyId: string): Promise<void> {
     const supplyRef = ref(db, `incomingStock/pvcSupply/${supplyId}`);
     return update(supplyRef, { isApproved: true, updatedAt: new Date().toISOString() });
 }
+
