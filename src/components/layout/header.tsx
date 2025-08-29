@@ -28,7 +28,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
@@ -114,7 +114,7 @@ export function Header() {
                     </Button>
                 </SheetTrigger>
                 <SheetContent side="left" className="p-0">
-                    <SheetTitle className="sr-only">Navigation Menu</SheetTitle>
+                     <SheetTitle className="sr-only">Navigation Menu</SheetTitle>
                     <div className="flex h-20 items-center justify-center border-b">
                         <Logo />
                     </div>
@@ -127,7 +127,7 @@ export function Header() {
             <NavMenu />
           </div>
           
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center space-x-2 rounded-full bg-primary/10 p-1">
               {(isAdmin || isManager) && <NotificationsPopover />}
               {user && (
                   <DropdownMenu>
