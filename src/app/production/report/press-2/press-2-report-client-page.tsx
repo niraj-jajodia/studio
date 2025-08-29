@@ -137,11 +137,15 @@ export function Press2ReportClientPage() {
                 totalProduced += producedQty;
                 totalBGrade += bGradeQty;
 
+                 const designString = [
+                    entry.item.side1Design,
+                    (entry.item.side2Design && !(entry.item.lamination === 'BSL' && entry.item.side1Design === entry.item.side2Design)) ? entry.item.side2Design : null
+                ].filter(Boolean).join(' / ');
+
                 const itemDescription = [
                     `${entry.item.boardType} ${entry.item.thickness}mm ${entry.item.size}ft`,
-                    entry.plannedLamination || entry.item.lamination,
-                    entry.item.side1Design,
-                    (entry.item.side2Design && !(entry.item.lamination === 'BSL' && entry.item.side1Design === entry.item.side2Design)) ? entry.item.side2Design : null,
+                    `${entry.plannedLamination || entry.item.lamination}`,
+                    designString,
                     entry.item.laminateFinish,
                 ].filter(Boolean).join(' - ');
 
@@ -160,13 +164,12 @@ export function Press2ReportClientPage() {
                 head: [tableColumn],
                 body: tableRows,
                 startY: 30,
-                foot: [[
-                    { content: 'Total', colSpan: 3, styles: { halign: 'right' } },
-                    { content: totalProduced.toLocaleString(), styles: { halign: 'right', fontStyle: 'bold' } },
-                    { content: totalBGrade.toLocaleString(), styles: { halign: 'right', fontStyle: 'bold' } },
+                foot: [['', '', 'Total', 
+                    { content: totalProduced.toLocaleString(), styles: { halign: 'right' } },
+                    { content: totalBGrade.toLocaleString(), styles: { halign: 'right' } },
                     ''
                 ]],
-                footStyles: { fontStyle: 'bold' },
+                footStyles: { fontStyle: 'bold', fillColor: [230, 230, 230], textColor: 20 },
                 columnStyles: {
                     2: { cellWidth: 100 }, // Item column
                 }
