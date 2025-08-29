@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -51,7 +52,7 @@ export function Press1PlanClientPage() {
         }
         setLoading(true);
         try {
-            const [press1Items, press2Items, packingItems, allOrders, config] = await Promise.all([
+            const [press1Data, press2Data, packingData, allOrders, config] = await Promise.all([
                 getPress1PlanEntries(dateParam),
                 getPress2PlanEntries(dateParam),
                 getPackingPlanEntries(dateParam),
@@ -59,10 +60,14 @@ export function Press1PlanClientPage() {
                 getProductConfig()
             ]);
             
-            setPlannedItems(Object.values(press1Items));
+            const press1Items = Object.entries(press1Data).map(([id, entry]) => ({...entry, id}));
+            const press2Items = Object.entries(press2Data).map(([id, entry]) => ({...entry, id}));
+            const packingItems = Object.entries(packingData).map(([id, entry]) => ({...entry, id}));
+
+            setPlannedItems(press1Items);
             setProductConfig(config);
 
-            const allPlannedItems = [...Object.values(press1Items), ...Object.values(press2Items), ...Object.values(packingItems)];
+            const allPlannedItems = [...press1Items, ...press2Items, ...packingItems];
             const plannedQtyMap = allPlannedItems.reduce((acc, entry) => {
                 acc[entry.item.id] = (acc[entry.item.id] || 0) + entry.plannedQuantity;
                 return acc;
@@ -122,11 +127,11 @@ export function Press1PlanClientPage() {
         }
     };
     
-     const handleDeleteEntry = async (entryToDelete: Press1PlanEntry) => {
+     const handleDeleteEntry = async (entryId: string) => {
         if (!dateParam) return;
         
         try {
-            await deletePress1PlanEntry(dateParam, entryToDelete.id);
+            await deletePress1PlanEntry(dateParam, entryId);
             toast({ title: "Entry Deleted", description: "The item has been removed from the plan." });
             await fetchAllData();
         } catch (error) {
@@ -192,7 +197,7 @@ export function Press1PlanClientPage() {
                                 <Button variant="ghost" size="icon" onClick={() => setEditingEntry(entry)}>
                                     <Pencil className="h-4 w-4" />
                                 </Button>
-                                <Button variant="ghost" size="icon" onClick={() => handleDeleteEntry(entry)}>
+                                <Button variant="ghost" size="icon" onClick={() => handleDeleteEntry(entry.id)}>
                                     <Trash2 className="h-4 w-4 text-destructive" />
                                 </Button>
                             </div>
@@ -332,4 +337,5 @@ export function Press1PlanClientPage() {
         </MainLayout>
     );
 }
+
 
