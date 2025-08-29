@@ -1,7 +1,7 @@
 
 
 import { db, storage } from "@/lib/firebase";
-import { AcRoomPaperStockItem, ChemicalStockItem, OrderItem, PaperRollSupply, PvcStockItem, RawBoardStockItem, RawBoardSupply, ReadyBoardStockItem, ChemicalSupply, PvcSupply, StockAllocation, Order } from "@/lib/types";
+import { AcRoomPaperStockItem, ChemicalStockItem, OrderItem, PaperRollSupply, PvcStockItem, RawBoardStockItem, RawBoardSupply, ReadyBoardStockItem, ChemicalSupply, PvcSupply, StockAllocation, Order, FulfillInventoryMapping } from "@/lib/types";
 import { get, ref, update, push, set, increment, remove } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
 
@@ -16,6 +16,7 @@ const rawBoardSupplyRef = ref(db, 'incomingStock/rawBoardSupply');
 const paperRollSupplyRef = ref(db, 'incomingStock/paperRollSupply');
 const chemicalSupplyRef = ref(db, 'incomingStock/chemicalSupply');
 const pvcSupplyRef = ref(db, 'incomingStock/pvcSupply');
+const fulfillInventoryMappingRef = ref(db, 'fulfillInventoryMapping');
 
 
 export async function getRawBoardStock(): Promise<Record<string, RawBoardStockItem>> {
@@ -137,15 +138,23 @@ export async function addReadyBoardStock(item: Omit<ReadyBoardStockItem, 'id' | 
 export async function updateReadyBoardStockForFulfillment(
     orderItem: OrderItem, 
     order: Order,
+    stockItem: ReadyBoardStockItem,
+    fulfilledQuantity: number,
 ): Promise<void> {
-    const { fulfilledFromStockId, quantity } = orderItem;
-    if (!fulfilledFromStockId || !quantity) return;
+    const { fulfilledFromStockId } = orderItem;
+    if (!fulfilledFromStockId || !fulfilledQuantity) return;
+    
+    const sourceStockRef = ref(db, `inventory/readyBoardStock/${fulfilledFromStockId}`);
+    const sourceStockSnap = await get(sourceStockRef);
+    if (!sourceStockSnap.exists()) {
+        throw new Error(`Source stock item ${fulfilledFromStockId} not found.`);
+    }
+    const sourceStockItem = sourceStockSnap.val();
 
     const updates: Record<string, any> = {};
 
     // 1. Decrement the source stock item
-    const sourceStockRefKey = `inventory/readyBoardStock/${fulfilledFromStockId}/readyQuantity`;
-    updates[sourceStockRefKey] = increment(-quantity);
+    updates[`inventory/readyBoardStock/${fulfilledFromStockId}/readyQuantity`] = increment(-fulfilledQuantity);
 
     // 2. Create the new fulfilled record
     const newFulfilledRef = push(readyBoardStockRef);
@@ -158,11 +167,28 @@ export async function updateReadyBoardStockForFulfillment(
         orderId: order.id,
         customerName: order.customerName,
         orderItemId: orderItem.id,
-        readyQuantity: quantity, 
+        readyQuantity: fulfilledQuantity, 
         orderQuantity: orderItem.quantity,
         createdAt: new Date().toISOString(),
     };
     updates[`inventory/readyBoardStock/${newFulfilledId}`] = fulfilledRecord;
+    
+    // 3. Create the fulfillment mapping record
+    const newMappingRef = push(fulfillInventoryMappingRef);
+    const fulfillmentId = newMappingRef.key;
+    if (!fulfillmentId) throw new Error("Could not generate a new ID for fulfillment mapping.");
+
+    const mappingRecord: FulfillInventoryMapping = {
+        fulfillmentId,
+        orderId: order.id,
+        orderItemId: orderItem.id,
+        timestamp: new Date().toISOString(),
+        fulfilledQuantity: fulfilledQuantity,
+        sourceStockItem: { ...sourceStockItem, id: fulfilledFromStockId }, // Save state before decrement
+        fulfilledRecord: fulfilledRecord,
+    };
+    updates[`fulfillInventoryMapping/${fulfillmentId}`] = mappingRecord;
+
 
     if (Object.keys(updates).length > 0) {
         return update(ref(db), updates);

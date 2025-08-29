@@ -566,3 +566,13 @@ export type BoardPhoto = {
   fileName: string;
   uploadedAt: string;
 };
+
+export type FulfillInventoryMapping = {
+    fulfillmentId: string;
+    orderId: string;
+    orderItemId: string;
+    timestamp: string;
+    fulfilledQuantity: number;
+    sourceStockItem: ReadyBoardStockItem;
+    fulfilledRecord: ReadyBoardStockItem;
+}
