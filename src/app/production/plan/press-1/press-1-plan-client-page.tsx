@@ -12,8 +12,8 @@ import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Order, Press1PlanEntry, ProductConfig } from "@/lib/types";
-import { getOrdersFirebase, getProductConfig } from "@/data/firebase-data";
+import { Order, Press1PlanEntry, ProductConfig, OrderItem } from "@/lib/types";
+import { getOrdersFirebase, getProductConfig, updateOrderFirebase } from "@/data/firebase-data";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { ItemSelectionCard } from "@/components/production/press/item-selection-card";
@@ -94,10 +94,22 @@ export function Press1PlanClientPage() {
         fetchInitialData();
     }, [toast, fetchPlannedItems]);
     
-    const handleAddItemToPlan = async (itemData: { orderId: string; customerName: string; item: any; plannedQuantity: number; plannedLamination: string; }) => {
+    const handleAddItemToPlan = async (itemData: { orderId: string; customerName: string; item: OrderItem; plannedQuantity: number; plannedLamination: string; }) => {
         if (!dateParam) return;
         try {
             await addPress1PlanEntry(dateParam, itemData);
+
+            // Update order item status
+            const orderToUpdate = orders.find(o => o.id === itemData.orderId);
+            if (orderToUpdate) {
+                const updatedItems = orderToUpdate.items.map(item =>
+                    item.id === itemData.item.id
+                        ? { ...item, orderItemStatus: 'Paper Ready (Pending Press)' }
+                        : item
+                );
+                await updateOrderFirebase(itemData.orderId, { items: updatedItems });
+            }
+
             toast({ title: "Item Added", description: `Added ${itemData.item.boardType} to the plan.` });
             await fetchPlannedItems(); // Refresh the list of planned items and remaining quantities
         } catch(error) {
