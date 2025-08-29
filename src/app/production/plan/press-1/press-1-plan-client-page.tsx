@@ -40,58 +40,50 @@ export function Press1PlanClientPage() {
     const [plannedItems, setPlannedItems] = React.useState<Press1PlanEntry[]>([]);
     const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
     const [editingEntry, setEditingEntry] = React.useState<Press1PlanEntry | null>(null);
-    const [plannedQtyMap, setPlannedQtyMap] = React.useState<Record<string, number>>({});
 
 
     const fetchPlannedItems = React.useCallback(async () => {
         if (!dateParam) return;
+        setLoading(true);
         try {
-            const press1Items = await getPress1PlanEntries(dateParam);
-            const press2Items = await getPress2PlanEntries(dateParam);
-            const allPressItems = [...press1Items, ...press2Items];
+            const [press1Items, press2Items, allOrders, config] = await Promise.all([
+                getPress1PlanEntries(dateParam),
+                getPress2PlanEntries(dateParam),
+                getOrdersFirebase(),
+                getProductConfig()
+            ]);
             
-            const newPlannedQtyMap = allPressItems.reduce((acc, entry) => {
+            setPlannedItems(press1Items);
+            setProductConfig(config);
+
+            const allPressItems = [...press1Items, ...press2Items];
+            const plannedQtyMap = allPressItems.reduce((acc, entry) => {
                 acc[entry.item.id] = (acc[entry.item.id] || 0) + entry.plannedQuantity;
                 return acc;
             }, {} as Record<string, number>);
 
-            setPlannedItems(press1Items);
-            setPlannedQtyMap(newPlannedQtyMap);
+            const activeOrders = allOrders
+                .filter(o => o.status === 'active')
+                .map(order => ({
+                    ...order,
+                    items: order.items.map(item => ({
+                        ...item,
+                        remainingqty: item.quantity - (plannedQtyMap[item.id] || 0)
+                    }))
+                }));
             
-            // Also update the remaining quantities in the main orders list
-            setOrders(prevOrders => prevOrders.map(order => ({
-                ...order,
-                items: order.items.map(item => ({
-                    ...item,
-                    remainingqty: item.quantity - (newPlannedQtyMap[item.id] || 0)
-                }))
-            })));
+            setOrders(activeOrders);
 
         } catch (error) {
             toast({ title: "Error", description: "Could not load existing plan for production.", variant: "destructive" });
+        } finally {
+            setLoading(false);
         }
     }, [dateParam, toast]);
     
     React.useEffect(() => {
-        const fetchInitialData = async () => {
-            setLoading(true);
-            try {
-                const [allOrders, config] = await Promise.all([
-                    getOrdersFirebase(),
-                    getProductConfig()
-                ]);
-                const activeOrders = allOrders.filter(o => o.status === 'active');
-                setOrders(activeOrders);
-                setProductConfig(config);
-                await fetchPlannedItems();
-            } catch (error) {
-                toast({ title: "Error", description: "Could not load initial data.", variant: "destructive" });
-            } finally {
-                setLoading(false);
-            }
-        };
-        fetchInitialData();
-    }, [toast, fetchPlannedItems]);
+        fetchPlannedItems();
+    }, [fetchPlannedItems]);
     
     const handleAddItemToPlan = async (itemData: { orderId: string; customerName: string; item: OrderItem; plannedQuantity: number; plannedLamination: string; shift: ProductionShift; }) => {
         if (!dateParam) return;
@@ -111,6 +103,7 @@ export function Press1PlanClientPage() {
 
             toast({ title: "Item Added", description: `Added ${itemData.item.boardType} to the plan.` });
             await fetchPlannedItems();
+            setSelectedOrder(null);
         } catch(error) {
             toast({ title: "Error", description: "Could not add item to plan.", variant: "destructive" });
         }
@@ -120,10 +113,9 @@ export function Press1PlanClientPage() {
         if (!dateParam) return;
         
         try {
-            await deletePress1PlanEntry(dateParam, entryToDelete.id);
+            await deletePress1PlanEntry(dateParam, entryToDelete);
             toast({ title: "Entry Deleted", description: "The item has been removed from the plan." });
 
-            // Re-fetch all plans to determine if the item's status should change
             const [press1Items, press2Items, packingItems] = await Promise.all([
                 getPress1PlanEntries(dateParam),
                 getPress2PlanEntries(dateParam),
@@ -132,20 +124,14 @@ export function Press1PlanClientPage() {
             
             const allPlanned = [...press1Items, ...press2Items, ...packingItems];
             const itemStillPlanned = allPlanned.some(p => p.item.id === entryToDelete.item.id);
+            const order = await getOrderByIdFirebase(entryToDelete.orderId);
 
-            if (!itemStillPlanned) {
-                const order = await getOrderByIdFirebase(entryToDelete.orderId);
-                if (order) {
-                    const originalOrderItem = order.items.find(i => i.id === entryToDelete.item.id);
-                    // Check if remaining quantity equals total quantity
-                    if (originalOrderItem && (originalOrderItem.remainingqty ?? originalOrderItem.quantity) === originalOrderItem.quantity) {
-                        const updatedItems = order.items.map(i => 
-                            i.id === entryToDelete.item.id ? { ...i, orderItemStatus: 'Draft' } : i
-                        );
-                        await updateOrderFirebase(order.id, { items: updatedItems }, order);
-                        toast({ title: "Status Updated", description: "Item status reverted to Draft as it's no longer in any plan." });
-                    }
-                }
+            if (!itemStillPlanned && order) {
+                const updatedItems = order.items.map(i => 
+                    i.id === entryToDelete.item.id ? { ...i, orderItemStatus: 'Draft' } : i
+                );
+                await updateOrderFirebase(order.id, { items: updatedItems }, order);
+                toast({ title: "Status Updated", description: "Item status reverted to Draft as it's no longer in any plan." });
             }
             await fetchPlannedItems(); // Refetch to update UI
         } catch (error) {
@@ -174,7 +160,7 @@ export function Press1PlanClientPage() {
                 item.orderItemStatus !== 'Fulfilled from Ready Stock' && 
                 (item.remainingqty ?? item.quantity) > 0
             );
-    }, [selectedOrder, plannedQtyMap]);
+    }, [selectedOrder]);
     
     const dayShiftItems = React.useMemo(() => plannedItems.filter(item => item.shift === 'Day'), [plannedItems]);
     const nightShiftItems = React.useMemo(() => plannedItems.filter(item => item.shift === 'Night'), [plannedItems]);
