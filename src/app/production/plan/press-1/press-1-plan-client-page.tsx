@@ -277,6 +277,7 @@ export function Press1PlanClientPage() {
                                         <TableHead>Customer</TableHead>
                                         <TableHead>Item Details</TableHead>
                                         <TableHead>Lamination</TableHead>
+                                        <TableHead>Finish</TableHead>
                                         <TableHead className="text-right">Planned Qty</TableHead>
                                         <TableHead className="w-[100px] text-right">Actions</TableHead>
                                     </TableRow>
@@ -287,9 +288,10 @@ export function Press1PlanClientPage() {
                                             <TableCell className="font-medium">{entry.customerName}</TableCell>
                                             <TableCell>
                                                 <div className="font-medium">{entry.item.boardType} {entry.item.thickness}mm {entry.item.size}ft</div>
-                                                <div className="text-muted-foreground text-xs">{entry.item.lamination} - {entry.item.side1Design} {entry.item.side2Design && ` / ${entry.item.side2Design}`}</div>
+                                                <div className="text-muted-foreground text-xs">{entry.item.side1Design} {entry.item.side2Design && ` / ${entry.item.side2Design}`}</div>
                                             </TableCell>
                                             <TableCell className="font-medium">{entry.plannedLamination}</TableCell>
+                                            <TableCell className="font-medium">{entry.item.laminateFinish || 'N/A'}</TableCell>
                                             <TableCell className="text-right font-bold">{entry.plannedQuantity.toLocaleString()}</TableCell>
                                             <TableCell>
                                                  <div className="flex items-center justify-end gap-2">
