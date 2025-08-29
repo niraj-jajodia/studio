@@ -7,16 +7,59 @@ import { format, parseISO } from "date-fns";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2, FileText, AlertTriangle } from "lucide-react";
 import Link from "next/link";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/auth-context";
-import { Press2PlanEntry } from "@/lib/types";
+import { Press2PlanEntry, ProductionReportEntry } from "@/lib/types";
 import { getPress2PlanEntries } from "@/data/production-plan-data";
+import { getProductionReportsForMachine } from "@/data/production-reports-data";
 import { ProductionReportCard } from "@/components/production/report/production-report-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
+
+interface ExtendedPress2PlanEntry extends Press2PlanEntry {
+    report?: ProductionReportEntry;
+}
+
+
+function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: () => void }) {
+    if (!error) return null;
+    return (
+        <AlertDialog open={!!error} onOpenChange={onClose}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle className="flex items-center gap-2">
+                        <AlertTriangle className="text-destructive" />
+                        An Error Occurred
+                    </AlertDialogTitle>
+                    <AlertDialogDescription>
+                        The following error was encountered during the operation.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm overflow-y-auto max-h-60">
+                    {error}
+                </div>
+                <AlertDialogFooter>
+                    <AlertDialogCancel onClick={onClose}>Close</AlertDialogCancel>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+    )
+}
 
 export function Press2ReportClientPage() {
     const { toast } = useToast();
@@ -26,35 +69,126 @@ export function Press2ReportClientPage() {
     const dateParam = searchParams.get('date');
     const selectedDate = dateParam ? parseISO(dateParam) : new Date();
 
-    const [plannedItems, setPlannedItems] = React.useState<Press2PlanEntry[]>([]);
+    const [plannedItems, setPlannedItems] = React.useState<ExtendedPress2PlanEntry[]>([]);
     const [loading, setLoading] = React.useState(true);
-    
-    React.useEffect(() => {
+    const [error, setError] = React.useState<string | null>(null);
+
+    const fetchAllData = React.useCallback(async () => {
         if (!dateParam) {
             toast({ title: "Error", description: "Date not specified.", variant: "destructive" });
             router.push("/production/report");
             return;
         }
+        setLoading(true);
+        try {
+            const [press2Data, reports] = await Promise.all([
+                getPress2PlanEntries(dateParam),
+                getProductionReportsForMachine(dateParam, 'press2')
+            ]);
+            
+            const press2Items = Object.values(press2Data) as Press2PlanEntry[];
+            const reportsMap = new Map(reports.map(r => [r.planId, r]));
 
-        const fetchPlan = async () => {
-            setLoading(true);
-            try {
-                const entries = await getPress2PlanEntries(dateParam);
-                setPlannedItems(entries);
-            } catch (error) {
-                 toast({ title: "Error", description: "Could not load Press 2 plan for this date.", variant: "destructive" });
-            } finally {
-                setLoading(false);
-            }
-        };
-        fetchPlan();
+            const extendedPress2Items: ExtendedPress2PlanEntry[] = press2Items.map(item => ({
+                ...item,
+                report: reportsMap.get(item.id)
+            }));
 
+            setPlannedItems(extendedPress2Items);
+        } catch (error: any) {
+             console.error("Failed to load production plan data", error);
+             setError(error.message || "An unknown error occurred while loading data.");
+        } finally {
+            setLoading(false);
+        }
     }, [dateParam, toast, router]);
     
+    React.useEffect(() => {
+        fetchAllData();
+    }, [fetchAllData]);
+
     const dayShiftItems = React.useMemo(() => plannedItems.filter(item => item.shift === 'Day'), [plannedItems]);
     const nightShiftItems = React.useMemo(() => plannedItems.filter(item => item.shift === 'Night'), [plannedItems]);
     
-    const renderReportCards = (items: Press2PlanEntry[]) => (
+    const handleGeneratePdf = () => {
+        const doc = new jsPDF({ orientation: "landscape" });
+        
+        const generateShiftPage = (shiftName: 'Day' | 'Night', items: ExtendedPress2PlanEntry[], isFirstPage: boolean) => {
+            if (!isFirstPage) {
+                doc.addPage();
+            }
+
+            doc.setFontSize(16);
+            doc.text("Press 2 Production Report", 14, 15);
+            doc.setFontSize(10);
+            doc.text(`Date: ${format(selectedDate, 'PPP')} | Shift: ${shiftName}`, 14, 22);
+
+            const tableColumn = ["Customer Name", "Order Date", "Item", "Produced Qty", "B-Grade Qty", "Notes"];
+            const tableRows: any[] = [];
+            
+            let totalProduced = 0;
+            let totalBGrade = 0;
+
+            items.forEach(entry => {
+                const report = entry.report;
+                const producedQty = report?.producedQty || 0;
+                const bGradeQty = report?.bGradeQty || 0;
+                
+                totalProduced += producedQty;
+                totalBGrade += bGradeQty;
+
+                const itemDescription = [
+                    `${entry.item.boardType} ${entry.item.thickness}mm ${entry.item.size}ft`,
+                    entry.plannedLamination || entry.item.lamination,
+                    entry.item.side1Design,
+                    (entry.item.side2Design && !(entry.item.lamination === 'BSL' && entry.item.side1Design === entry.item.side2Design)) ? entry.item.side2Design : null,
+                    entry.item.laminateFinish,
+                ].filter(Boolean).join(' - ');
+
+
+                tableRows.push([
+                    entry.customerName,
+                    format(new Date(entry.item.orderId ? (entry.order?.createdAt || Date.now()) : Date.now()), 'PP'),
+                    itemDescription,
+                    producedQty.toLocaleString(),
+                    bGradeQty.toLocaleString(),
+                    report?.notes || ''
+                ]);
+            });
+
+            autoTable(doc, {
+                head: [tableColumn],
+                body: tableRows,
+                startY: 30,
+                foot: [[
+                    { content: 'Total', colSpan: 3, styles: { halign: 'right' } },
+                    { content: totalProduced.toLocaleString(), styles: { halign: 'right', fontStyle: 'bold' } },
+                    { content: totalBGrade.toLocaleString(), styles: { halign: 'right', fontStyle: 'bold' } },
+                    ''
+                ]],
+                footStyles: { fontStyle: 'bold' },
+                columnStyles: {
+                    2: { cellWidth: 100 }, // Item column
+                }
+            });
+        };
+        
+        if (dayShiftItems.length > 0) {
+            generateShiftPage('Day', dayShiftItems, true);
+        }
+        if (nightShiftItems.length > 0) {
+            generateShiftPage('Night', nightShiftItems, dayShiftItems.length === 0);
+        }
+        
+        if(dayShiftItems.length === 0 && nightShiftItems.length === 0) {
+            toast({title: "No Data", description: "There is no production data to generate a report for."});
+            return;
+        }
+
+        doc.save(`Press2_Report_${dateParam}.pdf`);
+    };
+
+    const renderReportCards = (items: ExtendedPress2PlanEntry[]) => (
         <div className="space-y-4">
             {items.map(item => (
                 <ProductionReportCard key={item.id} item={item} machine="press2" date={selectedDate} />
@@ -74,18 +208,25 @@ export function Press2ReportClientPage() {
     
     return (
         <MainLayout>
+             <ErrorDetailModal error={error} onClose={() => setError(null)} />
             <div className="flex flex-col gap-4">
                 <div className="flex items-center justify-between">
                     <PageHeader 
                         title="Press 2 Production Report"
                         description={`Log production for ${format(selectedDate, 'PPP')}`}
                     />
-                    <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
-                        <Link href={`/production/report?date=${dateParam}`}>
-                            <ArrowLeft className="mr-2 h-4 w-4" />
-                            Back to Report Sections
-                        </Link>
-                    </Button>
+                    <div className="flex items-center gap-2">
+                         <Button onClick={handleGeneratePdf}>
+                            <FileText className="mr-2 h-4 w-4" />
+                            Generate PDF
+                        </Button>
+                        <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
+                            <Link href={`/production/report?date=${dateParam}`}>
+                                <ArrowLeft className="mr-2 h-4 w-4" />
+                                Back to Report Sections
+                            </Link>
+                        </Button>
+                    </div>
                 </div>
                 
                  <Card>
