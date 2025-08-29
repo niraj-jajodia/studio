@@ -202,7 +202,9 @@ export async function addPress1PlanEntry(date: string, entry: Omit<Press1PlanEnt
     const press1PlanRef = getPress1PlanRefForDate(date);
     const newEntryRef = push(press1PlanRef);
     const newId = newEntryRef.key;
-    if (!newId) throw new Error("Failed to generate a new Press 1 plan entry ID.");
+    if (!newId) {
+        throw new Error("Failed to generate a new Press 1 plan entry ID.");
+    }
 
     const newEntry: Press1PlanEntry = {
         ...entry,
@@ -212,7 +214,8 @@ export async function addPress1PlanEntry(date: string, entry: Omit<Press1PlanEnt
         item: sanitizeItem(entry.item),
         selectedPaper: entry.selectedPaper || {},
     };
-    
+
+    // This is the ONLY action: set the new record in the database.
     await set(newEntryRef, newEntry);
     
     return newEntry;
@@ -235,41 +238,12 @@ export async function getPress1PlanEntries(date: string): Promise<Record<string,
 
 export async function deletePress1PlanEntry(date: string, entryId: string): Promise<void> {
     const entryRef = ref(db, `productionPlan/${date}/press1/${entryId}`);
-    const snapshot = await get(entryRef);
-    if (!snapshot.exists()) return;
-
-    const entryToDelete: Press1PlanEntry = snapshot.val();
-    
-    const updates: Record<string, any> = {};
-
-    // Revert blocked raw board stock
-    const rawBoardKey = getStockKeyForItem(entryToDelete.item);
-    updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(-entryToDelete.plannedQuantity);
-
-    // Delete the plan entry itself
-    updates[`productionPlan/${date}/press1/${entryId}`] = null;
-    
-    return update(ref(db), updates);
+    return remove(entryRef);
 }
 
 export async function updatePress1PlanEntry(date: string, entryId: string, updates: { plannedQuantity: number; plannedLamination: string; shift?: ProductionShift }): Promise<void> {
     const entryToUpdateRef = ref(db, `productionPlan/${date}/press1/${entryId}`);
-    const snapshot = await get(entryToUpdateRef);
-    if (!snapshot.exists()) throw new Error("Entry to update does not exist.");
-    
-    const originalEntry: Press1PlanEntry = snapshot.val();
-
-    const dbUpdates: Record<string, any> = {};
-    const rawBoardKey = getStockKeyForItem(originalEntry.item);
-
-    const quantityDifference = updates.plannedQuantity - originalEntry.plannedQuantity;
-    if(quantityDifference !== 0) {
-        dbUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(quantityDifference);
-    }
-    
-    dbUpdates[`productionPlan/${date}/press1/${entryId}`] = { ...originalEntry, ...updates };
-
-    return update(ref(db), dbUpdates);
+    return update(entryToUpdateRef, updates);
 }
 
 // --- Press 2 Plan ---
@@ -278,7 +252,9 @@ export async function addPress2PlanEntry(date: string, entry: Omit<Press2PlanEnt
     const press2PlanRef = getPress2PlanRefForDate(date);
     const newEntryRef = push(press2PlanRef);
     const newId = newEntryRef.key;
-    if (!newId) throw new Error("Failed to generate a new Press 2 plan entry ID.");
+    if (!newId) {
+        throw new Error("Failed to generate a new Press 2 plan entry ID.");
+    }
     
     const newEntry: Press2PlanEntry = {
         ...entry,
@@ -310,42 +286,13 @@ export async function getPress2PlanEntries(date: string): Promise<Record<string,
 }
 
 export async function deletePress2PlanEntry(date: string, entryId: string): Promise<void> {
-     const entryRef = ref(db, `productionPlan/${date}/press2/${entryId}`);
-    const snapshot = await get(entryRef);
-    if (!snapshot.exists()) return;
-
-    const entryToDelete: Press2PlanEntry = snapshot.val();
-    
-    const updates: Record<string, any> = {};
-
-    // Revert blocked raw board stock
-    const rawBoardKey = getStockKeyForItem(entryToDelete.item);
-    updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(-entryToDelete.plannedQuantity);
-
-    // Delete the plan entry itself
-    updates[`productionPlan/${date}/press2/${entryId}`] = null;
-    
-    return update(ref(db), updates);
+    const entryRef = ref(db, `productionPlan/${date}/press2/${entryId}`);
+    return remove(entryRef);
 }
 
 export async function updatePress2PlanEntry(date: string, entryId: string, updates: { plannedQuantity: number; plannedLamination: string; shift?: ProductionShift }): Promise<void> {
     const entryToUpdateRef = ref(db, `productionPlan/${date}/press2/${entryId}`);
-    const snapshot = await get(entryToUpdateRef);
-    if (!snapshot.exists()) throw new Error("Entry to update does not exist.");
-    
-    const originalEntry: Press2PlanEntry = snapshot.val();
-
-    const dbUpdates: Record<string, any> = {};
-    const rawBoardKey = getStockKeyForItem(originalEntry.item);
-
-    const quantityDifference = updates.plannedQuantity - originalEntry.plannedQuantity;
-    if(quantityDifference !== 0) {
-        dbUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(quantityDifference);
-    }
-    
-    dbUpdates[`productionPlan/${date}/press2/${entryId}`] = { ...originalEntry, ...updates };
-
-    return update(ref(db), dbUpdates);
+    return update(entryToUpdateRef, updates);
 }
 
 // --- Packing Plan ---
