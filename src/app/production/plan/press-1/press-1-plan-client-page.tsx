@@ -40,15 +40,17 @@ export function Press1PlanClientPage() {
     const [plannedItems, setPlannedItems] = React.useState<Press1PlanEntry[]>([]);
     const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
     const [editingEntry, setEditingEntry] = React.useState<Press1PlanEntry | null>(null);
+    const [plannedQtyMap, setPlannedQtyMap] = React.useState<Record<string, number>>({});
 
 
     const fetchPlannedItems = React.useCallback(async () => {
         if (!dateParam) return;
         setLoading(true);
         try {
-            const [press1Items, press2Items, allOrders, config] = await Promise.all([
+            const [press1Items, press2Items, packingItems, allOrders, config] = await Promise.all([
                 getPress1PlanEntries(dateParam),
                 getPress2PlanEntries(dateParam),
+                getPackingPlanEntries(dateParam),
                 getOrdersFirebase(),
                 getProductConfig()
             ]);
@@ -56,30 +58,40 @@ export function Press1PlanClientPage() {
             setPlannedItems(press1Items);
             setProductConfig(config);
 
-            const allPressItems = [...press1Items, ...press2Items];
-            const plannedQtyMap = allPressItems.reduce((acc, entry) => {
+            const allPressItems = [...press1Items, ...press2Items, ...packingItems];
+            const newPlannedQtyMap = allPressItems.reduce((acc, entry) => {
                 acc[entry.item.id] = (acc[entry.item.id] || 0) + entry.plannedQuantity;
                 return acc;
             }, {} as Record<string, number>);
+            setPlannedQtyMap(newPlannedQtyMap);
 
             const activeOrders = allOrders
-                .filter(o => o.status === 'active')
+                .filter(o => o.status === 'active' || o.status === 'completed')
                 .map(order => ({
                     ...order,
                     items: order.items.map(item => ({
                         ...item,
-                        remainingqty: item.quantity - (plannedQtyMap[item.id] || 0)
+                        remainingqty: item.quantity - (newPlannedQtyMap[item.id] || 0)
                     }))
                 }));
             
             setOrders(activeOrders);
+            // Refresh selected order data if it's already selected
+            if (selectedOrder) {
+                const refreshedOrder = activeOrders.find(o => o.id === selectedOrder.id);
+                if (refreshedOrder) {
+                    setSelectedOrder(refreshedOrder);
+                } else {
+                    setSelectedOrder(null);
+                }
+            }
 
         } catch (error) {
             toast({ title: "Error", description: "Could not load existing plan for production.", variant: "destructive" });
         } finally {
             setLoading(false);
         }
-    }, [dateParam, toast]);
+    }, [dateParam, toast, selectedOrder]);
     
     React.useEffect(() => {
         fetchPlannedItems();
@@ -102,8 +114,7 @@ export function Press1PlanClientPage() {
             }
 
             toast({ title: "Item Added", description: `Added ${itemData.item.boardType} to the plan.` });
-            await fetchPlannedItems();
-            setSelectedOrder(null);
+            await fetchPlannedItems(); // This will refresh all data including the selected order
         } catch(error) {
             toast({ title: "Error", description: "Could not add item to plan.", variant: "destructive" });
         }
@@ -279,17 +290,21 @@ export function Press1PlanClientPage() {
                             <CardDescription>Choose items from order #{selectedOrder.id.substring(0,6)}... and specify the quantity to produce.</CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-4">
-                            {itemsForSelectedOrder.map((item, index) => (
-                                <ItemSelectionCard 
-                                    key={`${item.id}-${index}`}
-                                    orderId={selectedOrder.id}
-                                    customerName={selectedOrder.customerName}
-                                    item={item}
-                                    remainingQuantity={item.remainingqty ?? item.quantity}
-                                    laminationOptions={productConfig?.laminationOptions || []}
-                                    onAddItemToPlan={handleAddItemToPlan}
-                                />
-                            ))}
+                            {itemsForSelectedOrder.length > 0 ? (
+                                itemsForSelectedOrder.map((item, index) => (
+                                    <ItemSelectionCard 
+                                        key={`${item.id}-${index}`}
+                                        orderId={selectedOrder.id}
+                                        customerName={selectedOrder.customerName}
+                                        item={item}
+                                        remainingQuantity={item.remainingqty ?? item.quantity}
+                                        laminationOptions={productConfig?.laminationOptions || []}
+                                        onAddItemToPlan={handleAddItemToPlan}
+                                    />
+                                ))
+                            ) : (
+                                <div className="text-center text-muted-foreground p-4">No remaining laminated items to plan for this order.</div>
+                            )}
                         </CardContent>
                     </Card>
                 )}
