@@ -389,6 +389,14 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
                                         </TableHeader>
                                         <TableBody>
                                             {order.items.map((item, index) => {
+                                                const details = [
+                                                    item.lamination,
+                                                    item.laminateFinish,
+                                                    item.pvc,
+                                                    item.side1Design,
+                                                    (item.side2Design && !(item.lamination === 'BSL' && item.side1Design === item.side2Design)) ? item.side2Design : null
+                                                ].filter(Boolean).join(' - ');
+
                                                 return (
                                                     <TableRow key={`${item.id}-${index}`}>
                                                         <TableCell>
@@ -402,7 +410,7 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
                                                                 )}
                                                                 {item.orderItemStatus && <Badge variant="secondary">{item.orderItemStatus}</Badge>}
                                                             </div>
-                                                            <div className="text-muted-foreground text-xs">{item.lamination}{item.lamination !== 'Plain' ? ` - ${item.side1Design}${item.side2Design && !(item.lamination === 'BSL' && item.side1Design === item.side2Design) ? ` / ${item.side2Design}` : ''}` : ''}</div>
+                                                            <div className="text-muted-foreground text-xs">{details}</div>
                                                         </TableCell>
                                                         <TableCell className="text-right">
                                                             {item.quantity}
@@ -464,3 +472,5 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
     </>
   );
 }
+
+    
