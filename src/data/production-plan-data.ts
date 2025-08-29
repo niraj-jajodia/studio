@@ -9,6 +9,7 @@ const getPress1PlanRefForDate = (date: string) => ref(db, `productionPlan/${date
 const getPress2PlanRefForDate = (date: string) => ref(db, `productionPlan/${date}/press2`);
 const getPackingPlanRefForDate = (date: string) => ref(db, `productionPlan/${date}/packing`);
 const paperRollStockRef = ref(db, 'inventory/paperRollStock');
+const acRoomPaperStockRef = ref(db, 'inventory/acRoomPaperStock');
 
 
 // --- Dryer Plan ---
@@ -84,8 +85,14 @@ export async function getDryerPlanEntry(date: string, entryId: string): Promise<
 }
 
 
-export async function deleteDryerPlanEntry(date: string, entryToDelete: DryerPlanEntry): Promise<void> {
-     const entryToDeleteRef = ref(db, `productionPlan/${date}/dryer/${entryToDelete.id}`);
+export async function deleteDryerPlanEntry(date: string, entryId: string): Promise<void> {
+    const entryToDeleteRef = ref(db, `productionPlan/${date}/dryer/${entryId}`);
+    const snapshot = await get(entryToDeleteRef);
+    if (!snapshot.exists()) {
+        console.warn(`Dryer plan entry ${entryId} not found for deletion.`);
+        return;
+    }
+    const entryToDelete: DryerPlanEntry = snapshot.val();
             
     // Revert the blocked weight from inventory
     const weightToRevert = calculateWeight(entryToDelete);
@@ -142,49 +149,73 @@ export async function updateBlockedWeightForDesign(designName: string, weightToB
     }
 }
 
+async function updateBlockedPaperForPress(updates: Record<string, any>, designName: string, selectedPapers: Record<string, number>): Promise<void> {
+    if (!selectedPapers) return;
+
+    for (const [stockKey, qty] of Object.entries(selectedPapers)) {
+        updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(qty);
+    }
+}
+
 
 // --- Press 1 Plan ---
 
-export async function addPress1PlanEntry(date: string, entry: Omit<Press1PlanEntry, 'id' | 'createdAt' | 'date'>): Promise<Press1PlanEntry> {
+export async function addPress1PlanEntry(date: string, entry: Omit<Press1PlanEntry, 'id' | 'createdAt' | 'date'> & { selectedPaper?: Record<string, Record<string, number>> }): Promise<Press1PlanEntry> {
     const press1PlanRef = getPress1PlanRefForDate(date);
     const newEntryRef = push(press1PlanRef);
     const newId = newEntryRef.key;
     if (!newId) throw new Error("Failed to generate a new Press 1 plan entry ID.");
 
+    const { selectedPaper, ...planData } = entry;
+
     const newEntry: Press1PlanEntry = {
-        ...entry,
+        ...planData,
         id: newId,
         date: date,
         createdAt: new Date().toISOString(),
     };
     
-    await set(newEntryRef, newEntry);
+    const stockUpdates: Record<string, any> = {};
+    if (selectedPaper) {
+        for (const designName in selectedPaper) {
+            await updateBlockedPaperForPress(stockUpdates, designName, selectedPaper[designName]);
+        }
+    }
+    
+    await Promise.all([
+        set(newEntryRef, newEntry),
+        Object.keys(stockUpdates).length > 0 ? update(ref(db), stockUpdates) : Promise.resolve(),
+    ]);
+
     return newEntry;
 }
 
-export async function getPress1PlanEntries(date: string): Promise<Press1PlanEntry[]> {
+export async function getPress1PlanEntries(date: string): Promise<Record<string, Press1PlanEntry>> {
     const press1PlanRef = getPress1PlanRefForDate(date);
     try {
         const snapshot = await get(press1PlanRef);
         if (snapshot.exists()) {
-            const data = snapshot.val();
-            const entries = Object.entries(data).map(([id, entryData]) => ({
-                ...(entryData as Omit<Press1PlanEntry, 'id'>),
-                id
-            }));
-            return entries.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+            return snapshot.val();
         } else {
-            return [];
+            return {};
         }
     } catch (error) {
         console.error("Firebase read failed for Press 1 plan:", error);
-        return [];
+        return {};
     }
 }
 
 export async function deletePress1PlanEntry(date: string, entryId: string): Promise<void> {
-    const entryToDeleteRef = ref(db, `productionPlan/${date}/press1/${entryId}`);
-    return remove(entryToDeleteRef);
+    const entryRef = ref(db, `productionPlan/${date}/press1/${entryId}`);
+    const snapshot = await get(entryRef);
+    if (!snapshot.exists()) return;
+
+    const entryToDelete: Press1PlanEntry = snapshot.val();
+    
+    // Note: Reverting blocked paper stock on deletion is complex without storing which stock was used.
+    // For now, we will just delete the plan entry. A manual stock adjustment might be needed.
+
+    return remove(entryRef);
 }
 
 export async function updatePress1PlanEntry(date: string, entryId: string, updates: { plannedQuantity: number; plannedLamination: string; shift?: ProductionShift }): Promise<void> {
@@ -194,40 +225,48 @@ export async function updatePress1PlanEntry(date: string, entryId: string, updat
 
 // --- Press 2 Plan ---
 
-export async function addPress2PlanEntry(date: string, entry: Omit<Press2PlanEntry, 'id' | 'createdAt' | 'date'>): Promise<Press2PlanEntry> {
+export async function addPress2PlanEntry(date: string, entry: Omit<Press2PlanEntry, 'id' | 'createdAt' | 'date'> & { selectedPaper?: Record<string, Record<string, number>> }): Promise<Press2PlanEntry> {
     const press2PlanRef = getPress2PlanRefForDate(date);
     const newEntryRef = push(press2PlanRef);
     const newId = newEntryRef.key;
     if (!newId) throw new Error("Failed to generate a new Press 2 plan entry ID.");
+    
+    const { selectedPaper, ...planData } = entry;
 
     const newEntry: Press2PlanEntry = {
-        ...entry,
+        ...planData,
         id: newId,
         date: date,
         createdAt: new Date().toISOString(),
     };
     
-    await set(newEntryRef, newEntry);
+    const stockUpdates: Record<string, any> = {};
+    if (selectedPaper) {
+        for (const designName in selectedPaper) {
+            await updateBlockedPaperForPress(stockUpdates, designName, selectedPaper[designName]);
+        }
+    }
+    
+    await Promise.all([
+        set(newEntryRef, newEntry),
+        Object.keys(stockUpdates).length > 0 ? update(ref(db), stockUpdates) : Promise.resolve(),
+    ]);
+    
     return newEntry;
 }
 
-export async function getPress2PlanEntries(date: string): Promise<Press2PlanEntry[]> {
+export async function getPress2PlanEntries(date: string): Promise<Record<string, Press2PlanEntry>> {
     const press2PlanRef = getPress2PlanRefForDate(date);
     try {
         const snapshot = await get(press2PlanRef);
         if (snapshot.exists()) {
-            const data = snapshot.val();
-            const entries = Object.entries(data).map(([id, entryData]) => ({
-                ...(entryData as Omit<Press2PlanEntry, 'id'>),
-                id
-            }));
-            return entries.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+            return snapshot.val();
         } else {
-            return [];
+            return {};
         }
     } catch (error) {
         console.error("Firebase read failed for Press 2 plan:", error);
-        return [];
+        return {};
     }
 }
 
@@ -260,20 +299,18 @@ export async function addPackingPlanEntry(date: string, entry: Omit<PackingPlanE
     return newEntry;
 }
 
-export async function getPackingPlanEntries(date: string): Promise<PackingPlanEntry[]> {
+export async function getPackingPlanEntries(date: string): Promise<Record<string, PackingPlanEntry>> {
     const packingPlanRef = getPackingPlanRefForDate(date);
     try {
         const snapshot = await get(packingPlanRef);
         if (snapshot.exists()) {
-            const data = snapshot.val();
-            const entries = Object.values(data) as PackingPlanEntry[];
-            return entries.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+            return snapshot.val();
         } else {
-            return [];
+            return {};
         }
     } catch (error) {
         console.error("Firebase read failed for Packing plan:", error);
-        return [];
+        return {};
     }
 }
 

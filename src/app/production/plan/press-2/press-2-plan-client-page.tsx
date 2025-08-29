@@ -75,13 +75,17 @@ export function Press2PlanClientPage() {
                 }));
             
             setOrders(activeOrders);
+            if (selectedOrder) {
+                const refreshedOrder = activeOrders.find(o => o.id === selectedOrder.id);
+                setSelectedOrder(refreshedOrder || null);
+            }
 
         } catch (error) {
             toast({ title: "Error", description: "Could not load existing plan for production.", variant: "destructive" });
         } finally {
             setLoading(false);
         }
-    }, [dateParam, toast]);
+    }, [dateParam, toast, selectedOrder]);
     
     React.useEffect(() => {
         fetchPlannedItems();
@@ -89,14 +93,9 @@ export function Press2PlanClientPage() {
     
     const handleOrderSelection = (order: Order | null) => {
         setSelectedOrder(order);
-        if (order) {
-            // Re-fetch to ensure quantities are accurate at the moment of selection.
-            setLoading(true);
-            fetchPlannedItems().finally(() => setLoading(false));
-        }
     };
     
-    const handleAddItemToPlan = async (itemData: { orderId: string; customerName: string; item: OrderItem; plannedQuantity: number; plannedLamination: string; shift: ProductionShift; }) => {
+    const handleAddItemToPlan = async (itemData: { orderId: string; customerName: string; item: OrderItem; plannedQuantity: number; plannedLamination: string; shift: ProductionShift; selectedPaper: Record<string, Record<string, number>>; }) => {
         if (!dateParam) return;
         try {
             await addPress2PlanEntry(dateParam, itemData);
@@ -125,27 +124,6 @@ export function Press2PlanClientPage() {
         try {
             await deletePress2PlanEntry(dateParam, entryToDelete.id);
             toast({ title: "Entry Deleted", description: "The item has been removed from the plan." });
-
-            const [press1Items, press2Items, packingItems] = await Promise.all([
-                getPress1PlanEntries(dateParam),
-                getPress2PlanEntries(dateParam),
-                getPackingPlanEntries(dateParam)
-            ]);
-            
-            const allPlanned = [...Object.values(press1Items), ...Object.values(press2Items), ...Object.values(packingItems)];
-
-            const itemStillPlanned = allPlanned.some(p => p.item.id === entryToDelete.item.id);
-
-            if (!itemStillPlanned) {
-                const order = await getOrderByIdFirebase(entryToDelete.orderId);
-                if (order) {
-                    const updatedItems = order.items.map(i => 
-                        i.id === entryToDelete.item.id ? { ...i, orderItemStatus: 'Draft' } : i
-                    );
-                    await updateOrderFirebase(order.id, { items: updatedItems }, order);
-                    toast({ title: "Status Updated", description: "Item status reverted to Draft as it's no longer in any plan." });
-                }
-            }
 
             await fetchPlannedItems();
         } catch (error) {
@@ -293,7 +271,9 @@ export function Press2PlanClientPage() {
                             <CardDescription>Choose items from order #{selectedOrder.id.substring(0,6)}... and specify the quantity to produce.</CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-4">
-                            {itemsForSelectedOrder.length > 0 ? (
+                            {loading ? (
+                                <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+                            ) : itemsForSelectedOrder.length > 0 ? (
                                 itemsForSelectedOrder.map((item, index) => (
                                     <ItemSelectionCard 
                                         key={`${item.id}-${index}`}

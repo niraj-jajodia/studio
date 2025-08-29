@@ -21,6 +21,7 @@ type ItemData = {
     plannedQuantity: number;
     plannedLamination: string;
     shift: ProductionShift;
+    selectedPaper: Record<string, Record<string, number>>;
 };
 interface ItemSelectionCardProps {
     orderId: string;
@@ -181,6 +182,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
             plannedQuantity: quantity,
             plannedLamination: lamination,
             shift: shift,
+            selectedPaper: selectedPaper,
         };
         await onAddItemToPlan(itemData);
         setIsSaving(false);
