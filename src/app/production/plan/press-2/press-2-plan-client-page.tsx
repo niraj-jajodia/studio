@@ -99,7 +99,7 @@ export function Press2PlanClientPage() {
         if (!dateParam) return;
         
         try {
-            await deletePress2PlanEntry(dateParam, entryToDelete);
+            await deletePress2PlanEntry(dateParam, entryToDelete.id);
             toast({ title: "Entry Deleted", description: "The item has been removed from the plan." });
 
             // After deleting, we need to check if the related order item has any other plans

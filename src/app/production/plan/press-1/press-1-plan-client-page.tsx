@@ -17,7 +17,7 @@ import { getOrdersFirebase, getProductConfig, updateOrderFirebase, getOrderByIdF
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { ItemSelectionCard } from "@/components/production/press/item-selection-card";
-import { addPress1PlanEntry, getPress1PlanEntries, deletePress1PlanEntry, getPress2PlanEntries, updatePress1PlanEntry } from "@/data/production-plan-data";
+import { addPress1PlanEntry, getPress1PlanEntries, deletePress1PlanEntry, getPress2PlanEntries, updatePress1PlanEntry, getPackingPlanEntries } from "@/data/production-plan-data";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuth } from "@/context/auth-context";
 import { EditPressPlanEntryModal } from "@/components/production/press/edit-press-plan-entry-modal";
@@ -99,20 +99,19 @@ export function Press1PlanClientPage() {
         if (!dateParam) return;
         
         try {
-            await deletePress1PlanEntry(dateParam, entryToDelete);
+            await deletePress1PlanEntry(dateParam, entryToDelete.id);
             toast({ title: "Entry Deleted", description: "The item has been removed from the plan." });
 
             // After deleting, we need to check if the related order item has any other plans
             const press1Items = await getPress1PlanEntries(dateParam);
             const press2Items = await getPress2PlanEntries(dateParam);
-            const packingItems = await getPackingPlanEntries(dateParam); // Assuming this exists
+            const packingItems = await getPackingPlanEntries(dateParam);
             
             const allPlanned = [...press1Items, ...press2Items, ...packingItems];
 
             const itemStillPlanned = allPlanned.some(p => p.item.id === entryToDelete.item.id);
 
             if (!itemStillPlanned) {
-                // If no other plans exist for this item, revert its status to 'Draft'
                 const order = await getOrderByIdFirebase(entryToDelete.orderId);
                 if (order) {
                     const updatedItems = order.items.map(i => 
@@ -123,7 +122,7 @@ export function Press1PlanClientPage() {
                 }
             }
 
-            await fetchPlannedItems(); // This will refresh the entire state
+            await fetchPlannedItems();
         } catch (error) {
             console.error(error);
             toast({ title: "Error", description: "Failed to delete the plan entry.", variant: "destructive" });
