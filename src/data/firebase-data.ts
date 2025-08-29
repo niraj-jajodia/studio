@@ -73,11 +73,13 @@ export async function addOrderFirebase(order: Omit<Order, 'id'>): Promise<Order>
     
     const inventoryUpdatePromises: Promise<any>[] = [];
 
-    const rawStockItems = savableOrder.items.filter(item => !item.isFulfilledFromStock);
-    if(rawStockItems.length > 0) {
-        inventoryUpdatePromises.push(updateRawBoardStockForOrderEdit(null, rawStockItems));
+    // Update raw board stock for draft items
+    const draftItems = savableOrder.items.filter(item => item.orderItemStatus === 'Draft' || !item.orderItemStatus);
+    if(draftItems.length > 0) {
+        inventoryUpdatePromises.push(updateRawBoardStockForOrderEdit(null, draftItems));
     }
     
+    // Process fulfilled items
     const fulfilledItems = newOrder.items.filter(i => i.isFulfilledFromStock && i.fulfilledFromStockId);
     if(fulfilledItems.length > 0) {
         for(const item of fulfilledItems) {
@@ -109,14 +111,14 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
 
     const updatePromises: Promise<void>[] = [];
 
-    // --- Inventory Reversion & Fulfillment Logic ---
-    // Iterate over old items to see if they were changed or deleted
+    // --- Inventory Reversion & Fulfillment Logic for Ready Stock ---
+    // Iterate over old items to see if they were fulfilled and now need reversion
     oldItemsMap.forEach(oldItem => {
         const newItem = newItemsMap.get(oldItem.id);
         const wasFulfilled = oldItem.isFulfilledFromStock && oldItem.fulfilledFromStockId;
 
         if (wasFulfilled) {
-            // Revert if: item was fulfilled but is now deleted, OR its status changed, OR it's fulfilled from a different stock item.
+            // Revert if: item was fulfilled but is now deleted, OR its status changed to not-fulfilled, OR it's fulfilled from a different stock item.
             const needsReversion = !newItem || !newItem.isFulfilledFromStock || newItem.fulfilledFromStockId !== oldItem.fulfilledFromStockId;
             if (needsReversion) {
                 updatePromises.push(revertReadyBoardStockQuantity(orderId, oldItem.id));
@@ -124,22 +126,19 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
         }
     });
     
-    // Iterate over new items to see what needs to be fulfilled
+    // Iterate over new items to see what needs to be newly fulfilled
     newItemsMap.forEach(newItem => {
         const oldItem = oldItemsMap.get(newItem.id);
-        const isNewlyFulfilled = newItem.isFulfilledFromStock && (!oldItem || !oldItem.isFulfilledFromStock);
-        const isReallocated = newItem.isFulfilledFromStock && oldItem?.isFulfilledFromStock && (newItem.quantity !== oldItem.quantity || newItem.fulfilledFromStockId !== oldItem.fulfilledFromStockId);
+        const isNewlyFulfilled = newItem.isFulfilledFromStock && (!oldItem || !oldItem.isFulfilledFromStock || newItem.fulfilledFromStockId !== oldItem.fulfilledFromStockId);
 
-        if (isNewlyFulfilled || isReallocated) {
+        if (isNewlyFulfilled) {
             const updatedOrder = { ...originalOrder, ...updates, items: newItems } as Order;
             updatePromises.push(updateReadyBoardStockForFulfillment(newItem, updatedOrder));
         }
     });
     
-    // --- Raw Board Stock Logic ---
-    const rawItemsToUpdate = newItems.filter(item => !item.isFulfilledFromStock);
-    const oldRawItems = originalOrder.items.filter(item => !item.isFulfilledFromStock);
-    updatePromises.push(updateRawBoardStockForOrderEdit(oldRawItems, rawItemsToUpdate));
+    // --- Raw Board Stock Logic for Draft Items ---
+    updatePromises.push(updateRawBoardStockForOrderEdit(originalOrder.items, newItems));
 
 
     // --- Update the order data itself ---
@@ -156,10 +155,38 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
     await Promise.all(updatePromises);
 }
 
+
 export async function deleteOrderFirebase(orderId: string): Promise<void> {
     const orderRef = ref(db, `orders/${orderId}`);
+    const orderSnapshot = await get(orderRef);
+    if (!orderSnapshot.exists()) {
+        console.warn(`Order ${orderId} not found for deletion.`);
+        return;
+    }
+    const orderToDelete = toOrder(orderId, orderSnapshot.val());
+
+    // Create promises for all stock reversions
+    const inventoryUpdatePromises: Promise<void>[] = [];
+    
+    // Revert draft items from raw board stock
+    const draftItems = orderToDelete.items.filter(item => item.orderItemStatus === 'Draft' || !item.orderItemStatus);
+    if (draftItems.length > 0) {
+        inventoryUpdatePromises.push(updateRawBoardStockForOrderEdit(draftItems, []));
+    }
+    
+    // Revert fulfilled items from ready stock
+    const fulfilledItems = orderToDelete.items.filter(item => item.isFulfilledFromStock);
+    for (const item of fulfilledItems) {
+        inventoryUpdatePromises.push(revertReadyBoardStockQuantity(orderToDelete.id, item.id));
+    }
+
+    // Wait for all inventory updates to complete before deleting the order
+    await Promise.all(inventoryUpdatePromises);
+    
+    // Finally, delete the order
     return remove(orderRef);
 }
+
 
 export async function getOrderByIdFirebase(orderId: string): Promise<Order | null> {
     try {
@@ -369,6 +396,7 @@ const createDefaultConfig = (): ProductConfig => {
     ];
 
     const defaultOrderItemStatusOptions = [
+        'Draft',
         'Paper Ready (Pending Press)',
         'OSR (Pending BSL)',
         'OSL (Pending Packing)',
@@ -434,6 +462,11 @@ export async function getProductConfig(): Promise<ProductConfig> {
                 const hasFulfilled = config.orderItemStatusOptions.some((o: ProductVariable) => o.value === 'Fulfilled from Ready Stock');
                 if (!hasFulfilled) {
                     config.orderItemStatusOptions.push({ id: 'fulfilled-from-ready-stock', value: 'Fulfilled from Ready Stock' });
+                    needsUpdate = true;
+                }
+                const hasDraft = config.orderItemStatusOptions.some((o: ProductVariable) => o.value === 'Draft');
+                if (!hasDraft) {
+                    config.orderItemStatusOptions.unshift({ id: 'draft', value: 'Draft'});
                     needsUpdate = true;
                 }
             }
@@ -549,4 +582,3 @@ export async function resetAllData(): Promise<void> {
         throw error;
     }
 }
-
