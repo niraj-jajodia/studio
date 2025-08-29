@@ -188,6 +188,9 @@ export async function addProductionReportEntry(
             pvc: pressOrPackingItem.item.pvc,
         };
         const genericStockId = await findOrCreateGenericReadyStock(itemSpec);
+        if (!genericStockId) {
+            throw new Error(`Could not find or create a generic stock item for the excess quantity of ${itemSpec.boardType}.`);
+        }
         await incrementReadyBoardStockQuantity(genericStockId, excessQty);
       }
   } else if ((machine === 'press1' || machine === 'press2' || machine === 'packing') && existingReport?.readyBoardStockId) {

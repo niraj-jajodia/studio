@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -11,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Loader2, Trash2, Pencil } from "lucide-react";
+import { Loader2, Trash2, Pencil, AlertTriangle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { addProductionReportEntry, getProductionReportEntry, deleteProductionReportEntry } from "@/data/production-reports-data";
 import { getPaperRollStock } from "@/data/inventory-data";
@@ -27,7 +26,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
+import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "../ui/tooltip";
 
 type ItemType = DryerPlanEntry | Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
 type MachineType = 'dryer' | 'press1' | 'press2' | 'packing';
@@ -50,6 +49,31 @@ const calculateApproxWeight = (quantity: number, paperSize: string): number => {
     return quantity * areaPerPiece * weightPerSqFt;
 };
 
+function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: () => void }) {
+    if (!error) return null;
+    return (
+        <AlertDialog open={!!error} onOpenChange={onClose}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle className="flex items-center gap-2">
+                        <AlertTriangle className="text-destructive" />
+                        An Error Occurred
+                    </AlertDialogTitle>
+                    <AlertDialogDescription>
+                        The following error was encountered. Please check the data and try again.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm overflow-y-auto max-h-60">
+                    {error}
+                </div>
+                <AlertDialogFooter>
+                    <Button variant="outline" onClick={onClose}>Close</Button>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+    )
+}
+
 
 export function ProductionReportCard({ item, machine, date }: ProductionReportCardProps) {
     const { toast } = useToast();
@@ -64,6 +88,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
     const [openingWeight, setOpeningWeight] = React.useState(0);
     const [closingWeight, setClosingWeight] = React.useState(0);
     const [isDeleteAlertOpen, setIsDeleteAlertOpen] = React.useState(false);
+    const [error, setError] = React.useState<string | null>(null);
 
 
     const dateString = format(date, "yyyy-MM-dd");
@@ -157,8 +182,9 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
             toast({ title: "Success", description: "Production report has been saved." });
             setIsModalOpen(false);
             fetchReport(); // Refetch to update the card display
-        } catch (error) {
-            toast({ title: "Error", description: "Could not save production report.", variant: "destructive" });
+        } catch (error: any) {
+            console.error("Failed to save production report", error);
+            setError(error.message || "An unknown error occurred while saving.");
         } finally {
             setIsLoading(false);
         }
@@ -170,8 +196,9 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
             await deleteProductionReportEntry(dateString, machine, item.id);
             toast({ title: "Report Deleted", description: "The production entry has been removed." });
             fetchReport(); // Refetch to reset the card
-        } catch(error) {
-             toast({ title: "Error", description: "Failed to delete report entry.", variant: "destructive" });
+        } catch(error: any) {
+             console.error("Failed to delete report entry", error);
+             setError(error.message || "An unknown error occurred during deletion.");
         } finally {
             setIsLoading(false);
             setIsDeleteAlertOpen(false);
@@ -217,6 +244,8 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
 
     return (
         <>
+            <ErrorDetailModal error={error} onClose={() => setError(null)} />
+
             <AlertDialog open={isDeleteAlertOpen} onOpenChange={setIsDeleteAlertOpen}>
                 <AlertDialogContent>
                 <AlertDialogHeader>
@@ -324,7 +353,3 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
         </>
     );
 }
-
-    
-
-
