@@ -342,8 +342,20 @@ export function OrderForm({ order }: OrderFormProps) {
             });
             customerId = newCustomer.id;
         }
+        
+        let processedItems = [...data.items];
 
-        const itemsWithId = data.items.map((item, index) => {
+        if (status === 'draft') {
+            processedItems = processedItems.map(item => ({
+                ...item,
+                orderItemStatus: 'Draft',
+                isFulfilledFromStock: false,
+                fulfilledFromStockId: '',
+            }));
+        }
+
+
+        const itemsWithId = processedItems.map((item, index) => {
              const itemId = item.id && !item.id.startsWith('new-') ? item.id : `item-${Date.now()}-${index}`;
              const isOnHold = itemsToPutOnHold.includes(item.id!);
              return {
@@ -1121,6 +1133,7 @@ export function OrderForm({ order }: OrderFormProps) {
     </>
   );
 }
+
 
 
 
