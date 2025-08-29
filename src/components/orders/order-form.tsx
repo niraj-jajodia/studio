@@ -226,6 +226,7 @@ export function OrderForm({ order }: OrderFormProps) {
         if (isDirty) {
             showDialog(path);
         } else {
+            setIsNavigating(true);
             router.push(path);
         }
     }
@@ -431,6 +432,7 @@ export function OrderForm({ order }: OrderFormProps) {
         }
         
         form.reset({}, { keepValues: false });
+        setIsNavigating(true);
         router.push(status === 'draft' ? '/orders/draft' : '/orders');
     } catch (error) {
         console.error("Failed to save order", error);
@@ -747,6 +749,13 @@ export function OrderForm({ order }: OrderFormProps) {
     setEditingItemIndex(null);
     setShowNewItemForm(false);
 };
+
+  const handleEditItem = (index: number) => {
+    setEditingItemIndex(index);
+    setShowNewItemForm(true);
+    setItemToDuplicate(null);
+  };
+
 
   const handleDeleteItem = async (index: number) => {
     const itemToDelete = { ...fields[index] }; // Create a copy
@@ -1133,10 +1142,3 @@ export function OrderForm({ order }: OrderFormProps) {
     </>
   );
 }
-
-
-
-
-
-
-
