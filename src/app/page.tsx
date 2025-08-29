@@ -5,9 +5,10 @@ import * as React from "react";
 import { useAuth } from "@/context/auth-context";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
-import { MainLayout } from "@/components/layout/main-layout";
 import { ModuleCard } from "@/components/module-card";
 import { Boxes, Factory, Truck, GanttChartSquare, Receipt, Users, FileText, Undo2 } from "lucide-react";
+import { Header } from "@/components/layout/header";
+import { Footer } from "@/components/layout/footer";
 
 
 export default function ModulesPage() {
@@ -74,11 +75,8 @@ export default function ModulesPage() {
     ]
 
     React.useEffect(() => {
-        if (!loading && userDetails) {
-            const isManagerOrAdmin = userDetails.role === 'Manager' || userDetails.role === 'Admin';
-            if (!isManagerOrAdmin) {
-                router.replace('/employee/dashboard');
-            }
+        if (!loading && !userDetails) {
+             router.replace('/login');
         }
     }, [userDetails, loading, router]);
     
@@ -93,6 +91,8 @@ export default function ModulesPage() {
     const isManagerOrAdmin = userDetails.role === 'Manager' || userDetails.role === 'Admin';
     
     if (!isManagerOrAdmin) {
+        // Non-admin users are redirected from the root page
+        router.replace('/employee/dashboard');
          // Render loader while redirecting
         return (
              <div className="flex h-screen w-full items-center justify-center bg-background">
@@ -117,35 +117,41 @@ export default function ModulesPage() {
     const videoUrl = "https://firebasestorage.googleapis.com/v0/b/juordermanagement.firebasestorage.app/o/resources%2FJU_Colorstar_Video.mp4?alt=media";
 
     return (
-        <MainLayout>
-        <div className="flex flex-col gap-8">
-            <div className="max-w-xs mx-auto rounded-lg overflow-hidden shadow-lg border">
-                <video
-                    src={videoUrl}
-                    width="100%"
-                    autoPlay
-                    loop
-                    muted
-                    playsInline
-                    className="aspect-video object-cover"
-                    data-ai-hint="promotional video"
-                >
-                    Your browser does not support the video tag.
-                </video>
-            </div>
+        <div className="relative flex min-h-screen w-full flex-col bg-header-background">
+            <Header />
+            <main className="container flex-1 py-8 bg-background rounded-t-3xl pb-8">
+                <div className="flex flex-col gap-8">
+                    <div className="max-w-xs mx-auto rounded-lg overflow-hidden shadow-lg border">
+                        <video
+                            src={videoUrl}
+                            width="100%"
+                            autoPlay
+                            loop
+                            muted
+                            playsInline
+                            className="aspect-video object-cover"
+                            data-ai-hint="promotional video"
+                        >
+                            Your browser does not support the video tag.
+                        </video>
+                    </div>
 
-            <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-y-8 gap-x-4">
-            {visibleModules.map((module) => (
-                <ModuleCard 
-                    key={module.title}
-                    {...module}
-                    onClick={module.link && !module.disabled ? () => handleModuleClick(module.link, module.title) : undefined}
-                    link={undefined} // We are using onClick now
-                    loading={loadingModule === module.title}
-                />
-            ))}
+                    <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-y-8 gap-x-4">
+                    {visibleModules.map((module) => (
+                        <ModuleCard 
+                            key={module.title}
+                            {...module}
+                            onClick={module.link && !module.disabled ? () => handleModuleClick(module.link, module.title) : undefined}
+                            link={undefined} // We are using onClick now
+                            loading={loadingModule === module.title}
+                        />
+                    ))}
+                    </div>
+                </div>
+            </main>
+             <div className="bg-background">
+                <Footer />
             </div>
         </div>
-        </MainLayout>
     );
 }
