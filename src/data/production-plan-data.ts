@@ -198,35 +198,23 @@ const sanitizeItem = (item: OrderItem): OrderItem => {
 
 // --- Press 1 Plan ---
 
-export async function addPress1PlanEntry(date: string, entry: Omit<Press1PlanEntry, 'id' | 'createdAt' | 'date'> & { selectedPaper?: Record<string, Record<string, number>> }): Promise<Press1PlanEntry> {
+export async function addPress1PlanEntry(date: string, entry: Omit<Press1PlanEntry, 'id' | 'createdAt' | 'date'>): Promise<Press1PlanEntry> {
     const press1PlanRef = getPress1PlanRefForDate(date);
     const newEntryRef = push(press1PlanRef);
     const newId = newEntryRef.key;
     if (!newId) throw new Error("Failed to generate a new Press 1 plan entry ID.");
-    
-    const { selectedPaper, ...planData } = entry;
 
     const newEntry: Press1PlanEntry = {
-        ...planData,
+        ...entry,
         id: newId,
         date: date,
         createdAt: new Date().toISOString(),
-        item: sanitizeItem(planData.item),
-        selectedPaper: selectedPaper || {},
+        item: sanitizeItem(entry.item),
+        selectedPaper: entry.selectedPaper || {},
     };
     
-    const updates: Record<string, any> = {};
-    updates[`productionPlan/${date}/press1/${newId}`] = newEntry;
+    await set(newEntryRef, newEntry);
     
-    const rawBoardKey = getStockKeyForItem(newEntry.item);
-    updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(newEntry.plannedQuantity);
-
-    if (selectedPaper && Object.keys(selectedPaper).length > 0) {
-        await updateBlockedPaperForPress(updates, selectedPaper, 1);
-    }
-    
-    await update(ref(db), updates);
-
     return newEntry;
 }
 
@@ -286,34 +274,22 @@ export async function updatePress1PlanEntry(date: string, entryId: string, updat
 
 // --- Press 2 Plan ---
 
-export async function addPress2PlanEntry(date: string, entry: Omit<Press2PlanEntry, 'id' | 'createdAt' | 'date'> & { selectedPaper?: Record<string, Record<string, number>> }): Promise<Press2PlanEntry> {
+export async function addPress2PlanEntry(date: string, entry: Omit<Press2PlanEntry, 'id' | 'createdAt' | 'date'>): Promise<Press2PlanEntry> {
     const press2PlanRef = getPress2PlanRefForDate(date);
     const newEntryRef = push(press2PlanRef);
     const newId = newEntryRef.key;
     if (!newId) throw new Error("Failed to generate a new Press 2 plan entry ID.");
     
-    const { selectedPaper, ...planData } = entry;
-
     const newEntry: Press2PlanEntry = {
-        ...planData,
+        ...entry,
         id: newId,
         date: date,
         createdAt: new Date().toISOString(),
-        item: sanitizeItem(planData.item),
-        selectedPaper: selectedPaper || {},
+        item: sanitizeItem(entry.item),
+        selectedPaper: entry.selectedPaper || {},
     };
     
-    const updates: Record<string, any> = {};
-    updates[`productionPlan/${date}/press2/${newId}`] = newEntry;
-    
-    const rawBoardKey = getStockKeyForItem(newEntry.item);
-    updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(newEntry.plannedQuantity);
-
-    if (selectedPaper && Object.keys(selectedPaper).length > 0) {
-        await updateBlockedPaperForPress(updates, selectedPaper, 1);
-    }
-    
-    await update(ref(db), updates);
+    await set(newEntryRef, newEntry);
     
     return newEntry;
 }
