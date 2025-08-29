@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -74,8 +75,8 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
 
         if (status === 'cancelled') {
             for (const item of order.items) {
-                if (item.isFulfilledFromStock && item.fulfilledFromStockId) {
-                    await revertReadyBoardStockQuantity(item);
+                if (item.isFulfilledFromStock) {
+                    await revertReadyBoardStockQuantity(order.id, item.id);
                 } else {
                     await revertRawBoardStock(item);
                 }

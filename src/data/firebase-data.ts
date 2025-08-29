@@ -1,7 +1,7 @@
 
 
 import { db, storage } from "@/lib/firebase";
-import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem, BoardPhoto, StockAllocation, OrderItem } from "@/lib/types";
+import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem, BoardPhoto, StockAllocation, OrderItem, FulfillInventoryMapping } from "@/lib/types";
 import { get, ref, remove, set, update, push, increment } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, listAll, deleteObject } from "firebase/storage";
 import { designOptions as defaultDesignOptions } from "./design-options";
@@ -116,7 +116,7 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
 
         // Revert if: item was fulfilled but is now deleted, OR its status changed, OR it's fulfilled from a different stock item.
         if (wasFulfilled && (!newItem || !newItem.isFulfilledFromStock || newItem.fulfilledFromStockId !== oldItem.fulfilledFromStockId)) {
-            updatePromises.push(revertReadyBoardStockQuantity({ ...oldItem, orderId }));
+            updatePromises.push(revertReadyBoardStockQuantity(orderId, oldItem.id));
         }
     });
     
@@ -126,7 +126,8 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
         const isNewlyFulfilled = newItem.isFulfilledFromStock && (!oldItem || !oldItem.isFulfilledFromStock);
         
         if (isNewlyFulfilled) {
-            updatePromises.push(updateReadyBoardStockForFulfillment(newItem, { ...originalOrder, ...updates, id: orderId } as Order));
+            const updatedOrder = { ...originalOrder, ...updates, items: newItems } as Order;
+            updatePromises.push(updateReadyBoardStockForFulfillment(newItem, updatedOrder));
         }
     });
     
@@ -515,6 +516,7 @@ export async function resetAllData(): Promise<void> {
         '/dispatchPlans': null,
         '/boardPhotos': null,
         '/incomingStock': null,
+        '/fulfillInventoryMapping': null,
     };
 
     const storageFoldersToDelete = [

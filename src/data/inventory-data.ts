@@ -182,7 +182,7 @@ export async function updateReadyBoardStockForFulfillment(
         orderItemId: orderItem.id,
         timestamp: new Date().toISOString(),
         fulfilledQuantity: quantity,
-        sourceStockItem: { ...sourceStockItem, id: fulfilledFromStockId }, // Save state before decrement
+        sourceStockItem: { ...sourceStockItem, id: fulfilledFromStockId },
         fulfilledRecord: fulfilledRecord,
     };
     updates[`fulfillInventoryMapping/${fulfillmentId}`] = mappingRecord;
@@ -194,32 +194,44 @@ export async function updateReadyBoardStockForFulfillment(
 }
 
 
-
-export async function revertReadyBoardStockQuantity(orderItem: OrderItem): Promise<void> {
-    const { fulfilledFromStockId, quantity, id: orderItemId, orderId } = orderItem;
-    if (!fulfilledFromStockId || !quantity || !orderId || !orderItemId) {
-        console.warn("Skipping stock reversion due to missing data:", orderItem);
+export async function revertReadyBoardStockQuantity(orderId: string, orderItemId: string): Promise<void> {
+    if (!orderId || !orderItemId) {
+        console.warn("Skipping stock reversion due to missing IDs.");
         return;
-    };
+    }
+
+    // 1. Find the fulfillment mapping record
+    const mappingSnapshot = await get(fulfillInventoryMappingRef);
+    if (!mappingSnapshot.exists()) return;
+
+    const allMappings = mappingSnapshot.val() as Record<string, FulfillInventoryMapping>;
+    const fulfillmentKey = Object.keys(allMappings).find(key => 
+        allMappings[key].orderId === orderId && allMappings[key].orderItemId === orderItemId
+    );
+    
+    if (!fulfillmentKey) {
+        console.warn(`No fulfillment mapping found for orderId: ${orderId}, orderItemId: ${orderItemId}. Stock may have been reverted already.`);
+        return;
+    }
+
+    const mapping = allMappings[fulfillmentKey];
+    const { sourceStockItem, fulfilledRecord, fulfilledQuantity } = mapping;
+
+    if (!sourceStockItem?.id || !fulfilledRecord?.id || !fulfilledQuantity) {
+        console.error("Incomplete fulfillment mapping record:", mapping);
+        return;
+    }
 
     const updates: Record<string, any> = {};
 
-    // 1. Increment the source stock item's quantity
-    const sourceStockRefKey = `inventory/readyBoardStock/${fulfilledFromStockId}/readyQuantity`;
-    updates[sourceStockRefKey] = increment(quantity);
+    // 2. Increment the source stock item's quantity
+    updates[`inventory/readyBoardStock/${sourceStockItem.id}/readyQuantity`] = increment(fulfilledQuantity);
     
-    // 2. Find and delete the record representing the fulfilled item.
-    const snapshot = await get(readyBoardStockRef);
-    if(snapshot.exists()) {
-        const allReadyStock: Record<string, ReadyBoardStockItem> = snapshot.val();
-        const fulfilledRecordKey = Object.keys(allReadyStock).find(key => 
-            allReadyStock[key].orderItemId === orderItemId && allReadyStock[key].orderId === orderId
-        );
-
-        if (fulfilledRecordKey) {
-            updates[`inventory/readyBoardStock/${fulfilledRecordKey}`] = null; // Delete the record
-        }
-    }
+    // 3. Delete the record representing the fulfilled item.
+    updates[`inventory/readyBoardStock/${fulfilledRecord.id}`] = null;
+    
+    // 4. Delete the fulfillment mapping record itself
+    updates[`fulfillInventoryMapping/${fulfillmentKey}`] = null;
 
     if (Object.keys(updates).length > 0) {
         return update(ref(db), updates);
