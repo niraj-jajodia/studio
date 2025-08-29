@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -111,7 +110,7 @@ export function Press1ReportClientPage() {
     const nightShiftItems = React.useMemo(() => plannedItems.filter(item => item.shift === 'Night'), [plannedItems]);
     
     const handleGeneratePdf = () => {
-        const doc = new jsPDF();
+        const doc = new jsPDF({ orientation: "landscape" });
         
         const generateShiftPage = (shiftName: 'Day' | 'Night', items: ExtendedPress1PlanEntry[], isFirstPage: boolean) => {
             if (!isFirstPage) {
@@ -167,7 +166,7 @@ export function Press1ReportClientPage() {
                 ]],
                 footStyles: { fontStyle: 'bold' },
                 columnStyles: {
-                    2: { cellWidth: 70 }, // Item column
+                    2: { cellWidth: 100 }, // Item column
                 }
             });
         };
