@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getAcRoomPaperStock } from "@/data/inventory-data";
 import { Loader2, Edit } from "lucide-react";
-import { Badge } from "../ui/badge";
+import { Badge } from "@/components/ui/badge";
 import { PaperSelectionModal } from "./paper-selection-modal";
 
 type ItemData = {
@@ -314,4 +314,3 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
         </>
     );
 }
-
