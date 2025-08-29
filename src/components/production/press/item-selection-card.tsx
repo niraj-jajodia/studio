@@ -9,8 +9,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getAcRoomPaperStock } from "@/data/inventory-data";
-import { Loader2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Loader2, Edit } from "lucide-react";
+import { Badge } from "../ui/badge";
+import { PaperSelectionModal } from "./paper-selection-modal";
 
 type ItemData = {
     orderId: string;
@@ -18,7 +19,7 @@ type ItemData = {
     item: OrderItem;
     plannedQuantity: number;
     plannedLamination: string;
-}
+};
 interface ItemSelectionCardProps {
     orderId: string;
     customerName: string;
@@ -43,6 +44,8 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
     const [isSaving, setIsSaving] = React.useState(false);
     const [designRequirements, setDesignRequirements] = React.useState<DesignRequirement[]>([]);
     const [selectedPaper, setSelectedPaper] = React.useState<Record<string, Record<string, number>>>({}); // { designName: { stockKey: qty } }
+    const [isModalOpen, setIsModalOpen] = React.useState(false);
+    const [currentDesignForModal, setCurrentDesignForModal] = React.useState<DesignRequirement | null>(null);
 
     const availableLaminations = laminationOptions.filter(opt => opt.value !== "Plain");
     
@@ -150,24 +153,17 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
         setLamination(value);
     };
 
-    const handlePaperSelection = (designName: string, stockItem: AcRoomPaperStockItem) => {
-        const stockKey = stockItem.key;
-    
-        setSelectedPaper(prev => {
-            const newDesignSelection = { ...(prev[designName] || {}) };
-            const isCurrentlySelected = newDesignSelection[stockKey] !== undefined;
-    
-            if (isCurrentlySelected) {
-                delete newDesignSelection[stockKey];
-            } else {
-                newDesignSelection[stockKey] = stockItem.quantity || 0;
-            }
-    
-            return {
-                ...prev,
-                [designName]: newDesignSelection,
-            };
-        });
+    const handleOpenModal = (req: DesignRequirement) => {
+        setCurrentDesignForModal(req);
+        setIsModalOpen(true);
+    };
+
+    const handleConfirmQuantities = (designName: string, newQuantities: Record<string, number>) => {
+        setSelectedPaper(prev => ({
+            ...prev,
+            [designName]: newQuantities
+        }));
+        setIsModalOpen(false);
     };
 
     const handleAddToPlan = async () => {
@@ -195,114 +191,127 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
     const areAllRequirementsMet = designRequirements.length > 0 && designRequirements.every(req => req.selectedQty >= req.requiredQty);
 
     return (
-        <Card className={isSelected ? 'border-primary' : ''}>
-            <CardContent className="p-4 flex flex-col gap-4">
-                <div className="flex justify-between items-start">
-                    <div className="space-y-1">
-                        <p className="font-semibold">{item.boardType} {item.thickness}mm {item.size}ft</p>
-                        <p className="text-sm text-muted-foreground">
-                            {item.lamination}{item.lamination !== 'Plain' ? ` - ${item.laminateFinish}` : ''}
-                        </p>
-                        {item.lamination !== 'Plain' && (
-                            <p className="text-xs text-muted-foreground">
-                                {item.side1Design} {shouldShowSide2 ? `/ ${item.side2Design}` : ''}
-                            </p>
-                        )}
-                         <p className="text-xs font-bold text-primary">Order Qty: {item.quantity} pcs / Rem: {remainingQuantity} pcs</p>
-                    </div>
-                    <Button 
-                        type="button" 
-                        variant={isSelected ? 'default' : 'outline'}
-                        onClick={handleSelect}
-                    >
-                        {isSelected ? 'Selected' : 'Select'}
-                    </Button>
-                </div>
-
-                {isSelected && (
-                    <div className="space-y-4">
-                        <div className="grid grid-cols-2 gap-4">
-                            <div className="grid gap-2">
-                                <Label htmlFor={`quantity-${item.id}`} className="text-xs">Production Quantity</Label>
-                                <Input
-                                    id={`quantity-${item.id}`}
-                                    type="number"
-                                    placeholder="Enter quantity"
-                                    value={quantity ?? ''}
-                                    onChange={handleQuantityChange}
-                                    max={remainingQuantity}
-                                />
-                                {quantity !== undefined && quantity > remainingQuantity && (
-                                    <p className="text-xs text-destructive">Cannot exceed remaining quantity.</p>
-                                )}
-                            </div>
-                             <div className="grid gap-2">
-                                 <Label htmlFor={`lamination-${item.id}`} className="text-xs">Planned Lamination</Label>
-                                 <Select onValueChange={handleLaminationChange} value={lamination}>
-                                    <SelectTrigger id={`lamination-${item.id}`}>
-                                        <SelectValue placeholder="Select Lamination" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {availableLaminations.map(opt => (
-                                            <SelectItem key={opt.id} value={opt.value}>{opt.value}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                        </div>
-
-                        {loadingStock ? (
-                             <div className="flex items-center justify-center p-4">
-                                <Loader2 className="h-5 w-5 animate-spin" />
-                                <span className="ml-2 text-sm text-muted-foreground">Loading AC Room Stock...</span>
-                             </div>
-                        ) : designRequirements.length > 0 && (
-                            <div className="space-y-4 p-4 border rounded-md bg-muted/30">
-                               <h3 className="font-semibold text-sm">AC Room Paper Requirement</h3>
-                               {designRequirements.map(req => {
-                                   const isRequirementMet = req.selectedQty >= req.requiredQty;
-                                   return (
-                                       <div key={req.designName} className="space-y-2">
-                                           <div className="flex justify-between items-center">
-                                                <p className="font-medium text-xs">{req.designName}</p>
-                                                <Badge variant={isRequirementMet ? "default" : "destructive"}>
-                                                    Required: {req.requiredQty}, Selected: {req.selectedQty}
-                                                </Badge>
-                                           </div>
-                                            {req.availableStock.length > 0 ? (
-                                                <div className="flex flex-wrap gap-2">
-                                                    {req.availableStock.map(stock => (
-                                                        <Button
-                                                            key={stock.key}
-                                                            type="button"
-                                                            size="sm"
-                                                            variant={selectedPaper[req.designName]?.[stock.key] ? 'default' : 'outline'}
-                                                            onClick={() => handlePaperSelection(req.designName, stock)}
-                                                            className="text-xs h-auto py-1 px-2"
-                                                        >
-                                                            {stock.size} - {stock.quantity} pcs
-                                                        </Button>
-                                                    ))}
-                                                </div>
-                                            ) : (
-                                                <p className="text-xs text-center text-destructive py-2">No usable stock found in AC Room.</p>
-                                            )}
-                                       </div>
-                                   )
-                               })}
-                            </div>
-                        )}
-                    </div>
-                )}
-            </CardContent>
-            {isSelected && (
-                <CardFooter className="flex justify-end">
-                    <Button onClick={handleAddToPlan} disabled={isSaving || !areAllRequirementsMet}>
-                        {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        Add to Press Plan
-                    </Button>
-                </CardFooter>
+        <>
+            {currentDesignForModal && (
+                <PaperSelectionModal
+                    isOpen={isModalOpen}
+                    onClose={() => setIsModalOpen(false)}
+                    requirement={currentDesignForModal}
+                    onConfirm={handleConfirmQuantities}
+                    initialSelections={selectedPaper[currentDesignForModal.designName] || {}}
+                />
             )}
-        </Card>
+            <Card className={isSelected ? 'border-primary' : ''}>
+                <CardContent className="p-4 flex flex-col gap-4">
+                    <div className="flex justify-between items-start">
+                        <div className="space-y-1">
+                            <p className="font-semibold">{item.boardType} {item.thickness}mm {item.size}ft</p>
+                            <p className="text-sm text-muted-foreground">
+                                {item.lamination}{item.lamination !== 'Plain' ? ` - ${item.laminateFinish}` : ''}
+                            </p>
+                            {item.lamination !== 'Plain' && (
+                                <p className="text-xs text-muted-foreground">
+                                    {item.side1Design} {shouldShowSide2 ? `/ ${item.side2Design}` : ''}
+                                </p>
+                            )}
+                            <p className="text-xs font-bold text-primary">Order Qty: {item.quantity} pcs / Rem: {remainingQuantity} pcs</p>
+                        </div>
+                        <Button 
+                            type="button" 
+                            variant={isSelected ? 'default' : 'outline'}
+                            onClick={handleSelect}
+                        >
+                            {isSelected ? 'Selected' : 'Select'}
+                        </Button>
+                    </div>
+
+                    {isSelected && (
+                        <div className="space-y-4">
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="grid gap-2">
+                                    <Label htmlFor={`quantity-${item.id}`} className="text-xs">Production Quantity</Label>
+                                    <Input
+                                        id={`quantity-${item.id}`}
+                                        type="number"
+                                        placeholder="Enter quantity"
+                                        value={quantity ?? ''}
+                                        onChange={handleQuantityChange}
+                                        max={remainingQuantity}
+                                    />
+                                    {quantity !== undefined && quantity > remainingQuantity && (
+                                        <p className="text-xs text-destructive">Cannot exceed remaining quantity.</p>
+                                    )}
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor={`lamination-${item.id}`} className="text-xs">Planned Lamination</Label>
+                                    <Select onValueChange={handleLaminationChange} value={lamination}>
+                                        <SelectTrigger id={`lamination-${item.id}`}>
+                                            <SelectValue placeholder="Select Lamination" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {availableLaminations.map(opt => (
+                                                <SelectItem key={opt.id} value={opt.value}>{opt.value}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            </div>
+
+                            {loadingStock ? (
+                                <div className="flex items-center justify-center p-4">
+                                    <Loader2 className="h-5 w-5 animate-spin" />
+                                    <span className="ml-2 text-sm text-muted-foreground">Loading AC Room Stock...</span>
+                                </div>
+                            ) : designRequirements.length > 0 && (
+                                <div className="space-y-4 p-4 border rounded-md bg-muted/30">
+                                <h3 className="font-semibold text-sm">AC Room Paper Requirement</h3>
+                                {designRequirements.map(req => {
+                                    const isRequirementMet = req.selectedQty === req.requiredQty;
+                                    return (
+                                        <div key={req.designName} className="space-y-2">
+                                            <div className="flex justify-between items-center">
+                                                    <p className="font-medium text-xs">{req.designName}</p>
+                                                    <Badge variant={isRequirementMet ? 'default' : 'destructive'}>
+                                                        Required: {req.requiredQty}, Selected: {req.selectedQty}
+                                                    </Badge>
+                                            </div>
+                                                {req.availableStock.length > 0 ? (
+                                                    <div className="flex flex-wrap gap-2">
+                                                        {Object.entries(selectedPaper[req.designName] || {}).map(([key, qty]) => {
+                                                            const stockItem = req.availableStock.find(s => s.key === key);
+                                                            if (!stockItem) return null;
+                                                            return <Badge key={key} variant="secondary">{stockItem.size} - {qty} pcs</Badge>;
+                                                        })}
+                                                        <Button
+                                                            size="icon"
+                                                            variant="ghost"
+                                                            className="h-6 w-6"
+                                                            onClick={() => handleOpenModal(req)}
+                                                        >
+                                                            <Edit className="h-3 w-3" />
+                                                        </Button>
+                                                    </div>
+                                                ) : (
+                                                    <p className="text-xs text-center text-destructive py-2">No usable stock found in AC Room.</p>
+                                                )}
+                                        </div>
+                                    )
+                                })}
+                                </div>
+                            )}
+                        </div>
+                    )}
+                </CardContent>
+                {isSelected && (
+                    <CardFooter className="flex justify-end">
+                        <Button onClick={handleAddToPlan} disabled={isSaving || !areAllRequirementsMet}>
+                            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            Add to Press Plan
+                        </Button>
+                    </CardFooter>
+                )}
+            </Card>
+        </>
     );
 }
+

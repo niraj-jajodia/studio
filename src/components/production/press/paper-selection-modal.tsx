@@ -1,0 +1,152 @@
+
+"use client";
+
+import * as React from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { AcRoomPaperStockItem } from "@/lib/types";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+type DesignRequirement = {
+    designName: string;
+    requiredQty: number;
+    selectedQty: number;
+    availableStock: AcRoomPaperStockItem[];
+};
+
+interface PaperSelectionModalProps {
+    isOpen: boolean;
+    onClose: () => void;
+    requirement: DesignRequirement;
+    onConfirm: (designName: string, newQuantities: Record<string, number>) => void;
+    initialSelections: Record<string, number>;
+}
+
+export function PaperSelectionModal({ isOpen, onClose, requirement, onConfirm, initialSelections }: PaperSelectionModalProps) {
+    const [selectedStocks, setSelectedStocks] = React.useState<Record<string, { selected: boolean; qty: number }>>({});
+
+    React.useEffect(() => {
+        const initialState: Record<string, { selected: boolean; qty: number }> = {};
+        requirement.availableStock.forEach(stock => {
+            initialState[stock.key] = {
+                selected: initialSelections[stock.key] !== undefined,
+                qty: initialSelections[stock.key] || 0
+            };
+        });
+        setSelectedStocks(initialState);
+    }, [isOpen, requirement, initialSelections]);
+
+    const handleToggleSelect = (key: string) => {
+        setSelectedStocks(prev => {
+            const current = prev[key];
+            const newQty = !current.selected ? (requirement.availableStock.find(s=>s.key === key)?.quantity || 0) : 0;
+            return {
+                ...prev,
+                [key]: { selected: !current.selected, qty: newQty }
+            };
+        });
+    };
+    
+    const handleQuantityChange = (key: string, value: string) => {
+        const qty = value === '' ? 0 : Number(value);
+        const maxQty = requirement.availableStock.find(s => s.key === key)?.quantity || 0;
+        
+        if (qty > maxQty) {
+            // Optionally provide feedback to the user
+            return;
+        }
+
+        setSelectedStocks(prev => ({
+            ...prev,
+            [key]: { ...prev[key], qty }
+        }));
+    };
+    
+    const totalSelected = React.useMemo(() => {
+        return Object.values(selectedStocks).reduce((sum, stock) => sum + (stock.selected ? stock.qty : 0), 0);
+    }, [selectedStocks]);
+    
+    const isRequirementMet = totalSelected === requirement.requiredQty;
+
+    const handleConfirm = () => {
+        const confirmedQuantities: Record<string, number> = {};
+        for(const key in selectedStocks) {
+            if (selectedStocks[key].selected && selectedStocks[key].qty > 0) {
+                confirmedQuantities[key] = selectedStocks[key].qty;
+            }
+        }
+        onConfirm(requirement.designName, confirmedQuantities);
+    }
+    
+    if (!isOpen) return null;
+
+    return (
+        <Dialog open={isOpen} onOpenChange={onClose}>
+            <DialogContent className="max-w-xl">
+                <DialogHeader>
+                    <DialogTitle>Select Paper for {requirement.designName}</DialogTitle>
+                    <DialogDescription>
+                        Specify how many pieces to use from the available stock.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="py-4 space-y-4">
+                    <div className="p-2 rounded-md bg-muted text-center font-semibold">
+                        Required: {requirement.requiredQty} pcs | Selected: {totalSelected} pcs
+                    </div>
+                    <div className="max-h-[50vh] overflow-y-auto">
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead className="w-12"></TableHead>
+                                <TableHead>Size (ft)</TableHead>
+                                <TableHead>Available Qty</TableHead>
+                                <TableHead className="w-32">Use Qty</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {requirement.availableStock.map(stock => (
+                                <TableRow key={stock.key}>
+                                    <TableCell>
+                                        <Checkbox 
+                                            checked={selectedStocks[stock.key]?.selected}
+                                            onCheckedChange={() => handleToggleSelect(stock.key)}
+                                        />
+                                    </TableCell>
+                                    <TableCell>{stock.size}</TableCell>
+                                    <TableCell>{stock.quantity}</TableCell>
+                                    <TableCell>
+                                        <Input
+                                            type="number"
+                                            disabled={!selectedStocks[stock.key]?.selected}
+                                            value={selectedStocks[stock.key]?.qty || ''}
+                                            onChange={(e) => handleQuantityChange(stock.key, e.target.value)}
+                                            max={stock.quantity}
+                                        />
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                    </div>
+                </div>
+                 <DialogFooter>
+                    <Button variant="outline" onClick={onClose}>Cancel</Button>
+                    <Button onClick={handleConfirm} disabled={!isRequirementMet}>
+                       Confirm Quantities
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
