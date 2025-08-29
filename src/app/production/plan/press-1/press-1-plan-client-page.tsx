@@ -130,12 +130,12 @@ export function Press1PlanClientPage() {
             await deletePress1PlanEntry(dateParam, entryId);
             toast({ title: "Entry Deleted", description: "The item has been removed from the plan." });
 
-            // Refetch all plans to accurately determine the new remaining quantity
-            const [press1Items, press2Items] = await Promise.all([
-                getPress1PlanEntries(dateParam),
-                getPress2PlanEntries(dateParam)
-            ]);
-            const allPlanned = [...press1Items, ...press2Items];
+            const updatedPlannedItems = plannedItems.filter(p => p.id !== entryId);
+            setPlannedItems(updatedPlannedItems);
+
+            const otherPressItems = await getPress2PlanEntries(dateParam);
+            const allPlanned = [...updatedPlannedItems, ...otherPressItems];
+            
             const plannedQtyMap = allPlanned.reduce((acc, entry) => {
                 acc[entry.item.id] = (acc[entry.item.id] || 0) + entry.plannedQuantity;
                 return acc;
