@@ -91,6 +91,15 @@ export default function ModulesPage() {
     }
 
     const isManagerOrAdmin = userDetails.role === 'Manager' || userDetails.role === 'Admin';
+    
+    if (!isManagerOrAdmin) {
+         // Render loader while redirecting
+        return (
+             <div className="flex h-screen w-full items-center justify-center bg-background">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            </div>
+        )
+    }
 
     const visibleModules = modules.filter(module => {
         if (module.title === 'Employee') {
@@ -103,15 +112,6 @@ export default function ModulesPage() {
         setLoadingModule(title);
         setIsNavigating(true);
         router.push(link);
-    }
-
-    if (!isManagerOrAdmin) {
-         // Render loader while redirecting
-        return (
-             <div className="flex h-screen w-full items-center justify-center bg-background">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            </div>
-        )
     }
 
     const videoUrl = "https://firebasestorage.googleapis.com/v0/b/juordermanagement.firebasestorage.app/o/resources%2FJU_Colorstar_Video.mp4?alt=media";
