@@ -168,6 +168,7 @@ export async function addProductionReportEntry(
         updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(bGradeDifference);
       }
       
+      // First, revert any previous excess quantity if it existed
       if (existingReport?.excessQuantity && existingReport.excessQuantity > 0 && existingReport.excessStockId) {
           const revertAmount = -existingReport.excessQuantity;
           updates[`inventory/readyBoardStock/${existingReport.excessStockId}/readyQuantity`] = increment(revertAmount);
@@ -272,23 +273,22 @@ export async function deleteProductionReportEntry(
   const reportSnapshot = await get(reportEntryRef);
   if (reportSnapshot.exists()) {
       const reportData = reportSnapshot.val() as ProductionReportEntry;
-      
       const updates: Record<string, any> = {};
 
+      // To get board info for B-Grade reversion, we must fetch the original plan item FIRST
+      let planItem: ItemType | null = null;
       if (reportData.bGradeQty && reportData.bGradeQty > 0) {
-          // To get board info, we must fetch the original plan item
-          let planItem: ItemType | null = null;
           if (machine === 'press1') planItem = await getPress1PlanEntry(date, planId);
           else if (machine === 'press2') planItem = await getPress2PlanEntry(date, planId);
           else if (machine === 'packing') planItem = await getPackingPlanEntry(date, planId);
+      }
 
+      if (planItem) {
           const pressOrPackingItem = planItem as Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
-        if(pressOrPackingItem?.item) {
           const rawBoardKey = `${pressOrPackingItem.item.boardType}-${String(pressOrPackingItem.item.thickness).replace(/\./g, '_')}-${pressOrPackingItem.item.size}`;
-          updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(-reportData.bGradeQty);
-        } else {
-             console.warn(`Could not find plan item for B-Grade reversion. Plan ID: ${planId}, Machine: ${machine}`);
-        }
+          updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(-(reportData.bGradeQty || 0));
+      } else if (reportData.bGradeQty && reportData.bGradeQty > 0) {
+          console.warn(`Could not find plan item for B-Grade reversion. Plan ID: ${planId}, Machine: ${machine}`);
       }
 
       if (reportData.readyBoardStockId) {
@@ -299,8 +299,10 @@ export async function deleteProductionReportEntry(
           updates[`inventory/readyBoardStock/${reportData.excessStockId}/readyQuantity`] = increment(-reportData.excessQuantity);
       }
       
+      // Mark the report for deletion AFTER all inventory calculations are queued
       updates[`production-reports/${date}/${machine}/${planId}`] = null;
       
+      // Execute all updates and deletions in one batch
       if (Object.keys(updates).length > 0) {
           await update(ref(db), updates);
       }
