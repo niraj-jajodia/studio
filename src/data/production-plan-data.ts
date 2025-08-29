@@ -1,6 +1,7 @@
 
+
 import { db } from "@/lib/firebase";
-import { DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PaperRollStockItem, PackingPlanEntry } from "@/lib/types";
+import { DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PaperRollStockItem, PackingPlanEntry, OrderItem } from "@/lib/types";
 import { get, ref, remove, set, push, update, increment } from "firebase/database";
 
 const getDryerPlanRefForDate = (date: string) => ref(db, `productionPlan/${date}/dryer`);
@@ -195,17 +196,9 @@ export async function getPress1PlanEntries(date: string): Promise<Press1PlanEntr
     }
 }
 
-export async function deletePress1PlanEntry(date: string, entryId: string): Promise<void> {
-    const press1PlanRef = getPress1PlanRefForDate(date);
-     const snapshot = await get(press1PlanRef);
-    if(snapshot.exists()){
-        const data = snapshot.val();
-        const entryKey = Object.keys(data).find(key => data[key].id === entryId);
-        if (entryKey) {
-            const entryToDeleteRef = ref(db, `productionPlan/${date}/press1/${entryKey}`);
-            return remove(entryToDeleteRef);
-        }
-    }
+export async function deletePress1PlanEntry(date: string, entryToDelete: Press1PlanEntry): Promise<void> {
+    const entryToDeleteRef = ref(db, `productionPlan/${date}/press1/${entryToDelete.id}`);
+    return remove(entryToDeleteRef);
 }
 
 export async function updatePress1PlanEntry(date: string, entryId: string, updates: { plannedQuantity: number; plannedLamination: string; }): Promise<void> {
@@ -257,17 +250,9 @@ export async function getPress2PlanEntries(date: string): Promise<Press2PlanEntr
     }
 }
 
-export async function deletePress2PlanEntry(date: string, entryId: string): Promise<void> {
-    const press2PlanRef = getPress2PlanRefForDate(date);
-     const snapshot = await get(press2PlanRef);
-    if(snapshot.exists()){
-        const data = snapshot.val();
-        const entryKey = Object.keys(data).find(key => data[key].id === entryId);
-        if (entryKey) {
-            const entryToDeleteRef = ref(db, `productionPlan/${date}/press2/${entryKey}`);
-            return remove(entryToDeleteRef);
-        }
-    }
+export async function deletePress2PlanEntry(date: string, entryToDelete: Press2PlanEntry): Promise<void> {
+    const entryToDeleteRef = ref(db, `productionPlan/${date}/press2/${entryToDelete.id}`);
+    return remove(entryToDeleteRef);
 }
 
 export async function updatePress2PlanEntry(date: string, entryId: string, updates: { plannedQuantity: number; plannedLamination: string; }): Promise<void> {

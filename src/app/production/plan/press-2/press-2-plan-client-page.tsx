@@ -13,11 +13,11 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Order, Press2PlanEntry, ProductConfig, OrderItem } from "@/lib/types";
-import { getOrdersFirebase, getProductConfig, updateOrderFirebase } from "@/data/firebase-data";
+import { getOrdersFirebase, getProductConfig, updateOrderFirebase, getOrderByIdFirebase } from "@/data/firebase-data";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { ItemSelectionCard } from "@/components/production/press/item-selection-card";
-import { addPress2PlanEntry, getPress2PlanEntries, deletePress2PlanEntry, getPress1PlanEntries, updatePress2PlanEntry } from "@/data/production-plan-data";
+import { addPress2PlanEntry, getPress2PlanEntries, deletePress2PlanEntry, getPress1PlanEntries, updatePress2PlanEntry, getPackingPlanEntries } from "@/data/production-plan-data";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuth } from "@/context/auth-context";
 import { EditPressPlanEntryModal } from "@/components/production/press/edit-press-plan-entry-modal";
@@ -44,28 +44,8 @@ export function Press2PlanClientPage() {
     const fetchPlannedItems = React.useCallback(async () => {
         if (!dateParam) return;
         try {
-            const [press1Items, press2Items] = await Promise.all([
-                getPress1PlanEntries(dateParam),
-                getPress2PlanEntries(dateParam)
-            ]);
-            
-            const allPlanned = [...press1Items, ...press2Items];
-            
-            const plannedQtyMap = allPlanned.reduce((acc, entry) => {
-                acc[entry.item.id] = (acc[entry.item.id] || 0) + entry.plannedQuantity;
-                return acc;
-            }, {} as Record<string, number>);
-
+            const press2Items = await getPress2PlanEntries(dateParam);
             setPlannedItems(press2Items);
-            
-            setOrders(prevOrders => prevOrders.map(order => ({
-                ...order,
-                items: order.items.map(item => ({
-                    ...item,
-                    remainingqty: item.quantity - (plannedQtyMap[item.id] || 0)
-                }))
-            })));
-
         } catch (error) {
             toast({ title: "Error", description: "Could not load existing plan for production.", variant: "destructive" });
         }
@@ -115,42 +95,36 @@ export function Press2PlanClientPage() {
         }
     };
     
-     const handleDeleteEntry = async (entryId: string) => {
+     const handleDeleteEntry = async (entryToDelete: Press2PlanEntry) => {
         if (!dateParam) return;
         
-        const entryToDelete = plannedItems.find(p => p.id === entryId);
-        if (!entryToDelete) {
-            toast({ title: "Error", description: "Could not find the plan entry to delete.", variant: "destructive" });
-            return;
-        }
-
         try {
-            await deletePress2PlanEntry(dateParam, entryId);
+            await deletePress2PlanEntry(dateParam, entryToDelete);
             toast({ title: "Entry Deleted", description: "The item has been removed from the plan." });
 
-            const updatedPlannedItems = plannedItems.filter(p => p.id !== entryId);
-            const otherPressItems = await getPress1PlanEntries(dateParam);
-            const allPlanned = [...updatedPlannedItems, ...otherPressItems];
+            // After deleting, we need to check if the related order item has any other plans
+            const press1Items = await getPress1PlanEntries(dateParam);
+            const press2Items = await getPress2PlanEntries(dateParam);
+            const packingItems = await getPackingPlanEntries(dateParam);
             
-            const plannedQtyMap = allPlanned.reduce((acc, entry) => {
-                acc[entry.item.id] = (acc[entry.item.id] || 0) + entry.plannedQuantity;
-                return acc;
-            }, {} as Record<string, number>);
+            const allPlanned = [...press1Items, ...press2Items, ...packingItems];
 
-            const order = await getOrderByIdFirebase(entryToDelete.orderId);
-            if (!order) return;
+            const itemStillPlanned = allPlanned.some(p => p.item.id === entryToDelete.item.id);
 
-            const itemToUpdate = order.items.find(i => i.id === entryToDelete.item.id);
-            if (itemToUpdate && !plannedQtyMap[itemToUpdate.id]) {
-                const updatedItems = order.items.map(i => 
-                    i.id === itemToUpdate.id ? { ...i, orderItemStatus: 'Draft' } : i
-                );
-                await updateOrderFirebase(order.id, { items: updatedItems });
-                toast({ title: "Status Updated", description: "Item status reverted to Draft as it's no longer in any plan." });
+            if (!itemStillPlanned) {
+                const order = await getOrderByIdFirebase(entryToDelete.orderId);
+                if (order) {
+                    const updatedItems = order.items.map(i => 
+                        i.id === entryToDelete.item.id ? { ...i, orderItemStatus: 'Draft' } : i
+                    );
+                    await updateOrderFirebase(order.id, { items: updatedItems });
+                    toast({ title: "Status Updated", description: "Item status reverted to Draft as it's no longer in any plan." });
+                }
             }
 
             await fetchPlannedItems();
         } catch (error) {
+            console.error(error);
             toast({ title: "Error", description: "Failed to delete the plan entry.", variant: "destructive" });
         }
     };
@@ -290,7 +264,7 @@ export function Press2PlanClientPage() {
                                                     <Button variant="ghost" size="icon" onClick={() => setEditingEntry(entry)}>
                                                         <Pencil className="h-4 w-4" />
                                                     </Button>
-                                                    <Button variant="ghost" size="icon" onClick={() => handleDeleteEntry(entry.id)}>
+                                                    <Button variant="ghost" size="icon" onClick={() => handleDeleteEntry(entry)}>
                                                         <Trash2 className="h-4 w-4 text-destructive" />
                                                     </Button>
                                                 </div>
