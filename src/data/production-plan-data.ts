@@ -197,7 +197,14 @@ const sanitizeItem = (item: OrderItem): OrderItem => {
     };
 };
 
-const createFulfillmentMapping = async (orderId: string, orderItemId: string, planId: string, date: string, machine: 'press1' | 'press2'): Promise<void> => {
+const createFulfillmentMapping = async (
+    orderId: string, 
+    orderItem: OrderItem, 
+    planId: string, 
+    date: string, 
+    machine: 'press1' | 'press2',
+    paperAllocations: Record<string, Record<string, number>>
+): Promise<void> => {
     const newMappingRef = push(fulfillPaperInventoryMappingRef);
     const mappingId = newMappingRef.key;
     if (!mappingId) throw new Error("Failed to create mapping ID.");
@@ -205,10 +212,12 @@ const createFulfillmentMapping = async (orderId: string, orderItemId: string, pl
     const mapping: FulfillPaperInventoryMapping = {
         mappingId,
         orderId,
-        orderItemId,
+        orderItemId: orderItem.id,
+        orderItem,
         productionPlanId: planId,
         productionPlanDate: date,
         machine,
+        paperAllocations,
         createdAt: new Date().toISOString(),
     };
     
@@ -241,7 +250,7 @@ export async function addPress1PlanEntry(date: string, entry: Omit<Press1PlanEnt
     
     await Promise.all([
         set(newEntryRef, newEntry),
-        createFulfillmentMapping(newEntry.orderId, newEntry.item.id, newId, date, 'press1'),
+        createFulfillmentMapping(newEntry.orderId, newEntry.item, newId, date, 'press1', newEntry.selectedPaper || {}),
         Object.keys(stockUpdates).length > 0 ? update(ref(db), stockUpdates) : Promise.resolve(),
     ]);
     
@@ -312,7 +321,7 @@ export async function addPress2PlanEntry(date: string, entry: Omit<Press2PlanEnt
     
     await Promise.all([
         set(newEntryRef, newEntry),
-        createFulfillmentMapping(newEntry.orderId, newEntry.item.id, newId, date, 'press2'),
+        createFulfillmentMapping(newEntry.orderId, newEntry.item, newId, date, 'press2', newEntry.selectedPaper || {}),
         Object.keys(stockUpdates).length > 0 ? update(ref(db), stockUpdates) : Promise.resolve(),
     ]);
     

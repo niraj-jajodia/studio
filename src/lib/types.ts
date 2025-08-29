@@ -584,9 +584,11 @@ export type FulfillPaperInventoryMapping = {
     mappingId: string;
     orderId: string;
     orderItemId: string;
+    orderItem: OrderItem;
     productionPlanId: string;
     productionPlanDate: string; // YYYY-MM-DD
     machine: 'press1' | 'press2';
+    paperAllocations: Record<string, Record<string, number>>;
     createdAt: string; // ISO string
 };
 
