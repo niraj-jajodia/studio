@@ -1,11 +1,11 @@
 
 
 import { db, storage } from "@/lib/firebase";
-import { get, ref, remove, set } from "firebase/database";
+import { get, ref, remove, set, update } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL } from "firebase/storage";
 import { format } from "date-fns";
 import type { ProductionReportEntry, DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry } from "@/lib/types";
-import { addReadyBoardStock } from "./inventory-data";
+import { addReadyBoardStock, updateReadyBoardStockQuantity, deleteReadyBoardStock } from "./inventory-data";
 
 type ItemType = DryerPlanEntry | Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
 
@@ -136,34 +136,49 @@ export async function addProductionReportEntry(
   planItem: ItemType
 ): Promise<void> {
   const reportEntryRef = ref(db, `production-reports/${date}/${machine}/${planId}`);
+  const existingReportSnap = await get(reportEntryRef);
+  const existingReport: ProductionReportEntry | null = existingReportSnap.val();
+
   const newEntry: ProductionReportEntry = {
     id: planId, // Use plan ID as the report ID for 1-to-1 mapping
     ...entry,
   };
 
-  // If this is for a press or packing, create a ready board stock item
+  // If this is for a press or packing, create or update a ready board stock item
   if ((machine === 'press1' || machine === 'press2' || machine === 'packing') && entry.producedQty > 0) {
       const pressOrPackingItem = planItem as Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
-      const readyStockItem = await addReadyBoardStock({
-          orderId: pressOrPackingItem.orderId,
-          orderItemId: pressOrPackingItem.item.id,
-          customerName: pressOrPackingItem.customerName,
-          boardType: pressOrPackingItem.item.boardType,
-          thickness: pressOrPackingItem.item.thickness,
-          size: pressOrPackingItem.item.size,
-          lamination: pressOrPackingItem.item.lamination,
-          side1Design: pressOrPackingItem.item.side1Design,
-          side2Design: pressOrPackingItem.item.side2Design,
-          laminateFinish: pressOrPackingItem.item.laminateFinish,
-          pvc: pressOrPackingItem.item.pvc,
-          readyQuantity: entry.producedQty,
-          orderQuantity: pressOrPackingItem.item.quantity
-      });
-      newEntry.readyBoardStockId = readyStockItem.id;
+      
+      if (existingReport && existingReport.readyBoardStockId) {
+          // Report exists, update the ready stock
+          await updateReadyBoardStockQuantity(existingReport.readyBoardStockId, entry.producedQty);
+          newEntry.readyBoardStockId = existingReport.readyBoardStockId;
+      } else {
+          // Report is new, create new ready stock
+          const readyStockItem = await addReadyBoardStock({
+              orderId: pressOrPackingItem.orderId,
+              orderItemId: pressOrPackingItem.item.id,
+              customerName: pressOrPackingItem.customerName,
+              boardType: pressOrPackingItem.item.boardType,
+              thickness: pressOrPackingItem.item.thickness,
+              size: pressOrPackingItem.item.size,
+              lamination: pressOrPackingItem.item.lamination,
+              side1Design: pressOrPackingItem.item.side1Design,
+              side2Design: pressOrPackingItem.item.side2Design,
+              laminateFinish: pressOrPackingItem.item.laminateFinish,
+              pvc: pressOrPackingItem.item.pvc,
+              readyQuantity: entry.producedQty,
+              orderQuantity: pressOrPackingItem.item.quantity
+          });
+          newEntry.readyBoardStockId = readyStockItem.id;
+      }
+  } else if ((machine === 'press1' || machine === 'press2' || machine === 'packing') && existingReport?.readyBoardStockId) {
+    // If the new quantity is 0 but there was an old report, delete the old stock item
+    await deleteReadyBoardStock(existingReport.readyBoardStockId);
   }
 
   await set(reportEntryRef, newEntry);
 }
+
 
 export async function getProductionReportEntry(
   date: string,
@@ -207,5 +222,16 @@ export async function deleteProductionReportEntry(
   planId: string
 ): Promise<void> {
   const reportEntryRef = ref(db, `production-reports/${date}/${machine}/${planId}`);
+  
+  const reportSnapshot = await get(reportEntryRef);
+  if (reportSnapshot.exists()) {
+      const reportData = reportSnapshot.val() as ProductionReportEntry;
+      if (reportData.readyBoardStockId) {
+          // If there's a linked stock item, delete it first
+          await deleteReadyBoardStock(reportData.readyBoardStockId);
+      }
+  }
+  
+  // Finally, delete the report entry itself
   return remove(reportEntryRef);
 }

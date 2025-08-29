@@ -122,6 +122,17 @@ export async function addReadyBoardStock(item: Omit<ReadyBoardStockItem, 'id' | 
     return newEntry;
 }
 
+export async function updateReadyBoardStockQuantity(stockId: string, newQuantity: number): Promise<void> {
+    const stockItemRef = ref(db, `inventory/readyBoardStock/${stockId}/readyQuantity`);
+    return set(stockItemRef, newQuantity);
+}
+
+export async function deleteReadyBoardStock(stockId: string): Promise<void> {
+    const stockItemRef = ref(db, `inventory/readyBoardStock/${stockId}`);
+    return remove(stockItemRef);
+}
+
+
 export async function updateReadyBoardStockForFulfillment(
     orderItem: OrderItem, 
     order: Order,
