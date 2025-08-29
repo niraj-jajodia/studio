@@ -151,12 +151,14 @@ export async function updateBlockedWeightForDesign(designName: string, weightToB
 }
 
 async function updateBlockedPaperForPress(updates: Record<string, any>, selectedPapers: Record<string, Record<string, number>>): Promise<void> {
-    if (!selectedPapers) return;
+    if (!selectedPapers || Object.keys(selectedPapers).length === 0) return;
 
     for (const designName in selectedPapers) {
         for (const stockKey in selectedPapers[designName]) {
             const qty = selectedPapers[designName][stockKey];
-            updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(qty);
+            if(qty > 0) {
+                updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(qty);
+            }
         }
     }
 }
