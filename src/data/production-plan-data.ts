@@ -131,7 +131,7 @@ export async function updateDryerPlanEntry(date: string, originalEntry: DryerPla
 
 
 export async function updateBlockedWeightForDesign(designName: string, weightToBlock: number, width: number): Promise<void> {
-    const key = `${designName.replace(/\./g, '_')}-${width}`;
+    const key = `${designName.replace(/[.$#\[\]\/]/g, '_')}-${width}`;
     const stockRef = ref(db, `inventory/paperRollStock/${key}`);
 
     const snap = await get(stockRef);
@@ -153,12 +153,23 @@ export async function updateBlockedWeightForDesign(designName: string, weightToB
 async function updateBlockedPaperForPress(updates: Record<string, any>, selectedPapers: Record<string, Record<string, number>>, incrementValue: number): Promise<void> {
     if (!selectedPapers || Object.keys(selectedPapers).length === 0) return;
 
+    const stockKeys = Object.values(selectedPapers).flatMap(sp => Object.keys(sp));
+    if (stockKeys.length === 0) return;
+    
+    const stockSnapshots: Promise<any>[] = [];
+    stockKeys.forEach(key => stockSnapshots.push(get(ref(db, `inventory/acRoomPaperStock/${key}`))));
+
+    const results = await Promise.all(stockSnapshots);
+    const currentStocks: Record<string, AcRoomPaperStockItem> = {};
+    results.forEach((snapshot, index) => {
+        currentStocks[stockKeys[index]] = snapshot.val() || { blocked: 0 };
+    });
+
     for (const designName in selectedPapers) {
         for (const stockKey in selectedPapers[designName]) {
             const qty = selectedPapers[designName][stockKey];
             if(qty > 0) {
-                const currentStockSnapshot = await get(ref(db, `inventory/acRoomPaperStock/${stockKey}`));
-                const currentStock = currentStockSnapshot.val() || { blocked: 0 };
+                const currentStock = currentStocks[stockKey];
                 updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = (currentStock.blocked || 0) + (qty * incrementValue);
             }
         }
@@ -170,12 +181,18 @@ const getStockKeyForItem = (item: { boardType: string; thickness: number; size: 
 }
 
 const sanitizeItem = (item: OrderItem): OrderItem => {
+    // Firebase RTDB does not allow `undefined` values.
     return {
         ...item,
         laminateFinish: item.laminateFinish || '',
         pvc: item.pvc || '',
         side1Design: item.side1Design || '',
         side2Design: item.side2Design || '',
+        orderItemStatus: item.orderItemStatus || '',
+        remainingqty: item.remainingqty ?? item.quantity,
+        isFulfilledFromStock: item.isFulfilledFromStock || false,
+        fulfilledFromStockId: item.fulfilledFromStockId || '',
+        weight: item.weight || 0,
     };
 };
 
@@ -200,17 +217,15 @@ export async function addPress1PlanEntry(date: string, entry: Omit<Press1PlanEnt
     
     const updates: Record<string, any> = {};
     updates[`productionPlan/${date}/press1/${newId}`] = newEntry;
-
-    // Also block the raw board stock
+    
+    // Get current stock values before building updates
     const rawBoardKey = getStockKeyForItem(newEntry.item);
     const currentRawStockSnap = await get(ref(db, `inventory/rawBoardStock/${rawBoardKey}`));
     const currentRawStock = currentRawStockSnap.val() || { totalOrder: 0 };
     updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = (currentRawStock.totalOrder || 0) + newEntry.plannedQuantity;
-    
-    // Block AC room paper stock
-    if (selectedPaper && Object.keys(selectedPaper).length > 0) {
-        await updateBlockedPaperForPress(updates, selectedPaper, 1);
-    }
+
+    // This function now internally reads stock before updating, making it safe
+    await updateBlockedPaperForPress(updates, selectedPaper || {}, 1);
     
     await update(ref(db), updates);
 
@@ -431,3 +446,4 @@ export async function deletePackingPlanEntry(date: string, entryId: string): Pro
         update(ref(db), stockUpdates)
     ]);
 }
+
