@@ -30,6 +30,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
+
 interface ExtendedPress1PlanEntry extends Press1PlanEntry {
     report?: ProductionReportEntry;
 }
@@ -136,12 +137,12 @@ export function Press1ReportClientPage() {
                 totalProduced += producedQty;
                 totalBGrade += bGradeQty;
 
-                const designString = [
+                 const designString = [
                     entry.item.side1Design,
                     (entry.item.side2Design && !(entry.item.lamination === 'BSL' && entry.item.side1Design === entry.item.side2Design)) ? entry.item.side2Design : null
                 ].filter(Boolean).join(' / ');
 
-                 const itemDetails = [
+                const itemDetails = [
                     `${entry.item.boardType} ${entry.item.thickness}mm ${entry.item.size}ft`,
                     `${entry.plannedLamination || entry.item.lamination}`,
                     designString,
@@ -191,19 +192,23 @@ export function Press1ReportClientPage() {
         doc.save(`Press1_Report_${dateParam}.pdf`);
     };
 
-    const renderShiftContent = (items: ExtendedPress1PlanEntry[]) => (
-        <CardContent>
-            {items.length === 0 ? (
-                <div className="text-center text-muted-foreground py-8">No items planned for this shift.</div>
-            ) : (
-                <div className="space-y-4">
-                    {items.map(item => (
-                        <ProductionReportCard key={item.id} item={item} machine="press1" date={selectedDate} />
-                    ))}
-                </div>
-            )}
-        </CardContent>
+    const renderReportCards = (items: ExtendedPress1PlanEntry[]) => (
+        <div className="space-y-4">
+            {items.map(item => (
+                <ProductionReportCard key={item.id} item={item} machine="press1" date={selectedDate} />
+            ))}
+        </div>
     );
+    
+    if (loading) {
+        return (
+            <MainLayout>
+                <div className="flex justify-center items-center h-full">
+                    <Loader2 className="h-8 w-8 animate-spin" />
+                </div>
+            </MainLayout>
+        );
+    }
 
     return (
         <MainLayout>
@@ -214,7 +219,7 @@ export function Press1ReportClientPage() {
                         title="Press 1 Production Report"
                         description={`Log production for ${format(selectedDate, 'PPP')}`}
                     />
-                     <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2">
                          <Button onClick={handleGeneratePdf}>
                             <FileText className="mr-2 h-4 w-4" />
                             Generate PDF
@@ -228,10 +233,10 @@ export function Press1ReportClientPage() {
                     </div>
                 </div>
                 
-                <Card>
+                 <Card>
                     <CardHeader>
                         <CardTitle>Planned Items</CardTitle>
-                        <CardDescription>File reports for items planned for Press 1 on this date.</CardDescription>
+                        <CardDescription>File reports for items planned on Press 1 for this date.</CardDescription>
                     </CardHeader>
                     {loading ? (
                         <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
@@ -242,10 +247,18 @@ export function Press1ReportClientPage() {
                                 <TabsTrigger value="night">Night Shift</TabsTrigger>
                             </TabsList>
                             <TabsContent value="day" className="pt-4">
-                                {renderShiftContent(dayShiftItems)}
+                                {dayShiftItems.length > 0 ? (
+                                    renderReportCards(dayShiftItems)
+                                ) : (
+                                    <div className="text-center text-muted-foreground py-8">No items planned for Day Shift.</div>
+                                )}
                             </TabsContent>
                             <TabsContent value="night" className="pt-4">
-                                {renderShiftContent(nightShiftItems)}
+                                {nightShiftItems.length > 0 ? (
+                                    renderReportCards(nightShiftItems)
+                                ) : (
+                                    <div className="text-center text-muted-foreground py-8">No items planned for Night Shift.</div>
+                                )}
                             </TabsContent>
                         </Tabs>
                     )}

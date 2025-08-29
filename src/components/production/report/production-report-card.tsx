@@ -26,7 +26,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
+import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "../ui/tooltip";
 
 type ItemType = DryerPlanEntry | Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
 type MachineType = 'dryer' | 'press1' | 'press2' | 'packing';
@@ -148,13 +148,11 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
 
     const handleSubmit = async () => {
         setIsLoading(true);
+        const reportEntry: Omit<ProductionReportEntry, 'id'> = { planId: item.id, producedQty: 0 };
         try {
-            const reportEntry: Omit<ProductionReportEntry, 'id'> = { planId: item.id, producedQty: 0 };
-            
             if(machine === 'dryer') {
                  const numericProduced = Number(producedQty) || 0;
                  const numericPaperUsed = Number(paperUsed) || 0;
-                 const numericPaperWastage = Number(paperWastage) || 0;
                  if (numericProduced <= 0 || numericPaperUsed <= 0) {
                      toast({ title: "Invalid Input", description: "Produced Quantity and Paper Used must be greater than zero.", variant: "destructive"});
                      setIsLoading(false);
@@ -162,7 +160,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                  }
                 reportEntry.producedQty = numericProduced;
                 reportEntry.paperUsed = numericPaperUsed;
-                reportEntry.paperWastage = numericPaperWastage;
+                reportEntry.paperWastage = Number(paperWastage) || 0;
                 reportEntry.openingWeight = openingWeight;
                 reportEntry.closingWeight = closingWeight;
                 reportEntry.notes = notes;
