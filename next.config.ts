@@ -9,12 +9,7 @@ const nextConfig: NextConfig = {
   eslint: {
     ignoreDuringBuilds: true,
   },
-  experimental: {
-    allowedDevOrigins: [
-        "https://*.cloudworkstations.dev",
-        "http://*.cloudworkstations.dev"
-    ]
-  },
+  experimental: {},
   images: {
     remotePatterns: [
       {
@@ -31,6 +26,10 @@ const nextConfig: NextConfig = {
       }
     ],
   },
+  allowedDevOrigins: [
+    "https://*.cloudworkstations.dev",
+    "http://*.cloudworkstations.dev"
+  ],
 };
 
 export default nextConfig;
