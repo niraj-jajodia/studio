@@ -155,6 +155,13 @@ export async function addProductionReportEntry(
     if (numericProduced <= 0 || numericPaperUsed <= 0) {
         throw new Error("Produced Quantity and Paper Used must be greater than zero.");
     }
+    reportEntry.producedQty = numericProduced;
+    reportEntry.paperUsed = numericPaperUsed;
+    reportEntry.paperWastage = Number(entry.paperWastage) || 0;
+    reportEntry.openingWeight = entry.openingWeight || 0;
+    reportEntry.closingWeight = entry.closingWeight || 0;
+    reportEntry.notes = entry.notes || "";
+
   } else if (machine === 'press1' || machine === 'press2' || machine === 'packing') {
       const pressOrPackingItem = planItem as Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
       const orderQty = pressOrPackingItem.item.quantity;
@@ -178,6 +185,9 @@ export async function addProductionReportEntry(
       const excessQuantity = Math.max(0, newProducedQty - orderQty);
       
       newEntryData.excessQuantity = excessQuantity;
+      newEntryData.boardType = pressOrPackingItem.item.boardType;
+      newEntryData.thickness = pressOrPackingItem.item.thickness;
+      newEntryData.size = pressOrPackingItem.item.size;
       delete newEntryData.excessStockId;
 
       if (existingReport && existingReport.readyBoardStockId) {
@@ -275,31 +285,26 @@ export async function deleteProductionReportEntry(
       const reportData = reportSnapshot.val() as ProductionReportEntry;
       const updates: Record<string, any> = {};
 
-      // To get board info for B-Grade reversion, we must fetch the original plan item FIRST
-      let planItem: ItemType | null = null;
-      if (reportData.bGradeQty && reportData.bGradeQty > 0) {
-          if (machine === 'press1') planItem = await getPress1PlanEntry(date, planId);
-          else if (machine === 'press2') planItem = await getPress2PlanEntry(date, planId);
-          else if (machine === 'packing') planItem = await getPackingPlanEntry(date, planId);
-      }
-
-      if (planItem) {
-          const pressOrPackingItem = planItem as Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
-          const rawBoardKey = `${pressOrPackingItem.item.boardType}-${String(pressOrPackingItem.item.thickness).replace(/\./g, '_')}-${pressOrPackingItem.item.size}`;
-          updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(-(reportData.bGradeQty || 0));
+      // Revert B-Grade quantity if it exists.
+      // This now uses the data stored on the report itself.
+      if (reportData.bGradeQty && reportData.bGradeQty > 0 && reportData.boardType && reportData.thickness && reportData.size) {
+          const rawBoardKey = `${reportData.boardType}-${String(reportData.thickness).replace(/\./g, '_')}-${reportData.size}`;
+          updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(-(reportData.bGradeQty));
       } else if (reportData.bGradeQty && reportData.bGradeQty > 0) {
-          console.warn(`Could not find plan item for B-Grade reversion. Plan ID: ${planId}, Machine: ${machine}`);
+          console.warn(`Could not revert B-Grade stock for report ${planId} because board details were missing from the report record.`);
       }
 
+      // Revert ready board stock for the order-specific item
       if (reportData.readyBoardStockId) {
           updates[`inventory/readyBoardStock/${reportData.readyBoardStockId}`] = null;
       }
       
+      // Revert excess production from generic stock
       if (reportData.excessQuantity && reportData.excessQuantity > 0 && reportData.excessStockId) {
           updates[`inventory/readyBoardStock/${reportData.excessStockId}/readyQuantity`] = increment(-reportData.excessQuantity);
       }
       
-      // Mark the report for deletion AFTER all inventory calculations are queued
+      // Finally, mark the report for deletion
       updates[`production-reports/${date}/${machine}/${planId}`] = null;
       
       // Execute all updates and deletions in one batch

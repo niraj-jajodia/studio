@@ -309,6 +309,9 @@ export type ProductionReportEntry = {
     planId: string; // ID of the DryerPlanEntry, PressPlanEntry, etc.
     producedQty: number;
     // For Press/Packing
+    boardType?: string;
+    thickness?: number;
+    size?: string;
     bGradeQty?: number;
     // For Dryer
     paperUsed?: number;
