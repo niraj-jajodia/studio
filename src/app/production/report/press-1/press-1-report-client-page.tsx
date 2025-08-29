@@ -97,8 +97,8 @@ function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: (
                     <AlertDialogTitle className="flex items-center gap-2">
                         <AlertTriangle className="text-destructive" />
                         An Error Occurred
-                    </DialogTitle>
-                    <DialogDescription>
+                    </AlertDialogTitle>
+                    <AlertDialogDescription>
                         The following error was encountered during the operation.
                     </DialogDescription>
                 </AlertDialogHeader>
@@ -109,14 +109,14 @@ function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: (
                     <Button onClick={onClose}>Close</Button>
                 </DialogFooter>
             </AlertDialogContent>
-        </Dialog>
+        </AlertDialog>
     )
 }
 
 export function Press1ReportClientPage() {
     const router = useRouter();
     const searchParams = useSearchParams();
-    const { toast } = useAuth();
+    const { toast } = useToast();
     const { setIsNavigating } = useAuth();
     
     const dateParam = searchParams.get('date');
