@@ -151,27 +151,17 @@ export async function updateBlockedWeightForDesign(designName: string, weightToB
     }
 }
 
-async function updateBlockedPaperForPress(updates: Record<string, any>, selectedPapers: Record<string, Record<string, number>>, incrementValue: number): Promise<void> {
+async function updateBlockedPaperForPress(updates: Record<string, any>, selectedPapers: Record<string, Record<string, number>>, incrementValue: number) {
     if (!selectedPapers || Object.keys(selectedPapers).length === 0) return;
-
-    const stockKeys = Object.values(selectedPapers).flatMap(sp => Object.keys(sp));
-    if (stockKeys.length === 0) return;
     
-    const stockSnapshots: Promise<any>[] = [];
-    stockKeys.forEach(key => stockSnapshots.push(get(ref(db, `inventory/acRoomPaperStock/${key}`))));
-
-    const results = await Promise.all(stockSnapshots);
-    const currentStocks: Record<string, AcRoomPaperStockItem> = {};
-    results.forEach((snapshot, index) => {
-        currentStocks[stockKeys[index]] = snapshot.val() || { blocked: 0 };
-    });
-
     for (const designName in selectedPapers) {
         for (const stockKey in selectedPapers[designName]) {
             const qty = selectedPapers[designName][stockKey];
             if(qty > 0) {
-                const currentStock = currentStocks[stockKey];
-                updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = (currentStock.blocked || 0) + (qty * incrementValue);
+                // Firebase does not allow '.' in keys, but our stockKey might have it.
+                // It was replaced with '_' before being stored in selectedPapers.
+                // So, `stockKey` is already safe for database operations.
+                updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(qty * incrementValue);
             }
         }
     }
