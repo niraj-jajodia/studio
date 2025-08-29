@@ -113,7 +113,7 @@ export function Press1PlanClientPage() {
         if (!dateParam) return;
         
         try {
-            await deletePress1PlanEntry(dateParam, entryToDelete);
+            await deletePress1PlanEntry(dateParam, entryToDelete.id);
             toast({ title: "Entry Deleted", description: "The item has been removed from the plan." });
 
             const [press1Items, press2Items, packingItems] = await Promise.all([
@@ -123,15 +123,18 @@ export function Press1PlanClientPage() {
             ]);
             
             const allPlanned = [...press1Items, ...press2Items, ...packingItems];
-            const itemStillPlanned = allPlanned.some(p => p.item.id === entryToDelete.item.id);
-            const order = await getOrderByIdFirebase(entryToDelete.orderId);
 
-            if (!itemStillPlanned && order) {
-                const updatedItems = order.items.map(i => 
-                    i.id === entryToDelete.item.id ? { ...i, orderItemStatus: 'Draft' } : i
-                );
-                await updateOrderFirebase(order.id, { items: updatedItems }, order);
-                toast({ title: "Status Updated", description: "Item status reverted to Draft as it's no longer in any plan." });
+            const itemStillPlanned = allPlanned.some(p => p.item.id === entryToDelete.item.id);
+
+            if (!itemStillPlanned) {
+                const order = await getOrderByIdFirebase(entryToDelete.orderId);
+                if (order) {
+                    const updatedItems = order.items.map(i => 
+                        i.id === entryToDelete.item.id ? { ...i, orderItemStatus: 'Draft' } : i
+                    );
+                    await updateOrderFirebase(order.id, { items: updatedItems }, order);
+                    toast({ title: "Status Updated", description: "Item status reverted to Draft as it's no longer in any plan." });
+                }
             }
             await fetchPlannedItems(); // Refetch to update UI
         } catch (error) {

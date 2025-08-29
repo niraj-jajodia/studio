@@ -54,7 +54,10 @@ export async function getDryerPlanEntries(date: string): Promise<DryerPlanEntry[
         const snapshot = await get(dryerPlanRef);
         if (snapshot.exists()) {
             const data = snapshot.val();
-            const entries = Object.values(data) as DryerPlanEntry[];
+            const entries = Object.entries(data).map(([id, entryData]) => ({
+                ...(entryData as Omit<DryerPlanEntry, 'id'>),
+                id
+            }));
             // Sort by creation date descending
             return entries.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
         } else {
@@ -165,7 +168,10 @@ export async function getPress1PlanEntries(date: string): Promise<Press1PlanEntr
         const snapshot = await get(press1PlanRef);
         if (snapshot.exists()) {
             const data = snapshot.val();
-            const entries = Object.values(data) as Press1PlanEntry[];
+            const entries = Object.entries(data).map(([id, entryData]) => ({
+                ...(entryData as Omit<Press1PlanEntry, 'id'>),
+                id
+            }));
             return entries.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
         } else {
             return [];
@@ -211,7 +217,10 @@ export async function getPress2PlanEntries(date: string): Promise<Press2PlanEntr
         const snapshot = await get(press2PlanRef);
         if (snapshot.exists()) {
             const data = snapshot.val();
-            const entries = Object.values(data) as Press2PlanEntry[];
+            const entries = Object.entries(data).map(([id, entryData]) => ({
+                ...(entryData as Omit<Press2PlanEntry, 'id'>),
+                id
+            }));
             return entries.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
         } else {
             return [];

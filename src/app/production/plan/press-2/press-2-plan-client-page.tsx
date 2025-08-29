@@ -45,41 +45,47 @@ export function Press2PlanClientPage() {
 
     const fetchPlannedItems = React.useCallback(async () => {
         if (!dateParam) return;
+        setLoading(true);
         try {
-            const press2Items = await getPress2PlanEntries(dateParam);
+            const [press1Items, press2Items, allOrders, config] = await Promise.all([
+                getPress1PlanEntries(dateParam),
+                getPress2PlanEntries(dateParam),
+                getOrdersFirebase(),
+                getProductConfig()
+            ]);
+            
             setPlannedItems(press2Items);
+            setProductConfig(config);
 
-            const newPlannedQtyMap = press2Items.reduce((acc, entry) => {
+            const allPressItems = [...press1Items, ...press2Items];
+            const newPlannedQtyMap = allPressItems.reduce((acc, entry) => {
                 acc[entry.item.id] = (acc[entry.item.id] || 0) + entry.plannedQuantity;
                 return acc;
             }, {} as Record<string, number>);
             setPlannedQtyMap(newPlannedQtyMap);
 
+            const activeOrders = allOrders
+                .filter(o => o.status === 'active')
+                .map(order => ({
+                    ...order,
+                    items: order.items.map(item => ({
+                        ...item,
+                        remainingqty: item.quantity - (newPlannedQtyMap[item.id] || 0)
+                    }))
+                }));
+            
+            setOrders(activeOrders);
+
         } catch (error) {
             toast({ title: "Error", description: "Could not load existing plan for production.", variant: "destructive" });
+        } finally {
+            setLoading(false);
         }
     }, [dateParam, toast]);
     
     React.useEffect(() => {
-        const fetchInitialData = async () => {
-            setLoading(true);
-            try {
-                const [allOrders, config] = await Promise.all([
-                    getOrdersFirebase(),
-                    getProductConfig()
-                ]);
-                const activeOrders = allOrders.filter(o => o.status === 'active');
-                setOrders(activeOrders);
-                setProductConfig(config);
-                await fetchPlannedItems();
-            } catch (error) {
-                toast({ title: "Error", description: "Could not load initial data.", variant: "destructive" });
-            } finally {
-                setLoading(false);
-            }
-        };
-        fetchInitialData();
-    }, [toast, fetchPlannedItems]);
+        fetchPlannedItems();
+    }, [fetchPlannedItems]);
     
     const handleAddItemToPlan = async (itemData: { orderId: string; customerName: string; item: OrderItem; plannedQuantity: number; plannedLamination: string; shift: ProductionShift; }) => {
         if (!dateParam) return;
