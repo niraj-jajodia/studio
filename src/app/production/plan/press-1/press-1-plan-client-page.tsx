@@ -73,7 +73,6 @@ export function Press1PlanClientPage() {
     const [isOrderPopoverOpen, setOrderPopoverOpen] = React.useState(false);
     const [plannedItems, setPlannedItems] = React.useState<Press1PlanEntry[]>([]);
     const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
-    const [editingEntry, setEditingEntry] = React.useState<Press1PlanEntry | null>(null);
     const [error, setError] = React.useState<string | null>(null);
 
 
@@ -175,18 +174,6 @@ export function Press1PlanClientPage() {
         }
     };
 
-    const handleUpdateEntry = async (entry: Press1PlanEntry, updates: { plannedQuantity: number; plannedLamination: string; shift?: ProductionShift }) => {
-         if (!dateParam) return;
-        try {
-            await updatePress1PlanEntry(dateParam, entry.id, updates);
-            toast({ title: "Entry Updated", description: "The plan item has been updated." });
-            setEditingEntry(null);
-            await fetchAllData();
-        } catch (error: any) {
-            setError(error.message || "An unknown error occurred during update.");
-        }
-    }
-
     const itemsForSelectedOrder = React.useMemo(() => {
         if (!selectedOrder) return [];
         // After fetching, find the most up-to-date version of the selected order from the state
@@ -229,9 +216,6 @@ export function Press1PlanClientPage() {
                         <TableCell className="text-right font-bold">{entry.plannedQuantity.toLocaleString()}</TableCell>
                         <TableCell>
                                 <div className="flex items-center justify-end gap-2">
-                                <Button variant="ghost" size="icon" onClick={() => setEditingEntry(entry)}>
-                                    <Pencil className="h-4 w-4" />
-                                </Button>
                                 <Button variant="ghost" size="icon" onClick={() => handleDeleteEntry(entry.id)}>
                                     <Trash2 className="h-4 w-4 text-destructive" />
                                 </Button>
@@ -247,14 +231,6 @@ export function Press1PlanClientPage() {
     return (
         <MainLayout>
              <ErrorDetailModal error={error} onClose={() => setError(null)} />
-            <EditPressPlanEntryModal
-                entry={editingEntry}
-                isOpen={!!editingEntry}
-                onClose={() => setEditingEntry(null)}
-                onSave={handleUpdateEntry}
-                laminationOptions={productConfig?.laminationOptions.filter(opt => opt.value !== 'Plain') || []}
-                maxQuantity={(editingEntry?.item.quantity || 0)}
-            />
             <div className="flex flex-col gap-8">
                 <div className="flex items-center justify-between">
                     <PageHeader 
