@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -182,6 +181,9 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
             item: {
                 ...item,
                 orderItemStatus: "In Production",
+                isFulfilledFromStock: false,
+                fulfilledFromStockId: '',
+                shift: shift
             },
             plannedQuantity: quantity,
             plannedLamination: lamination,
