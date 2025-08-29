@@ -8,26 +8,28 @@ import { format, parseISO } from "date-fns";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, AlertTriangle } from "lucide-react";
+import { ArrowLeft, Loader2, AlertTriangle, FileText } from "lucide-react";
 import Link from "next/link";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Press1PlanEntry, ProductionReportEntry } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/context/auth-context";
+import { Press1PlanEntry, ProductionReportEntry } from "@/lib/types";
 import { getPress1PlanEntries } from "@/data/production-plan-data";
 import { getProductionReportsForMachine } from "@/data/production-reports-data";
-import { useAuth } from "@/context/auth-context";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ProductionReportCard } from "@/components/production/report/production-report-card";
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 import {
   AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
   AlertDialogContent,
-  AlertDialogHeader,
-  AlertDialogTitle,
   AlertDialogDescription,
   AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-
 
 interface ExtendedPress1PlanEntry extends Press1PlanEntry {
     report?: ProductionReportEntry;
@@ -50,9 +52,9 @@ function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: (
                 <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm overflow-y-auto max-h-60">
                     {error}
                 </div>
-                <DialogFooter>
-                    <Button onClick={onClose}>Close</Button>
-                </DialogFooter>
+                <AlertDialogFooter>
+                    <AlertDialogCancel onClick={onClose}>Close</AlertDialogCancel>
+                </AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>
     )
@@ -107,8 +109,85 @@ export function Press1ReportClientPage() {
 
     const dayShiftItems = React.useMemo(() => plannedItems.filter(item => item.shift === 'Day'), [plannedItems]);
     const nightShiftItems = React.useMemo(() => plannedItems.filter(item => item.shift === 'Night'), [plannedItems]);
+    
+    const handleGeneratePdf = () => {
+        const doc = new jsPDF();
+        
+        const generateShiftPage = (shiftName: 'Day' | 'Night', items: ExtendedPress1PlanEntry[], isFirstPage: boolean) => {
+            if (!isFirstPage) {
+                doc.addPage();
+            }
 
-    const renderShiftContent = (items: ExtendedPress1PlanEntry[], shift: 'Day' | 'Night') => (
+            doc.setFontSize(16);
+            doc.text("Press 1 Production Report", 14, 15);
+            doc.setFontSize(10);
+            doc.text(`Date: ${format(selectedDate, 'PPP')} | Shift: ${shiftName}`, 14, 22);
+
+            const tableColumn = ["Customer Name", "Order Date", "Item", "Produced Qty", "B-Grade Qty", "Notes"];
+            const tableRows: any[] = [];
+            
+            let totalProduced = 0;
+            let totalBGrade = 0;
+
+            items.forEach(entry => {
+                const report = entry.report;
+                const producedQty = report?.producedQty || 0;
+                const bGradeQty = report?.bGradeQty || 0;
+                
+                totalProduced += producedQty;
+                totalBGrade += bGradeQty;
+
+                const itemDetails = [
+                    `${entry.item.boardType} ${entry.item.thickness}mm ${entry.item.size}ft`,
+                    `${entry.plannedLamination || entry.item.lamination}`,
+                    entry.item.laminateFinish,
+                    entry.item.side1Design,
+                    (entry.item.side2Design && !(entry.item.lamination === 'BSL' && entry.item.side1Design === entry.item.side2Design)) ? entry.item.side2Design : null
+                ].filter(Boolean).join(' | ');
+
+                tableRows.push([
+                    entry.customerName,
+                    format(new Date(entry.item.orderId ? (entry.order?.createdAt || Date.now()) : Date.now()), 'PP'),
+                    itemDetails,
+                    producedQty.toLocaleString(),
+                    bGradeQty.toLocaleString(),
+                    report?.notes || ''
+                ]);
+            });
+
+            autoTable(doc, {
+                head: [tableColumn],
+                body: tableRows,
+                startY: 30,
+                foot: [[
+                    { content: 'Total', colSpan: 3, styles: { halign: 'right' } },
+                    { content: totalProduced.toLocaleString(), styles: { halign: 'right' } },
+                    { content: totalBGrade.toLocaleString(), styles: { halign: 'right' } },
+                    ''
+                ]],
+                footStyles: { fontStyle: 'bold' },
+                columnStyles: {
+                    2: { cellWidth: 70 }, // Item column
+                }
+            });
+        };
+        
+        if (dayShiftItems.length > 0) {
+            generateShiftPage('Day', dayShiftItems, true);
+        }
+        if (nightShiftItems.length > 0) {
+            generateShiftPage('Night', nightShiftItems, dayShiftItems.length === 0);
+        }
+        
+        if(dayShiftItems.length === 0 && nightShiftItems.length === 0) {
+            toast({title: "No Data", description: "There is no production data to generate a report for."});
+            return;
+        }
+
+        doc.save(`Press1_Report_${dateParam}.pdf`);
+    };
+
+    const renderShiftContent = (items: ExtendedPress1PlanEntry[]) => (
         <CardContent>
             {items.length === 0 ? (
                 <div className="text-center text-muted-foreground py-8">No items planned for this shift.</div>
@@ -131,12 +210,18 @@ export function Press1ReportClientPage() {
                         title="Press 1 Production Report"
                         description={`Log production for ${format(selectedDate, 'PPP')}`}
                     />
-                    <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
-                        <Link href={`/production/report?date=${dateParam}`}>
-                            <ArrowLeft className="mr-2 h-4 w-4" />
-                            Back to Report Sections
-                        </Link>
-                    </Button>
+                     <div className="flex items-center gap-2">
+                         <Button onClick={handleGeneratePdf}>
+                            <FileText className="mr-2 h-4 w-4" />
+                            Generate PDF
+                        </Button>
+                        <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
+                            <Link href={`/production/report?date=${dateParam}`}>
+                                <ArrowLeft className="mr-2 h-4 w-4" />
+                                Back to Report Sections
+                            </Link>
+                        </Button>
+                    </div>
                 </div>
                 
                 <Card>
@@ -153,10 +238,10 @@ export function Press1ReportClientPage() {
                                 <TabsTrigger value="night">Night Shift</TabsTrigger>
                             </TabsList>
                             <TabsContent value="day" className="pt-4">
-                                {renderShiftContent(dayShiftItems, 'Day')}
+                                {renderShiftContent(dayShiftItems)}
                             </TabsContent>
                             <TabsContent value="night" className="pt-4">
-                                {renderShiftContent(nightShiftItems, 'Night')}
+                                {renderShiftContent(nightShiftItems)}
                             </TabsContent>
                         </Tabs>
                     )}
