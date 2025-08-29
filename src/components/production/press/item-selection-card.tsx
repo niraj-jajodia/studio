@@ -135,7 +135,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                 const requiredDesignsMap = new Map<string, number>();
 
                 const designsToProcess: string[] = [];
-                 if (item.lamination !== 'Plain') {
+                 if (lamination && lamination !== 'Plain') {
                     if(item.side1Design) designsToProcess.push(item.side1Design);
                     if(item.side2Design) designsToProcess.push(item.side2Design);
                 } else {
@@ -153,9 +153,10 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
 
 
                 const reqs: DesignRequirement[] = Array.from(requiredDesignsMap.entries()).map(([designName, requiredQty]) => {
+                    const safeDesignName = designName.replace(/\./g, '_');
                     const usableStock = Object.values(allStock)
                         .filter(stock => {
-                            if (stock.designName !== designName) return false;
+                            if (stock.designName.replace(/\./g, '_') !== safeDesignName) return false;
                             
                             const netQuantity = (stock.quantity || 0) - (stock.blocked || 0);
                             if (netQuantity <= 0) return false;
@@ -231,7 +232,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                     if (designName) designsToProcess.push(designName);
                 }
             }
-            setDebugKeys(designsToProcess);
+            setDebugKeys(designsToProcess.map(d => d.replace(/\./g, '_')));
             setIsDebugModalOpen(true);
 
 
@@ -406,7 +407,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                                 <h3 className="font-semibold text-sm">AC Room Paper Requirement</h3>
                                 {designRequirements.map(req => {
                                     const isRequirementMet = req.selectedQty >= req.requiredQty;
-                                    const acRoomStockDisplayKey = `${req.designName}-${req.availableStock.length > 0 ? req.availableStock[0].size : ''}`;
+                                    const acRoomStockDisplayKey = `${req.designName.replace(/\./g, '_')}-${req.availableStock.length > 0 ? req.availableStock[0].size : ''}`;
                                     return (
                                         <div key={req.designName} className="space-y-2">
                                             <div className="flex justify-between items-center">
