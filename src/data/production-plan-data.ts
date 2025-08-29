@@ -181,7 +181,7 @@ export async function deletePress1PlanEntry(date: string, entryId: string): Prom
     return remove(entryToDeleteRef);
 }
 
-export async function updatePress1PlanEntry(date: string, entryId: string, updates: { plannedQuantity: number; plannedLamination: string; }): Promise<void> {
+export async function updatePress1PlanEntry(date: string, entryId: string, updates: { plannedQuantity: number; plannedLamination: string; shift?: ProductionShift }): Promise<void> {
     const entryToUpdateRef = ref(db, `productionPlan/${date}/press1/${entryId}`);
     return update(entryToUpdateRef, updates);
 }
@@ -227,7 +227,7 @@ export async function deletePress2PlanEntry(date: string, entryId: string): Prom
     return remove(entryToDeleteRef);
 }
 
-export async function updatePress2PlanEntry(date: string, entryId: string, updates: { plannedQuantity: number; plannedLamination: string; }): Promise<void> {
+export async function updatePress2PlanEntry(date: string, entryId: string, updates: { plannedQuantity: number; plannedLamination: string; shift?: ProductionShift }): Promise<void> {
      const entryToUpdateRef = ref(db, `productionPlan/${date}/press2/${entryId}`);
     return update(entryToUpdateRef, updates);
 }

@@ -12,7 +12,7 @@ import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Order, Press2PlanEntry, ProductConfig, OrderItem } from "@/lib/types";
+import { Order, Press2PlanEntry, ProductConfig, OrderItem, ProductionShift } from "@/lib/types";
 import { getOrdersFirebase, getProductConfig, updateOrderFirebase, getOrderByIdFirebase } from "@/data/firebase-data";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
@@ -21,6 +21,7 @@ import { addPress2PlanEntry, getPress2PlanEntries, deletePress2PlanEntry, getPre
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuth } from "@/context/auth-context";
 import { EditPressPlanEntryModal } from "@/components/production/press/edit-press-plan-entry-modal";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 
 export function Press2PlanClientPage() {
@@ -80,7 +81,7 @@ export function Press2PlanClientPage() {
         fetchInitialData();
     }, [toast, fetchPlannedItems]);
     
-    const handleAddItemToPlan = async (itemData: { orderId: string; customerName: string; item: OrderItem; plannedQuantity: number; plannedLamination: string; }) => {
+    const handleAddItemToPlan = async (itemData: { orderId: string; customerName: string; item: OrderItem; plannedQuantity: number; plannedLamination: string; shift: ProductionShift; }) => {
         if (!dateParam) return;
         try {
             await addPress2PlanEntry(dateParam, itemData);
@@ -93,7 +94,7 @@ export function Press2PlanClientPage() {
                         ? { ...item, orderItemStatus: 'In Production' }
                         : item
                 );
-                await updateOrderFirebase(itemData.orderId, { items: updatedItems });
+                await updateOrderFirebase(itemData.orderId, { items: updatedItems }, orderToUpdate);
             }
 
             toast({ title: "Item Added", description: `Added ${itemData.item.boardType} to the plan.` });
@@ -110,10 +111,11 @@ export function Press2PlanClientPage() {
             await deletePress2PlanEntry(dateParam, entryToDelete.id);
             toast({ title: "Entry Deleted", description: "The item has been removed from the plan." });
 
-            // After deleting, we need to check if the related order item has any other plans
-            const press1Items = await getPress1PlanEntries(dateParam);
-            const press2Items = await getPress2PlanEntries(dateParam);
-            const packingItems = await getPackingPlanEntries(dateParam);
+            const [press1Items, press2Items, packingItems] = await Promise.all([
+                getPress1PlanEntries(dateParam),
+                getPress2PlanEntries(dateParam),
+                getPackingPlanEntries(dateParam)
+            ]);
             
             const allPlanned = [...press1Items, ...press2Items, ...packingItems];
 
@@ -125,7 +127,7 @@ export function Press2PlanClientPage() {
                     const updatedItems = order.items.map(i => 
                         i.id === entryToDelete.item.id ? { ...i, orderItemStatus: 'Draft' } : i
                     );
-                    await updateOrderFirebase(order.id, { items: updatedItems });
+                    await updateOrderFirebase(order.id, { items: updatedItems }, order);
                     toast({ title: "Status Updated", description: "Item status reverted to Draft as it's no longer in any plan." });
                 }
             }
@@ -137,7 +139,7 @@ export function Press2PlanClientPage() {
         }
     };
 
-    const handleUpdateEntry = async (entry: Press2PlanEntry, updates: { plannedQuantity: number; plannedLamination: string; }) => {
+    const handleUpdateEntry = async (entry: Press2PlanEntry, updates: { plannedQuantity: number; plannedLamination: string; shift?: ProductionShift }) => {
         if (!dateParam) return;
         try {
             await updatePress2PlanEntry(dateParam, entry.id, updates);
@@ -152,16 +154,54 @@ export function Press2PlanClientPage() {
     const itemsForSelectedOrder = React.useMemo(() => {
         if (!selectedOrder) return [];
         return selectedOrder.items
-            .map(item => ({
-                ...item,
-                remainingqty: (item.remainingqty ?? item.quantity) - (plannedQtyMap[item.id] || 0)
-            }))
             .filter(item => 
                 item.lamination !== 'Plain' && 
                 item.orderItemStatus !== 'Fulfilled from Ready Stock' && 
-                item.remainingqty > 0
+                (item.remainingqty ?? item.quantity) > 0
             );
     }, [selectedOrder, plannedQtyMap]);
+
+    const dayShiftItems = React.useMemo(() => plannedItems.filter(item => item.shift === 'Day'), [plannedItems]);
+    const nightShiftItems = React.useMemo(() => plannedItems.filter(item => item.shift === 'Night'), [plannedItems]);
+
+    const renderPlannedItemsTable = (items: Press2PlanEntry[]) => (
+         <Table>
+            <TableHeader>
+                <TableRow>
+                    <TableHead>Customer</TableHead>
+                    <TableHead>Item Details</TableHead>
+                    <TableHead>Lamination</TableHead>
+                    <TableHead>Finish</TableHead>
+                    <TableHead className="text-right">Planned Qty</TableHead>
+                    <TableHead className="w-[100px] text-right">Actions</TableHead>
+                </TableRow>
+            </TableHeader>
+            <TableBody>
+                {items.map(entry => (
+                    <TableRow key={entry.id}>
+                        <TableCell className="font-medium">{entry.customerName}</TableCell>
+                        <TableCell>
+                            <div className="font-medium">{entry.item.boardType} {entry.item.thickness}mm {entry.item.size}ft</div>
+                            <div className="text-muted-foreground text-xs">{entry.item.side1Design} {entry.item.side2Design && ` / ${entry.item.side2Design}`}</div>
+                        </TableCell>
+                        <TableCell className="font-medium">{entry.plannedLamination}</TableCell>
+                        <TableCell className="font-medium">{entry.item.laminateFinish || 'N/A'}</TableCell>
+                        <TableCell className="text-right font-bold">{entry.plannedQuantity.toLocaleString()}</TableCell>
+                        <TableCell>
+                                <div className="flex items-center justify-end gap-2">
+                                <Button variant="ghost" size="icon" onClick={() => setEditingEntry(entry)}>
+                                    <Pencil className="h-4 w-4" />
+                                </Button>
+                                <Button variant="ghost" size="icon" onClick={() => handleDeleteEntry(entry)}>
+                                    <Trash2 className="h-4 w-4 text-destructive" />
+                                </Button>
+                            </div>
+                        </TableCell>
+                    </TableRow>
+                ))}
+            </TableBody>
+        </Table>
+    );
 
 
     return (
@@ -256,48 +296,30 @@ export function Press2PlanClientPage() {
                         <CardDescription>Items already scheduled for Press 2 on {format(selectedDate, 'PPP')}.</CardDescription>
                     </CardHeader>
                     <CardContent>
-                       {loading ? (
-                             <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-                        ) : plannedItems.length > 0 ? (
-                             <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Customer</TableHead>
-                                        <TableHead>Item Details</TableHead>
-                                        <TableHead>Lamination</TableHead>
-                                        <TableHead>Finish</TableHead>
-                                        <TableHead className="text-right">Planned Qty</TableHead>
-                                        <TableHead className="w-[100px] text-right">Actions</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {plannedItems.map(entry => (
-                                        <TableRow key={entry.id}>
-                                            <TableCell className="font-medium">{entry.customerName}</TableCell>
-                                            <TableCell>
-                                                <div className="font-medium">{entry.item.boardType} {entry.item.thickness}mm {entry.item.size}ft</div>
-                                                <div className="text-muted-foreground text-xs">{entry.item.side1Design} {entry.item.side2Design && ` / ${entry.item.side2Design}`}</div>
-                                            </TableCell>
-                                            <TableCell className="font-medium">{entry.plannedLamination}</TableCell>
-                                            <TableCell className="font-medium">{entry.item.laminateFinish || 'N/A'}</TableCell>
-                                            <TableCell className="text-right font-bold">{entry.plannedQuantity.toLocaleString()}</TableCell>
-                                            <TableCell>
-                                                <div className="flex items-center justify-end gap-2">
-                                                    <Button variant="ghost" size="icon" onClick={() => setEditingEntry(entry)}>
-                                                        <Pencil className="h-4 w-4" />
-                                                    </Button>
-                                                    <Button variant="ghost" size="icon" onClick={() => handleDeleteEntry(entry)}>
-                                                        <Trash2 className="h-4 w-4 text-destructive" />
-                                                    </Button>
-                                                </div>
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        ) : (
-                             <div className="text-center text-muted-foreground py-8">No items planned for Press 2 on this date.</div>
-                        )}
+                       <Tabs defaultValue="day">
+                           <TabsList className="grid w-full grid-cols-2">
+                               <TabsTrigger value="day">Day Shift</TabsTrigger>
+                               <TabsTrigger value="night">Night Shift</TabsTrigger>
+                           </TabsList>
+                           <TabsContent value="day">
+                                {loading ? (
+                                    <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+                                ) : dayShiftItems.length > 0 ? (
+                                    renderPlannedItemsTable(dayShiftItems)
+                                ) : (
+                                    <div className="text-center text-muted-foreground py-8">No items planned for Day Shift.</div>
+                                )}
+                           </TabsContent>
+                           <TabsContent value="night">
+                                 {loading ? (
+                                    <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+                                ) : nightShiftItems.length > 0 ? (
+                                    renderPlannedItemsTable(nightShiftItems)
+                                ) : (
+                                    <div className="text-center text-muted-foreground py-8">No items planned for Night Shift.</div>
+                                )}
+                           </TabsContent>
+                       </Tabs>
                     </CardContent>
                 </Card>
             </div>

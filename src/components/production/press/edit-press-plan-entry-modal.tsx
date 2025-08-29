@@ -19,11 +19,13 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Loader2 } from "lucide-react";
-import { Press1PlanEntry, Press2PlanEntry, ProductVariable } from "@/lib/types";
+import { Press1PlanEntry, Press2PlanEntry, ProductVariable, ProductionShift } from "@/lib/types";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 const editPressPlanSchema = z.object({
     plannedQuantity: z.coerce.number().min(1, "Quantity must be at least 1."),
     plannedLamination: z.string().min(1, "Lamination type is required."),
+    shift: z.enum(["Day", "Night"], { required_error: "Shift is required." }),
 });
 
 type FormValues = z.infer<typeof editPressPlanSchema>;
@@ -49,6 +51,7 @@ export function EditPressPlanEntryModal({ entry, isOpen, onClose, onSave, lamina
             form.reset({
                 plannedQuantity: entry.plannedQuantity,
                 plannedLamination: entry.plannedLamination,
+                shift: entry.shift || 'Day',
             });
         }
     }, [entry, form]);
@@ -108,6 +111,22 @@ export function EditPressPlanEntryModal({ entry, isOpen, onClose, onSave, lamina
                                             ))}
                                         </SelectContent>
                                     </Select>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                         <FormField
+                            control={form.control}
+                            name="shift"
+                            render={({ field }) => (
+                                <FormItem className="space-y-3">
+                                    <FormLabel>Shift</FormLabel>
+                                    <FormControl>
+                                        <RadioGroup onValueChange={field.onChange} value={field.value} className="flex space-x-4">
+                                            <FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="Day" /></FormControl><FormLabel className="font-normal">Day</FormLabel></FormItem>
+                                            <FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="Night" /></FormControl><FormLabel className="font-normal">Night</FormLabel></FormItem>
+                                        </RadioGroup>
+                                    </FormControl>
                                     <FormMessage />
                                 </FormItem>
                             )}

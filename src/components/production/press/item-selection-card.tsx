@@ -4,7 +4,7 @@
 import * as React from "react";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { AcRoomPaperStockItem, OrderItem, ProductVariable } from "@/lib/types";
+import { AcRoomPaperStockItem, OrderItem, ProductionShift, ProductVariable } from "@/lib/types";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -12,6 +12,7 @@ import { getAcRoomPaperStock } from "@/data/inventory-data";
 import { Loader2, Edit } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { PaperSelectionModal } from "./paper-selection-modal";
+import { ShiftSelectionModal } from "./shift-selection-modal";
 
 type ItemData = {
     orderId: string;
@@ -19,6 +20,7 @@ type ItemData = {
     item: OrderItem;
     plannedQuantity: number;
     plannedLamination: string;
+    shift: ProductionShift;
 };
 interface ItemSelectionCardProps {
     orderId: string;
@@ -45,6 +47,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
     const [designRequirements, setDesignRequirements] = React.useState<DesignRequirement[]>([]);
     const [selectedPaper, setSelectedPaper] = React.useState<Record<string, Record<string, number>>>({}); // { designName: { stockKey: qty } }
     const [isModalOpen, setIsModalOpen] = React.useState(false);
+    const [isShiftModalOpen, setIsShiftModalOpen] = React.useState(false);
     const [currentDesignForModal, setCurrentDesignForModal] = React.useState<DesignRequirement | null>(null);
 
     const availableLaminations = laminationOptions.filter(opt => opt.value !== "Plain");
@@ -166,16 +169,18 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
         setIsModalOpen(false);
     };
 
-    const handleAddToPlan = async () => {
+    const handleAddToPlan = async (shift: ProductionShift) => {
         if (!quantity || !lamination) return;
         
         setIsSaving(true);
-        const itemData = {
+        setIsShiftModalOpen(false);
+        const itemData: ItemData = {
             orderId: orderId,
             customerName: customerName,
             item: item,
             plannedQuantity: quantity,
             plannedLamination: lamination,
+            shift: shift,
         };
         await onAddItemToPlan(itemData);
         setIsSaving(false);
@@ -201,6 +206,11 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                     initialSelections={selectedPaper[currentDesignForModal.designName] || {}}
                 />
             )}
+            <ShiftSelectionModal
+                isOpen={isShiftModalOpen}
+                onClose={() => setIsShiftModalOpen(false)}
+                onConfirm={handleAddToPlan}
+            />
             <Card className={isSelected ? 'border-primary' : ''}>
                 <CardContent className="p-4 flex flex-col gap-4">
                     <div className="flex justify-between items-start">
@@ -304,7 +314,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                 </CardContent>
                 {isSelected && (
                     <CardFooter className="flex justify-end">
-                        <Button onClick={handleAddToPlan} disabled={isSaving || !areAllRequirementsMet}>
+                        <Button onClick={() => setIsShiftModalOpen(true)} disabled={isSaving || !areAllRequirementsMet}>
                             {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                             Add to Press Plan
                         </Button>
