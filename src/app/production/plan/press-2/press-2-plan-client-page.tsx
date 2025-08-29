@@ -129,8 +129,6 @@ export function Press2PlanClientPage() {
             toast({ title: "Entry Deleted", description: "The item has been removed from the plan." });
 
             const updatedPlannedItems = plannedItems.filter(p => p.id !== entryId);
-            setPlannedItems(updatedPlannedItems);
-
             const otherPressItems = await getPress1PlanEntries(dateParam);
             const allPlanned = [...updatedPlannedItems, ...otherPressItems];
             
@@ -143,16 +141,12 @@ export function Press2PlanClientPage() {
             if (!order) return;
 
             const itemToUpdate = order.items.find(i => i.id === entryToDelete.item.id);
-            if (itemToUpdate) {
-                const newRemainingQty = itemToUpdate.quantity - (plannedQtyMap[itemToUpdate.id] || 0);
-                
-                if (newRemainingQty === itemToUpdate.quantity) {
-                    const updatedItems = order.items.map(i => 
-                        i.id === itemToUpdate.id ? { ...i, orderItemStatus: 'Draft' } : i
-                    );
-                    await updateOrderFirebase(order.id, { items: updatedItems });
-                    toast({ title: "Status Updated", description: "Item status reverted to Draft as it's no longer in any plan." });
-                }
+            if (itemToUpdate && !plannedQtyMap[itemToUpdate.id]) {
+                const updatedItems = order.items.map(i => 
+                    i.id === itemToUpdate.id ? { ...i, orderItemStatus: 'Draft' } : i
+                );
+                await updateOrderFirebase(order.id, { items: updatedItems });
+                toast({ title: "Status Updated", description: "Item status reverted to Draft as it's no longer in any plan." });
             }
 
             await fetchPlannedItems();
