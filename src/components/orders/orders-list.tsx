@@ -201,13 +201,13 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
     const doc = new jsPDF({ compress: true });
 
     doc.setFontSize(18);
-    doc.text("Order Details", 14, 22);
+    doc.text(`Order: ${order.customerName}`, 14, 22);
 
     doc.setFontSize(11);
-    doc.text(`Customer: ${order.customerName}`, 14, 32);
+    doc.text(`Created At: ${format(new Date(order.createdAt), 'P, p')}`, 14, 32);
     doc.text(`Contact: ${order.contactNumber || 'N/A'}`, 14, 38);
-    doc.text(`Created At: ${format(new Date(order.createdAt), 'P, p')}`, 14, 44);
-    doc.text(`Expected Dispatch: ${format(new Date(order.expectedDispatchDate), 'PPP')}`, 14, 50);
+    doc.text(`Expected Dispatch: ${format(new Date(order.expectedDispatchDate), 'PPP')}`, 14, 44);
+    
 
     const tableColumn = ["Item Description", "Order Qty", "Rem. Qty", "Status", "Weight (kgs)"];
     const tableRows: any[][] = [];
@@ -216,19 +216,15 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
     const totalWeight = order.items.reduce((sum, item) => sum + (item.weight || 0), 0);
 
     order.items.forEach(item => {
-        let designString = '';
-        if (item.side1Design && item.side2Design && item.side1Design === item.side2Design) {
-            designString = item.side1Design;
-        } else if (item.side1Design) {
-            designString = item.side1Design;
-            if (item.side2Design) {
-                designString += ` / ${item.side2Design}`;
-            }
-        }
+        const designString = [
+            item.side1Design,
+            (item.side2Design && !(item.lamination === 'BSL' && item.side1Design === item.side2Design)) ? item.side2Design : null
+        ].filter(Boolean).join(' / ');
 
         const itemDescription = [
             `${item.boardType} ${item.thickness}mm ${item.size}ft`,
-            `${item.lamination}, ${item.laminateFinish}`,
+            `${item.lamination}`,
+            item.laminateFinish,
             designString,
             item.pvc && item.pvc !== 'No PVC' ? item.pvc : null
         ].filter(Boolean).join(' | ');
@@ -246,7 +242,7 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
     (doc as any).autoTable({
         head: [tableColumn],
         body: tableRows,
-        startY: 60,
+        startY: 54,
         foot: [['Total', totalQty.toLocaleString(), '', '', totalWeight.toFixed(2)]],
         showFoot: 'lastPage',
         footStyles: { fontStyle: 'bold', fillColor: [230, 230, 230], textColor: 20 },
