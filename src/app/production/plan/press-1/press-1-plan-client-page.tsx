@@ -104,7 +104,7 @@ export function Press1PlanClientPage() {
             if (orderToUpdate) {
                 const updatedItems = orderToUpdate.items.map(item =>
                     item.id === itemData.item.id
-                        ? { ...item, orderItemStatus: 'Paper Ready (Pending Press)' }
+                        ? { ...item, orderItemStatus: 'In Production' }
                         : item
                 );
                 await updateOrderFirebase(itemData.orderId, { items: updatedItems });
