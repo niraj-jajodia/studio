@@ -7,6 +7,7 @@ import { format } from "date-fns";
 import type { ProductionReportEntry, DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, ReadyBoardStockItem } from "@/lib/types";
 import { addReadyBoardStock, updateReadyBoardStockQuantity, deleteReadyBoardStock, findOrCreateGenericReadyStock, incrementReadyBoardStockQuantity } from "./inventory-data";
 import { getPaperRollStock } from "./inventory-data";
+import { getDryerPlanEntry, getPress1PlanEntry, getPress2PlanEntry, getPackingPlanEntry } from "./production-plan-data";
 
 type ItemType = DryerPlanEntry | Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
 
@@ -146,36 +147,38 @@ export async function addProductionReportEntry(
   };
 
   const updates: Record<string, any> = {};
-
-  // Handle inventory adjustments for Press/Packing
-  if ((machine === 'press1' || machine === 'press2' || machine === 'packing') && entry.producedQty !== undefined) {
+  
+  if (machine === 'dryer') {
+    // Dryer specific logic
+    const numericProduced = Number(entry.producedQty) || 0;
+    const numericPaperUsed = Number(entry.paperUsed) || 0;
+    if (numericProduced <= 0 || numericPaperUsed <= 0) {
+        throw new Error("Produced Quantity and Paper Used must be greater than zero.");
+    }
+  } else if (machine === 'press1' || machine === 'press2' || machine === 'packing') {
       const pressOrPackingItem = planItem as Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
       const orderQty = pressOrPackingItem.item.quantity;
       const newProducedQty = entry.producedQty || 0;
       const newBGradeQty = entry.bGradeQty || 0;
       const oldBGradeQty = existingReport?.bGradeQty || 0;
-
-      // 1. Adjust B-Grade Raw Board Stock
+      
       const bGradeDifference = newBGradeQty - oldBGradeQty;
       if (bGradeDifference !== 0) {
         const rawBoardKey = `${pressOrPackingItem.item.boardType}-${String(pressOrPackingItem.item.thickness).replace(/\./g, '_')}-${pressOrPackingItem.item.size}`;
         updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(bGradeDifference);
       }
       
-      // 2. Revert previous excess stock if it exists
       if (existingReport?.excessQuantity && existingReport.excessQuantity > 0 && existingReport.excessStockId) {
           const revertAmount = -existingReport.excessQuantity;
           updates[`inventory/readyBoardStock/${existingReport.excessStockId}/readyQuantity`] = increment(revertAmount);
       }
       
-      // 3. Determine quantities for order-specific stock and excess stock
       const producedForOrder = Math.min(newProducedQty, orderQty);
       const excessQuantity = Math.max(0, newProducedQty - orderQty);
       
       newEntryData.excessQuantity = excessQuantity;
-      delete newEntryData.excessStockId; // Clear old one if it exists
+      delete newEntryData.excessStockId;
 
-      // 4. Update or create the order-specific ready board stock item
       if (existingReport && existingReport.readyBoardStockId) {
           updates[`inventory/readyBoardStock/${existingReport.readyBoardStockId}/readyQuantity`] = producedForOrder;
           newEntryData.readyBoardStockId = existingReport.readyBoardStockId;
@@ -198,7 +201,6 @@ export async function addProductionReportEntry(
           newEntryData.readyBoardStockId = newStockItem.id;
       }
       
-      // 5. Handle excess quantity by adding to generic stock
       if (excessQuantity > 0) {
         const itemSpec = {
             boardType: pressOrPackingItem.item.boardType,
@@ -208,7 +210,7 @@ export async function addProductionReportEntry(
             side1Design: pressOrPackingItem.item.side1Design,
             side2Design: pressOrPackingItem.item.side2Design,
             laminateFinish: pressOrPackingItem.item.laminateFinish,
-            pvc: "No PVC", // Generic stock is always without PVC
+            pvc: "No PVC",
         };
         const genericStockId = await findOrCreateGenericReadyStock(itemSpec);
         updates[`inventory/readyBoardStock/${genericStockId}/readyQuantity`] = increment(excessQuantity);
@@ -216,7 +218,6 @@ export async function addProductionReportEntry(
       }
   }
 
-  // 6. Finally, set the new production report entry
   updates[`production-reports/${date}/${machine}/${planId}`] = newEntryData;
   
   if (Object.keys(updates).length > 0) {
@@ -274,26 +275,30 @@ export async function deleteProductionReportEntry(
       
       const updates: Record<string, any> = {};
 
-      // Revert B-Grade from raw board stock
       if (reportData.bGradeQty && reportData.bGradeQty > 0) {
-        const pressOrPackingItem = reportData.planItem as Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
+          // To get board info, we must fetch the original plan item
+          let planItem: ItemType | null = null;
+          if (machine === 'press1') planItem = await getPress1PlanEntry(date, planId);
+          else if (machine === 'press2') planItem = await getPress2PlanEntry(date, planId);
+          else if (machine === 'packing') planItem = await getPackingPlanEntry(date, planId);
+
+          const pressOrPackingItem = planItem as Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
         if(pressOrPackingItem?.item) {
           const rawBoardKey = `${pressOrPackingItem.item.boardType}-${String(pressOrPackingItem.item.thickness).replace(/\./g, '_')}-${pressOrPackingItem.item.size}`;
           updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(-reportData.bGradeQty);
+        } else {
+             console.warn(`Could not find plan item for B-Grade reversion. Plan ID: ${planId}, Machine: ${machine}`);
         }
       }
 
-      // Revert order-specific ready stock by deleting the record
       if (reportData.readyBoardStockId) {
           updates[`inventory/readyBoardStock/${reportData.readyBoardStockId}`] = null;
       }
       
-      // Revert excess stock if it exists
       if (reportData.excessQuantity && reportData.excessQuantity > 0 && reportData.excessStockId) {
           updates[`inventory/readyBoardStock/${reportData.excessStockId}/readyQuantity`] = increment(-reportData.excessQuantity);
       }
       
-      // Finally, delete the report entry itself
       updates[`production-reports/${date}/${machine}/${planId}`] = null;
       
       if (Object.keys(updates).length > 0) {
