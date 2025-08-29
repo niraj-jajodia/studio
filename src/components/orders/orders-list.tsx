@@ -13,7 +13,7 @@ import {
   DropdownMenuSeparator,
 } from "../ui/dropdown-menu";
 import { Button } from "../ui/button";
-import { MoreHorizontal, Play, Pause, XCircle, Eye, Trash2, Pencil, CheckCircle, Copy, Weight, Truck, Share2 } from "lucide-react";
+import { MoreHorizontal, Play, Pause, XCircle, Eye, Trash2, Pencil, CheckCircle, Copy, Weight, Truck, Share2, FileText } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import {
   AlertDialog,
@@ -38,6 +38,8 @@ import { updateRawBoardStockForOrderEdit, revertReadyBoardStockQuantity } from "
 import { useAuth } from "@/context/auth-context";
 import { useRouter } from "next/navigation";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import jsPDF from "jspdf";
+import 'jspdf-autotable';
 
 
 interface OrdersListProps {
@@ -196,6 +198,45 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
     router.push('/orders/new');
   }
 
+  const handleGeneratePdf = (order: Order) => {
+    const doc = new jsPDF();
+
+    doc.setFontSize(18);
+    doc.text("Order Details", 14, 22);
+
+    doc.setFontSize(11);
+    doc.text(`Order ID: ${order.id}`, 14, 32);
+    doc.text(`Customer: ${order.customerName}`, 14, 38);
+    doc.text(`Contact: ${order.contactNumber || 'N/A'}`, 14, 44);
+    doc.text(`Expected Dispatch: ${format(new Date(order.expectedDispatchDate), 'PPP')}`, 14, 50);
+
+    const tableColumn = ["Item Description", "Order Qty", "Rem. Qty", "Status"];
+    const tableRows: any[][] = [];
+
+    order.items.forEach(item => {
+        const itemDescription = [
+            `${item.boardType} ${item.thickness}mm ${item.size}ft`,
+            item.lamination !== 'Plain' ? `${item.lamination}, ${item.laminateFinish}` : 'Plain',
+            item.side1Design && `S1: ${item.side1Design}`,
+            item.side2Design && !(item.lamination === 'BSL' && item.side1Design === item.side2Design) && `S2: ${item.side2Design}`,
+            item.pvc && `PVC: ${item.pvc}`
+        ].filter(Boolean).join('\n');
+
+        const itemRow = [
+            itemDescription,
+            item.quantity,
+            item.remainingqty ?? item.quantity,
+            item.orderItemStatus || 'N/A'
+        ];
+        tableRows.push(itemRow);
+    });
+
+    (doc as any).autoTable(tableColumn, tableRows, { startY: 60 });
+
+    doc.save(`order_${order.id.substring(0, 6)}.pdf`);
+    toast({ title: "PDF Generated", description: "Order PDF has been downloaded."});
+  };
+
   return (
     <>
       <Accordion type="multiple" className="space-y-4">
@@ -247,6 +288,10 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
                                             <DropdownMenuItem onClick={() => handleDuplicateOrder(order)}>
                                                 <Copy className="mr-2 h-4 w-4"/>
                                                 <span>Duplicate Order</span>
+                                            </DropdownMenuItem>
+                                             <DropdownMenuItem onClick={() => handleGeneratePdf(order)}>
+                                                <FileText className="mr-2 h-4 w-4"/>
+                                                <span>Generate PDF</span>
                                             </DropdownMenuItem>
                                             {!isPastOrders && (
                                                 <>
