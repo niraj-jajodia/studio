@@ -677,7 +677,7 @@ export function OrderForm({ order }: OrderFormProps) {
     
     const originalItem = fields[editingItemIndex];
     if (originalItem.isFulfilledFromStock && originalItem.fulfilledFromStockId) {
-        await revertReadyBoardStockQuantity(originalItem);
+        await revertReadyBoardStockQuantity({ ...originalItem, orderId: order!.id }); // Ensure orderId is present
         
         setReadyStock(prevStock => prevStock.map(rs => 
             rs.id === originalItem.fulfilledFromStockId 
@@ -700,12 +700,6 @@ export function OrderForm({ order }: OrderFormProps) {
     setShowNewItemForm(false);
 };
 
-
-  const handleEditItem = (index: number) => {
-    setEditingItemIndex(index);
-    setItemToDuplicate(null);
-    setShowNewItemForm(true);
-  }
 
   const handleDeleteItem = async (index: number) => {
     const itemToDelete = { ...fields[index] }; // Create a copy

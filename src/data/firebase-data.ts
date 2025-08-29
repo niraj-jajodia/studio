@@ -98,51 +98,49 @@ export async function addOrderFirebase(order: Omit<Order, 'id'>): Promise<Order>
 }
 
 export async function updateOrderFirebase(orderId: string, updates: Partial<Omit<Order, 'id' | 'createdAt'>>, oldOrder?: Order): Promise<void> {
-    if (!oldOrder) {
+    const originalOrder = oldOrder ? oldOrder : await getOrderByIdFirebase(orderId);
+    if (!originalOrder) {
         console.error("Old order data is missing, cannot perform accurate inventory updates.");
         const orderRef = ref(db, `orders/${orderId}`);
         await update(orderRef, { ...updates, updatedAt: new Date().toISOString() });
         return;
     }
 
-    const newItems = updates.items || oldOrder.items;
-    const oldItems = oldOrder.items || [];
+    const newItems = updates.items || originalOrder.items;
+    const oldItemsMap = new Map((originalOrder.items || []).map(item => [item.id, item]));
+    const newItemsMap = new Map((newItems || []).map(item => [item.id, item]));
+
     const updatePromises: Promise<void>[] = [];
 
-    // --- Start Inventory Reversion & Fulfillment Logic ---
-    const oldItemsMap = new Map(oldItems.map(item => [item.id, item]));
-    const newItemsMap = new Map(newItems.map(item => [item.id, item]));
+    // --- Inventory Reversion & Fulfillment Logic ---
 
-    // Check for reverted or deleted fulfilled items
-    for (const oldItem of oldItems) {
+    // Identify reverted or deleted fulfilled items
+    oldItemsMap.forEach(oldItem => {
         if (oldItem.isFulfilledFromStock) {
             const newItem = newItemsMap.get(oldItem.id);
-            // Revert if: item is deleted, no longer fulfilled, or fulfilled from a *different* stock item
+            // Revert if: item is now deleted, OR it's no longer fulfilled, OR it's fulfilled from a DIFFERENT stock item.
             if (!newItem || !newItem.isFulfilledFromStock || newItem.fulfilledFromStockId !== oldItem.fulfilledFromStockId) {
                 updatePromises.push(revertReadyBoardStockQuantity(oldItem));
             }
         }
-    }
+    });
     
-    // Check for newly fulfilled items
-    for (const newItem of newItems) {
-         const oldItem = oldItemsMap.get(newItem.id);
-         // Fulfill if: item is new and fulfilled, or was not fulfilled before but is now.
-         if (newItem.isFulfilledFromStock && (!oldItem || !oldItem.isFulfilledFromStock)) {
-              updatePromises.push(updateReadyBoardStockForFulfillment(newItem, { ...oldOrder, ...updates, id: orderId } as Order));
-         }
-    }
-    // --- End Inventory Reversion & Fulfillment Logic ---
+    // Identify newly fulfilled items
+    newItemsMap.forEach(newItem => {
+        const oldItem = oldItemsMap.get(newItem.id);
+        // Fulfill if: item is new and fulfilled, or was not fulfilled before but is now.
+        if (newItem.isFulfilledFromStock && (!oldItem || !oldItem.isFulfilledFromStock)) {
+            updatePromises.push(updateReadyBoardStockForFulfillment(newItem, { ...originalOrder, ...updates, id: orderId } as Order));
+        }
+    });
     
-    
-    // --- Start Raw Board Stock Logic ---
-    const rawItemsToUpdate: OrderItem[] = newItems.filter(item => !item.isFulfilledFromStock);
-    const oldRawItems: OrderItem[] = oldItems.filter(item => !item.isFulfilledFromStock);
+    // --- Raw Board Stock Logic ---
+    const rawItemsToUpdate = newItems.filter(item => !item.isFulfilledFromStock);
+    const oldRawItems = originalOrder.items.filter(item => !item.isFulfilledFromStock);
     updatePromises.push(updateRawBoardStockForOrderEdit(oldRawItems, rawItemsToUpdate));
-    // --- End Raw Board Stock Logic ---
 
 
-    // Update the order data itself
+    // --- Update the order data itself ---
     const orderRef = ref(db, `orders/${orderId}`);
     const savableUpdates: Record<string, any> = { ...updates };
     if (updates.expectedDispatchDate instanceof Date) {
@@ -153,7 +151,6 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
 
     updatePromises.push(update(orderRef, savableUpdates));
 
-    // Execute all promises
     await Promise.all(updatePromises);
 }
 
