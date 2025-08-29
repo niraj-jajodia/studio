@@ -34,7 +34,7 @@ export function OrderItemCard({ item, index, onEdit, onDelete, onDuplicate }: Or
                     <div className="flex items-center gap-2 flex-wrap">
                         <p className="font-semibold text-sm">
                             {item.quantity} pcs
-                            {showsRemaining && <span className="text-destructive font-normal"> ({item.remainingqty} rem)</span>}
+                            {showsRemaining && <span className="text-destructive font-bold"> ( {item.remainingqty} rem ) </span>}
                              x {item.boardType} {item.thickness}mm {item.size}ft
                         </p>
                         {item.orderItemStatus && <Badge variant={isFulfilled ? "default" : "secondary"}>{item.orderItemStatus}</Badge>}
