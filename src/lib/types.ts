@@ -1,4 +1,5 @@
 
+
 import type { ThemeName } from "./themes";
 import { SortOption, FilterValues } from "./types-ui";
 
@@ -131,8 +132,8 @@ export type PressPlanEntry = {
     shift?: ProductionShift;
 }
 
-export type Press1PlanEntry = PressPlanEntry & { plannedLamination: string };
-export type Press2PlanEntry = PressPlanEntry & { plannedLamination: string };
+export type Press1PlanEntry = PressPlanEntry & { plannedLamination: string; selectedPaper?: Record<string, Record<string, number>> };
+export type Press2PlanEntry = PressPlanEntry & { plannedLamination: string; selectedPaper?: Record<string, Record<string, number>> };
 export type PackingPlanEntry = PressPlanEntry;
 
 
@@ -578,6 +579,17 @@ export type FulfillInventoryMapping = {
     sourceStockItem: ReadyBoardStockItem;
     fulfilledRecord: ReadyBoardStockItem;
 }
+
+export type FulfillPaperInventoryMapping = {
+    mappingId: string;
+    orderId: string;
+    orderItemId: string;
+    productionPlanId: string;
+    productionPlanDate: string; // YYYY-MM-DD
+    machine: 'press1' | 'press2';
+    createdAt: string; // ISO string
+};
+
 
 export type Notification = {
   id: string;

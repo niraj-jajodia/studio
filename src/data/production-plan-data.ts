@@ -1,7 +1,7 @@
 
 
 import { db } from "@/lib/firebase";
-import { DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PaperRollStockItem, PackingPlanEntry, OrderItem, ProductionShift, RawBoardStockItem, AcRoomPaperStockItem } from "@/lib/types";
+import { DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PaperRollStockItem, PackingPlanEntry, OrderItem, ProductionShift, RawBoardStockItem, AcRoomPaperStockItem, FulfillPaperInventoryMapping } from "@/lib/types";
 import { get, ref, remove, set, push, update, increment } from "firebase/database";
 
 const getDryerPlanRefForDate = (date: string) => ref(db, `productionPlan/${date}/dryer`);
@@ -11,6 +11,7 @@ const getPackingPlanRefForDate = (date: string) => ref(db, `productionPlan/${dat
 const paperRollStockRef = ref(db, 'inventory/paperRollStock');
 const acRoomPaperStockRef = ref(db, 'inventory/acRoomPaperStock');
 const rawBoardStockRef = ref(db, 'inventory/rawBoardStock');
+const fulfillPaperInventoryMappingRef = ref(db, 'fulfillPaperInventoryMapping');
 
 
 // --- Dryer Plan ---
@@ -196,6 +197,24 @@ const sanitizeItem = (item: OrderItem): OrderItem => {
     };
 };
 
+const createFulfillmentMapping = async (orderId: string, orderItemId: string, planId: string, date: string, machine: 'press1' | 'press2'): Promise<void> => {
+    const newMappingRef = push(fulfillPaperInventoryMappingRef);
+    const mappingId = newMappingRef.key;
+    if (!mappingId) throw new Error("Failed to create mapping ID.");
+    
+    const mapping: FulfillPaperInventoryMapping = {
+        mappingId,
+        orderId,
+        orderItemId,
+        productionPlanId: planId,
+        productionPlanDate: date,
+        machine,
+        createdAt: new Date().toISOString(),
+    };
+    
+    await set(newMappingRef, mapping);
+}
+
 // --- Press 1 Plan ---
 
 export async function addPress1PlanEntry(date: string, entry: Omit<Press1PlanEntry, 'id' | 'createdAt' | 'date'>): Promise<Press1PlanEntry> {
@@ -215,30 +234,51 @@ export async function addPress1PlanEntry(date: string, entry: Omit<Press1PlanEnt
         selectedPaper: entry.selectedPaper || {},
     };
 
-    // This is the ONLY action: set the new record in the database.
-    await set(newEntryRef, newEntry);
+    const stockUpdates: Record<string, any> = {};
+    if (newEntry.selectedPaper) {
+        await updateBlockedPaperForPress(stockUpdates, newEntry.selectedPaper, 1);
+    }
+    
+    await Promise.all([
+        set(newEntryRef, newEntry),
+        createFulfillmentMapping(newEntry.orderId, newEntry.item.id, newId, date, 'press1'),
+        Object.keys(stockUpdates).length > 0 ? update(ref(db), stockUpdates) : Promise.resolve(),
+    ]);
     
     return newEntry;
 }
 
-export async function getPress1PlanEntries(date: string): Promise<Record<string, Press1PlanEntry>> {
+export async function getPress1PlanEntries(date: string): Promise<Press1PlanEntry[]> {
     const press1PlanRef = getPress1PlanRefForDate(date);
     try {
         const snapshot = await get(press1PlanRef);
         if (snapshot.exists()) {
-            return snapshot.val();
+            return Object.values(snapshot.val());
         } else {
-            return {};
+            return [];
         }
     } catch (error) {
         console.error("Firebase read failed for Press 1 plan:", error);
-        return {};
+        return [];
     }
 }
 
 export async function deletePress1PlanEntry(date: string, entryId: string): Promise<void> {
     const entryRef = ref(db, `productionPlan/${date}/press1/${entryId}`);
-    return remove(entryRef);
+    const snapshot = await get(entryRef);
+    if (!snapshot.exists()) return;
+    
+    const entryToDelete: Press1PlanEntry = snapshot.val();
+    const stockUpdates: Record<string, any> = {};
+
+    if (entryToDelete.selectedPaper) {
+        await updateBlockedPaperForPress(stockUpdates, entryToDelete.selectedPaper, -1);
+    }
+    
+    await Promise.all([
+        remove(entryRef),
+        Object.keys(stockUpdates).length > 0 ? update(ref(db), stockUpdates) : Promise.resolve(),
+    ]);
 }
 
 export async function updatePress1PlanEntry(date: string, entryId: string, updates: { plannedQuantity: number; plannedLamination: string; shift?: ProductionShift }): Promise<void> {
@@ -265,29 +305,51 @@ export async function addPress2PlanEntry(date: string, entry: Omit<Press2PlanEnt
         selectedPaper: entry.selectedPaper || {},
     };
     
-    await set(newEntryRef, newEntry);
+    const stockUpdates: Record<string, any> = {};
+    if (newEntry.selectedPaper) {
+        await updateBlockedPaperForPress(stockUpdates, newEntry.selectedPaper, 1);
+    }
+    
+    await Promise.all([
+        set(newEntryRef, newEntry),
+        createFulfillmentMapping(newEntry.orderId, newEntry.item.id, newId, date, 'press2'),
+        Object.keys(stockUpdates).length > 0 ? update(ref(db), stockUpdates) : Promise.resolve(),
+    ]);
     
     return newEntry;
 }
 
-export async function getPress2PlanEntries(date: string): Promise<Record<string, Press2PlanEntry>> {
+export async function getPress2PlanEntries(date: string): Promise<Press2PlanEntry[]> {
     const press2PlanRef = getPress2PlanRefForDate(date);
     try {
         const snapshot = await get(press2PlanRef);
         if (snapshot.exists()) {
-            return snapshot.val();
+            return Object.values(snapshot.val());
         } else {
-            return {};
+            return [];
         }
     } catch (error) {
         console.error("Firebase read failed for Press 2 plan:", error);
-        return {};
+        return [];
     }
 }
 
 export async function deletePress2PlanEntry(date: string, entryId: string): Promise<void> {
     const entryRef = ref(db, `productionPlan/${date}/press2/${entryId}`);
-    return remove(entryRef);
+    const snapshot = await get(entryRef);
+    if (!snapshot.exists()) return;
+    
+    const entryToDelete: Press2PlanEntry = snapshot.val();
+    const stockUpdates: Record<string, any> = {};
+
+    if (entryToDelete.selectedPaper) {
+        await updateBlockedPaperForPress(stockUpdates, entryToDelete.selectedPaper, -1);
+    }
+    
+    await Promise.all([
+        remove(entryRef),
+        Object.keys(stockUpdates).length > 0 ? update(ref(db), stockUpdates) : Promise.resolve(),
+    ]);
 }
 
 export async function updatePress2PlanEntry(date: string, entryId: string, updates: { plannedQuantity: number; plannedLamination: string; shift?: ProductionShift }): Promise<void> {
@@ -323,18 +385,18 @@ export async function addPackingPlanEntry(date: string, entry: Omit<PackingPlanE
     return newEntry;
 }
 
-export async function getPackingPlanEntries(date: string): Promise<Record<string, PackingPlanEntry>> {
+export async function getPackingPlanEntries(date: string): Promise<PackingPlanEntry[]> {
     const packingPlanRef = getPackingPlanRefForDate(date);
     try {
         const snapshot = await get(packingPlanRef);
         if (snapshot.exists()) {
-            return snapshot.val();
+            return Object.values(snapshot.val());
         } else {
-            return {};
+            return [];
         }
     } catch (error) {
         console.error("Firebase read failed for Packing plan:", error);
-        return {};
+        return [];
     }
 }
 
