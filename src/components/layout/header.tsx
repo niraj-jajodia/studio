@@ -5,7 +5,7 @@
 import { Logo } from "@/components/logo";
 import { NavMenu } from "./nav-menu";
 import { Button } from "../ui/button";
-import { LogOut, Settings, Sun, Moon, Laptop, Bell, Trash2 } from "lucide-react";
+import { LogOut, Settings, Sun, Moon, Laptop, Bell, Trash2, Menu } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -28,6 +28,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
@@ -35,6 +36,7 @@ import { useTheme } from "next-themes";
 import * as React from "react";
 import { useToast } from "@/hooks/use-toast";
 import { resetAllData } from "@/data/firebase-data";
+import { cn } from "@/lib/utils";
 
 export function Header() {
   const { user, userDetails, logout } = useAuth();
@@ -42,6 +44,7 @@ export function Header() {
   const { toast } = useToast();
   const [isResetAlertOpen, setIsResetAlertOpen] = React.useState(false);
   const isAdmin = userDetails?.role === 'Admin';
+  const [isSheetOpen, setIsSheetOpen] = React.useState(false);
 
   const getDisplayName = () => {
     if (userDetails?.firstName && userDetails?.lastName) {
@@ -101,6 +104,22 @@ export function Header() {
       <header className="sticky top-0 z-40 w-full border-b bg-header-background text-primary-foreground">
         <div className="container flex h-20 items-center justify-between">
           <div className="flex items-center space-x-2 md:space-x-6">
+            <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
+                <SheetTrigger asChild>
+                    <Button variant="ghost" size="icon" className="md:hidden text-primary">
+                        <Menu />
+                        <span className="sr-only">Toggle Menu</span>
+                    </Button>
+                </SheetTrigger>
+                <SheetContent side="left" className="p-0">
+                    <div className="flex h-20 items-center justify-center border-b">
+                        <Logo />
+                    </div>
+                     <div className="p-4">
+                        <NavMenu orientation="vertical" onLinkClick={() => setIsSheetOpen(false)} />
+                    </div>
+                </SheetContent>
+            </Sheet>
             <Logo />
             <NavMenu />
           </div>

@@ -1,11 +1,11 @@
 
+
 "use client";
 
 import React, { useEffect } from 'react';
 import { useAuth } from '@/context/auth-context';
 import { useRouter } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
-import { BottomNav } from "./bottom-nav";
 import { Footer } from "./footer";
 import { Header } from "./header";
 import { usePathname } from 'next/navigation';
@@ -44,7 +44,7 @@ export function MainLayout({ children }: Props) {
   return (
       <div className="relative flex min-h-screen w-full flex-col bg-header-background">
         <Header />
-        <main className={`container flex-1 ${mainPadding} bg-background rounded-t-3xl`}>
+        <main className={`container flex-1 ${mainPadding} bg-background rounded-t-3xl pb-8`}>
             {showsImportProgress && importProgress && <ImportProgressBar />}
             <div className={showsImportProgress && importProgress ? 'mt-4' : ''}>
                  {children}
@@ -53,7 +53,6 @@ export function MainLayout({ children }: Props) {
         <div className="bg-background">
             <Footer />
         </div>
-        <BottomNav />
       </div>
   );
 }

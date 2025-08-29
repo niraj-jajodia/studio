@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -96,7 +97,13 @@ const dispatchLinks = [
     { href: "/dispatch/dashboard", label: "Dispatch Dashboard" },
 ];
 
-export function NavMenu() {
+interface NavMenuProps {
+  orientation?: 'horizontal' | 'vertical';
+  onLinkClick?: () => void;
+}
+
+
+export function NavMenu({ orientation = 'horizontal', onLinkClick }: NavMenuProps) {
   const pathname = usePathname();
   const { userDetails, setIsNavigating } = useAuth();
   
@@ -133,22 +140,37 @@ export function NavMenu() {
   }
 
 
+  const handleLinkClick = () => {
+    setIsNavigating(true);
+    if(onLinkClick) {
+      onLinkClick();
+    }
+  }
+  
+  const navContainerClasses = orientation === 'horizontal' 
+    ? "hidden items-center space-x-1 md:flex md:px-6"
+    : "flex flex-col space-y-1";
+    
+  const navLinkClasses = orientation === 'horizontal'
+    ? "text-xs font-medium transition-colors hover:text-primary px-3 py-2 rounded-md"
+    : "text-sm font-medium transition-colors hover:text-primary p-2 rounded-md justify-start";
+
   return (
-    <nav className="hidden items-center space-x-1 md:flex md:px-6">
+    <nav className={navContainerClasses}>
        <DropdownMenu>
         <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className={cn("text-xs font-medium transition-colors hover:text-primary", pathname === "/" ? "text-primary underline underline-offset-4" : "text-muted-foreground")}>
+            <Button variant="ghost" className={cn(navLinkClasses, pathname === "/" ? "text-primary underline underline-offset-4" : "text-muted-foreground", orientation === 'vertical' && 'w-full')}>
                 Home
                 <ChevronDown className="relative top-[1px] ml-1 h-3 w-3 transition duration-200 group-data-[state=open]:rotate-180" />
             </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
             <DropdownMenuItem asChild>
-                 <Link href="/" onClick={() => setIsNavigating(true)}>Dashboard</Link>
+                 <Link href="/" onClick={handleLinkClick}>Dashboard</Link>
             </DropdownMenuItem>
             {modules.map((module) => (
                 <DropdownMenuItem key={module.title} disabled={module.disabled} asChild>
-                    <Link href={module.href} onClick={() => setIsNavigating(true)}>{module.title}</Link>
+                    <Link href={module.href} onClick={handleLinkClick}>{module.title}</Link>
                 </DropdownMenuItem>
             ))}
         </DropdownMenuContent>
@@ -178,12 +200,13 @@ export function NavMenu() {
           <Link
             key={href}
             href={href}
-            onClick={() => setIsNavigating(true)}
+            onClick={handleLinkClick}
             className={cn(
-              "text-xs font-medium transition-colors hover:text-primary px-3 py-2 rounded-md",
+              navLinkClasses,
               isActive
                 ? "text-primary underline underline-offset-4"
-                : "text-muted-foreground"
+                : "text-muted-foreground",
+              orientation === 'vertical' && 'w-full'
             )}
           >
             {label}
