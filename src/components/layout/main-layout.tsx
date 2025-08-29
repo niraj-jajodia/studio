@@ -1,15 +1,12 @@
 
-
 "use client";
 
-import React, { useEffect } from 'react';
-import { useAuth } from '@/context/auth-context';
-import { useRouter } from 'next/navigation';
-import { Loader2 } from 'lucide-react';
+import React from 'react';
 import { Footer } from "./footer";
 import { Header } from "./header";
-import { usePathname } from 'next/navigation';
+import { useAuth } from '@/context/auth-context';
 import { ImportProgressBar } from '../import-progress-bar';
+import { usePathname } from 'next/navigation';
 
 
 type Props = {
@@ -17,23 +14,8 @@ type Props = {
 };
 
 export function MainLayout({ children }: Props) {
-  const { user, loading, importProgress } = useAuth();
-  const router = useRouter();
+  const { importProgress } = useAuth();
   const pathname = usePathname();
-
-  useEffect(() => {
-    if (!loading && !user) {
-      router.push('/login');
-    }
-  }, [user, loading, router]);
-
-  if (loading || !user) {
-    return (
-      <div className="flex h-screen w-full items-center justify-center bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
-  }
 
   const isDashboard = pathname === '/' || pathname.endsWith('/dashboard') || pathname === '/inventory';
   const mainPadding = isDashboard ? "py-2" : "py-8";
