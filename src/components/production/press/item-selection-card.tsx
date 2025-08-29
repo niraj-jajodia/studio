@@ -22,6 +22,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { useToast } from "@/hooks/use-toast";
 
 
 type ItemData = {
@@ -79,6 +80,7 @@ function ConfirmPlanEntryModal({ isOpen, onClose, onConfirm, itemData, isSaving 
 
 
 export function ItemSelectionCard({ orderId, customerName, item, remainingQuantity, laminationOptions, onAddItemToPlan }: ItemSelectionCardProps) {
+    const { toast } = useToast();
     const [isSelected, setIsSelected] = React.useState(false);
     const [quantity, setQuantity] = React.useState<number | undefined>(undefined);
     const [lamination, setLamination] = React.useState<string | undefined>(undefined);
@@ -108,11 +110,12 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                 
                 const requiredDesignsMap = new Map<string, number>();
 
-                const designsToProcess = [item.side1Design, item.side2Design].filter(Boolean) as string[];
-                
-                // For Plain lamination, the requirement comes from the item itself, not sides
-                if (item.lamination === 'Plain' && item.boardType) {
-                    designsToProcess.push(item.boardType);
+                const designsToProcess: string[] = [];
+                if (item.lamination === 'Plain') {
+                    if (item.boardType) designsToProcess.push(item.boardType);
+                } else {
+                    if(item.side1Design) designsToProcess.push(item.side1Design);
+                    if(item.side2Design) designsToProcess.push(item.side2Design);
                 }
 
                 designsToProcess.forEach(designName => {
@@ -239,15 +242,21 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
     const executeSave = async () => {
         if (!itemDataToConfirm) return;
         setIsSaving(true);
-        await onAddItemToPlan(itemDataToConfirm);
-        setIsSaving(false);
-        // Reset the card state after adding
-        setIsSelected(false);
-        setQuantity(undefined);
-        setLamination(undefined);
-        setSelectedPaper({});
-        setIsConfirmModalOpen(false);
-        setItemDataToConfirm(null);
+        try {
+            await onAddItemToPlan(itemDataToConfirm);
+             // Reset the card state after adding
+            setIsSelected(false);
+            setQuantity(undefined);
+            setLamination(undefined);
+            setSelectedPaper({});
+        } catch (error) {
+            // Error is handled in the parent component where the toast is shown
+            // No need to show a toast here as well
+        } finally {
+            setIsSaving(false);
+            setIsConfirmModalOpen(false);
+            setItemDataToConfirm(null);
+        }
     }
 
     const shouldShowSide2 = item.side2Design && !(item.lamination === 'BSL' && item.side1Design === item.side2Design);
@@ -342,7 +351,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                                 <div className="space-y-4 p-4 border rounded-md bg-muted/30">
                                 <h3 className="font-semibold text-sm">AC Room Paper Requirement</h3>
                                 {designRequirements.map(req => {
-                                    const isRequirementMet = req.selectedQty === req.requiredQty;
+                                    const isRequirementMet = req.selectedQty >= req.requiredQty;
                                     return (
                                         <div key={req.designName} className="space-y-2">
                                             <div className="flex justify-between items-center">
