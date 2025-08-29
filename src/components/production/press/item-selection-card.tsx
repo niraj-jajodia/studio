@@ -179,7 +179,10 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
         const itemData: ItemData = {
             orderId: orderId,
             customerName: customerName,
-            item: item,
+            item: {
+                ...item,
+                orderItemStatus: item.orderItemStatus || "In Production",
+            },
             plannedQuantity: quantity,
             plannedLamination: lamination,
             shift: shift,
@@ -220,7 +223,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                         <div className="space-y-1">
                             <p className="font-semibold">{item.boardType} {item.thickness}mm {item.size}ft</p>
                             <p className="text-sm text-muted-foreground">
-                                {item.lamination}{item.lamination !== 'Plain' ? ` - ${item.laminateFinish}` : ''}
+                                {item.lamination}{item.lamination !== 'Plain' ? ` - ${item.laminateFinish || 'N/A'}` : ''}
                             </p>
                             {item.lamination !== 'Plain' && (
                                 <p className="text-xs text-muted-foreground">
