@@ -47,13 +47,25 @@ export function Press1PlanClientPage() {
         if (!dateParam) return;
         try {
             const press1Items = await getPress1PlanEntries(dateParam);
-            setPlannedItems(press1Items);
+            const press2Items = await getPress2PlanEntries(dateParam);
+            const allPressItems = [...press1Items, ...press2Items];
             
-            const newPlannedQtyMap = press1Items.reduce((acc, entry) => {
+            const newPlannedQtyMap = allPressItems.reduce((acc, entry) => {
                 acc[entry.item.id] = (acc[entry.item.id] || 0) + entry.plannedQuantity;
                 return acc;
             }, {} as Record<string, number>);
+
+            setPlannedItems(press1Items);
             setPlannedQtyMap(newPlannedQtyMap);
+            
+            // Also update the remaining quantities in the main orders list
+            setOrders(prevOrders => prevOrders.map(order => ({
+                ...order,
+                items: order.items.map(item => ({
+                    ...item,
+                    remainingqty: item.quantity - (newPlannedQtyMap[item.id] || 0)
+                }))
+            })));
 
         } catch (error) {
             toast({ title: "Error", description: "Could not load existing plan for production.", variant: "destructive" });
@@ -108,9 +120,10 @@ export function Press1PlanClientPage() {
         if (!dateParam) return;
         
         try {
-            await deletePress1PlanEntry(dateParam, entryToDelete.id);
+            await deletePress1PlanEntry(dateParam, entryToDelete);
             toast({ title: "Entry Deleted", description: "The item has been removed from the plan." });
 
+            // Re-fetch all plans to determine if the item's status should change
             const [press1Items, press2Items, packingItems] = await Promise.all([
                 getPress1PlanEntries(dateParam),
                 getPress2PlanEntries(dateParam),
@@ -123,15 +136,18 @@ export function Press1PlanClientPage() {
             if (!itemStillPlanned) {
                 const order = await getOrderByIdFirebase(entryToDelete.orderId);
                 if (order) {
-                    const updatedItems = order.items.map(i => 
-                        i.id === entryToDelete.item.id ? { ...i, orderItemStatus: 'Draft' } : i
-                    );
-                    await updateOrderFirebase(order.id, { items: updatedItems }, order);
-                    toast({ title: "Status Updated", description: "Item status reverted to Draft as it's no longer in any plan." });
+                    const originalOrderItem = order.items.find(i => i.id === entryToDelete.item.id);
+                    // Check if remaining quantity equals total quantity
+                    if (originalOrderItem && originalOrderItem.quantity === (originalOrderItem.remainingqty ?? originalOrderItem.quantity)) {
+                        const updatedItems = order.items.map(i => 
+                            i.id === entryToDelete.item.id ? { ...i, orderItemStatus: 'Draft' } : i
+                        );
+                        await updateOrderFirebase(order.id, { items: updatedItems }, order);
+                        toast({ title: "Status Updated", description: "Item status reverted to Draft as it's no longer in any plan." });
+                    }
                 }
             }
-
-            await fetchPlannedItems();
+            await fetchPlannedItems(); // Refetch to update UI
         } catch (error) {
             console.error(error);
             toast({ title: "Error", description: "Failed to delete the plan entry.", variant: "destructive" });
@@ -181,7 +197,7 @@ export function Press1PlanClientPage() {
                         <TableCell className="font-medium">{entry.customerName}</TableCell>
                         <TableCell>
                             <div className="font-medium">{entry.item.boardType} {entry.item.thickness}mm {entry.item.size}ft</div>
-                            <div className="text-muted-foreground text-xs">{entry.item.side1Design} {entry.item.side2Design && ` / ${entry.item.side2Design}`}</div>
+                            <div className="text-muted-foreground text-xs">{entry.item.side1Design}{entry.item.side2Design && !(entry.item.lamination === 'BSL' && entry.item.side1Design === item.side2Design) ? ` / ${entry.item.side2Design}` : ''}</div>
                         </TableCell>
                         <TableCell className="font-medium">{entry.plannedLamination}</TableCell>
                         <TableCell className="font-medium">{entry.item.laminateFinish || 'N/A'}</TableCell>
