@@ -3,24 +3,26 @@
 
 import { useState, useEffect } from 'react';
 import { Logo } from './logo';
-import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/auth-context';
 import { Loader2 } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 
 export function SplashScreen({ children }: { children: React.ReactNode }) {
     const { loading, isNavigating, setIsNavigating } = useAuth();
-    const [isSplashVisible, setIsSplashVisible] = useState(true);
+    const [isInitialLoad, setIsInitialLoad] = useState(true);
     const pathname = usePathname();
 
     useEffect(() => {
-        // Hide splash screen after a delay on initial load
-        const timer = setTimeout(() => setIsSplashVisible(false), 1500);
+        // This effect runs only once when the component mounts for the first time.
+        const timer = setTimeout(() => {
+            setIsInitialLoad(false);
+        }, 1500); // The duration of your splash screen
+
         return () => clearTimeout(timer);
-    }, []);
+    }, []); // Empty dependency array ensures it runs only once
 
     useEffect(() => {
-        // Whenever the page path changes, turn off the navigation spinner.
+        // This effect runs whenever the page path changes, turning off the navigation spinner.
         if (isNavigating) {
             setIsNavigating(false);
         }
@@ -28,8 +30,8 @@ export function SplashScreen({ children }: { children: React.ReactNode }) {
     }, [pathname]);
 
     
-    // Show splash screen if initial auth is loading or if splash timer is still active
-    const showSplash = loading || isSplashVisible;
+    // Show splash screen if it's the very first load or if Firebase auth is still loading.
+    const showSplash = loading || isInitialLoad;
 
     if (showSplash) {
       return (
@@ -43,11 +45,15 @@ export function SplashScreen({ children }: { children: React.ReactNode }) {
       );
     }
     
+    // Show navigation spinner only during client-side routing transitions.
     if (isNavigating) {
       return (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-sm">
-            <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        </div>
+        <>
+            <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-sm">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            </div>
+            {children}
+        </>
       );
     }
 
