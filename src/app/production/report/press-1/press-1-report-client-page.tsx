@@ -136,13 +136,18 @@ export function Press1ReportClientPage() {
                 totalProduced += producedQty;
                 totalBGrade += bGradeQty;
 
-                const itemDetails = [
-                    `${entry.item.boardType} ${entry.item.thickness}mm ${entry.item.size}ft`,
-                    `${entry.plannedLamination || entry.item.lamination}`,
-                    entry.item.laminateFinish,
+                const designString = [
                     entry.item.side1Design,
                     (entry.item.side2Design && !(entry.item.lamination === 'BSL' && entry.item.side1Design === entry.item.side2Design)) ? entry.item.side2Design : null
-                ].filter(Boolean).join(' | ');
+                ].filter(Boolean).join(' / ');
+
+                 const itemDetails = [
+                    `${entry.item.boardType} ${entry.item.thickness}mm ${entry.item.size}ft`,
+                    `${entry.plannedLamination || entry.item.lamination}`,
+                    designString,
+                    entry.item.laminateFinish,
+                ].filter(Boolean).join(' - ');
+
 
                 tableRows.push([
                     entry.customerName,
