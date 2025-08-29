@@ -39,6 +39,7 @@ export function Press1PlanClientPage() {
     const [plannedItems, setPlannedItems] = React.useState<Press1PlanEntry[]>([]);
     const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
     const [editingEntry, setEditingEntry] = React.useState<Press1PlanEntry | null>(null);
+    const [plannedQtyMap, setPlannedQtyMap] = React.useState<Record<string, number>>({});
 
 
     const fetchPlannedItems = React.useCallback(async () => {
@@ -46,6 +47,13 @@ export function Press1PlanClientPage() {
         try {
             const press1Items = await getPress1PlanEntries(dateParam);
             setPlannedItems(press1Items);
+            
+            const newPlannedQtyMap = press1Items.reduce((acc, entry) => {
+                acc[entry.item.id] = (acc[entry.item.id] || 0) + entry.plannedQuantity;
+                return acc;
+            }, {} as Record<string, number>);
+            setPlannedQtyMap(newPlannedQtyMap);
+
         } catch (error) {
             toast({ title: "Error", description: "Could not load existing plan for production.", variant: "destructive" });
         }
@@ -141,6 +149,20 @@ export function Press1PlanClientPage() {
         }
     }
 
+    const itemsForSelectedOrder = React.useMemo(() => {
+        if (!selectedOrder) return [];
+        return selectedOrder.items
+            .map(item => ({
+                ...item,
+                remainingqty: (item.remainingqty ?? item.quantity) - (plannedQtyMap[item.id] || 0)
+            }))
+            .filter(item => 
+                item.lamination !== 'Plain' && 
+                item.orderItemStatus !== 'Fulfilled from Ready Stock' && 
+                item.remainingqty > 0
+            );
+    }, [selectedOrder, plannedQtyMap]);
+
 
     return (
         <MainLayout>
@@ -213,7 +235,7 @@ export function Press1PlanClientPage() {
                             <CardDescription>Choose items from order #{selectedOrder.id.substring(0,6)}... and specify the quantity to produce.</CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-4">
-                            {selectedOrder.items.filter(item => item.lamination !== 'Plain' && item.orderItemStatus !== 'Fulfilled from Ready Stock' && (item.remainingqty ?? item.quantity) > 0).map((item, index) => (
+                            {itemsForSelectedOrder.map((item, index) => (
                                 <ItemSelectionCard 
                                     key={`${item.id}-${index}`}
                                     orderId={selectedOrder.id}
