@@ -16,9 +16,16 @@ interface OrderItemCardProps {
 }
 
 export function OrderItemCard({ item, index, onEdit, onDelete, onDuplicate }: OrderItemCardProps) {
-    const shouldShowSide2 = item.side2Design && !(item.lamination === 'BSL' && item.side1Design === item.side2Design);
     const showsRemaining = item.remainingqty !== undefined && item.remainingqty < item.quantity;
     const isFulfilled = item.isFulfilledFromStock || item.orderItemStatus === 'Fulfilled from Ready Stock';
+
+    const details = [
+        item.lamination,
+        item.laminateFinish,
+        item.side1Design,
+        (item.side2Design && !(item.lamination === 'BSL' && item.side1Design === item.side2Design)) ? item.side2Design : undefined,
+        item.pvc,
+    ].filter(Boolean).join(' | ');
 
     return (
         <Card id={`item-card-${index}`} className={isFulfilled ? "border-green-500" : ""}>
@@ -31,19 +38,16 @@ export function OrderItemCard({ item, index, onEdit, onDelete, onDuplicate }: Or
                              x {item.boardType} {item.thickness}mm {item.size}ft
                         </p>
                         {item.orderItemStatus && <Badge variant={isFulfilled ? "default" : "secondary"}>{item.orderItemStatus}</Badge>}
-                        {typeof item.weight === 'number' && (
+                        {typeof item.weight === 'number' && item.weight > 0 && (
                              <Badge variant="outline">
                                 <Weight className="mr-1 h-3 w-3" />
                                 ~{item.weight.toFixed(2)} kgs
                             </Badge>
                         )}
                     </div>
-                    <p className="text-sm text-muted-foreground">
-                        {item.lamination}{item.lamination !== 'Plain' ? ` - ${item.laminateFinish}` : ''}
-                    </p>
-                    {item.lamination !== 'Plain' && (
-                        <p className="text-xs text-muted-foreground">
-                            {item.side1Design} {shouldShowSide2 ? `/ ${item.side2Design}` : ''}
+                    {details && (
+                         <p className="text-sm text-muted-foreground">
+                            {details}
                         </p>
                     )}
                 </div>
