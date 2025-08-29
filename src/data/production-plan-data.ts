@@ -1,7 +1,7 @@
 
 
 import { db } from "@/lib/firebase";
-import { DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PaperRollStockItem, PackingPlanEntry, OrderItem, ProductionShift, RawBoardStockItem } from "@/lib/types";
+import { DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PaperRollStockItem, PackingPlanEntry, OrderItem, ProductionShift, RawBoardStockItem, AcRoomPaperStockItem } from "@/lib/types";
 import { get, ref, remove, set, push, update, increment } from "firebase/database";
 
 const getDryerPlanRefForDate = (date: string) => ref(db, `productionPlan/${date}/dryer`);
@@ -225,7 +225,9 @@ export async function addPress1PlanEntry(date: string, entry: Omit<Press1PlanEnt
     updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = (currentRawStock.totalOrder || 0) + newEntry.plannedQuantity;
 
     // This function now internally reads stock before updating, making it safe
-    await updateBlockedPaperForPress(updates, selectedPaper || {}, 1);
+    if(selectedPaper){
+        await updateBlockedPaperForPress(updates, selectedPaper || {}, 1);
+    }
     
     await update(ref(db), updates);
 
@@ -259,11 +261,6 @@ export async function deletePress1PlanEntry(date: string, entryId: string): Prom
     // Revert blocked raw board stock
     const rawBoardKey = getStockKeyForItem(entryToDelete.item);
     updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(-entryToDelete.plannedQuantity);
-
-    // Revert blocked AC room paper stock
-    if (entryToDelete.selectedPaper) {
-        await updateBlockedPaperForPress(updates, entryToDelete.selectedPaper, -1);
-    }
 
     // Delete the plan entry itself
     updates[`productionPlan/${date}/press1/${entryId}`] = null;
@@ -355,11 +352,6 @@ export async function deletePress2PlanEntry(date: string, entryId: string): Prom
     const rawBoardKey = getStockKeyForItem(entryToDelete.item);
     updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(-entryToDelete.plannedQuantity);
 
-    // Revert blocked AC room paper stock
-    if (entryToDelete.selectedPaper) {
-        await updateBlockedPaperForPress(updates, entryToDelete.selectedPaper, -1);
-    }
-
     // Delete the plan entry itself
     updates[`productionPlan/${date}/press2/${entryId}`] = null;
     
@@ -446,4 +438,3 @@ export async function deletePackingPlanEntry(date: string, entryId: string): Pro
         update(ref(db), stockUpdates)
     ]);
 }
-
