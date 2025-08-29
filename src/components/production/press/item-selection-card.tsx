@@ -10,9 +10,18 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getAcRoomPaperStock } from "@/data/inventory-data";
 import { Loader2, Edit } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "../ui/badge";
 import { PaperSelectionModal } from "./paper-selection-modal";
 import { ShiftSelectionModal } from "./shift-selection-modal";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+
 
 type ItemData = {
     orderId: string;
@@ -39,6 +48,35 @@ type DesignRequirement = {
     availableStock: AcRoomPaperStockItem[];
 };
 
+function ConfirmPlanEntryModal({ isOpen, onClose, onConfirm, itemData, isSaving }: { isOpen: boolean; onClose: () => void; onConfirm: () => void; itemData: ItemData | null; isSaving: boolean; }) {
+    if (!itemData) return null;
+    return (
+        <Dialog open={isOpen} onOpenChange={onClose}>
+            <DialogContent className="max-w-2xl">
+                <DialogHeader>
+                    <DialogTitle>Confirm Database Record</DialogTitle>
+                    <DialogDescription>
+                        Review the JSON object that will be created in the database.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="py-4 bg-muted rounded-md max-h-[50vh] overflow-y-auto">
+                    <pre className="text-xs p-4">
+                        {JSON.stringify(itemData, null, 2)}
+                    </pre>
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" onClick={onClose} disabled={isSaving}>Cancel</Button>
+                    <Button onClick={onConfirm} disabled={isSaving}>
+                         {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Confirm & Save
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    )
+}
+
+
 export function ItemSelectionCard({ orderId, customerName, item, remainingQuantity, laminationOptions, onAddItemToPlan }: ItemSelectionCardProps) {
     const [isSelected, setIsSelected] = React.useState(false);
     const [quantity, setQuantity] = React.useState<number | undefined>(undefined);
@@ -50,6 +88,8 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
     const [isModalOpen, setIsModalOpen] = React.useState(false);
     const [isShiftModalOpen, setIsShiftModalOpen] = React.useState(false);
     const [currentDesignForModal, setCurrentDesignForModal] = React.useState<DesignRequirement | null>(null);
+    const [itemDataToConfirm, setItemDataToConfirm] = React.useState<ItemData | null>(null);
+    const [isConfirmModalOpen, setIsConfirmModalOpen] = React.useState(false);
 
     const availableLaminations = laminationOptions.filter(opt => opt.value !== "Plain");
     
@@ -89,8 +129,8 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                             const [stockLength, stockWidth] = stock.size.split('x').map(Number);
                             if (isNaN(stockLength) || isNaN(stockWidth)) return false;
 
-                            const canFitAsIs = stockLength >= itemLength && stockWidth >= itemWidth;
-                            const canFitRotated = stockLength >= itemWidth && stockWidth >= itemLength;
+                            const canFitAsIs = stockLength >= reqLength && stockWidth >= reqWidth;
+                            const canFitRotated = stockLength >= reqWidth && stockWidth >= itemLength;
 
                             return canFitAsIs || canFitRotated;
                         })
@@ -170,10 +210,9 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
         setIsModalOpen(false);
     };
 
-    const handleAddToPlan = async (shift: ProductionShift) => {
+    const handleAddToPlan = (shift: ProductionShift) => {
         if (!quantity || !lamination) return;
         
-        setIsSaving(true);
         setIsShiftModalOpen(false);
         const itemData: ItemData = {
             orderId: orderId,
@@ -181,8 +220,8 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
             item: {
                 ...item,
                 orderItemStatus: "In Production",
-                isFulfilledFromStock: false,
-                fulfilledFromStockId: '',
+                isFulfilledFromStock: item.isFulfilledFromStock || false,
+                fulfilledFromStockId: item.fulfilledFromStockId || '',
                 shift: shift
             },
             plannedQuantity: quantity,
@@ -190,14 +229,23 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
             shift: shift,
             selectedPaper: selectedPaper || {},
         };
-        await onAddItemToPlan(itemData);
+        setItemDataToConfirm(itemData);
+        setIsConfirmModalOpen(true);
+    };
+
+    const executeSave = async () => {
+        if (!itemDataToConfirm) return;
+        setIsSaving(true);
+        await onAddItemToPlan(itemDataToConfirm);
         setIsSaving(false);
         // Reset the card state after adding
         setIsSelected(false);
         setQuantity(undefined);
         setLamination(undefined);
         setSelectedPaper({});
-    };
+        setIsConfirmModalOpen(false);
+        setItemDataToConfirm(null);
+    }
 
     const shouldShowSide2 = item.side2Design && !(item.lamination === 'BSL' && item.side1Design === item.side2Design);
 
@@ -218,6 +266,13 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                 isOpen={isShiftModalOpen}
                 onClose={() => setIsShiftModalOpen(false)}
                 onConfirm={handleAddToPlan}
+            />
+             <ConfirmPlanEntryModal
+                isOpen={isConfirmModalOpen}
+                onClose={() => setIsConfirmModalOpen(false)}
+                onConfirm={executeSave}
+                itemData={itemDataToConfirm}
+                isSaving={isSaving}
             />
             <Card className={isSelected ? 'border-primary' : ''}>
                 <CardContent className="p-4 flex flex-col gap-4">
