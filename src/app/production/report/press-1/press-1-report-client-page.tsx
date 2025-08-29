@@ -7,7 +7,7 @@ import { format, parseISO } from "date-fns";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, FileText } from "lucide-react";
+import { ArrowLeft, Loader2, FileText, AlertTriangle } from "lucide-react";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Press1PlanEntry, ProductionReportEntry } from "@/lib/types";
@@ -16,14 +16,47 @@ import { getPress1PlanEntries } from "@/data/production-plan-data";
 import { getProductionReportsForMachine } from "@/data/production-reports-data";
 import { useAuth } from "@/context/auth-context";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ProductionReportCard } from "@/components/production/report/production-report-card";
 import jsPDF from "jspdf";
-import 'jspdf-autotable';
+import autoTable from 'jspdf-autotable';
 import { letterheadDataUri } from "@/lib/letterhead";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+
 
 interface ExtendedPress1PlanEntry extends Press1PlanEntry {
     report?: ProductionReportEntry;
+}
+
+function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: () => void }) {
+    if (!error) return null;
+    return (
+        <Dialog open={!!error} onOpenChange={onClose}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2">
+                        <AlertTriangle className="text-destructive" />
+                        An Error Occurred
+                    </DialogTitle>
+                    <DialogDescription>
+                        The following error was encountered during the operation.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm overflow-y-auto max-h-60">
+                    {error}
+                </div>
+                <DialogFooter>
+                    <Button onClick={onClose}>Close</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    )
 }
 
 export function Press1ReportClientPage() {
@@ -37,6 +70,7 @@ export function Press1ReportClientPage() {
 
     const [loading, setLoading] = React.useState(true);
     const [plannedItems, setPlannedItems] = React.useState<ExtendedPress1PlanEntry[]>([]);
+    const [error, setError] = React.useState<string | null>(null);
 
     const fetchAllData = React.useCallback(async () => {
         if (!dateParam) {
@@ -60,8 +94,9 @@ export function Press1ReportClientPage() {
             }));
 
             setPlannedItems(extendedPress1Items);
-        } catch (error) {
-            toast({ title: "Error", description: "Could not load production plan data.", variant: "destructive" });
+        } catch (error: any) {
+             console.error("Failed to load production plan data", error);
+             setError(error.message || "An unknown error occurred while loading data.");
         } finally {
             setLoading(false);
         }
@@ -125,7 +160,7 @@ export function Press1ReportClientPage() {
         ];
         tableRows.push(footerRow as any);
 
-        (doc as any).autoTable({
+        autoTable(doc, {
             head: [tableColumn],
             body: tableRows,
             startY: 50,
@@ -165,6 +200,7 @@ export function Press1ReportClientPage() {
 
     return (
         <MainLayout>
+            <ErrorDetailModal error={error} onClose={() => setError(null)} />
             <div className="flex flex-col gap-4">
                 <div className="flex items-center justify-between">
                     <PageHeader 
