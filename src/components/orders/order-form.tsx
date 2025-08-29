@@ -497,6 +497,22 @@ export function OrderForm({ order }: OrderFormProps) {
     }
   };
   
+    const calculateWeight = (item: OrderItem): number => {
+        if (!productConfig) return 0;
+        const { boardType, thickness, size, quantity } = item;
+        const weightConfig = productConfig.rawBoardWeightConfig;
+
+        if (!weightConfig || !boardType || !thickness || !size || !quantity) {
+            return 0;
+        }
+
+        const thicknessString = String(thickness).replace('.', '_');
+        const weightKey = `${boardType}-${thicknessString}-${size}`;
+        const weightPerBoard = weightConfig[weightKey] || 0;
+
+        return weightPerBoard * quantity;
+    };
+  
   const runSuggestionMatching = (currentData: OrderFormValues, currentReadyStock: ReadyBoardStockItem[]): SuggestedMatch[] => {
       const allMatches: SuggestedMatch[] = [];
       const orderForMatching = { ...currentData, id: order?.id || 'new-order' };
@@ -607,7 +623,9 @@ export function OrderForm({ order }: OrderFormProps) {
             ...fulfilledItemSharedProperties,
             id: `fulfilled-${originalItem.id || Date.now()}`,
             quantity: fulfilledQuantity,
+            weight: 0, // Recalculate weight
         };
+        newItemFromStock.weight = calculateWeight(newItemFromStock);
         append(newItemFromStock, { shouldFocus: false });
 
         // Update the original item to reflect the remaining quantity
@@ -616,7 +634,9 @@ export function OrderForm({ order }: OrderFormProps) {
             quantity: remainingQuantity,
             remainingqty: remainingQuantity,
             orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || "Draft",
+            weight: 0, // Recalculate weight
         };
+        updatedOriginalItem.weight = calculateWeight(updatedOriginalItem);
         update(orderItemIndex, updatedOriginalItem);
     } else {
         // Fulfilling the entire item
@@ -741,7 +761,7 @@ export function OrderForm({ order }: OrderFormProps) {
     setEditingItemIndex(null); // Ensure we are not in edit mode
     
     if (item.orderItemStatus === 'Fulfilled from Ready Stock') {
-        item.orderItemStatus = 'Draft';
+        item.orderItemStatus = productConfig?.orderItemStatusOptions[0]?.value || "Draft";
         item.isFulfilledFromStock = false;
         item.fulfilledFromStockId = '';
         item.remainingqty = item.quantity;
@@ -1101,6 +1121,7 @@ export function OrderForm({ order }: OrderFormProps) {
     </>
   );
 }
+
 
 
 
