@@ -173,7 +173,10 @@ export async function updateReadyBoardStockForFulfillment(
 
 export async function revertReadyBoardStockQuantity(orderItem: OrderItem): Promise<void> {
     const { fulfilledFromStockId, quantity, id: orderItemId, orderId } = orderItem;
-    if (!fulfilledFromStockId || !quantity) return;
+    if (!fulfilledFromStockId || !quantity || !orderId || !orderItemId) {
+        console.warn("Skipping stock reversion due to missing data:", orderItem);
+        return;
+    };
 
     const updates: Record<string, any> = {};
 

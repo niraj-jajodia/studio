@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -58,6 +57,7 @@ import { useOrderFormData } from "@/hooks/use-order-form-data";
 
 export const orderItemSchema = z.object({
   id: z.string().optional(),
+  orderId: z.string().optional(),
   boardType: z.string().min(1, "Required"),
   thickness: z.coerce.number({invalid_type_error: "Required"}).min(0.1, "Must be > 0"), 
   size: z.string().min(1, "Required"),
@@ -176,6 +176,7 @@ export function OrderForm({ order }: OrderFormProps) {
             items: orderForForm.items.map(item => ({
                 ...item,
                 id: item.id || `item-${Math.random()}`,
+                orderId: orderForForm.id, // Ensure orderId is set on each item
                 laminateFinish: item.laminateFinish || "",
                 pvc: item.pvc || "",
                 side1Design: item.side1Design || "",
@@ -676,7 +677,7 @@ export function OrderForm({ order }: OrderFormProps) {
     
     const originalItem = fields[editingItemIndex];
     if (originalItem.isFulfilledFromStock && originalItem.fulfilledFromStockId) {
-        await revertReadyBoardStockQuantity(originalItem.fulfilledFromStockId, originalItem.quantity);
+        await revertReadyBoardStockQuantity(originalItem);
         
         setReadyStock(prevStock => prevStock.map(rs => 
             rs.id === originalItem.fulfilledFromStockId 
@@ -707,10 +708,14 @@ export function OrderForm({ order }: OrderFormProps) {
   }
 
   const handleDeleteItem = async (index: number) => {
-    const itemToDelete = fields[index];
-    
+    const itemToDelete = { ...fields[index] }; // Create a copy
+    // Ensure the item has an orderId if we're in edit mode.
+    if (isEditMode && order && !itemToDelete.orderId) {
+        itemToDelete.orderId = order.id;
+    }
+
     if (itemToDelete.isFulfilledFromStock && itemToDelete.fulfilledFromStockId) {
-        await revertReadyBoardStockQuantity(itemToDelete.fulfilledFromStockId, itemToDelete.quantity);
+        await revertReadyBoardStockQuantity(itemToDelete);
         setReadyStock(prevStock => prevStock.map(rs => 
             rs.id === itemToDelete.fulfilledFromStockId 
                 ? { ...rs, readyQuantity: (rs.readyQuantity || 0) + itemToDelete.quantity } 
