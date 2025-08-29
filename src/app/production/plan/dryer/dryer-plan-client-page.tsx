@@ -9,13 +9,15 @@ import { Button } from "@/components/ui/button";
 import { Flame, PlusCircle, Trash2, Loader2, ArrowLeft, Pencil } from "lucide-react";
 import Link from "next/link";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { getDryerPlanEntries, deleteDryerPlanEntry } from "@/data/production-plan-data";
+import { deleteDryerPlanEntry, getDryerPlanEntries } from "@/data/production-plan-data";
 import { DryerPlanEntry } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
 import { useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { useAuth } from "@/context/auth-context";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { getOrderByIdFirebase, updateOrderFirebase } from "@/data/firebase-data";
+import { getPress1PlanEntries, getPress2PlanEntries, getPackingPlanEntries } from "@/data/production-plan-data";
 
 export function DryerPlanClientPage() {
     const { toast } = useToast();
@@ -47,6 +49,13 @@ export function DryerPlanClientPage() {
     
     const handleDeleteEntry = async (id: string) => {
         if (!dateParam) return;
+
+        const entryToDelete = dryerEntries.find(p => p.id === id);
+        if (!entryToDelete) {
+             toast({ title: "Error", description: "Could not find the plan entry to delete.", variant: "destructive" });
+            return;
+        }
+
         try {
             await deleteDryerPlanEntry(dateParam, id);
             toast({ title: "Success", description: "Plan entry deleted." });

@@ -119,10 +119,45 @@ export function Press1PlanClientPage() {
     
      const handleDeleteEntry = async (entryId: string) => {
         if (!dateParam) return;
+        
+        const entryToDelete = plannedItems.find(p => p.id === entryId);
+        if (!entryToDelete) {
+            toast({ title: "Error", description: "Could not find the plan entry to delete.", variant: "destructive" });
+            return;
+        }
+
         try {
             await deletePress1PlanEntry(dateParam, entryId);
             toast({ title: "Entry Deleted", description: "The item has been removed from the plan." });
-            await fetchPlannedItems();
+
+            // Refetch all plans to accurately determine the new remaining quantity
+            const [press1Items, press2Items] = await Promise.all([
+                getPress1PlanEntries(dateParam),
+                getPress2PlanEntries(dateParam)
+            ]);
+            const allPlanned = [...press1Items, ...press2Items];
+            const plannedQtyMap = allPlanned.reduce((acc, entry) => {
+                acc[entry.item.id] = (acc[entry.item.id] || 0) + entry.plannedQuantity;
+                return acc;
+            }, {} as Record<string, number>);
+
+            const order = await getOrderByIdFirebase(entryToDelete.orderId);
+            if (!order) return;
+
+            const itemToUpdate = order.items.find(i => i.id === entryToDelete.item.id);
+            if (itemToUpdate) {
+                const newRemainingQty = itemToUpdate.quantity - (plannedQtyMap[itemToUpdate.id] || 0);
+                
+                if (newRemainingQty === itemToUpdate.quantity) {
+                    const updatedItems = order.items.map(i => 
+                        i.id === itemToUpdate.id ? { ...i, orderItemStatus: 'Draft' } : i
+                    );
+                    await updateOrderFirebase(order.id, { items: updatedItems });
+                    toast({ title: "Status Updated", description: "Item status reverted to Draft as it's no longer in any plan." });
+                }
+            }
+
+            await fetchPlannedItems(); // Final refresh of the UI
         } catch (error) {
             toast({ title: "Error", description: "Failed to delete the plan entry.", variant: "destructive" });
         }
@@ -172,9 +207,7 @@ export function Press1PlanClientPage() {
                     </CardHeader>
                     <CardContent>
                          {loading ? (
-                            <div className="flex items-center justify-center p-8">
-                                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                            </div>
+                            <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
                         ) : (
                              <Popover open={isOrderPopoverOpen} onOpenChange={setOrderPopoverOpen}>
                                 <PopoverTrigger asChild>
