@@ -71,16 +71,13 @@ export async function addOrderFirebase(order: Omit<Order, 'id'>): Promise<Order>
         updatedAt: newOrder.updatedAt.toISOString(),
     };
     
-    // Perform inventory updates in parallel with saving the order
     const inventoryUpdatePromises: Promise<any>[] = [];
 
-    // Update raw board stock for items not fulfilled from ready stock
     const rawStockItems = savableOrder.items.filter(item => !item.isFulfilledFromStock);
     if(rawStockItems.length > 0) {
         inventoryUpdatePromises.push(updateRawBoardStockForOrderEdit(null, rawStockItems));
     }
     
-    // Handle ready stock fulfillment
     const fulfilledItems = newOrder.items.filter(i => i.isFulfilledFromStock && i.fulfilledFromStockId);
     if(fulfilledItems.length > 0) {
         for(const item of fulfilledItems) {
@@ -113,23 +110,22 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
     const updatePromises: Promise<void>[] = [];
 
     // --- Inventory Reversion & Fulfillment Logic ---
-
-    // Identify reverted or deleted fulfilled items
     oldItemsMap.forEach(oldItem => {
-        if (oldItem.isFulfilledFromStock) {
-            const newItem = newItemsMap.get(oldItem.id);
-            // Revert if: item is now deleted, OR it's no longer fulfilled, OR it's fulfilled from a DIFFERENT stock item.
-            if (!newItem || !newItem.isFulfilledFromStock || newItem.fulfilledFromStockId !== oldItem.fulfilledFromStockId) {
-                updatePromises.push(revertReadyBoardStockQuantity(oldItem));
-            }
+        const newItem = newItemsMap.get(oldItem.id);
+        const wasFulfilled = oldItem.isFulfilledFromStock && oldItem.fulfilledFromStockId;
+
+        // Revert if: item was fulfilled but is now deleted, OR its status changed, OR it's fulfilled from a different stock item.
+        if (wasFulfilled && (!newItem || !newItem.isFulfilledFromStock || newItem.fulfilledFromStockId !== oldItem.fulfilledFromStockId)) {
+            updatePromises.push(revertReadyBoardStockQuantity({ ...oldItem, orderId }));
         }
     });
     
     // Identify newly fulfilled items
     newItemsMap.forEach(newItem => {
         const oldItem = oldItemsMap.get(newItem.id);
-        // Fulfill if: item is new and fulfilled, or was not fulfilled before but is now.
-        if (newItem.isFulfilledFromStock && (!oldItem || !oldItem.isFulfilledFromStock)) {
+        const isNewlyFulfilled = newItem.isFulfilledFromStock && (!oldItem || !oldItem.isFulfilledFromStock);
+        
+        if (isNewlyFulfilled) {
             updatePromises.push(updateReadyBoardStockForFulfillment(newItem, { ...originalOrder, ...updates, id: orderId } as Order));
         }
     });

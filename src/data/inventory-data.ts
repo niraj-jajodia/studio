@@ -138,11 +138,9 @@ export async function addReadyBoardStock(item: Omit<ReadyBoardStockItem, 'id' | 
 export async function updateReadyBoardStockForFulfillment(
     orderItem: OrderItem, 
     order: Order,
-    stockItem: ReadyBoardStockItem,
-    fulfilledQuantity: number,
 ): Promise<void> {
-    const { fulfilledFromStockId } = orderItem;
-    if (!fulfilledFromStockId || !fulfilledQuantity) return;
+    const { fulfilledFromStockId, quantity } = orderItem;
+    if (!fulfilledFromStockId || !quantity) return;
     
     const sourceStockRef = ref(db, `inventory/readyBoardStock/${fulfilledFromStockId}`);
     const sourceStockSnap = await get(sourceStockRef);
@@ -154,7 +152,7 @@ export async function updateReadyBoardStockForFulfillment(
     const updates: Record<string, any> = {};
 
     // 1. Decrement the source stock item
-    updates[`inventory/readyBoardStock/${fulfilledFromStockId}/readyQuantity`] = increment(-fulfilledQuantity);
+    updates[`inventory/readyBoardStock/${fulfilledFromStockId}/readyQuantity`] = increment(-quantity);
 
     // 2. Create the new fulfilled record
     const newFulfilledRef = push(readyBoardStockRef);
@@ -167,7 +165,7 @@ export async function updateReadyBoardStockForFulfillment(
         orderId: order.id,
         customerName: order.customerName,
         orderItemId: orderItem.id,
-        readyQuantity: fulfilledQuantity, 
+        readyQuantity: quantity, 
         orderQuantity: orderItem.quantity,
         createdAt: new Date().toISOString(),
     };
@@ -183,7 +181,7 @@ export async function updateReadyBoardStockForFulfillment(
         orderId: order.id,
         orderItemId: orderItem.id,
         timestamp: new Date().toISOString(),
-        fulfilledQuantity: fulfilledQuantity,
+        fulfilledQuantity: quantity,
         sourceStockItem: { ...sourceStockItem, id: fulfilledFromStockId }, // Save state before decrement
         fulfilledRecord: fulfilledRecord,
     };
