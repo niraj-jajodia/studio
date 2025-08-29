@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -199,7 +198,7 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
   }
 
   const handleGeneratePdf = (order: Order) => {
-    const doc = new jsPDF();
+    const doc = new jsPDF({ compress: true });
 
     doc.setFontSize(18);
     doc.text("Order Details", 14, 22);
@@ -210,37 +209,56 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
     doc.text(`Created At: ${format(new Date(order.createdAt), 'P, p')}`, 14, 44);
     doc.text(`Expected Dispatch: ${format(new Date(order.expectedDispatchDate), 'PPP')}`, 14, 50);
 
-    const tableColumn = ["Item Description", "Order Qty", "Rem. Qty", "Status"];
+    const tableColumn = ["Item Description", "Order Qty", "Rem. Qty", "Status", "Weight (kgs)"];
     const tableRows: any[][] = [];
+
+    const totalQty = order.items.reduce((sum, item) => sum + (item.quantity || 0), 0);
+    const totalWeight = order.items.reduce((sum, item) => sum + (item.weight || 0), 0);
 
     order.items.forEach(item => {
         let designString = '';
         if (item.side1Design && item.side2Design && item.side1Design === item.side2Design) {
             designString = item.side1Design;
         } else if (item.side1Design) {
-            designString = `S1: ${item.side1Design}`;
+            designString = item.side1Design;
             if (item.side2Design) {
-                designString += ` / S2: ${item.side2Design}`;
+                designString += ` / ${item.side2Design}`;
             }
         }
 
         const itemDescription = [
             `${item.boardType} ${item.thickness}mm ${item.size}ft`,
-            item.lamination !== 'Plain' ? `${item.lamination}, ${item.laminateFinish}` : 'Plain',
+            `${item.lamination}, ${item.laminateFinish}`,
             designString,
             item.pvc && item.pvc !== 'No PVC' ? item.pvc : null
-        ].filter(Boolean).join('\n');
+        ].filter(Boolean).join(' | ');
 
         const itemRow = [
             itemDescription,
             item.quantity,
             item.remainingqty ?? item.quantity,
-            item.orderItemStatus || 'N/A'
+            item.orderItemStatus || 'N/A',
+            item.weight ? item.weight.toFixed(2) : '0.00'
         ];
         tableRows.push(itemRow);
     });
 
-    (doc as any).autoTable(tableColumn, tableRows, { startY: 60 });
+    (doc as any).autoTable({
+        head: [tableColumn],
+        body: tableRows,
+        startY: 60,
+        foot: [['Total', totalQty.toLocaleString(), '', '', totalWeight.toFixed(2)]],
+        showFoot: 'lastPage',
+        footStyles: { fontStyle: 'bold', fillColor: [230, 230, 230], textColor: 20 },
+        columnStyles: {
+            0: { cellWidth: 80 }, // Description
+            1: { cellWidth: 20, halign: 'right' }, // Order Qty
+            2: { cellWidth: 20, halign: 'right' }, // Rem. Qty
+            3: { cellWidth: 25 }, // Status
+            4: { cellWidth: 25, halign: 'right' }, // Weight
+        },
+        headStyles: { fillColor: [48, 107, 172] },
+    });
 
     doc.save(`order_${order.id.substring(0, 6)}.pdf`);
     toast({ title: "PDF Generated", description: "Order PDF has been downloaded."});
