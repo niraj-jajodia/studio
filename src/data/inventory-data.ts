@@ -35,40 +35,6 @@ export async function updateRawBoardStock(updates: Record<string, Partial<RawBoa
     return update(rawBoardStockRef, updates);
 }
 
-export async function updateRawBoardStockOnOrderSubmit(oldOrder: Order | null, newOrder: Omit<Order, 'id'>): Promise<void> {
-    const updates: Record<string, number> = {};
-
-    const oldItems = oldOrder?.items.filter(item => !item.isFulfilledFromStock) || [];
-    const newItems = newOrder.items.filter(item => !item.isFulfilledFromStock);
-
-    const oldQtyMap = oldItems.reduce((acc, item) => {
-        const key = `${item.boardType}-${String(item.thickness).replace('.', '_')}-${item.size}`;
-        acc[key] = (acc[key] || 0) + item.quantity;
-        return acc;
-    }, {} as Record<string, number>);
-    
-    const newQtyMap = newItems.reduce((acc, item) => {
-        const key = `${item.boardType}-${String(item.thickness).replace('.', '_')}-${item.size}`;
-        acc[key] = (acc[key] || 0) + item.quantity;
-        return acc;
-    }, {} as Record<string, number>);
-
-    const allKeys = new Set([...Object.keys(oldQtyMap), ...Object.keys(newQtyMap)]);
-
-    allKeys.forEach(key => {
-        const oldQty = oldQtyMap[key] || 0;
-        const newQty = newQtyMap[key] || 0;
-        const diff = newQty - oldQty;
-        
-        if (diff !== 0) {
-            updates[`${key}/totalOrder`] = increment(diff);
-        }
-    });
-
-    if (Object.keys(updates).length > 0) {
-        return update(rawBoardStockRef, updates);
-    }
-}
 
 export async function revertRawBoardStock(item: OrderItem): Promise<void> {
     if (!item?.boardType || item.isFulfilledFromStock) return;
@@ -83,7 +49,7 @@ export async function revertRawBoardStock(item: OrderItem): Promise<void> {
 }
 
 
-export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | undefined, newItems: OrderItem[]): Promise<void> {
+export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | null, newItems: OrderItem[]): Promise<void> {
     const updates: Record<string, any> = {};
 
     const oldQtyMap = (oldItems || []).reduce((acc, item) => {
@@ -94,7 +60,7 @@ export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | un
         return acc;
     }, {} as Record<string, number>);
     
-    const newQtyMap = newItems.reduce((acc, item) => {
+    const newQtyMap = (newItems || []).reduce((acc, item) => {
         if (!item.isFulfilledFromStock) {
             const key = `${item.boardType}-${String(item.thickness).replace('.', '_')}-${item.size}`;
             acc[key] = (acc[key] || 0) + item.quantity;
@@ -215,7 +181,6 @@ export async function revertReadyBoardStockQuantity(orderItem: OrderItem, fulfil
     updates[sourceStockRefKey] = increment(quantity);
     
     // 2. Find and delete the record representing the fulfilled item.
-    // This requires a query, as we don't know its unique ID, only its link to the order item.
     const snapshot = await get(readyBoardStockRef);
     if(snapshot.exists()) {
         const allReadyStock: Record<string, ReadyBoardStockItem> = snapshot.val();
@@ -359,7 +324,6 @@ export async function addRawBoardSupply(supplyData: Omit<RawBoardSupply, 'id' | 
         ...(uploadResult?.fileName && { reportFileName: uploadResult.fileName }),
     };
     
-    // Update raw board stock
     const stockUpdates: Record<string, any> = {};
     newSupply.items.forEach(item => {
         const key = getStockKeyForRawBoardItem(item);

@@ -75,7 +75,10 @@ export async function addOrderFirebase(order: Omit<Order, 'id'>): Promise<Order>
     const inventoryUpdatePromises: Promise<any>[] = [];
 
     // Update raw board stock for items not fulfilled from ready stock
-    inventoryUpdatePromises.push(updateRawBoardStockForOrderEdit(null, savableOrder.items));
+    const rawStockItems = savableOrder.items.filter(item => !item.isFulfilledFromStock);
+    if(rawStockItems.length > 0) {
+        inventoryUpdatePromises.push(updateRawBoardStockForOrderEdit(null, rawStockItems));
+    }
     
     // Handle ready stock fulfillment
     const fulfilledItems = newOrder.items.filter(i => i.isFulfilledFromStock && i.fulfilledFromStockId);
@@ -95,53 +98,60 @@ export async function addOrderFirebase(order: Omit<Order, 'id'>): Promise<Order>
 }
 
 export async function updateOrderFirebase(orderId: string, updates: Partial<Omit<Order, 'id' | 'createdAt'>>, oldOrder?: Order): Promise<void> {
+    if (!oldOrder) {
+        // If there's no old order to compare against, just update. This is not ideal for stock management.
+        const orderRef = ref(db, `orders/${orderId}`);
+        await update(orderRef, { ...updates, updatedAt: new Date().toISOString() });
+        return;
+    }
+    
+    const newItems = updates.items || [];
+    const oldItems = oldOrder.items || [];
+
+    // 1. Revert stock for items that were fulfilled but are now not.
+    const revertPromises = oldItems
+        .filter(oldItem => oldItem.isFulfilledFromStock && oldItem.fulfilledFromStockId)
+        .filter(oldItem => {
+            const newItem = newItems.find(ni => ni.id === oldItem.id);
+            // Revert if: item is deleted, no longer fulfilled, or fulfilled from a *different* stock item
+            return !newItem || !newItem.isFulfilledFromStock || newItem.fulfilledFromStockId !== oldItem.fulfilledFromStockId;
+        })
+        .map(itemToRevert => revertReadyBoardStockQuantity(itemToRevert, itemToRevert.fulfilledFromStockId!, itemToRevert.quantity));
+
+    // 2. Fulfill stock for items that are newly marked as fulfilled.
+    const fulfillPromises = newItems
+        .filter(newItem => newItem.isFulfilledFromStock && newItem.fulfilledFromStockId)
+        .filter(newItem => {
+            const oldItem = oldItems.find(oi => oi.id === newItem.id);
+            // Fulfill if: it's a new item, or it was not fulfilled before, or it was fulfilled from a different stock.
+            return !oldItem || !oldItem.isFulfilledFromStock || oldItem.fulfilledFromStockId !== newItem.fulfilledFromStockId;
+        })
+        .map(itemToFulfill => updateReadyBoardStockForFulfillment(itemToFulfill, itemToFulfill.fulfilledFromStockId!, itemToFulfill.quantity, { ...oldOrder, ...updates, id: orderId } as Order));
+
+    // 3. Update raw board stock based on changes to non-fulfilled items
+    const rawStockUpdatePromise = updateRawBoardStockForOrderEdit(
+        oldItems.filter(item => !item.isFulfilledFromStock),
+        newItems.filter(item => !item.isFulfilledFromStock)
+    );
+
+    // 4. Update the order data itself
     const orderRef = ref(db, `orders/${orderId}`);
-    
     const savableUpdates: Record<string, any> = { ...updates };
-    
     if (updates.expectedDispatchDate instanceof Date) {
         savableUpdates.expectedDispatchDate = updates.expectedDispatchDate.toISOString();
     }
-    
     savableUpdates.updatedAt = new Date().toISOString();
-
-    const inventoryPromises: Promise<any>[] = [];
-    const fullNewOrderData = { ...oldOrder, ...updates, id: orderId } as Order; // For context
-
-    if (oldOrder && updates.items) {
-        // Handle raw stock changes for items that are not fulfilled from ready stock
-        inventoryPromises.push(updateRawBoardStockForOrderEdit(oldOrder.items, updates.items));
-
-        // Revert stock for items that were fulfilled but are no longer
-        const revertedItems = oldOrder.items.filter(oldItem => {
-            const newItem = updates.items!.find(ni => ni.id === oldItem.id);
-            // Revert if the old item was fulfilled and the new one is either gone or no longer fulfilled.
-            return oldItem.isFulfilledFromStock && (!newItem || !newItem.isFulfilledFromStock);
-        });
-
-        for (const item of revertedItems) {
-            if (item.fulfilledFromStockId) {
-                inventoryPromises.push(revertReadyBoardStockQuantity(item, item.fulfilledFromStockId, item.quantity));
-            }
-        }
-        
-        // Handle newly fulfilled items
-        const newlyFulfilledItems = updates.items.filter(newItem => {
-            const oldItem = oldOrder.items.find(oi => oi.id === newItem.id);
-            // Fulfill if the new item is marked for fulfillment and either the old one didn't exist or wasn't marked.
-            return newItem.isFulfilledFromStock && newItem.fulfilledFromStockId && (!oldItem || !oldItem.isFulfilledFromStock);
-        });
-
-        for (const item of newlyFulfilledItems) {
-            inventoryPromises.push(updateReadyBoardStockForFulfillment(item, item.fulfilledFromStockId!, item.quantity, fullNewOrderData));
-        }
-    }
-
     delete savableUpdates.id;
 
-    inventoryPromises.push(update(orderRef, savableUpdates));
+    const updateOrderPromise = update(orderRef, savableUpdates);
 
-    await Promise.all(inventoryPromises);
+    // Execute all promises
+    await Promise.all([
+        ...revertPromises,
+        ...fulfillPromises,
+        rawStockUpdatePromise,
+        updateOrderPromise
+    ]);
 }
 
 export async function deleteOrderFirebase(orderId: string): Promise<void> {
@@ -503,6 +513,12 @@ export async function resetAllData(): Promise<void> {
         '/users': null,
         '/employees': null,
         '/attendance': null,
+        '/contractVendors': null,
+        '/vendorPayments': null,
+        '/vehicles': null,
+        '/dispatchPlans': null,
+        '/boardPhotos': null,
+        '/incomingStock': null,
     };
 
     const storageFoldersToDelete = [
@@ -511,7 +527,11 @@ export async function resetAllData(): Promise<void> {
         'production-reports',
         'shared',
         'users',
-        'employees'
+        'employees',
+        'vendorPayments',
+        'dispatch',
+        'boardPhotos',
+        'incomingStock',
     ];
 
     try {
