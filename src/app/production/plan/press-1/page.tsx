@@ -1,9 +1,17 @@
 
+"use client";
+
 import * as React from "react";
+import dynamic from 'next/dynamic';
 import { Suspense } from "react";
-import { Press1PlanClientPage } from "./press-1-plan-client-page";
 import { MainLayout } from "@/components/layout/main-layout";
 import { Loader2 } from "lucide-react";
+
+const Press1PlanClientPage = dynamic(() =>
+    import('./press-1-plan-client-page').then(mod => mod.Press1PlanClientPage),
+    { ssr: false }
+);
+
 
 function Press1PlanLoading() {
     return (
