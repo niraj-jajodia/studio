@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -107,15 +108,17 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                 
                 const requiredDesignsMap = new Map<string, number>();
 
-                if (item.side1Design) {
-                    const currentQty1 = requiredDesignsMap.get(item.side1Design) || 0;
-                    requiredDesignsMap.set(item.side1Design, currentQty1 + quantity);
-                }
+                const designsToProcess = [item.side1Design, item.side2Design].filter(Boolean) as string[];
                 
-                if (item.side2Design) {
-                    const currentQty2 = requiredDesignsMap.get(item.side2Design) || 0;
-                    requiredDesignsMap.set(item.side2Design, currentQty2 + quantity);
+                // For Plain lamination, the requirement comes from the item itself, not sides
+                if (item.lamination === 'Plain' && item.boardType) {
+                    designsToProcess.push(item.boardType);
                 }
+
+                designsToProcess.forEach(designName => {
+                    const currentQty = requiredDesignsMap.get(designName) || 0;
+                    requiredDesignsMap.set(designName, currentQty + quantity);
+                });
 
 
                 const reqs: DesignRequirement[] = Array.from(requiredDesignsMap.entries()).map(([designName, requiredQty]) => {
@@ -129,8 +132,8 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                             const [stockLength, stockWidth] = stock.size.split('x').map(Number);
                             if (isNaN(stockLength) || isNaN(stockWidth)) return false;
 
-                            const canFitAsIs = stockLength >= reqLength && stockWidth >= reqWidth;
-                            const canFitRotated = stockLength >= reqWidth && stockWidth >= itemLength;
+                            const canFitAsIs = stockLength >= itemLength && stockWidth >= itemWidth;
+                            const canFitRotated = stockLength >= itemWidth && stockWidth >= itemLength;
 
                             return canFitAsIs || canFitRotated;
                         })
