@@ -5,7 +5,7 @@
 import { Logo } from "@/components/logo";
 import { NavMenu } from "./nav-menu";
 import { Button } from "../ui/button";
-import { LogOut, Settings, Sun, Moon, Laptop, Bell, Trash2, Menu } from "lucide-react";
+import { LogOut, Settings, Sun, Moon, Laptop, Bell, Trash2, Menu, RefreshCw } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -38,11 +38,14 @@ import { useToast } from "@/hooks/use-toast";
 import { resetAllData } from "@/data/firebase-data";
 import { cn } from "@/lib/utils";
 import { NotificationsPopover } from "../notifications/notifications-popover";
+import { useRouter } from "next/navigation";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip";
 
 export function Header() {
   const { user, userDetails, logout } = useAuth();
   const { setTheme } = useTheme();
   const { toast } = useToast();
+  const router = useRouter();
   const [isResetAlertOpen, setIsResetAlertOpen] = React.useState(false);
   const isAdmin = userDetails?.role === 'Admin';
   const isManager = userDetails?.role === 'Manager';
@@ -50,7 +53,7 @@ export function Header() {
 
   const getDisplayName = () => {
     if (userDetails?.firstName && userDetails?.lastName) {
-      return `${userDetails.firstName} ${userDetails.lastName}`;
+      return `${'${userDetails.firstName}'} ${'${userDetails.lastName}'}`;
     }
     return user?.displayName || user?.email;
   }
@@ -82,6 +85,14 @@ export function Header() {
         setIsResetAlertOpen(false);
     }
   };
+
+  const handleRefresh = () => {
+    router.refresh();
+    toast({
+        title: "Page Refreshed",
+        description: "The content has been updated.",
+    })
+  }
 
 
   return (
@@ -128,6 +139,19 @@ export function Header() {
           </div>
           
           <div className="flex items-center space-x-2 rounded-full bg-primary/20 p-1 text-primary-foreground">
+                <TooltipProvider>
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <Button variant="ghost" size="icon" className="relative text-black dark:text-white" onClick={handleRefresh}>
+                                <RefreshCw />
+                                <span className="sr-only">Refresh Page</span>
+                            </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                            <p>Refresh</p>
+                        </TooltipContent>
+                    </Tooltip>
+                </TooltipProvider>
               {(isAdmin || isManager) && <NotificationsPopover />}
               {user && (
                   <DropdownMenu>
