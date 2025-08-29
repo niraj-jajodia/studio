@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -60,7 +61,7 @@ function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: (
     )
 }
 
-export function Press1ReportClientPage() {
+export function Press1PlanClientPage() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const { toast } = useToast();
@@ -72,6 +73,7 @@ export function Press1ReportClientPage() {
     const [loading, setLoading] = React.useState(true);
     const [plannedItems, setPlannedItems] = React.useState<ExtendedPress1PlanEntry[]>([]);
     const [error, setError] = React.useState<string | null>(null);
+
 
     const fetchAllData = React.useCallback(async () => {
         if (!dateParam) {
@@ -106,7 +108,7 @@ export function Press1ReportClientPage() {
     React.useEffect(() => {
         fetchAllData();
     }, [fetchAllData]);
-
+    
     const dayShiftItems = React.useMemo(() => plannedItems.filter(item => item.shift === 'Day'), [plannedItems]);
     const nightShiftItems = React.useMemo(() => plannedItems.filter(item => item.shift === 'Night'), [plannedItems]);
     
@@ -137,7 +139,7 @@ export function Press1ReportClientPage() {
                 totalProduced += producedQty;
                 totalBGrade += bGradeQty;
 
-                 const designString = [
+                const designString = [
                     entry.item.side1Design,
                     (entry.item.side2Design && !(entry.item.lamination === 'BSL' && entry.item.side1Design === entry.item.side2Design)) ? entry.item.side2Design : null
                 ].filter(Boolean).join(' / ');
@@ -164,13 +166,12 @@ export function Press1ReportClientPage() {
                 head: [tableColumn],
                 body: tableRows,
                 startY: 30,
-                foot: [[
-                    { content: 'Total', colSpan: 3, styles: { halign: 'right' } },
+                foot: [['', '', 'Total', 
                     { content: totalProduced.toLocaleString(), styles: { halign: 'right' } },
                     { content: totalBGrade.toLocaleString(), styles: { halign: 'right' } },
                     ''
                 ]],
-                footStyles: { fontStyle: 'bold' },
+                footStyles: { fontStyle: 'bold', fillColor: [230, 230, 230], textColor: 20 },
                 columnStyles: {
                     2: { cellWidth: 100 }, // Item column
                 }
