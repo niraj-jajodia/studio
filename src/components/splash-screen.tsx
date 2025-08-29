@@ -18,6 +18,15 @@ export function SplashScreen({ children }: { children: React.ReactNode }) {
         const timer = setTimeout(() => setIsSplashVisible(false), 1500);
         return () => clearTimeout(timer);
     }, []);
+
+    useEffect(() => {
+        // Whenever the page path changes, turn off the navigation spinner.
+        if (isNavigating) {
+            setIsNavigating(false);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [pathname]);
+
     
     // Show splash screen if initial auth is loading or if splash timer is still active
     const showSplash = loading || isSplashVisible;
