@@ -139,25 +139,38 @@ export async function addProductionReportEntry(
   const existingReportSnap = await get(reportEntryRef);
   const existingReport: ProductionReportEntry | null = existingReportSnap.val();
 
-  const newEntry: ProductionReportEntry = {
-    id: planId, // Use plan ID as the report ID for 1-to-1 mapping
+  const newEntryData: ProductionReportEntry = {
+    id: planId,
     ...entry,
   };
 
-  // If this is for a press or packing, create or update a ready board stock item
-  if ((machine === 'press1' || machine === 'press2' || machine === 'packing') && entry.producedQty > 0) {
+  const updates: Record<string, any> = {};
+
+  // Handle inventory adjustments for Press/Packing
+  if ((machine === 'press1' || machine === 'press2' || machine === 'packing') && entry.producedQty >= 0) {
       const pressOrPackingItem = planItem as Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
       const orderQty = pressOrPackingItem.item.quantity;
-      const producedForOrder = Math.min(entry.producedQty, orderQty);
-      const excessQty = entry.producedQty - producedForOrder;
+      const newProducedQty = entry.producedQty;
 
+      // 1. Revert previous excess stock if it exists
+      if (existingReport?.excessQuantity && existingReport.excessQuantity > 0 && existingReport.excessStockId) {
+          const revertAmount = -existingReport.excessQuantity;
+          updates[`inventory/readyBoardStock/${existingReport.excessStockId}/readyQuantity`] = increment(revertAmount);
+      }
+      
+      // 2. Determine quantities for order-specific stock and excess stock
+      const producedForOrder = Math.min(newProducedQty, orderQty);
+      const excessQuantity = Math.max(0, newProducedQty - orderQty);
+      
+      newEntryData.excessQuantity = excessQuantity;
+      delete newEntryData.excessStockId; // Clear old one if it exists
+
+      // 3. Update or create the order-specific ready board stock item
       if (existingReport && existingReport.readyBoardStockId) {
-          // Report exists, update the ready stock for the order
-          await updateReadyBoardStockQuantity(existingReport.readyBoardStockId, producedForOrder);
-          newEntry.readyBoardStockId = existingReport.readyBoardStockId;
-      } else {
-          // Report is new, create new ready stock for the order
-          const readyStockItem = await addReadyBoardStock({
+          updates[`inventory/readyBoardStock/${existingReport.readyBoardStockId}/readyQuantity`] = producedForOrder;
+          newEntryData.readyBoardStockId = existingReport.readyBoardStockId;
+      } else if (producedForOrder > 0) {
+          const newStockItem = await addReadyBoardStock({
               orderId: pressOrPackingItem.orderId,
               orderItemId: pressOrPackingItem.item.id,
               customerName: pressOrPackingItem.customerName,
@@ -172,11 +185,11 @@ export async function addProductionReportEntry(
               readyQuantity: producedForOrder,
               orderQuantity: pressOrPackingItem.item.quantity
           });
-          newEntry.readyBoardStockId = readyStockItem.id;
+          newEntryData.readyBoardStockId = newStockItem.id;
       }
       
-      // Handle excess quantity
-      if(excessQty > 0) {
+      // 4. Handle excess quantity by adding to generic stock
+      if (excessQuantity > 0) {
         const itemSpec = {
             boardType: pressOrPackingItem.item.boardType,
             thickness: pressOrPackingItem.item.thickness,
@@ -185,20 +198,20 @@ export async function addProductionReportEntry(
             side1Design: pressOrPackingItem.item.side1Design,
             side2Design: pressOrPackingItem.item.side2Design,
             laminateFinish: pressOrPackingItem.item.laminateFinish,
-            pvc: pressOrPackingItem.item.pvc,
+            pvc: "No PVC",
         };
         const genericStockId = await findOrCreateGenericReadyStock(itemSpec);
-        if (!genericStockId) {
-            throw new Error(`Could not find or create a generic stock item for the excess quantity of ${itemSpec.boardType}.`);
-        }
-        await incrementReadyBoardStockQuantity(genericStockId, excessQty);
+        updates[`inventory/readyBoardStock/${genericStockId}/readyQuantity`] = increment(excessQuantity);
+        newEntryData.excessStockId = genericStockId;
       }
-  } else if ((machine === 'press1' || machine === 'press2' || machine === 'packing') && existingReport?.readyBoardStockId) {
-    // If the new quantity is 0 but there was an old report, delete the old stock item
-    await deleteReadyBoardStock(existingReport.readyBoardStockId);
   }
 
-  await set(reportEntryRef, newEntry);
+  // 5. Finally, set the new production report entry
+  updates[`production-reports/${date}/${machine}/${planId}`] = newEntryData;
+  
+  if (Object.keys(updates).length > 0) {
+      await update(ref(db), updates);
+  }
 }
 
 
@@ -248,12 +261,24 @@ export async function deleteProductionReportEntry(
   const reportSnapshot = await get(reportEntryRef);
   if (reportSnapshot.exists()) {
       const reportData = reportSnapshot.val() as ProductionReportEntry;
+      
+      const updates: Record<string, any> = {};
+
+      // Revert order-specific ready stock by deleting the record
       if (reportData.readyBoardStockId) {
-          // If there's a linked stock item, delete it first
-          await deleteReadyBoardStock(reportData.readyBoardStockId);
+          updates[`inventory/readyBoardStock/${reportData.readyBoardStockId}`] = null;
+      }
+      
+      // Revert excess stock if it exists
+      if (reportData.excessQuantity && reportData.excessQuantity > 0 && reportData.excessStockId) {
+          updates[`inventory/readyBoardStock/${reportData.excessStockId}/readyQuantity`] = increment(-reportData.excessQuantity);
+      }
+      
+      // Finally, delete the report entry itself
+      updates[`production-reports/${date}/${machine}/${planId}`] = null;
+      
+      if (Object.keys(updates).length > 0) {
+          await update(ref(db), updates);
       }
   }
-  
-  // Finally, delete the report entry itself
-  return remove(reportEntryRef);
 }

@@ -318,6 +318,8 @@ export type ProductionReportEntry = {
     // Common
     notes?: string;
     readyBoardStockId?: string; // ID of the created ready board stock item for this specific order item
+    excessQuantity?: number;
+    excessStockId?: string;
 }
 
 export type BankDetails = {
