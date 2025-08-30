@@ -253,6 +253,16 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
 
     const totalPaperUsed = (existingReport?.paperUsed || 0) + (existingReport?.paperWastage || 0);
 
+    const dataToSaveForDryer = {
+        planId: item.id,
+        producedQty: Number(producedQty) || 0,
+        paperUsed: Number(paperUsed) || 0,
+        paperWastage: Number(paperWastage) || 0,
+        openingWeight: openingWeight,
+        closingWeight: closingWeight,
+        notes: notes,
+    };
+
     return (
         <>
             <ErrorDetailModal error={error} onClose={() => setError(null)} />
@@ -292,6 +302,13 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                                 <div className="space-y-2"><Label htmlFor="paper-wastage">Paper Wastage (kgs)</Label><Input id="paper-wastage" type="number" value={paperWastage} onChange={(e) => setPaperWastage(e.target.value)} /></div>
                             </div>
                             <div className="space-y-2"><Label htmlFor="notes">Notes</Label><Textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
+                            
+                            <details className="text-xs">
+                                <summary className="cursor-pointer">View Data to Save</summary>
+                                <pre className="mt-2 p-2 bg-muted rounded-md overflow-x-auto text-[10px]">
+                                    {JSON.stringify(dataToSaveForDryer, null, 2)}
+                                </pre>
+                            </details>
                         </div>
                     ) : (
                         <div className="space-y-4 py-4">
