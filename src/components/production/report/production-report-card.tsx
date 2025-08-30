@@ -60,7 +60,7 @@ function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: (
                         An Error Occurred
                     </AlertDialogTitle>
                     <AlertDialogDescription>
-                        The following error was encountered. This might be due to incomplete data or a problem connecting to the database.
+                        The following error was encountered during the operation. This might be due to incomplete data or a problem connecting to the database.
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm overflow-y-auto max-h-60">
@@ -149,7 +149,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
 
     const handleSubmit = async () => {
         setIsLoading(true);
-        let reportEntry: Omit<ProductionReportEntry, 'id'> = { planId: item.id, producedQty: 0 };
+        let reportEntry: Omit<ProductionReportEntry, 'id'>;
         try {
             if(machine === 'dryer') {
                  const numericProduced = Number(producedQty) || 0;
@@ -243,7 +243,13 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
 
     const plannedQty = 'plannedQuantity' in item ? item.plannedQuantity : item.quantity;
     const isCompleted = existingReport && existingReport.producedQty >= plannedQty;
-    const producedWeight = 'producedQty' in item ? calculateApproxWeight(Number(producedQty), item.paperSize) : 0;
+
+    const producedWeight = React.useMemo(() => {
+        if (machine === 'dryer') {
+            return calculateApproxWeight(Number(producedQty), (item as DryerPlanEntry).paperSize);
+        }
+        return 0;
+    }, [producedQty, item, machine]);
 
     const totalPaperUsed = (existingReport?.paperUsed || 0) + (existingReport?.paperWastage || 0);
 
