@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -28,7 +29,6 @@ import { deleteOrderFirebase, updateOrderFirebase, uploadOrderFile } from "@/dat
 import { Card } from "../ui/card";
 import { generateWhatsAppMessage, sendWhatsAppMessage } from "@/lib/utils";
 import Link from "next/link";
-import { CompleteOrderModal } from "./complete-order-modal";
 import { OrderDetailsModal } from "./order-details-modal";
 import { Badge } from "../ui/badge";
 import { cn } from "@/lib/utils";
@@ -59,7 +59,6 @@ const statusColors: Record<OrderStatus, string> = {
 
 export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListProps) {
   const [orderToDelete, setOrderToDelete] = React.useState<Order | null>(null);
-  const [orderToComplete, setOrderToComplete] = React.useState<Order | null>(null);
   const [orderToView, setOrderToView] = React.useState<Order | null>(null);
   const { toast } = useToast();
   const { setIsNavigating, setOrderToDuplicate } = useAuth();
@@ -67,11 +66,6 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
 
   const handleUpdateStatus = async (order: Order, status: OrderStatus) => {
     try {
-        if (status === 'completed' && order.status !== 'completed') {
-            setOrderToComplete(order);
-            return;
-        }
-        
         let updates: Partial<Order> = { status };
         
         if (status === 'cancelled') {
@@ -90,7 +84,7 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
         onOrdersChange();
 
         let actionText: string = status.charAt(0).toUpperCase() + status.slice(1);
-        if (status === 'active') actionText = 'Resumed';
+        if (status === 'active' && order.status === 'on-hold') actionText = 'Resumed';
         if (status === 'on-hold') actionText = 'On Hold';
         
         const updatedOrderForMessage = { ...order, ...updates } as Order;
@@ -137,48 +131,6 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
         });
     } finally {
         setOrderToDelete(null);
-    }
-  };
-
-  const handleCompleteOrder = async (orderId: string, loadingSlip: File | null, invoice: File | null) => {
-    try {
-      const updates: Partial<Order> = { status: 'completed' };
-      if (loadingSlip) {
-        updates.loadingSlipUrl = await uploadOrderFile(orderId, loadingSlip, 'loadingSlip');
-      }
-      if (invoice) {
-        updates.invoiceUrl = await uploadOrderFile(orderId, invoice, 'invoice');
-      }
-
-      await updateOrderFirebase(orderId, updates);
-      
-      onOrdersChange();
-      const completedOrder = orders.find(o => o.id === orderId);
-      if(completedOrder) {
-        toast({
-            title: "Order Completed",
-            description: `Order has been successfully marked as completed.`,
-            action: (
-                 <Button variant="outline" size="sm" onClick={() => {
-                    const message = generateWhatsAppMessage({ ...completedOrder, ...updates } as Order, "Completed");
-                    sendWhatsAppMessage(null, message);
-                 }}>
-                    <Share2 className="mr-2 h-4 w-4" />
-                    Share
-                </Button>
-            )
-        });
-      }
-      setOrderToComplete(null);
-      
-
-    } catch (error) {
-       console.error("Failed to complete order", error);
-       toast({
-        title: "Error",
-        description: "Failed to complete order.",
-        variant: "destructive",
-      });
     }
   };
 
@@ -346,10 +298,6 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
                                                      {order.status === 'active' && (
                                                         <>
                                                             <DropdownMenuSeparator />
-                                                            <DropdownMenuItem onClick={() => handleUpdateStatus(order, 'completed')} className="text-green-600 focus:text-green-700">
-                                                                <CheckCircle className="mr-2 h-4 w-4"/>
-                                                                <span>Mark as Completed</span>
-                                                            </DropdownMenuItem>
                                                             <DropdownMenuItem onClick={() => handleUpdateStatus(order, 'cancelled')} className="text-destructive focus:text-destructive">
                                                                 <XCircle className="mr-2 h-4 w-4"/>
                                                                 <span>Cancel</span>
@@ -456,15 +404,6 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
-      {orderToComplete && (
-        <CompleteOrderModal
-          order={orderToComplete}
-          isOpen={!!orderToComplete}
-          onClose={() => setOrderToComplete(null)}
-          onComplete={handleCompleteOrder}
-        />
-      )}
       
       {orderToView && (
         <OrderDetailsModal 
@@ -476,5 +415,3 @@ export function OrdersList({ orders, onOrdersChange, isPastOrders }: OrdersListP
     </>
   );
 }
-
-    

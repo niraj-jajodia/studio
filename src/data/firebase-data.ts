@@ -85,6 +85,40 @@ async function sendNewOrderNotification(newOrder: Order) {
   }
 }
 
+async function sendOrderUpdateNotification(order: Order, actionText: string) {
+    try {
+        const usersSnapshot = await get(usersRef);
+        if (!usersSnapshot.exists()) return;
+
+        const allUsers = usersSnapshot.val() as Record<string, UserDetails>;
+        const notificationPromises: Promise<void>[] = [];
+        
+        Object.values(allUsers).forEach(user => {
+            if (user.role === 'Manager' || user.role === 'Admin') {
+                const userNotificationsRef = ref(db, `notifications/${user.uid}`);
+                const newNotificationRef = push(userNotificationsRef);
+
+                const notification: Notification = {
+                    id: newNotificationRef.key!,
+                    type: 'status_update',
+                    title: `Order ${actionText}: #${order.id.substring(0, 6)}`,
+                    message: `Order for ${order.customerName} was ${actionText.toLowerCase()}.`,
+                    orderId: order.id,
+                    createdAt: new Date().toISOString(),
+                    read: false,
+                };
+                
+                notificationPromises.push(set(newNotificationRef, notification));
+            }
+        });
+
+        await Promise.all(notificationPromises);
+    } catch (error) {
+        console.error(`Failed to send ${actionText} notifications:`, error);
+    }
+}
+
+
 export async function addOrderFirebase(order: Omit<Order, 'id'>): Promise<Order> {
     const newOrderRef = push(ordersRef);
     const newId = newOrderRef.key;
@@ -192,6 +226,28 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
     delete savableUpdates.id;
 
     updatePromises.push(update(orderRef, savableUpdates));
+
+    if (updates.status && updates.status !== originalOrder.status) {
+        let actionText = '';
+        if (updates.status === 'on-hold') actionText = 'On Hold';
+        if (updates.status === 'active' && originalOrder.status === 'on-hold') actionText = 'Resumed';
+        if (updates.status === 'cancelled') actionText = 'Cancelled';
+        if (updates.status === 'dispatched') actionText = 'Dispatched';
+        // A general "Updated" notification will be sent if the status change is not one of the above special cases
+        // or if other fields besides status are changed.
+        if (!actionText && JSON.stringify(updates) !== JSON.stringify(originalOrder)) {
+             actionText = 'Updated';
+        }
+        
+        if (actionText) {
+            const updatedOrder = { ...originalOrder, ...savableUpdates } as Order;
+            updatePromises.push(sendOrderUpdateNotification(updatedOrder, actionText));
+        }
+    } else if (JSON.stringify(updates) !== JSON.stringify(originalOrder)) {
+        // Send a general "Updated" notification if status didn't change but other fields did.
+        const updatedOrder = { ...originalOrder, ...savableUpdates } as Order;
+        updatePromises.push(sendOrderUpdateNotification(updatedOrder, 'Updated'));
+    }
 
     await Promise.all(updatePromises);
 }
