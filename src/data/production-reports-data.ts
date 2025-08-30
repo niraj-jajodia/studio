@@ -143,7 +143,7 @@ export async function addProductionReportEntry(
   const existingReport: ProductionReportEntry | null = existingReportSnap.val();
 
   const reportEntryData: ProductionReportEntry = {
-    id: planId,
+    id: planItem.id,
     ...entry,
     planId: planItem.id
   };
@@ -272,13 +272,14 @@ export async function addProductionReportEntry(
             const oldProduced = existingReport?.producedQty || 0;
             const productionDifference = newProducedQty - oldProduced;
             
-            // This assumes remainingqty was correctly reduced when the item was planned.
             const newRemaining = (currentItem.remainingqty ?? currentItem.quantity) - productionDifference;
             
             updates[`orders/${order.id}/items/${itemIndex}/remainingqty`] = newRemaining;
             
             if (newRemaining <= 0) {
                  updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = 'Pending Packing';
+            } else {
+                 updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = 'In Production';
             }
         }
       }
@@ -340,47 +341,66 @@ export async function deleteProductionReportEntry(
       const reportData = reportSnapshot.val() as ProductionReportEntry;
       const updates: Record<string, any> = {};
       
-      if (machine === 'dryer') {
-        const dryerItemSnapshot = await get(ref(db, `productionPlan/${date}/dryer/${planId}`));
-        if (dryerItemSnapshot.exists()) {
-            const dryerItem = dryerItemSnapshot.val() as DryerPlanEntry;
-            // Revert AC Room paper stock
-            if(reportData.producedQty) {
-                const safeDesign = dryerItem.design.replace(/[.$#\[\]\/]/g, '_');
-                const safeSize = dryerItem.paperSize.replace(/\*/g, 'x');
-                const stockKey = `${safeDesign}-${safeSize}`;
-                updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(-reportData.producedQty);
-            }
-            // Revert Paper Roll wastage and used weight
-            const paperRollStockKey = `${dryerItem.design.replace(/[.$#\[\]\/]/g, '_')}-${dryerItem.width}`;
-            if (reportData.paperWastage && reportData.paperWastage > 0) {
-                 updates[`inventory/paperRollStock/${paperRollStockKey}/damagedWeight`] = increment(-reportData.paperWastage);
-            }
-            if (reportData.paperUsed && reportData.paperUsed > 0) {
-                updates[`inventory/paperRollStock/${paperRollStockKey}/usedWeight`] = increment(-reportData.paperUsed);
-           }
-        } else {
-             throw new Error(`Could not find original dryer plan item ${planId} to revert inventory.`);
-        }
-      }
+      let planItem: ItemType | null = null;
+      if (machine === 'dryer') planItem = await getDryerPlanEntry(date, planId);
+      if (machine === 'press1') planItem = await getPress1PlanEntry(date, planId);
+      if (machine === 'press2') planItem = await getPress2PlanEntry(date, planId);
+      if (machine === 'packing') planItem = await getPackingPlanEntry(date, planId);
 
-
-      // Revert B-Grade quantity if it exists.
-      if (reportData.bGradeQty && reportData.bGradeQty > 0 && reportData.boardType && reportData.thickness && reportData.size) {
-          const rawBoardKey = `${reportData.boardType}-${String(reportData.thickness).replace(/\./g, '_')}-${reportData.size}`;
-          updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(-(reportData.bGradeQty));
-      } else if (reportData.bGradeQty && reportData.bGradeQty > 0) {
-          throw new Error(`Could not revert B-Grade stock for report ${planId} because board details were missing from the report record.`);
-      }
-
-      // Revert ready board stock for the order-specific item
-      if (reportData.readyBoardStockId) {
-          updates[`inventory/readyBoardStock/${reportData.readyBoardStockId}`] = null;
+      if (!planItem) {
+        throw new Error(`Could not find original plan item ${planId} to revert inventory.`);
       }
       
-      // Revert excess production from generic stock
-      if (reportData.excessQuantity && reportData.excessQuantity > 0 && reportData.excessStockId) {
-          updates[`inventory/readyBoardStock/${reportData.excessStockId}/readyQuantity`] = increment(-reportData.excessQuantity);
+      if (machine === 'dryer') {
+        const dryerItem = planItem as DryerPlanEntry;
+        // Revert AC Room paper stock
+        if(reportData.producedQty) {
+            const safeDesign = dryerItem.design.replace(/[.$#\[\]\/]/g, '_');
+            const safeSize = dryerItem.paperSize.replace(/\*/g, 'x');
+            const stockKey = `${safeDesign}-${safeSize}`;
+            updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(-reportData.producedQty);
+        }
+        // Revert Paper Roll wastage and used weight
+        const paperRollStockKey = `${dryerItem.design.replace(/[.$#\[\]\/]/g, '_')}-${dryerItem.width}`;
+        if (reportData.paperWastage && reportData.paperWastage > 0) {
+             updates[`inventory/paperRollStock/${paperRollStockKey}/damagedWeight`] = increment(-reportData.paperWastage);
+        }
+        if (reportData.paperUsed && reportData.paperUsed > 0) {
+            updates[`inventory/paperRollStock/${paperRollStockKey}/usedWeight`] = increment(-reportData.paperUsed);
+       }
+      } else { // For press or packing
+        const pressOrPackingItem = planItem as Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
+        // Revert B-Grade quantity if it exists.
+        if (reportData.bGradeQty && reportData.bGradeQty > 0 && reportData.boardType && reportData.thickness && reportData.size) {
+            const rawBoardKey = `${reportData.boardType}-${String(reportData.thickness).replace(/\./g, '_')}-${reportData.size}`;
+            updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(-(reportData.bGradeQty));
+        }
+  
+        // Revert ready board stock for the order-specific item
+        if (reportData.readyBoardStockId) {
+            updates[`inventory/readyBoardStock/${reportData.readyBoardStockId}`] = null;
+        }
+        
+        // Revert excess production from generic stock
+        if (reportData.excessQuantity && reportData.excessQuantity > 0 && reportData.excessStockId) {
+            updates[`inventory/readyBoardStock/${reportData.excessStockId}/readyQuantity`] = increment(-reportData.excessQuantity);
+        }
+
+        // Revert remaining quantity on the order item
+        const order = await getOrderByIdFirebase(pressOrPackingItem.orderId);
+        if(order) {
+            const itemIndex = order.items.findIndex(i => i.id === pressOrPackingItem.item.id);
+            if(itemIndex > -1) {
+                const currentItem = order.items[itemIndex];
+                const productionToRevert = reportData.producedQty || 0;
+                const newRemaining = (currentItem.remainingqty ?? currentItem.quantity) + productionToRevert;
+                updates[`orders/${order.id}/items/${itemIndex}/remainingqty`] = newRemaining;
+                 if (newRemaining > 0) {
+                    updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = 'In Production';
+                }
+            }
+        }
+
       }
       
       // Finally, mark the report for deletion
