@@ -141,7 +141,7 @@ export async function addProductionReportEntry(
   const existingReportSnap = await get(reportEntryRef);
   const existingReport: ProductionReportEntry | null = existingReportSnap.val();
 
-  let newEntryData: ProductionReportEntry = {
+  let reportEntryData: ProductionReportEntry = {
     id: planId,
     ...entry,
     planId: planItem.id
@@ -153,6 +153,8 @@ export async function addProductionReportEntry(
     const dryerItem = planItem as DryerPlanEntry;
     const numericProduced = Number(entry.producedQty) || 0;
     const numericPaperUsed = Number(entry.paperUsed) || 0;
+    const numericPaperWastage = Number(entry.paperWastage) || 0;
+
     if (numericProduced <= 0 || numericPaperUsed <= 0) {
         throw new Error("Produced Quantity and Paper Used must be greater than zero.");
     }
@@ -173,11 +175,19 @@ export async function addProductionReportEntry(
         updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(0); // Ensure it's not null
     }
 
-    newEntryData = {
-        ...newEntryData,
+    const oldPaperWastage = existingReport?.paperWastage || 0;
+    const paperWastageDiff = numericPaperWastage - oldPaperWastage;
+    if (paperWastageDiff !== 0) {
+        const paperRollStockKey = `${dryerItem.design.replace(/[.$#\[\]\/]/g, '_')}-${dryerItem.width}`;
+        updates[`inventory/paperRollStock/${paperRollStockKey}/damagedWeight`] = increment(paperWastageDiff);
+    }
+
+
+    reportEntryData = {
+        ...reportEntryData,
         producedQty: numericProduced,
         paperUsed: numericPaperUsed,
-        paperWastage: Number(entry.paperWastage) || 0,
+        paperWastage: numericPaperWastage,
         openingWeight: entry.openingWeight || 0,
         closingWeight: entry.closingWeight || 0,
         notes: entry.notes || "",
@@ -205,15 +215,15 @@ export async function addProductionReportEntry(
       const producedForOrder = Math.min(newProducedQty, orderQty);
       const excessQuantity = Math.max(0, newProducedQty - orderQty);
       
-      newEntryData.excessQuantity = excessQuantity;
-      newEntryData.boardType = pressOrPackingItem.item.boardType;
-      newEntryData.thickness = pressOrPackingItem.item.thickness;
-      newEntryData.size = pressOrPackingItem.item.size;
-      delete newEntryData.excessStockId;
+      reportEntryData.excessQuantity = excessQuantity;
+      reportEntryData.boardType = pressOrPackingItem.item.boardType;
+      reportEntryData.thickness = pressOrPackingItem.item.thickness;
+      reportEntryData.size = pressOrPackingItem.item.size;
+      delete reportEntryData.excessStockId;
 
       if (existingReport && existingReport.readyBoardStockId) {
           updates[`inventory/readyBoardStock/${existingReport.readyBoardStockId}/readyQuantity`] = producedForOrder;
-          newEntryData.readyBoardStockId = existingReport.readyBoardStockId;
+          reportEntryData.readyBoardStockId = existingReport.readyBoardStockId;
       } else if (producedForOrder > 0) {
           const newStockItem = await addReadyBoardStock({
               orderId: pressOrPackingItem.orderId,
@@ -230,7 +240,7 @@ export async function addProductionReportEntry(
               readyQuantity: producedForOrder,
               orderQuantity: pressOrPackingItem.item.quantity
           });
-          newEntryData.readyBoardStockId = newStockItem.id;
+          reportEntryData.readyBoardStockId = newStockItem.id;
       }
       
       if (excessQuantity > 0) {
@@ -246,11 +256,11 @@ export async function addProductionReportEntry(
         };
         const genericStockId = await findOrCreateGenericReadyStock(itemSpec);
         updates[`inventory/readyBoardStock/${genericStockId}/readyQuantity`] = increment(excessQuantity);
-        newEntryData.excessStockId = genericStockId;
+        reportEntryData.excessStockId = genericStockId;
       }
   }
 
-  updates[`production-reports/${date}/${machine}/${planId}`] = newEntryData;
+  updates[`production-reports/${date}/${machine}/${planId}`] = reportEntryData;
   
   if (Object.keys(updates).length > 0) {
       await update(ref(db), updates);
@@ -310,12 +320,20 @@ export async function deleteProductionReportEntry(
         const dryerItemSnapshot = await get(ref(db, `productionPlan/${date}/dryer/${planId}`));
         if (dryerItemSnapshot.exists()) {
             const dryerItem = dryerItemSnapshot.val() as DryerPlanEntry;
-            const safeDesign = dryerItem.design.replace(/[.$#\[\]\/]/g, '_');
-            const safeSize = dryerItem.paperSize.replace(/\*/g, 'x');
-            const stockKey = `${safeDesign}-${safeSize}`;
-            updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(-reportData.producedQty);
+            // Revert AC Room paper stock
+            if(reportData.producedQty) {
+                const safeDesign = dryerItem.design.replace(/[.$#\[\]\/]/g, '_');
+                const safeSize = dryerItem.paperSize.replace(/\*/g, 'x');
+                const stockKey = `${safeDesign}-${safeSize}`;
+                updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(-reportData.producedQty);
+            }
+            // Revert Paper Roll wastage
+            if (reportData.paperWastage && reportData.paperWastage > 0) {
+                 const paperRollStockKey = `${dryerItem.design.replace(/[.$#\[\]\/]/g, '_')}-${dryerItem.width}`;
+                 updates[`inventory/paperRollStock/${paperRollStockKey}/damagedWeight`] = increment(-reportData.paperWastage);
+            }
         } else {
-             throw new Error(`Could not find original dryer plan item ${planId} to revert AC Room stock.`);
+             throw new Error(`Could not find original dryer plan item ${planId} to revert inventory.`);
         }
       }
 
