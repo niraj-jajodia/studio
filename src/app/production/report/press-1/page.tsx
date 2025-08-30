@@ -13,7 +13,7 @@ const Press1ReportClientPage = dynamic(() =>
 );
 
 
-function Press1PlanLoading() {
+function Press1ReportLoading() {
     return (
         <MainLayout>
             <div className="flex justify-center items-center h-full">
@@ -25,7 +25,7 @@ function Press1PlanLoading() {
 
 export default function Press1ProductionReportPage() {
     return (
-        <Suspense fallback={<Press1PlanLoading />}>
+        <Suspense fallback={<Press1ReportLoading />}>
             <Press1ReportClientPage />
         </Suspense>
     );
