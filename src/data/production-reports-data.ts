@@ -141,9 +141,10 @@ export async function addProductionReportEntry(
   const existingReportSnap = await get(reportEntryRef);
   const existingReport: ProductionReportEntry | null = existingReportSnap.val();
 
-  const newEntryData: ProductionReportEntry = {
+  let newEntryData: ProductionReportEntry = {
     id: planId,
     ...entry,
+    planId: item.id
   };
 
   const updates: Record<string, any> = {};
@@ -155,12 +156,15 @@ export async function addProductionReportEntry(
     if (numericProduced <= 0 || numericPaperUsed <= 0) {
         throw new Error("Produced Quantity and Paper Used must be greater than zero.");
     }
-    reportEntry.producedQty = numericProduced;
-    reportEntry.paperUsed = numericPaperUsed;
-    reportEntry.paperWastage = Number(entry.paperWastage) || 0;
-    reportEntry.openingWeight = entry.openingWeight || 0;
-    reportEntry.closingWeight = entry.closingWeight || 0;
-    reportEntry.notes = entry.notes || "";
+    newEntryData = {
+        ...newEntryData,
+        producedQty: numericProduced,
+        paperUsed: numericPaperUsed,
+        paperWastage: Number(entry.paperWastage) || 0,
+        openingWeight: entry.openingWeight || 0,
+        closingWeight: entry.closingWeight || 0,
+        notes: entry.notes || "",
+    };
 
   } else if (machine === 'press1' || machine === 'press2' || machine === 'packing') {
       const pressOrPackingItem = planItem as Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
@@ -286,12 +290,11 @@ export async function deleteProductionReportEntry(
       const updates: Record<string, any> = {};
 
       // Revert B-Grade quantity if it exists.
-      // This now uses the data stored on the report itself.
       if (reportData.bGradeQty && reportData.bGradeQty > 0 && reportData.boardType && reportData.thickness && reportData.size) {
           const rawBoardKey = `${reportData.boardType}-${String(reportData.thickness).replace(/\./g, '_')}-${reportData.size}`;
           updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(-(reportData.bGradeQty));
       } else if (reportData.bGradeQty && reportData.bGradeQty > 0) {
-          console.warn(`Could not revert B-Grade stock for report ${planId} because board details were missing from the report record.`);
+          throw new Error(`Could not revert B-Grade stock for report ${planId} because board details were missing from the report record.`);
       }
 
       // Revert ready board stock for the order-specific item
@@ -311,5 +314,7 @@ export async function deleteProductionReportEntry(
       if (Object.keys(updates).length > 0) {
           await update(ref(db), updates);
       }
+  } else {
+    throw new Error(`Report entry with planId: ${planId} not found for deletion.`);
   }
 }

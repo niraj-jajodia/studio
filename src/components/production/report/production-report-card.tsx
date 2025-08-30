@@ -60,11 +60,12 @@ function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: (
                         An Error Occurred
                     </AlertDialogTitle>
                     <AlertDialogDescription>
-                        The following error was encountered. Please check the data and try again.
+                        The following error was encountered. This might be due to incomplete data or a problem connecting to the database.
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm overflow-y-auto max-h-60">
-                    {error}
+                    <p className="font-bold text-foreground">Error Details:</p>
+                    <p>{error}</p>
                 </div>
                 <AlertDialogFooter>
                     <Button variant="outline" onClick={onClose}>Close</Button>
@@ -158,12 +159,15 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                      setIsLoading(false);
                      return;
                  }
-                reportEntry.producedQty = numericProduced;
-                reportEntry.paperUsed = numericPaperUsed;
-                reportEntry.paperWastage = Number(paperWastage) || 0;
-                reportEntry.openingWeight = openingWeight;
-                reportEntry.closingWeight = closingWeight;
-                reportEntry.notes = notes;
+                reportEntry = {
+                    planId: item.id,
+                    producedQty: numericProduced,
+                    paperUsed: numericPaperUsed,
+                    paperWastage: Number(paperWastage) || 0,
+                    openingWeight: openingWeight,
+                    closingWeight: closingWeight,
+                    notes: notes,
+                };
             } else {
                 const numericProduced = Number(producedQty);
                 if (isNaN(numericProduced) || numericProduced <= 0) {
@@ -171,9 +175,12 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                     setIsLoading(false);
                     return;
                 }
-                reportEntry.producedQty = numericProduced;
-                reportEntry.bGradeQty = Number(bGradeQty) || 0;
-                reportEntry.notes = notes;
+                reportEntry = {
+                    planId: item.id,
+                    producedQty: numericProduced,
+                    bGradeQty: Number(bGradeQty) || 0,
+                    notes: notes,
+                };
             }
 
             await addProductionReportEntry(dateString, machine, item.id, reportEntry, item);
