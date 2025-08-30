@@ -5,7 +5,7 @@ import * as React from "react";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { DryerPlanEntry, PackingPlanEntry, Press1PlanEntry, Press2PlanEntry, ProductionReportEntry, PaperRollStockItem } from "@/lib/types";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "../ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -330,7 +330,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                 </CardHeader>
                 <CardContent className="p-3 pt-0">
                     <div className="flex justify-between items-center text-xs">
-                        <Badge variant={isCompleted ? 'default' : 'secondary'}>
+                        <Badge variant={isCompleted ? "default" : "secondary"}>
                             Plan: {plannedQty}
                         </Badge>
                         <Badge variant="outline">
