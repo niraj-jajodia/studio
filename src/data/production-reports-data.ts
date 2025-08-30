@@ -1,13 +1,14 @@
 
 
 import { db, storage } from "@/lib/firebase";
-import { get, ref, remove, set, update, increment } from "firebase/database";
+import { get, ref, remove, set, update, increment, query, orderByChild, equalTo } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL } from "firebase/storage";
 import { format } from "date-fns";
-import type { ProductionReportEntry, DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, ReadyBoardStockItem } from "@/lib/types";
+import type { ProductionReportEntry, DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, ReadyBoardStockItem, Order } from "@/lib/types";
 import { addReadyBoardStock, updateReadyBoardStockQuantity, deleteReadyBoardStock, findOrCreateGenericReadyStock, incrementReadyBoardStockQuantity } from "./inventory-data";
 import { getPaperRollStock } from "./inventory-data";
 import { getDryerPlanEntry, getPress1PlanEntry, getPress2PlanEntry, getPackingPlanEntry } from "./production-plan-data";
+import { getOrderByIdFirebase, updateOrderFirebase } from "./firebase-data";
 
 type ItemType = DryerPlanEntry | Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
 
@@ -189,15 +190,12 @@ export async function addProductionReportEntry(
     }
 
 
-    reportEntryData = {
-        ...reportEntryData,
-        producedQty: numericProduced,
-        paperUsed: numericPaperUsed,
-        paperWastage: numericPaperWastage,
-        openingWeight: entry.openingWeight || 0,
-        closingWeight: entry.closingWeight || 0,
-        notes: entry.notes || "",
-    };
+    reportEntryData.producedQty = numericProduced;
+    reportEntryData.paperUsed = numericPaperUsed;
+    reportEntryData.paperWastage = numericPaperWastage;
+    reportEntryData.openingWeight = entry.openingWeight || 0;
+    reportEntryData.closingWeight = entry.closingWeight || 0;
+    reportEntryData.notes = entry.notes || "";
 
   } else if (machine === 'press1' || machine === 'press2' || machine === 'packing') {
       const pressOrPackingItem = planItem as Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
@@ -263,6 +261,26 @@ export async function addProductionReportEntry(
         const genericStockId = await findOrCreateGenericReadyStock(itemSpec);
         updates[`inventory/readyBoardStock/${genericStockId}/readyQuantity`] = increment(excessQuantity);
         reportEntryData.excessStockId = genericStockId;
+      }
+
+      // After calculating stock, check and update order item status
+      const order = await getOrderByIdFirebase(pressOrPackingItem.orderId);
+      if (order) {
+        const itemIndex = order.items.findIndex(i => i.id === pressOrPackingItem.item.id);
+        if(itemIndex > -1) {
+            const currentItem = order.items[itemIndex];
+            const oldProduced = existingReport?.producedQty || 0;
+            const productionDifference = newProducedQty - oldProduced;
+            
+            // This assumes remainingqty was correctly reduced when the item was planned.
+            const newRemaining = (currentItem.remainingqty ?? currentItem.quantity) - productionDifference;
+            
+            updates[`orders/${order.id}/items/${itemIndex}/remainingqty`] = newRemaining;
+            
+            if (newRemaining <= 0) {
+                 updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = 'Pending Packing';
+            }
+        }
       }
   }
 
