@@ -141,7 +141,7 @@ export async function addProductionReportEntry(
   const existingReportSnap = await get(reportEntryRef);
   const existingReport: ProductionReportEntry | null = existingReportSnap.val();
 
-  let reportEntryData: ProductionReportEntry = {
+  const reportEntryData: ProductionReportEntry = {
     id: planId,
     ...entry,
     planId: planItem.id
@@ -175,11 +175,17 @@ export async function addProductionReportEntry(
         updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(0); // Ensure it's not null
     }
 
+    const paperRollStockKey = `${dryerItem.design.replace(/[.$#\[\]\/]/g, '_')}-${dryerItem.width}`;
     const oldPaperWastage = existingReport?.paperWastage || 0;
     const paperWastageDiff = numericPaperWastage - oldPaperWastage;
     if (paperWastageDiff !== 0) {
-        const paperRollStockKey = `${dryerItem.design.replace(/[.$#\[\]\/]/g, '_')}-${dryerItem.width}`;
         updates[`inventory/paperRollStock/${paperRollStockKey}/damagedWeight`] = increment(paperWastageDiff);
+    }
+    
+    const oldPaperUsed = existingReport?.paperUsed || 0;
+    const paperUsedDiff = numericPaperUsed - oldPaperUsed;
+    if (paperUsedDiff !== 0) {
+        updates[`inventory/paperRollStock/${paperRollStockKey}/usedWeight`] = increment(paperUsedDiff);
     }
 
 
@@ -327,11 +333,14 @@ export async function deleteProductionReportEntry(
                 const stockKey = `${safeDesign}-${safeSize}`;
                 updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(-reportData.producedQty);
             }
-            // Revert Paper Roll wastage
+            // Revert Paper Roll wastage and used weight
+            const paperRollStockKey = `${dryerItem.design.replace(/[.$#\[\]\/]/g, '_')}-${dryerItem.width}`;
             if (reportData.paperWastage && reportData.paperWastage > 0) {
-                 const paperRollStockKey = `${dryerItem.design.replace(/[.$#\[\]\/]/g, '_')}-${dryerItem.width}`;
                  updates[`inventory/paperRollStock/${paperRollStockKey}/damagedWeight`] = increment(-reportData.paperWastage);
             }
+            if (reportData.paperUsed && reportData.paperUsed > 0) {
+                updates[`inventory/paperRollStock/${paperRollStockKey}/usedWeight`] = increment(-reportData.paperUsed);
+           }
         } else {
              throw new Error(`Could not find original dryer plan item ${planId} to revert inventory.`);
         }
