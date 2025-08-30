@@ -60,7 +60,8 @@ function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: (
                         An Error Occurred
                     </AlertDialogTitle>
                     <AlertDialogDescription>
-                        The following error was encountered during the operation. This might be due to incomplete data or a problem connecting to the database.
+                        The following error was encountered. This might be due to incomplete data or a problem connecting to the database.
+                        If a report was created before inventory mapping was implemented, it may need to be deleted and recreated.
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm overflow-y-auto max-h-60">
@@ -71,7 +72,6 @@ function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: (
                     <Button variant="outline" onClick={onClose}>Close</Button>
                 </AlertDialogFooter>
             </AlertDialogContent>
-        </AlertDialog>
     )
 }
 
@@ -160,6 +160,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                      return;
                  }
                 reportEntry = {
+                    id: item.id,
                     planId: item.id,
                     producedQty: numericProduced,
                     paperUsed: numericPaperUsed,
@@ -176,6 +177,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                     return;
                 }
                 reportEntry = {
+                    id: item.id,
                     planId: item.id,
                     producedQty: numericProduced,
                     bGradeQty: Number(bGradeQty) || 0,
@@ -254,6 +256,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
     const totalPaperUsed = (existingReport?.paperUsed || 0) + (existingReport?.paperWastage || 0);
 
     const dataToSaveForDryer = {
+        id: item.id,
         planId: item.id,
         producedQty: Number(producedQty) || 0,
         paperUsed: Number(paperUsed) || 0,
