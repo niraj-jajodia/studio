@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -60,7 +61,7 @@ function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: (
                         An Error Occurred
                     </AlertDialogTitle>
                     <AlertDialogDescription>
-                        The following error was encountered. This might be due to incomplete data or a problem connecting to the database.
+                        The following error was encountered during the operation. This might be due to incomplete data or a problem connecting to the database.
                         If a report was created before inventory mapping was implemented, it may need to be deleted and recreated.
                     </AlertDialogDescription>
                 </AlertDialogHeader>
