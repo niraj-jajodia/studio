@@ -150,12 +150,29 @@ export async function addProductionReportEntry(
   const updates: Record<string, any> = {};
   
   if (machine === 'dryer') {
-    // Dryer specific logic
+    const dryerItem = planItem as DryerPlanEntry;
     const numericProduced = Number(entry.producedQty) || 0;
     const numericPaperUsed = Number(entry.paperUsed) || 0;
     if (numericProduced <= 0 || numericPaperUsed <= 0) {
         throw new Error("Produced Quantity and Paper Used must be greater than zero.");
     }
+    
+    const oldProducedQty = existingReport?.producedQty || 0;
+    const producedQtyDiff = numericProduced - oldProducedQty;
+    
+    // Add the produced quantity to the AC Room paper stock
+    if (producedQtyDiff !== 0) {
+        const safeDesign = dryerItem.design.replace(/[.$#\[\]\/]/g, '_');
+        const safeSize = dryerItem.paperSize.replace(/\*/g, 'x');
+        const stockKey = `${safeDesign}-${safeSize}`;
+        updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(producedQtyDiff);
+        
+        // Ensure the design/size entry exists
+        updates[`inventory/acRoomPaperStock/${stockKey}/designName`] = dryerItem.design;
+        updates[`inventory/acRoomPaperStock/${stockKey}/size`] = dryerItem.paperSize;
+        updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(0); // Ensure it's not null
+    }
+
     newEntryData = {
         ...newEntryData,
         producedQty: numericProduced,
@@ -288,6 +305,20 @@ export async function deleteProductionReportEntry(
   if (reportSnapshot.exists()) {
       const reportData = reportSnapshot.val() as ProductionReportEntry;
       const updates: Record<string, any> = {};
+      
+      if (machine === 'dryer') {
+        const dryerItemSnapshot = await get(ref(db, `productionPlan/${date}/dryer/${planId}`));
+        if (dryerItemSnapshot.exists()) {
+            const dryerItem = dryerItemSnapshot.val() as DryerPlanEntry;
+            const safeDesign = dryerItem.design.replace(/[.$#\[\]\/]/g, '_');
+            const safeSize = dryerItem.paperSize.replace(/\*/g, 'x');
+            const stockKey = `${safeDesign}-${safeSize}`;
+            updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(-reportData.producedQty);
+        } else {
+             throw new Error(`Could not find original dryer plan item ${planId} to revert AC Room stock.`);
+        }
+      }
+
 
       // Revert B-Grade quantity if it exists.
       if (reportData.bGradeQty && reportData.bGradeQty > 0 && reportData.boardType && reportData.thickness && reportData.size) {
