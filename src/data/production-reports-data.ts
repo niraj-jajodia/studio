@@ -144,7 +144,7 @@ export async function addProductionReportEntry(
   let newEntryData: ProductionReportEntry = {
     id: planId,
     ...entry,
-    planId: item.id
+    planId: planItem.id
   };
 
   const updates: Record<string, any> = {};

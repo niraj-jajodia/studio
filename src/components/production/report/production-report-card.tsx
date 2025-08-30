@@ -2,6 +2,7 @@
 "use client";
 
 import * as React from "react";
+import { format } from "date-fns";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { DryerPlanEntry, PackingPlanEntry, Press1PlanEntry, Press2PlanEntry, ProductionReportEntry, PaperRollStockItem } from "@/lib/types";
@@ -14,7 +15,6 @@ import { Loader2, Trash2, Pencil, AlertTriangle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { addProductionReportEntry, getProductionReportEntry, deleteProductionReportEntry } from "@/data/production-reports-data";
 import { getPaperRollStock } from "@/data/inventory-data";
-import { format } from "date-fns";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import {
   AlertDialog,
@@ -72,7 +72,8 @@ function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: (
                     <Button variant="outline" onClick={onClose}>Close</Button>
                 </AlertDialogFooter>
             </AlertDialogContent>
-    )
+        </AlertDialog>
+    );
 }
 
 
@@ -90,6 +91,24 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
     const [closingWeight, setClosingWeight] = React.useState(0);
     const [isDeleteAlertOpen, setIsDeleteAlertOpen] = React.useState(false);
     const [error, setError] = React.useState<string | null>(null);
+
+    const producedWeight = React.useMemo(() => {
+        if (machine === 'dryer') {
+            return calculateApproxWeight(Number(producedQty), (item as DryerPlanEntry).paperSize);
+        }
+        return 0;
+    }, [producedQty, item, machine]);
+
+    const dataToSaveForDryer: Omit<ProductionReportEntry, 'id'> | null = machine === 'dryer' ? {
+        id: item.id,
+        planId: item.id,
+        producedQty: Number(producedQty) || 0,
+        paperUsed: Number(paperUsed) || 0,
+        paperWastage: Number(paperWastage) || 0,
+        openingWeight: openingWeight,
+        closingWeight: closingWeight,
+        notes: notes,
+    } : null;
 
 
     const dateString = format(date, "yyyy-MM-dd");
@@ -246,25 +265,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
     const plannedQty = 'plannedQuantity' in item ? item.plannedQuantity : item.quantity;
     const isCompleted = existingReport && existingReport.producedQty >= plannedQty;
 
-    const producedWeight = React.useMemo(() => {
-        if (machine === 'dryer') {
-            return calculateApproxWeight(Number(producedQty), (item as DryerPlanEntry).paperSize);
-        }
-        return 0;
-    }, [producedQty, item, machine]);
-
     const totalPaperUsed = (existingReport?.paperUsed || 0) + (existingReport?.paperWastage || 0);
-
-    const dataToSaveForDryer = {
-        id: item.id,
-        planId: item.id,
-        producedQty: Number(producedQty) || 0,
-        paperUsed: Number(paperUsed) || 0,
-        paperWastage: Number(paperWastage) || 0,
-        openingWeight: openingWeight,
-        closingWeight: closingWeight,
-        notes: notes,
-    };
 
     return (
         <>
@@ -306,7 +307,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                             </div>
                             <div className="space-y-2"><Label htmlFor="notes">Notes</Label><Textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
                             
-                            <details className="text-xs">
+                           <details className="text-xs">
                                 <summary className="cursor-pointer">View Data to Save</summary>
                                 <pre className="mt-2 p-2 bg-muted rounded-md overflow-x-auto text-[10px]">
                                     {JSON.stringify(dataToSaveForDryer, null, 2)}
