@@ -26,13 +26,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ShiftSelectionModal } from "@/components/production/press/shift-selection-modal";
 import {
   AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
   AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogAction,
+  AlertDialogCancel,
 } from "@/components/ui/alert-dialog";
 
 function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: () => void }) {
@@ -53,6 +53,7 @@ function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: (
                     {error}
                 </div>
                 <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
                     <AlertDialogAction onClick={onClose}>Close</AlertDialogAction>
                 </AlertDialogFooter>
             </AlertDialogContent>
@@ -60,7 +61,7 @@ function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: (
     )
 }
 
-export function Press1PlanClientPage() {
+export function Press1ReportClientPage() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const { toast } = useToast();
