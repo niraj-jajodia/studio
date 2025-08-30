@@ -2,7 +2,7 @@
 
 import { db, storage } from "@/lib/firebase";
 import { get, ref, remove, set, update, increment, query, orderByChild, equalTo } from "firebase/database";
-import { uploadBytes, ref as storageRef, getDownloadURL } from "firebase/storage";
+import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
 import { format } from "date-fns";
 import type { ProductionReportEntry, DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, ReadyBoardStockItem, Order } from "@/lib/types";
 import { addReadyBoardStock, updateReadyBoardStockQuantity, deleteReadyBoardStock, findOrCreateGenericReadyStock, incrementReadyBoardStockQuantity } from "./inventory-data";
@@ -163,17 +163,15 @@ export async function addProductionReportEntry(
     const oldProducedQty = existingReport?.producedQty || 0;
     const producedQtyDiff = numericProduced - oldProducedQty;
     
-    // Add the produced quantity to the AC Room paper stock
     if (producedQtyDiff !== 0) {
         const safeDesign = dryerItem.design.replace(/[.$#\[\]\/]/g, '_');
         const safeSize = dryerItem.paperSize.replace(/\*/g, 'x');
         const stockKey = `${safeDesign}-${safeSize}`;
         updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(producedQtyDiff);
         
-        // Ensure the design/size entry exists
         updates[`inventory/acRoomPaperStock/${stockKey}/designName`] = dryerItem.design;
         updates[`inventory/acRoomPaperStock/${stockKey}/size`] = dryerItem.paperSize;
-        updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(0); // Ensure it's not null
+        updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(0);
     }
 
     const paperRollStockKey = `${dryerItem.design.replace(/[.$#\[\]\/]/g, '_')}-${dryerItem.width}`;
@@ -199,7 +197,6 @@ export async function addProductionReportEntry(
 
   } else if (machine === 'press1' || machine === 'press2' || machine === 'packing') {
       const pressOrPackingItem = planItem as Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
-      const orderQty = pressOrPackingItem.item.quantity;
       const newProducedQty = entry.producedQty || 0;
       const newBGradeQty = entry.bGradeQty || 0;
       const oldBGradeQty = existingReport?.bGradeQty || 0;
@@ -210,12 +207,12 @@ export async function addProductionReportEntry(
         updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(bGradeDifference);
       }
       
-      // First, revert any previous excess quantity if it existed
       if (existingReport?.excessQuantity && existingReport.excessQuantity > 0 && existingReport.excessStockId) {
           const revertAmount = -existingReport.excessQuantity;
           updates[`inventory/readyBoardStock/${existingReport.excessStockId}/readyQuantity`] = increment(revertAmount);
       }
       
+      const orderQty = pressOrPackingItem.item.quantity;
       const producedForOrder = Math.min(newProducedQty, orderQty);
       const excessQuantity = Math.max(0, newProducedQty - orderQty);
       
@@ -263,7 +260,6 @@ export async function addProductionReportEntry(
         reportEntryData.excessStockId = genericStockId;
       }
 
-      // After calculating stock, check and update order item status
       const order = await getOrderByIdFirebase(pressOrPackingItem.orderId);
       if (order) {
         const itemIndex = order.items.findIndex(i => i.id === pressOrPackingItem.item.id);
@@ -353,14 +349,12 @@ export async function deleteProductionReportEntry(
       
       if (machine === 'dryer') {
         const dryerItem = planItem as DryerPlanEntry;
-        // Revert AC Room paper stock
         if(reportData.producedQty) {
             const safeDesign = dryerItem.design.replace(/[.$#\[\]\/]/g, '_');
             const safeSize = dryerItem.paperSize.replace(/\*/g, 'x');
             const stockKey = `${safeDesign}-${safeSize}`;
             updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(-reportData.producedQty);
         }
-        // Revert Paper Roll wastage and used weight
         const paperRollStockKey = `${dryerItem.design.replace(/[.$#\[\]\/]/g, '_')}-${dryerItem.width}`;
         if (reportData.paperWastage && reportData.paperWastage > 0) {
              updates[`inventory/paperRollStock/${paperRollStockKey}/damagedWeight`] = increment(-reportData.paperWastage);
@@ -368,25 +362,21 @@ export async function deleteProductionReportEntry(
         if (reportData.paperUsed && reportData.paperUsed > 0) {
             updates[`inventory/paperRollStock/${paperRollStockKey}/usedWeight`] = increment(-reportData.paperUsed);
        }
-      } else { // For press or packing
+      } else { 
         const pressOrPackingItem = planItem as Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
-        // Revert B-Grade quantity if it exists.
         if (reportData.bGradeQty && reportData.bGradeQty > 0 && reportData.boardType && reportData.thickness && reportData.size) {
             const rawBoardKey = `${reportData.boardType}-${String(reportData.thickness).replace(/\./g, '_')}-${reportData.size}`;
             updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(-(reportData.bGradeQty));
         }
   
-        // Revert ready board stock for the order-specific item
         if (reportData.readyBoardStockId) {
             updates[`inventory/readyBoardStock/${reportData.readyBoardStockId}`] = null;
         }
         
-        // Revert excess production from generic stock
         if (reportData.excessQuantity && reportData.excessQuantity > 0 && reportData.excessStockId) {
             updates[`inventory/readyBoardStock/${reportData.excessStockId}/readyQuantity`] = increment(-reportData.excessQuantity);
         }
 
-        // Revert remaining quantity on the order item
         const order = await getOrderByIdFirebase(pressOrPackingItem.orderId);
         if(order) {
             const itemIndex = order.items.findIndex(i => i.id === pressOrPackingItem.item.id);
@@ -400,13 +390,10 @@ export async function deleteProductionReportEntry(
                 }
             }
         }
-
       }
       
-      // Finally, mark the report for deletion
       updates[`production-reports/${date}/${machine}/${planId}`] = null;
       
-      // Execute all updates and deletions in one batch
       if (Object.keys(updates).length > 0) {
           await update(ref(db), updates);
       }
