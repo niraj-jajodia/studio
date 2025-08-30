@@ -1,11 +1,19 @@
 
+"use client";
+
 import * as React from "react";
+import dynamic from 'next/dynamic';
 import { Suspense } from "react";
-import { Press1ReportClientPage } from "./press-1-report-client-page";
 import { MainLayout } from "@/components/layout/main-layout";
 import { Loader2 } from "lucide-react";
 
-function Press1ReportLoading() {
+const Press1ReportClientPage = dynamic(() =>
+    import('./press-1-report-client-page').then(mod => mod.Press1ReportClientPage),
+    { ssr: false }
+);
+
+
+function Press1PlanLoading() {
     return (
         <MainLayout>
             <div className="flex justify-center items-center h-full">
@@ -17,7 +25,7 @@ function Press1ReportLoading() {
 
 export default function Press1ProductionReportPage() {
     return (
-        <Suspense fallback={<Press1ReportLoading />}>
+        <Suspense fallback={<Press1PlanLoading />}>
             <Press1ReportClientPage />
         </Suspense>
     );
