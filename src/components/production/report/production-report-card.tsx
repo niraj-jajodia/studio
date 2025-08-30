@@ -5,7 +5,7 @@ import * as React from "react";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { DryerPlanEntry, PackingPlanEntry, Press1PlanEntry, Press2PlanEntry, ProductionReportEntry, PaperRollStockItem } from "@/lib/types";
-import { Badge } from "../ui/badge";
+import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -148,7 +148,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
 
     const handleSubmit = async () => {
         setIsLoading(true);
-        const reportEntry: Omit<ProductionReportEntry, 'id'> = { planId: item.id, producedQty: 0 };
+        let reportEntry: Omit<ProductionReportEntry, 'id'> = { planId: item.id, producedQty: 0 };
         try {
             if(machine === 'dryer') {
                  const numericProduced = Number(producedQty) || 0;
@@ -351,5 +351,3 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
         </>
     );
 }
-
-    
