@@ -13,7 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Order, PackingPlanEntry, OrderItem } from "@/lib/types";
-import { getOrdersFirebase, getProductConfig, updateOrderFirebase } from "@/data/firebase-data";
+import { getOrdersFirebase } from "@/data/firebase-data";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { addPackingPlanEntry, getPackingPlanEntries, deletePackingPlanEntry, getPress1PlanEntries, getPress2PlanEntries } from "@/data/production-plan-data";
@@ -136,11 +136,17 @@ export function PackingPlanClientPage() {
             setLoading(true);
             try {
                 const allOrders = await getOrdersFirebase();
+                const packingItems = dateParam ? await getPackingPlanEntries(dateParam) : [];
+                const plannedItemIds = new Set(packingItems.map(p => p.item.id));
+
                 const ordersForPacking = allOrders.filter(o => 
-                    o.items.some(item => item.orderItemStatus === 'Pending Packing')
+                    o.items.some(item => 
+                        item.orderItemStatus === 'Pending Packing' && !plannedItemIds.has(item.id)
+                    )
                 );
+
                 setOrders(ordersForPacking);
-                await fetchPlannedItems();
+                setPlannedItems(packingItems);
             } catch (error) {
                 toast({ title: "Error", description: "Could not load initial data.", variant: "destructive" });
             } finally {
@@ -148,7 +154,7 @@ export function PackingPlanClientPage() {
             }
         };
         fetchInitialData();
-    }, [toast, fetchPlannedItems]);
+    }, [dateParam, toast]);
     
     const handleItemValueChange = (itemId: string, values: SelectedItemValue) => {
         setSelectedItems(prev => ({
@@ -188,7 +194,19 @@ export function PackingPlanClientPage() {
             toast({ title: "Plan Saved", description: "Packing plan has been updated." });
             setSelectedOrder(null);
             setSelectedItems({});
-            await fetchPlannedItems();
+            
+            // Refetch orders to update the dropdown list
+            const allOrders = await getOrdersFirebase();
+            const packingItems = await getPackingPlanEntries(dateParam);
+            const plannedItemIds = new Set(packingItems.map(p => p.item.id));
+            const ordersForPacking = allOrders.filter(o => 
+                o.items.some(item => 
+                    item.orderItemStatus === 'Pending Packing' && !plannedItemIds.has(item.id)
+                )
+            );
+            setOrders(ordersForPacking);
+            setPlannedItems(packingItems);
+
         } catch (error) {
             toast({ title: "Error", description: "Failed to save plan.", variant: "destructive" });
         } finally {
@@ -199,15 +217,22 @@ export function PackingPlanClientPage() {
      const handleDeleteEntry = async (entryId: string) => {
         if (!dateParam) return;
 
-        const entryToDelete = plannedItems.find(p => p.id === entryId);
-        if (!entryToDelete) {
-            toast({ title: "Error", description: "Could not find the plan entry to delete.", variant: "destructive" });
-            return;
-        }
         try {
             await deletePackingPlanEntry(dateParam, entryId);
             toast({ title: "Entry Deleted", description: "The item has been removed from the plan." });
-            await fetchPlannedItems();
+            
+            // Refetch all data to ensure consistency
+             const allOrders = await getOrdersFirebase();
+            const packingItems = await getPackingPlanEntries(dateParam);
+            const plannedItemIds = new Set(packingItems.map(p => p.item.id));
+            const ordersForPacking = allOrders.filter(o => 
+                o.items.some(item => 
+                    item.orderItemStatus === 'Pending Packing' && !plannedItemIds.has(item.id)
+                )
+            );
+            setOrders(ordersForPacking);
+            setPlannedItems(packingItems);
+
         } catch (error) {
             toast({ title: "Error", description: "Failed to delete the plan entry.", variant: "destructive" });
         }
@@ -216,8 +241,11 @@ export function PackingPlanClientPage() {
 
     const itemsForSelectedOrder = React.useMemo(() => {
         if (!selectedOrder) return [];
-        return selectedOrder.items.filter(item => item.orderItemStatus === 'Pending Packing');
-    }, [selectedOrder]);
+        const plannedItemIds = new Set(plannedItems.map(p => p.item.id));
+        return selectedOrder.items.filter(item => 
+            item.orderItemStatus === 'Pending Packing' && !plannedItemIds.has(item.id)
+        );
+    }, [selectedOrder, plannedItems]);
 
     return (
         <MainLayout>
@@ -283,20 +311,28 @@ export function PackingPlanClientPage() {
                             <CardDescription>Only items with status 'Pending Packing' are shown.</CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-4">
-                            {itemsForSelectedOrder.map((item) => (
-                                <PackingItemSelectionCard 
-                                    key={item.id}
-                                    item={item}
-                                    onValueChange={handleItemValueChange}
-                                />
-                            ))}
+                            {itemsForSelectedOrder.length > 0 ? (
+                                itemsForSelectedOrder.map((item) => (
+                                    <PackingItemSelectionCard 
+                                        key={item.id}
+                                        item={item}
+                                        onValueChange={handleItemValueChange}
+                                    />
+                                ))
+                            ) : (
+                                <div className="text-center text-muted-foreground py-4">
+                                    No more items from this order are waiting for packing.
+                                </div>
+                            )}
                         </CardContent>
-                         <div className="p-6 pt-0 flex justify-end">
-                            <Button onClick={handleSavePlan} disabled={isSaving}>
-                                {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                Save Packing Plan
-                            </Button>
-                        </div>
+                         {itemsForSelectedOrder.length > 0 && (
+                            <div className="p-6 pt-0 flex justify-end">
+                                <Button onClick={handleSavePlan} disabled={isSaving}>
+                                    {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                    Save Packing Plan
+                                </Button>
+                            </div>
+                         )}
                     </Card>
                 )}
 
@@ -324,7 +360,7 @@ export function PackingPlanClientPage() {
                                             <TableCell className="font-medium">{entry.customerName}</TableCell>
                                             <TableCell>
                                                 <div className="font-medium">{entry.item.boardType} {entry.item.thickness}mm {entry.item.size}ft</div>
-                                                <div className="text-muted-foreground text-xs">{entry.item.lamination} - {entry.item.side1Design} {entry.item.side2Design && ` / ${entry.item.side2Design}`}</div>
+                                                <div className="text-muted-foreground text-xs">{entry.item.lamination} - {entry.item.side1Design}{entry.item.side2Design && ` / ${entry.item.side2Design}`}</div>
                                             </TableCell>
                                             <TableCell className="text-right font-bold">{entry.plannedQuantity.toLocaleString()}</TableCell>
                                             <TableCell>
