@@ -67,6 +67,10 @@ function PackingItemSelectionCard({ item, pvcTypeOptions, onValueChange }: Packi
         setValues(newValues);
         onValueChange(item.id, newValues);
     }
+    
+    const showSide1Pvc = item.pvc === 'One Side PVC' || item.pvc === 'Both Side PVC';
+    const showSide2Pvc = item.pvc === 'Both Side PVC';
+
 
     return (
         <Card className={isSelected ? 'border-primary' : ''}>
@@ -97,7 +101,7 @@ function PackingItemSelectionCard({ item, pvcTypeOptions, onValueChange }: Packi
                 </div>
 
                 {isSelected && (
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div className="grid gap-2">
                             <Label htmlFor={`quantity-${item.id}`} className="text-xs">Packing Quantity</Label>
                             <Input
@@ -112,30 +116,34 @@ function PackingItemSelectionCard({ item, pvcTypeOptions, onValueChange }: Packi
                                 <p className="text-xs text-destructive">Cannot exceed order quantity.</p>
                             )}
                         </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor={`s1-pvc-${item.id}`} className="text-xs">Side 1 PVC</Label>
-                            <Select 
-                                value={values.side1Pvc}
-                                onValueChange={(val) => handleValueChange('side1Pvc', val)}
-                            >
-                                <SelectTrigger><SelectValue placeholder="Select PVC" /></SelectTrigger>
-                                <SelectContent>
-                                    {pvcTypeOptions.map(pvc => <SelectItem key={pvc.id} value={pvc.value}>{pvc.value}</SelectItem>)}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                         <div className="grid gap-2">
-                            <Label htmlFor={`s2-pvc-${item.id}`} className="text-xs">Side 2 PVC</Label>
-                             <Select
-                                value={values.side2Pvc}
-                                onValueChange={(val) => handleValueChange('side2Pvc', val)}
-                             >
-                                <SelectTrigger><SelectValue placeholder="Select PVC" /></SelectTrigger>
-                                <SelectContent>
-                                    {pvcTypeOptions.map(pvc => <SelectItem key={pvc.id} value={pvc.value}>{pvc.value}</SelectItem>)}
-                                </SelectContent>
-                            </Select>
-                        </div>
+                         {showSide1Pvc && (
+                            <div className="grid gap-2">
+                                <Label htmlFor={`s1-pvc-${item.id}`} className="text-xs">Side 1 PVC</Label>
+                                <Select 
+                                    value={values.side1Pvc}
+                                    onValueChange={(val) => handleValueChange('side1Pvc', val)}
+                                >
+                                    <SelectTrigger><SelectValue placeholder="Select PVC" /></SelectTrigger>
+                                    <SelectContent>
+                                        {pvcTypeOptions.map(pvc => <SelectItem key={pvc.id} value={pvc.value}>{pvc.value}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                         )}
+                         {showSide2Pvc && (
+                             <div className="grid gap-2">
+                                <Label htmlFor={`s2-pvc-${item.id}`} className="text-xs">Side 2 PVC</Label>
+                                 <Select
+                                    value={values.side2Pvc}
+                                    onValueChange={(val) => handleValueChange('side2Pvc', val)}
+                                 >
+                                    <SelectTrigger><SelectValue placeholder="Select PVC" /></SelectTrigger>
+                                    <SelectContent>
+                                        {pvcTypeOptions.map(pvc => <SelectItem key={pvc.id} value={pvc.value}>{pvc.value}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                         )}
                     </div>
                 )}
             </CardContent>
@@ -170,30 +178,31 @@ export function PackingPlanClientPage() {
         }
     }, [dateParam, toast]);
     
-    React.useEffect(() => {
-        const fetchInitialData = async () => {
-            setLoading(true);
-            try {
-                const allOrders = await getOrdersFirebase();
-                const packingItems = dateParam ? await getPackingPlanEntries(dateParam) : [];
-                const plannedItemIds = new Set(packingItems.map(p => p.item.id));
+    const fetchInitialData = React.useCallback(async () => {
+        setLoading(true);
+        try {
+            const allOrders = await getOrdersFirebase();
+            const packingItems = dateParam ? await getPackingPlanEntries(dateParam) : [];
+            const plannedItemIds = new Set(packingItems.map(p => p.item.id));
 
-                const ordersForPacking = allOrders.filter(o => 
-                    o.items.some(item => 
-                        item.orderItemStatus === 'Pending Packing' && !plannedItemIds.has(item.id)
-                    )
-                );
+            const ordersForPacking = allOrders.filter(o => 
+                o.items.some(item => 
+                    item.orderItemStatus === 'Pending Packing' && !plannedItemIds.has(item.id)
+                )
+            );
 
-                setOrders(ordersForPacking);
-                setPlannedItems(packingItems);
-            } catch (error) {
-                toast({ title: "Error", description: "Could not load initial data.", variant: "destructive" });
-            } finally {
-                setLoading(false);
-            }
-        };
-        fetchInitialData();
+            setOrders(ordersForPacking);
+            setPlannedItems(packingItems);
+        } catch (error) {
+            toast({ title: "Error", description: "Could not load initial data.", variant: "destructive" });
+        } finally {
+            setLoading(false);
+        }
     }, [dateParam, toast]);
+    
+    React.useEffect(() => {
+        fetchInitialData();
+    }, [fetchInitialData]);
     
     const handleItemValueChange = (itemId: string, values: SelectedItemValue) => {
         setSelectedItems(prev => ({
@@ -237,16 +246,7 @@ export function PackingPlanClientPage() {
             setSelectedItems({});
             
             // Refetch orders to update the dropdown list
-            const allOrders = await getOrdersFirebase();
-            const packingItems = await getPackingPlanEntries(dateParam);
-            const plannedItemIds = new Set(packingItems.map(p => p.item.id));
-            const ordersForPacking = allOrders.filter(o => 
-                o.items.some(item => 
-                    item.orderItemStatus === 'Pending Packing' && !plannedItemIds.has(item.id)
-                )
-            );
-            setOrders(ordersForPacking);
-            setPlannedItems(packingItems);
+            await fetchInitialData();
 
         } catch (error) {
             toast({ title: "Error", description: "Failed to save plan.", variant: "destructive" });
@@ -262,17 +262,7 @@ export function PackingPlanClientPage() {
             await deletePackingPlanEntry(dateParam, entryId);
             toast({ title: "Entry Deleted", description: "The item has been removed from the plan." });
             
-            // Refetch all data to ensure consistency
-             const allOrders = await getOrdersFirebase();
-            const packingItems = await getPackingPlanEntries(dateParam);
-            const plannedItemIds = new Set(packingItems.map(p => p.item.id));
-            const ordersForPacking = allOrders.filter(o => 
-                o.items.some(item => 
-                    item.orderItemStatus === 'Pending Packing' && !plannedItemIds.has(item.id)
-                )
-            );
-            setOrders(ordersForPacking);
-            setPlannedItems(packingItems);
+            await fetchInitialData();
 
         } catch (error) {
             toast({ title: "Error", description: "Failed to delete the plan entry.", variant: "destructive" });
