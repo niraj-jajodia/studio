@@ -29,11 +29,10 @@ type SelectedItemValue = {
 
 interface PackingItemSelectionCardProps {
     item: OrderItem;
-    remainingQuantity: number;
     onValueChange: (itemId: string, values: SelectedItemValue) => void;
 }
 
-function PackingItemSelectionCard({ item, remainingQuantity, onValueChange }: PackingItemSelectionCardProps) {
+function PackingItemSelectionCard({ item, onValueChange }: PackingItemSelectionCardProps) {
     const [isSelected, setIsSelected] = React.useState(false);
     const [quantity, setQuantity] = React.useState<number | undefined>(undefined);
     
@@ -44,8 +43,8 @@ function PackingItemSelectionCard({ item, remainingQuantity, onValueChange }: Pa
         setIsSelected(nextSelectedState);
 
         if (nextSelectedState) {
-            setQuantity(remainingQuantity);
-            onValueChange(item.id, { quantity: remainingQuantity });
+            setQuantity(item.quantity); // Default to full order quantity
+            onValueChange(item.id, { quantity: item.quantity });
         } else {
             setQuantity(undefined);
             onValueChange(item.id, { quantity: undefined });
@@ -72,7 +71,7 @@ function PackingItemSelectionCard({ item, remainingQuantity, onValueChange }: Pa
                                 {item.side1Design} {shouldShowSide2 ? `/ ${item.side2Design}` : ''}
                             </p>
                         )}
-                        <p className="text-xs font-bold text-primary">Order Qty: {item.quantity} pcs / Rem: {remainingQuantity} pcs</p>
+                        <p className="text-xs font-bold text-primary">Order Qty: {item.quantity} pcs</p>
                     </div>
                     <Button 
                         type="button" 
@@ -93,10 +92,10 @@ function PackingItemSelectionCard({ item, remainingQuantity, onValueChange }: Pa
                                 placeholder="Enter quantity"
                                 value={quantity ?? ''}
                                 onChange={handleQuantityChange}
-                                max={remainingQuantity}
+                                max={item.quantity}
                             />
-                            {quantity !== undefined && quantity > remainingQuantity && (
-                                <p className="text-xs text-destructive">Cannot exceed remaining quantity.</p>
+                            {quantity !== undefined && quantity > item.quantity && (
+                                <p className="text-xs text-destructive">Cannot exceed order quantity.</p>
                             )}
                         </div>
                     </div>
@@ -125,29 +124,10 @@ export function PackingPlanClientPage() {
     const fetchPlannedItems = React.useCallback(async () => {
         if (!dateParam) return;
         try {
-            const press1Items = await getPress1PlanEntries(dateParam);
-            const press2Items = await getPress2PlanEntries(dateParam);
             const packingItems = await getPackingPlanEntries(dateParam);
-            
-            const allPlanned = [...press1Items, ...press2Items, ...packingItems];
-            
-            const plannedQtyMap = allPlanned.reduce((acc, entry) => {
-                acc[entry.item.id] = (acc[entry.item.id] || 0) + entry.plannedQuantity;
-                return acc;
-            }, {} as Record<string, number>);
-
             setPlannedItems(packingItems);
-            
-            setOrders(prevOrders => prevOrders.map(order => ({
-                ...order,
-                items: order.items.map(item => ({
-                    ...item,
-                    remainingqty: item.quantity - (plannedQtyMap[item.id] || 0)
-                }))
-            })));
-            
         } catch (error) {
-            toast({ title: "Error", description: "Could not load existing plan for production.", variant: "destructive" });
+            toast({ title: "Error", description: "Could not load existing packing plan.", variant: "destructive" });
         }
     }, [dateParam, toast]);
     
@@ -156,8 +136,10 @@ export function PackingPlanClientPage() {
             setLoading(true);
             try {
                 const allOrders = await getOrdersFirebase();
-                const activeOrders = allOrders.filter(o => o.status === 'active');
-                setOrders(activeOrders);
+                const ordersForPacking = allOrders.filter(o => 
+                    o.items.some(item => item.orderItemStatus === 'Pending Packing')
+                );
+                setOrders(ordersForPacking);
                 await fetchPlannedItems();
             } catch (error) {
                 toast({ title: "Error", description: "Could not load initial data.", variant: "destructive" });
@@ -225,40 +207,17 @@ export function PackingPlanClientPage() {
         try {
             await deletePackingPlanEntry(dateParam, entryId);
             toast({ title: "Entry Deleted", description: "The item has been removed from the plan." });
-            
-            const [press1Items, press2Items, packingItems] = await Promise.all([
-                getPress1PlanEntries(dateParam),
-                getPress2PlanEntries(dateParam),
-                getPackingPlanEntries(dateParam)
-            ]);
-            const allPlanned = [...press1Items, ...press2Items, ...packingItems];
-            const plannedQtyMap = allPlanned.reduce((acc, entry) => {
-                acc[entry.item.id] = (acc[entry.item.id] || 0) + entry.plannedQuantity;
-                return acc;
-            }, {} as Record<string, number>);
-
-            const order = await getOrderByIdFirebase(entryToDelete.orderId);
-            if (!order) return;
-
-            const itemToUpdate = order.items.find(i => i.id === entryToDelete.item.id);
-            if (itemToUpdate) {
-                const newRemainingQty = itemToUpdate.quantity - (plannedQtyMap[itemToUpdate.id] || 0);
-                
-                if (newRemainingQty === itemToUpdate.quantity) {
-                    const updatedItems = order.items.map(i => 
-                        i.id === itemToUpdate.id ? { ...i, orderItemStatus: 'Draft' } : i
-                    );
-                    await updateOrderFirebase(order.id, { items: updatedItems });
-                    toast({ title: "Status Updated", description: "Item status reverted to Draft as it's no longer in any plan." });
-                }
-            }
-
             await fetchPlannedItems();
         } catch (error) {
             toast({ title: "Error", description: "Failed to delete the plan entry.", variant: "destructive" });
         }
     };
 
+
+    const itemsForSelectedOrder = React.useMemo(() => {
+        if (!selectedOrder) return [];
+        return selectedOrder.items.filter(item => item.orderItemStatus === 'Pending Packing');
+    }, [selectedOrder]);
 
     return (
         <MainLayout>
@@ -279,7 +238,7 @@ export function PackingPlanClientPage() {
                 <Card>
                     <CardHeader>
                         <CardTitle>Select an Order</CardTitle>
-                        <CardDescription>Choose an active order to plan for packing.</CardDescription>
+                        <CardDescription>Choose an order with items pending for packing.</CardDescription>
                     </CardHeader>
                     <CardContent>
                          {loading ? (
@@ -296,7 +255,7 @@ export function PackingPlanClientPage() {
                                     <Command>
                                         <CommandInput placeholder="Search by Order ID or Customer..." />
                                         <CommandList>
-                                            <CommandEmpty>No active orders found.</CommandEmpty>
+                                            <CommandEmpty>No orders waiting for packing.</CommandEmpty>
                                             <CommandGroup>
                                                 {orders.map((order) => (
                                                     <CommandItem value={`${order.id} ${order.customerName}`} key={order.id} onSelect={() => {
@@ -321,14 +280,13 @@ export function PackingPlanClientPage() {
                     <Card>
                         <CardHeader>
                             <CardTitle>Select Items for Packing</CardTitle>
-                            <CardDescription>Only items requiring PVC are shown.</CardDescription>
+                            <CardDescription>Only items with status 'Pending Packing' are shown.</CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-4">
-                            {selectedOrder.items.filter(item => item.pvc && item.pvc !== 'No PVC' && (item.remainingqty ?? item.quantity) > 0).map((item) => (
+                            {itemsForSelectedOrder.map((item) => (
                                 <PackingItemSelectionCard 
                                     key={item.id}
                                     item={item}
-                                    remainingQuantity={item.remainingqty ?? item.quantity}
                                     onValueChange={handleItemValueChange}
                                 />
                             ))}
