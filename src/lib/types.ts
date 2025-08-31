@@ -27,6 +27,8 @@ export type OrderItem = {
   isFulfilledFromStock?: boolean;
   fulfilledFromStockId?: string; // ID of the generic stock item it was fulfilled from
   plannedQuantity?: number;
+  side1Pvc?: string;
+  side2Pvc?: string;
 };
 
 export type OrderStatus = 'active' | 'on-hold' | 'completed' | 'dispatched' | 'cancelled' | 'draft';
@@ -135,7 +137,11 @@ export type PressPlanEntry = {
 
 export type Press1PlanEntry = PressPlanEntry & { plannedLamination: string; selectedPaper?: Record<string, Record<string, number>> };
 export type Press2PlanEntry = PressPlanEntry & { plannedLamination: string; selectedPaper?: Record<string, Record<string, number>> };
-export type PackingPlanEntry = PressPlanEntry;
+
+export type PackingPlanEntry = PressPlanEntry & {
+  side1Pvc?: string;
+  side2Pvc?: string;
+};
 
 
 export type PlanAttachment = {

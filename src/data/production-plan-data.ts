@@ -182,6 +182,8 @@ const sanitizeItem = (item: OrderItem): OrderItem => {
         isFulfilledFromStock: item.isFulfilledFromStock || false,
         fulfilledFromStockId: item.fulfilledFromStockId || '',
         weight: item.weight || 0,
+        side1Pvc: item.side1Pvc || '',
+        side2Pvc: item.side2Pvc || '',
     };
 };
 
@@ -470,12 +472,23 @@ export async function addPackingPlanEntry(date: string, entry: Omit<PackingPlanE
         id: newId,
         date: date,
         createdAt: new Date().toISOString(),
+        item: sanitizeItem(entry.item),
     };
     
     const rawBoardKey = getStockKeyForItem(newEntry.item);
     const stockUpdates: Record<string, any> = {
         [`inventory/rawBoardStock/${rawBoardKey}/totalOrder`]: increment(newEntry.plannedQuantity)
     };
+    
+    // Update order item PVC selections
+    const order = await getOrderByIdFirebase(newEntry.orderId);
+    if(order) {
+        const itemIndex = order.items.findIndex(i => i.id === newEntry.item.id);
+        if (itemIndex > -1) {
+            stockUpdates[`orders/${order.id}/items/${itemIndex}/side1Pvc`] = newEntry.side1Pvc || '';
+            stockUpdates[`orders/${order.id}/items/${itemIndex}/side2Pvc`] = newEntry.side2Pvc || '';
+        }
+    }
     
     await Promise.all([
         set(newEntryRef, newEntry),
