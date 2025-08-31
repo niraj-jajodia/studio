@@ -9,18 +9,18 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, ChevronsUpDown, Check, Loader2, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useAuth } from "@/context/auth-context";
+import { useToast } from "@/hooks/use-toast";
 import { Order, PackingPlanEntry, OrderItem } from "@/lib/types";
 import { getOrdersFirebase } from "@/data/firebase-data";
-import { useToast } from "@/hooks/use-toast";
-import { cn } from "@/lib/utils";
 import { addPackingPlanEntry, getPackingPlanEntries, deletePackingPlanEntry, getPress1PlanEntries, getPress2PlanEntries } from "@/data/production-plan-data";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useAuth } from "@/context/auth-context";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 
 type SelectedItemValue = {
@@ -71,7 +71,10 @@ function PackingItemSelectionCard({ item, onValueChange }: PackingItemSelectionC
                                 {item.side1Design} {shouldShowSide2 ? `/ ${item.side2Design}` : ''}
                             </p>
                         )}
-                        <p className="text-xs font-bold text-primary">Order Qty: {item.quantity} pcs</p>
+                         <div className="flex items-center gap-2 pt-1">
+                            <p className="text-xs font-bold text-primary">Order Qty: {item.quantity} pcs</p>
+                            {item.pvc && <p className="text-xs font-semibold text-purple-600">({item.pvc})</p>}
+                        </div>
                     </div>
                     <Button 
                         type="button" 
