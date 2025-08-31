@@ -4,7 +4,7 @@ import { db, storage } from "@/lib/firebase";
 import { get, ref, remove, set, update, increment, query, orderByChild, equalTo } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
 import { format } from "date-fns";
-import type { ProductionReportEntry, DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, ReadyBoardStockItem, Order } from "@/lib/types";
+import type { ProductionReportEntry, DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, ReadyBoardStockItem, Order, OrderItem } from "@/lib/types";
 import { addReadyBoardStock, updateReadyBoardStockQuantity, deleteReadyBoardStock, findOrCreateGenericReadyStock, incrementReadyBoardStockQuantity } from "./inventory-data";
 import { getPaperRollStock } from "./inventory-data";
 import { getDryerPlanEntry, getPress1PlanEntry, getPress2PlanEntry, getPackingPlanEntry } from "./production-plan-data";
@@ -273,7 +273,8 @@ export async function addProductionReportEntry(
             updates[`orders/${order.id}/items/${itemIndex}/remainingqty`] = newRemaining;
             
             if (newRemaining <= 0) {
-                 updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = 'Pending Packing';
+                const newStatus = (currentItem.pvc === 'No PVC') ? 'Completed' : 'Pending Packing';
+                updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = newStatus;
             } else {
                  updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = 'In Production';
             }
@@ -383,9 +384,13 @@ export async function deleteProductionReportEntry(
             if(itemIndex > -1) {
                 const currentItem = order.items[itemIndex];
                 const productionToRevert = reportData.producedQty || 0;
-                const newRemaining = (currentItem.remainingqty ?? currentItem.quantity) + productionToRevert;
-                updates[`orders/${order.id}/items/${itemIndex}/remainingqty`] = newRemaining;
-                 if (newRemaining > 0) {
+                const newRemainingQty = (currentItem.remainingqty ?? currentItem.quantity) + productionToRevert;
+                updates[`orders/${order.id}/items/${itemIndex}/remainingqty`] = newRemainingQty;
+
+                if (newRemainingQty <= 0) {
+                    const newStatus = (currentItem.pvc === 'No PVC') ? 'Completed' : 'Pending Packing';
+                    updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = newStatus;
+                } else {
                     updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = 'In Production';
                 }
             }
