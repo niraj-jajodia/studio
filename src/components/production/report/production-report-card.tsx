@@ -164,6 +164,11 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                     setIsLoading(false);
                     return;
                  }
+                 if (!existingReport && closingWeight < 0) {
+                     toast({ title: "Insufficient Stock", description: "Paper stock not enough for production.", variant: "destructive" });
+                     setIsLoading(false);
+                     return;
+                 }
                  const numericProduced = Number(producedQty) || 0;
                  const numericPaperUsed = Number(paperUsed) || 0;
                  if (numericProduced <= 0 || numericPaperUsed <= 0) {
