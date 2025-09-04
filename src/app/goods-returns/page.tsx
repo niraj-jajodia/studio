@@ -292,7 +292,7 @@ export default function GoodsReturnsPage() {
                                 </SelectTrigger>
                                 <SelectContent>
                                     {selectedOrder.items.map((item, index) => (
-                                        <SelectItem key={`${item.id}-${index}`} value={item.id}>
+                                        <SelectItem key={`${item.id}-${index}`} value={item.id || `item-${index}`}>
                                             {item.boardType} {item.thickness}mm {item.size}ft ({item.quantity}pcs) - {getItemDisplayString(item)}
                                         </SelectItem>
                                     ))}
