@@ -162,7 +162,6 @@ export default function GoodsReturnsPage() {
 
     const handleRecordReturn = async () => {
         if (errorMessage) {
-            toast({ title: "Validation Error", description: errorMessage, variant: "destructive" });
             return;
         }
         
@@ -292,8 +291,8 @@ export default function GoodsReturnsPage() {
                                     <SelectValue placeholder="Select an item from the order" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {selectedOrder.items.map((item) => (
-                                        <SelectItem key={item.id} value={item.id}>
+                                    {selectedOrder.items.map((item, index) => (
+                                        <SelectItem key={`${item.id}-${index}`} value={item.id}>
                                             {item.boardType} {item.thickness}mm {item.size}ft ({item.quantity}pcs) - {getItemDisplayString(item)}
                                         </SelectItem>
                                     ))}
