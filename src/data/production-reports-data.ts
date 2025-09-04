@@ -158,13 +158,13 @@ export async function addProductionReportEntry(
     const openingWeight = entry.openingWeight || 0;
     const closingWeight = entry.closingWeight || 0;
 
-    if (!existingReport) {
-        if (openingWeight <= 0) {
-            throw new Error("Paper stock is not available for production.");
-        }
-        if (closingWeight < 0) {
-            throw new Error("Paper stock not enough for production.");
-        }
+    if (!existingReport && openingWeight <= 0) {
+        toast({ title: "Stock Unavailable", description: "Paper stock is not available for production.", variant: "destructive"});
+        return;
+    }
+    if (!existingReport && closingWeight < 0) {
+        toast({ title: "Insufficient Stock", description: "Paper stock not enough for production.", variant: "destructive" });
+        return;
     }
 
     if (numericProduced <= 0 || numericPaperUsed <= 0) {
@@ -379,6 +379,12 @@ export async function deleteProductionReportEntry(
         if (reportData.paperUsed && reportData.paperUsed > 0) {
             updates[`inventory/paperRollStock/${paperRollStockKey}/usedWeight`] = increment(-reportData.paperUsed);
        }
+       // On deleting a report, revert the blocked weight as well
+        const blockedWeight = calculateWeight(dryerItem);
+        if (blockedWeight > 0) {
+            updates[`inventory/paperRollStock/${paperRollStockKey}/blockedWeight`] = increment(blockedWeight);
+        }
+
       } else { 
         const pressOrPackingItem = planItem as Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
         if (reportData.bGradeQty && reportData.bGradeQty > 0 && reportData.boardType && reportData.thickness && reportData.size) {
@@ -434,3 +440,4 @@ const calculateWeight = (entry: { quantity?: number; paperSize?: string }): numb
     const weightPerSqFt = 0.00625;
     return entry.quantity * areaPerPiece * weightPerSqFt;
 };
+
