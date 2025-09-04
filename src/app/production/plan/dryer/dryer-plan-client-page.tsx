@@ -17,6 +17,7 @@ import { format, parseISO } from "date-fns";
 import { useAuth } from "@/context/auth-context";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { getProductionReportsForMachine } from "@/data/production-reports-data";
+import { cn } from "@/lib/utils";
 
 export function DryerPlanClientPage() {
     const { toast } = useToast();
@@ -127,7 +128,7 @@ export function DryerPlanClientPage() {
                                                  <Tooltip>
                                                     <TooltipTrigger asChild>
                                                         <Button asChild variant="ghost" size="icon" disabled={hasReport}>
-                                                            <Link href={`/production/plan/dryer/${entry.id}/edit?date=${dateParam}`} aria-disabled={hasReport} tabIndex={hasReport ? -1 : undefined} className={hasReport ? "pointer-events-none" : ""}>
+                                                            <Link href={`/production/plan/dryer/${entry.id}/edit?date=${dateParam}`} aria-disabled={hasReport} tabIndex={hasReport ? -1 : undefined} className={cn(hasReport && "pointer-events-none opacity-50 cursor-not-allowed")}>
                                                                 <Pencil className="h-4 w-4" />
                                                             </Link>
                                                         </Button>
