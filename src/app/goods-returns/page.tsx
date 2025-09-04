@@ -251,15 +251,26 @@ export default function GoodsReturnsPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {returns.map(r => (
-                    <TableRow key={r.id}>
-                      <TableCell>{format(new Date(r.returnDate), 'PPP')}</TableCell>
-                      <TableCell>#{r.orderId.substring(0, 6)}...</TableCell>
-                      <TableCell>{r.customerName}</TableCell>
-                      <TableCell>{r.item.boardType} {r.item.thickness}mm {r.item.size}ft</TableCell>
-                      <TableCell className="text-right font-medium">{r.returnQuantity}</TableCell>
-                    </TableRow>
-                  ))}
+                  {returns.map(r => {
+                    const details = [
+                      r.item.lamination,
+                      r.item.laminateFinish,
+                      r.item.pvc,
+                    ].filter(Boolean).join(' | ');
+
+                    return (
+                      <TableRow key={r.id}>
+                        <TableCell>{format(new Date(r.returnDate), 'PPP')}</TableCell>
+                        <TableCell>#{r.orderId.substring(0, 6)}...</TableCell>
+                        <TableCell>{r.customerName}</TableCell>
+                        <TableCell>
+                           <div className="font-medium">{r.item.boardType} {r.item.thickness}mm {r.item.size}ft</div>
+                           {details && <div className="text-xs text-muted-foreground">{details}</div>}
+                        </TableCell>
+                        <TableCell className="text-right font-medium">{r.returnQuantity}</TableCell>
+                      </TableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
             )}
