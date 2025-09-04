@@ -21,6 +21,8 @@ import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, Command
 import { cn } from "@/lib/utils";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 const getItemDisplayString = (item: OrderItem) => {
     const designs = (item.side1Design && item.side1Design === item.side2Design) 
@@ -51,8 +53,10 @@ export default function GoodsReturnsPage() {
     const [selectedItemIndex, setSelectedItemIndex] = React.useState<number | null>(null);
     const [aGradeQuantity, setAGradeQuantity] = React.useState<number | string>('');
     const [bGradeQuantity, setBGradeQuantity] = React.useState<number | string>('');
+    const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+    
     const [isOrderPopoverOpen, setOrderPopoverOpen] = React.useState(false);
-    const [isItemPopoverOpen, setItemPopoverOpen] = React.useState(false);
+
 
     const fetchInitialData = React.useCallback(async () => {
         setLoading(true);
@@ -74,12 +78,17 @@ export default function GoodsReturnsPage() {
     React.useEffect(() => {
         fetchInitialData();
     }, [fetchInitialData]);
+    
+    React.useEffect(() => {
+        setErrorMessage(null); // Clear error when inputs change
+    }, [selectedOrder, selectedItemIndex, aGradeQuantity, bGradeQuantity]);
 
     const resetModalState = () => {
         setSelectedOrder(null);
         setSelectedItemIndex(null);
         setAGradeQuantity('');
         setBGradeQuantity('');
+        setErrorMessage(null);
         setIsSubmitting(false);
     };
 
@@ -87,32 +96,60 @@ export default function GoodsReturnsPage() {
         resetModalState();
         setIsModalOpen(true);
     };
+    
+    const handleOrderSelect = (orderId: string) => {
+        const order = dispatchedOrders.find(o => o.id === orderId) || null;
+        setSelectedOrder(order);
+        setSelectedItemIndex(null); // Reset item when order changes
+        setAGradeQuantity('');
+        setBGradeQuantity('');
+        setErrorMessage(null);
+        setOrderPopoverOpen(false);
+    }
+    
+    const handleItemSelect = (indexStr: string) => {
+        const index = Number(indexStr);
+        if (selectedOrder && index >= 0 && index < selectedOrder.items.length) {
+            setSelectedItemIndex(index);
+        } else {
+            setSelectedItemIndex(null);
+        }
+         setAGradeQuantity('');
+         setBGradeQuantity('');
+         setErrorMessage(null);
+    }
 
     const handleRecordReturn = async () => {
         if (!selectedOrder || selectedItemIndex === null) {
-            toast({ title: "Incomplete Selection", description: "Please select an order and an item.", variant: "destructive" });
+            setErrorMessage("Please select an order and an item.");
             return;
         }
 
         const itemToReturn = selectedOrder.items[selectedItemIndex];
         if (!itemToReturn) {
-            toast({ title: "Error", description: "Could not find the selected item.", variant: "destructive" });
+            setErrorMessage("Could not find the selected item.");
             return;
         }
 
         const aGradeNum = Number(aGradeQuantity) || 0;
         const bGradeNum = Number(bGradeQuantity) || 0;
 
+        if (aGradeNum < 0 || bGradeNum < 0) {
+            setErrorMessage("Quantities cannot be negative.");
+            return;
+        }
+
         if (aGradeNum === 0 && bGradeNum === 0) {
-            toast({ title: "No Quantity", description: "Please enter a quantity for at least one grade.", variant: "destructive" });
+            setErrorMessage("Please enter a quantity for at least one grade.");
             return;
         }
         
         if ((aGradeNum + bGradeNum) > itemToReturn.quantity) {
-             toast({ title: "Invalid Quantity", description: "Total returned quantity cannot exceed the dispatched quantity.", variant: "destructive" });
+             setErrorMessage("Total returned quantity cannot exceed the dispatched quantity.");
             return;
         }
-
+        
+        setErrorMessage(null);
         setIsSubmitting(true);
         try {
             await addGoodsReturn({
@@ -157,11 +194,7 @@ export default function GoodsReturnsPage() {
                             <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                                 <Command><CommandInput placeholder="Search order..." /><CommandList><CommandEmpty>No order found.</CommandEmpty><CommandGroup>
                                     {dispatchedOrders.map(order => (
-                                        <CommandItem value={`${order.id} ${order.customerName}`} key={order.id} onSelect={() => {
-                                            setSelectedOrder(order);
-                                            setSelectedItemIndex(null); // Reset item when order changes
-                                            setOrderPopoverOpen(false);
-                                        }}>
+                                        <CommandItem value={`${order.id} ${order.customerName}`} key={order.id} onSelect={() => handleOrderSelect(order.id)}>
                                             <Check className={cn("mr-2 h-4 w-4", order.id === selectedOrder?.id ? "opacity-100" : "opacity-0")} />
                                             #{order.id.substring(0,6)}... - {order.customerName}
                                         </CommandItem>
@@ -174,30 +207,22 @@ export default function GoodsReturnsPage() {
                     {selectedOrder && (
                         <div className="grid gap-2">
                             <Label>Select Item</Label>
-                             <Popover open={isItemPopoverOpen} onOpenChange={setItemPopoverOpen}>
-                                <PopoverTrigger asChild>
-                                    <Button variant="outline" role="combobox" disabled={!selectedOrder} className={cn("w-full justify-between", selectedItemIndex === null && "text-muted-foreground")}>
-                                        {selectedItem ? `${selectedItem.boardType} ${selectedItem.thickness}mm ${selectedItem.size}ft` : "Select an item"}
-                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                    </Button>
-                                </PopoverTrigger>
-                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                    <Command><CommandInput placeholder="Search item..." /><CommandList><CommandEmpty>No item found.</CommandEmpty><CommandGroup>
-                                        {selectedOrder.items.map((item, index) => (
-                                            <CommandItem value={item.id} key={item.id} onSelect={() => {
-                                                setSelectedItemIndex(index);
-                                                setItemPopoverOpen(false);
-                                            }}>
-                                                <Check className={cn("mr-2 h-4 w-4", index === selectedItemIndex ? "opacity-100" : "opacity-0")} />
-                                                <div className="flex flex-col">
-                                                    <span>{item.boardType} {item.thickness}mm {item.size}ft - {item.quantity}pcs</span>
-                                                    <span className="text-xs text-muted-foreground">{getItemDisplayString(item)}</span>
-                                                </div>
-                                            </CommandItem>
-                                        ))}
-                                    </CommandGroup></CommandList></Command>
-                                </PopoverContent>
-                            </Popover>
+                            <Select 
+                                onValueChange={handleItemSelect}
+                                value={selectedItemIndex !== null ? String(selectedItemIndex) : ""}
+                                disabled={!selectedOrder}
+                            >
+                                <SelectTrigger>
+                                    <SelectValue placeholder="Select an item from the order" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {selectedOrder.items.map((item, index) => (
+                                        <SelectItem key={item.id} value={String(index)}>
+                                            {item.boardType} {item.thickness}mm {item.size}ft ({item.quantity}pcs) - {getItemDisplayString(item)}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
                         </div>
                     )}
 
@@ -217,6 +242,12 @@ export default function GoodsReturnsPage() {
                                 </div>
                             </div>
                          </>
+                    )}
+                    
+                     {errorMessage && (
+                        <Alert variant="destructive">
+                            <AlertDescription>{errorMessage}</AlertDescription>
+                        </Alert>
                     )}
                 </div>
                  <DialogFooter>
