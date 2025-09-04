@@ -21,7 +21,6 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format } from "date-fns";
 import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 const getItemDisplayString = (item: OrderItem) => {
     const designs = (item.side1Design && item.side1Design === item.side2Design) 
@@ -58,10 +57,8 @@ export default function GoodsReturnsPage() {
   const fetchInitialData = React.useCallback(async () => {
     setLoading(true);
     try {
-      const [dispatchedOrders, allReturns] = await Promise.all([
-        getOrdersFirebase(),
-        getGoodsReturns()
-      ]);
+      const dispatchedOrders = await getOrdersFirebase();
+      const allReturns = await getGoodsReturns();
       setOrders(dispatchedOrders.filter(o => o.status === 'dispatched'));
       setReturns(allReturns);
     } catch (error) {
@@ -131,8 +128,6 @@ export default function GoodsReturnsPage() {
     }
   };
 
-  const selectedItemForReturn = selectedOrder?.items.find(i => i.id === selectedItemId);
-
   return (
     <MainLayout>
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
@@ -166,23 +161,30 @@ export default function GoodsReturnsPage() {
             </Popover>
 
             {selectedOrder && (
-              <RadioGroup value={selectedItemId || ""} onValueChange={setSelectedItemId}>
                 <div className="space-y-2 max-h-64 overflow-y-auto pr-2">
                      {selectedOrder.items.map(item => (
-                        <div key={item.id} className={cn("p-3 border rounded-lg flex items-center justify-between gap-4 cursor-pointer", selectedItemId === item.id && "border-primary bg-muted")}>
-                           <Label htmlFor={item.id} className="flex-1 cursor-pointer">
-                                <p className="font-semibold">{item.boardType} {item.thickness}mm {item.size}ft</p>
-                                <p className="text-sm text-muted-foreground">{getItemDisplayString(item)}</p>
-                                <p className="text-xs text-muted-foreground">Dispatched Qty: {item.quantity}</p>
-                           </Label>
-                           <RadioGroupItem value={item.id} id={item.id} />
-                        </div>
+                        <Card key={item.id} className={cn(selectedItemId === item.id && "border-primary bg-muted")}>
+                            <CardContent className="p-3 flex items-center justify-between gap-4">
+                                <div className="flex-1">
+                                    <p className="font-semibold">{item.boardType} {item.thickness}mm {item.size}ft</p>
+                                    <p className="text-sm text-muted-foreground">{getItemDisplayString(item)}</p>
+                                    <p className="text-xs text-muted-foreground">Dispatched Qty: {item.quantity}</p>
+                                </div>
+                                <Button 
+                                    size="sm" 
+                                    variant={selectedItemId === item.id ? "default" : "outline"}
+                                    onClick={() => setSelectedItemId(item.id)}
+                                >
+                                    {selectedItemId === item.id ? <Check className="mr-2 h-4 w-4"/> : null}
+                                    Select
+                                </Button>
+                            </CardContent>
+                        </Card>
                      ))}
                 </div>
-              </RadioGroup>
             )}
 
-            {selectedItemForReturn && (
+            {selectedItemId && (
               <div className="grid grid-cols-2 gap-4 pt-4 border-t">
                   <div className="grid gap-1.5">
                       <Label htmlFor="a-grade-qty">A-Grade Quantity (Usable)</Label>
@@ -192,7 +194,7 @@ export default function GoodsReturnsPage() {
                         placeholder="0"
                         value={aGradeQuantity}
                         onChange={(e) => setAGradeQuantity(e.target.value)}
-                        max={selectedItemForReturn.quantity}
+                        max={selectedOrder?.items.find(i => i.id === selectedItemId)?.quantity}
                       />
                   </div>
                   <div className="grid gap-1.5">
@@ -203,7 +205,7 @@ export default function GoodsReturnsPage() {
                         placeholder="0"
                         value={bGradeQuantity}
                         onChange={(e) => setBGradeQuantity(e.target.value)}
-                        max={selectedItemForReturn.quantity}
+                        max={selectedOrder?.items.find(i => i.id === selectedItemId)?.quantity}
                       />
                   </div>
               </div>
