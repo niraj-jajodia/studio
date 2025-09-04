@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -65,23 +66,21 @@ function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: (
 }
 
 export function Press1ReportClientPage() {
+    const { toast } = useToast();
     const router = useRouter();
     const searchParams = useSearchParams();
-    const { toast } = useToast();
     const { setIsNavigating } = useAuth();
-    
     const dateParam = searchParams.get('date');
     const selectedDate = dateParam ? parseISO(dateParam) : new Date();
 
-    const [loading, setLoading] = React.useState(true);
     const [plannedItems, setPlannedItems] = React.useState<ExtendedPress1PlanEntry[]>([]);
+    const [loading, setLoading] = React.useState(true);
     const [error, setError] = React.useState<string | null>(null);
-
 
     const fetchAllData = React.useCallback(async () => {
         if (!dateParam) {
             toast({ title: "Error", description: "Date not specified.", variant: "destructive" });
-            router.push("/production/plan");
+            router.push("/production/report");
             return;
         }
         setLoading(true);
@@ -276,5 +275,3 @@ export function Press1ReportClientPage() {
         </MainLayout>
     );
 }
-
-    
