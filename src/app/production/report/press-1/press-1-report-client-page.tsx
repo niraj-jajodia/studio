@@ -53,30 +53,32 @@ function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: (
                 <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm overflow-y-auto max-h-60">
                     {error}
                 </div>
-                <AlertDialogFooter>
-                    <AlertDialogCancel onClick={onClose}>Close</AlertDialogCancel>
-                </AlertDialogFooter>
+                <DialogFooter>
+                    <Button onClick={onClose}>Close</Button>
+                </DialogFooter>
             </AlertDialogContent>
         </AlertDialog>
     )
 }
 
 export function Press1ReportClientPage() {
-    const { toast } = useToast();
     const router = useRouter();
     const searchParams = useSearchParams();
+    const { toast } = useToast();
     const { setIsNavigating } = useAuth();
+    
     const dateParam = searchParams.get('date');
     const selectedDate = dateParam ? parseISO(dateParam) : new Date();
 
-    const [plannedItems, setPlannedItems] = React.useState<ExtendedPress1PlanEntry[]>([]);
     const [loading, setLoading] = React.useState(true);
+    const [plannedItems, setPlannedItems] = React.useState<ExtendedPress1PlanEntry[]>([]);
     const [error, setError] = React.useState<string | null>(null);
+
 
     const fetchAllData = React.useCallback(async () => {
         if (!dateParam) {
             toast({ title: "Error", description: "Date not specified.", variant: "destructive" });
-            router.push("/production/report");
+            router.push("/production/plan");
             return;
         }
         setLoading(true);

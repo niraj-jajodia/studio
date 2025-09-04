@@ -2,94 +2,155 @@
 "use client";
 
 import * as React from "react";
-import { useSearchParams, useRouter } from "next/navigation";
-import { format, parseISO } from "date-fns";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { Flame, PlusCircle, Trash2, Loader2, ArrowLeft, Pencil } from "lucide-react";
 import Link from "next/link";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { deleteDryerPlanEntry, getDryerPlanEntries } from "@/data/production-plan-data";
+import { DryerPlanEntry, ProductionReportEntry } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
+import { useSearchParams } from "next/navigation";
+import { format, parseISO } from "date-fns";
 import { useAuth } from "@/context/auth-context";
-import { DryerPlanEntry } from "@/lib/types";
-import { getDryerPlanEntries } from "@/data/production-plan-data";
-import { ProductionReportCard } from "@/components/production/report/production-report-card";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { getProductionReportsForMachine } from "@/data/production-reports-data";
+import { cn } from "@/lib/utils";
 
 export function DryerReportClientPage() {
     const { toast } = useToast();
-    const router = useRouter();
     const searchParams = useSearchParams();
     const { setIsNavigating } = useAuth();
     const dateParam = searchParams.get('date');
     const selectedDate = dateParam ? parseISO(dateParam) : new Date();
 
-    const [plannedItems, setPlannedItems] = React.useState<DryerPlanEntry[]>([]);
+    const [dryerEntries, setDryerEntries] = React.useState<DryerPlanEntry[]>([]);
+    const [reportedPlanIds, setReportedPlanIds] = React.useState<Set<string>>(new Set());
     const [loading, setLoading] = React.useState(true);
-    
+
+    const fetchDryerPlanAndReports = React.useCallback(async (date: string) => {
+        setLoading(true);
+        try {
+            const [entries, reports] = await Promise.all([
+                getDryerPlanEntries(date),
+                getProductionReportsForMachine(date, 'dryer')
+            ]);
+            setDryerEntries(entries);
+            setReportedPlanIds(new Set(reports.map(r => r.planId)));
+        } catch (error) {
+            toast({ title: "Error", description: "Could not load dryer plan.", variant: "destructive" });
+        } finally {
+            setLoading(false);
+        }
+    }, [toast]);
+
     React.useEffect(() => {
-        if (!dateParam) {
-            toast({ title: "Error", description: "Date not specified.", variant: "destructive" });
-            router.push("/production/report");
+        if (dateParam) {
+            fetchDryerPlanAndReports(dateParam);
+        }
+    }, [dateParam, fetchDryerPlanAndReports]);
+    
+    const handleDeleteEntry = async (id: string) => {
+        if (!dateParam) return;
+
+        const entryToDelete = dryerEntries.find(p => p.id === id);
+        if (!entryToDelete) {
+             toast({ title: "Error", description: "Could not find the plan entry to delete.", variant: "destructive" });
             return;
         }
 
-        const fetchPlan = async () => {
-            setLoading(true);
-            try {
-                const entries = await getDryerPlanEntries(dateParam);
-                setPlannedItems(entries);
-            } catch (error) {
-                 toast({ title: "Error", description: "Could not load dryer plan for this date.", variant: "destructive" });
-            } finally {
-                setLoading(false);
-            }
-        };
-        fetchPlan();
+        try {
+            await deleteDryerPlanEntry(dateParam, id);
+            toast({ title: "Success", description: "Plan entry deleted." });
+            fetchDryerPlanAndReports(dateParam); // Refresh the list
+        } catch (error) {
+            toast({ title: "Error", description: "Failed to delete entry.", variant: "destructive" });
+        }
+    };
 
-    }, [dateParam, toast, router]);
-    
-    if (loading) {
-        return (
-            <MainLayout>
-                <div className="flex justify-center items-center h-full">
-                    <Loader2 className="h-8 w-8 animate-spin" />
-                </div>
-            </MainLayout>
-        );
-    }
-    
-    return (
-        <MainLayout>
-            <div className="flex flex-col gap-4">
-                <div className="flex items-center justify-between">
-                    <PageHeader 
-                        title="Dryer Production Report"
-                        description={`Log production for ${format(selectedDate, 'PPP')}`}
-                    />
-                    <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
-                        <Link href={`/production/report?date=${dateParam}`}>
-                            <ArrowLeft className="mr-2 h-4 w-4" />
-                            Back to Report Sections
-                        </Link>
-                    </Button>
-                </div>
-                
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Planned Items</CardTitle>
-                        <CardDescription>File reports for items planned for the dryer on this date.</CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        {plannedItems.length === 0 ? (
-                            <div className="text-center text-muted-foreground p-8">No items planned for the dryer on this date.</div>
-                        ) : plannedItems.map(item => (
-                            <ProductionReportCard key={item.id} item={item} machine="dryer" date={selectedDate} />
-                        ))}
-                    </CardContent>
-                </Card>
 
-            </div>
-        </MainLayout>
-    );
+  return (
+    <MainLayout>
+        <div className="flex items-center justify-between">
+            <PageHeader
+                title="Dryer Production Report"
+                description={`Planning for ${format(selectedDate, 'PPP')}`}
+            />
+            <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
+                <Link href={`/production/plan?date=${dateParam}`}>
+                    <ArrowLeft className="mr-2 h-4 w-4" />
+                    Back to Plan Selection
+                </Link>
+            </Button>
+        </div>
+      <div className="grid grid-cols-1 gap-4 mt-4">
+        <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <div className="space-y-1">
+                    <CardTitle className="text-sm font-medium flex items-center gap-2"><Flame className="h-4 w-4" />Dryer Schedule</CardTitle>
+                    <CardDescription>Designs planned for the dryer on this date.</CardDescription>
+                </div>
+                <Button asChild size="sm" onClick={() => setIsNavigating(true)}>
+                    <Link href={`/production/plan/dryer/add?date=${dateParam}`}>
+                        <PlusCircle className="mr-2 h-4 w-4" />
+                        Add Design
+                    </Link>
+                </Button>
+            </CardHeader>
+            <CardContent>
+                {loading ? (
+                    <div className="flex items-center justify-center p-8">
+                        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                    </div>
+                ) : dryerEntries.length > 0 ? (
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Design Name</TableHead>
+                                <TableHead>Paper Size</TableHead>
+                                <TableHead className="text-right">Quantity (pcs)</TableHead>
+                                <TableHead className="w-[100px] text-right">Actions</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {dryerEntries.map(entry => {
+                                const hasReport = reportedPlanIds.has(entry.id);
+                                return (
+                                <TableRow key={entry.id}>
+                                    <TableCell className="font-medium">{entry.design}</TableCell>
+                                    <TableCell>{entry.paperSize}</TableCell>
+                                    <TableCell className="text-right">{entry.quantity.toLocaleString()}</TableCell>
+                                    <TableCell className="text-right">
+                                        <div className="flex items-center justify-end gap-2">
+                                            {!hasReport ? (
+                                                <>
+                                                    <Button asChild variant="ghost" size="icon">
+                                                        <Link href={`/production/plan/dryer/${entry.id}/edit?date=${dateParam}`}>
+                                                            <Pencil className="h-4 w-4" />
+                                                        </Link>
+                                                    </Button>
+                                                    <Button variant="ghost" size="icon" onClick={() => handleDeleteEntry(entry.id)}>
+                                                        <Trash2 className="h-4 w-4 text-destructive" />
+                                                    </Button>
+                                                </>
+                                            ) : null}
+                                        </div>
+                                    </TableCell>
+                                </TableRow>
+                            )})}
+                        </TableBody>
+                    </Table>
+                ) : (
+                    <div className="flex flex-col items-center justify-center p-4 text-center text-sm text-muted-foreground border border-dashed rounded-lg min-h-[100px]">
+                    <p>No designs added to the dryer plan for this date.</p>
+                    <p>Click "Add Design" to get started.</p>
+                </div>
+                )}
+            </CardContent>
+        </Card>
+      </div>
+    </MainLayout>
+  );
 }
