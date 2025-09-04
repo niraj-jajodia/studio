@@ -10,14 +10,13 @@ import { Flame, PlusCircle, Trash2, Loader2, ArrowLeft, Pencil } from "lucide-re
 import Link from "next/link";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { deleteDryerPlanEntry, getDryerPlanEntries } from "@/data/production-plan-data";
-import { DryerPlanEntry } from "@/lib/types";
+import { DryerPlanEntry, ProductionReportEntry } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
 import { useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { useAuth } from "@/context/auth-context";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { getOrderByIdFirebase, updateOrderFirebase } from "@/data/firebase-data";
-import { getPress1PlanEntries, getPress2PlanEntries, getPackingPlanEntries } from "@/data/production-plan-data";
+import { getProductionReportsForMachine } from "@/data/production-reports-data";
 
 export function DryerPlanClientPage() {
     const { toast } = useToast();
@@ -27,13 +26,18 @@ export function DryerPlanClientPage() {
     const selectedDate = dateParam ? parseISO(dateParam) : new Date();
 
     const [dryerEntries, setDryerEntries] = React.useState<DryerPlanEntry[]>([]);
+    const [reportedPlanIds, setReportedPlanIds] = React.useState<Set<string>>(new Set());
     const [loading, setLoading] = React.useState(true);
 
-    const fetchDryerPlan = React.useCallback(async (date: string) => {
+    const fetchDryerPlanAndReports = React.useCallback(async (date: string) => {
         setLoading(true);
         try {
-            const entries = await getDryerPlanEntries(date);
+            const [entries, reports] = await Promise.all([
+                getDryerPlanEntries(date),
+                getProductionReportsForMachine(date, 'dryer')
+            ]);
             setDryerEntries(entries);
+            setReportedPlanIds(new Set(reports.map(r => r.planId)));
         } catch (error) {
             toast({ title: "Error", description: "Could not load dryer plan.", variant: "destructive" });
         } finally {
@@ -43,9 +47,9 @@ export function DryerPlanClientPage() {
 
     React.useEffect(() => {
         if (dateParam) {
-            fetchDryerPlan(dateParam);
+            fetchDryerPlanAndReports(dateParam);
         }
-    }, [dateParam, fetchDryerPlan]);
+    }, [dateParam, fetchDryerPlanAndReports]);
     
     const handleDeleteEntry = async (id: string) => {
         if (!dateParam) return;
@@ -59,7 +63,7 @@ export function DryerPlanClientPage() {
         try {
             await deleteDryerPlanEntry(dateParam, id);
             toast({ title: "Success", description: "Plan entry deleted." });
-            fetchDryerPlan(dateParam); // Refresh the list
+            fetchDryerPlanAndReports(dateParam); // Refresh the list
         } catch (error) {
             toast({ title: "Error", description: "Failed to delete entry.", variant: "destructive" });
         }
@@ -110,25 +114,44 @@ export function DryerPlanClientPage() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {dryerEntries.map(entry => (
+                            {dryerEntries.map(entry => {
+                                const hasReport = reportedPlanIds.has(entry.id);
+                                return (
                                 <TableRow key={entry.id}>
                                     <TableCell className="font-medium">{entry.design}</TableCell>
                                     <TableCell>{entry.paperSize}</TableCell>
                                     <TableCell className="text-right">{entry.quantity.toLocaleString()}</TableCell>
                                     <TableCell className="text-right">
-                                        <div className="flex items-center justify-end gap-2">
-                                            <Button asChild variant="ghost" size="icon">
-                                                <Link href={`/production/plan/dryer/${entry.id}/edit?date=${dateParam}`}>
-                                                    <Pencil className="h-4 w-4" />
-                                                </Link>
-                                            </Button>
-                                            <Button variant="ghost" size="icon" onClick={() => handleDeleteEntry(entry.id)}>
-                                                <Trash2 className="h-4 w-4 text-destructive" />
-                                            </Button>
-                                        </div>
+                                        <TooltipProvider>
+                                            <div className="flex items-center justify-end gap-2">
+                                                 <Tooltip>
+                                                    <TooltipTrigger asChild>
+                                                        <span tabIndex={0}>
+                                                            <Button asChild variant="ghost" size="icon" disabled={hasReport}>
+                                                                <Link href={`/production/plan/dryer/${entry.id}/edit?date=${dateParam}`}>
+                                                                    <Pencil className="h-4 w-4" />
+                                                                </Link>
+                                                            </Button>
+                                                        </span>
+                                                    </TooltipTrigger>
+                                                    {hasReport && <TooltipContent><p>Cannot edit a plan with a report.</p></TooltipContent>}
+                                                </Tooltip>
+
+                                                <Tooltip>
+                                                    <TooltipTrigger asChild>
+                                                        <span tabIndex={0}>
+                                                            <Button variant="ghost" size="icon" onClick={() => handleDeleteEntry(entry.id)} disabled={hasReport}>
+                                                                <Trash2 className="h-4 w-4 text-destructive" />
+                                                            </Button>
+                                                        </span>
+                                                    </TooltipTrigger>
+                                                    {hasReport && <TooltipContent><p>Cannot delete a plan with a report.</p></TooltipContent>}
+                                                </Tooltip>
+                                            </div>
+                                        </TooltipProvider>
                                     </TableCell>
                                 </TableRow>
-                            ))}
+                            )})}
                         </TableBody>
                     </Table>
                 ) : (
