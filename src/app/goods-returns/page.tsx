@@ -15,6 +15,12 @@ import { addGoodsReturn, getGoodsReturns } from "@/data/inventory-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format } from "date-fns";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
+import { cn } from "@/lib/utils";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
 
 const getItemDisplayString = (item: OrderItem) => {
     const designs = (item.side1Design && item.side1Design === item.side2Design) 
@@ -32,29 +38,192 @@ const getItemDisplayString = (item: OrderItem) => {
 };
 
 export default function GoodsReturnsPage() {
-  const { setIsNavigating } = useAuth();
-  const { toast } = useToast();
-  const [returns, setReturns] = React.useState<GoodsReturn[]>([]);
-  const [loading, setLoading] = React.useState(true);
+    const { setIsNavigating } = useAuth();
+    const { toast } = useToast();
+    const [returns, setReturns] = React.useState<GoodsReturn[]>([]);
+    const [loading, setLoading] = React.useState(true);
+    const [isModalOpen, setIsModalOpen] = React.useState(false);
 
-  const fetchInitialData = React.useCallback(async () => {
-    setLoading(true);
-    try {
-      const allReturns = await getGoodsReturns();
-      setReturns(allReturns);
-    } catch (error) {
-      toast({ title: "Error", description: "Failed to load data.", variant: "destructive" });
-    } finally {
-      setLoading(false);
-    }
-  }, [toast]);
+    // State for the modal
+    const [isSubmitting, setIsSubmitting] = React.useState(false);
+    const [dispatchedOrders, setDispatchedOrders] = React.useState<Order[]>([]);
+    const [selectedOrder, setSelectedOrder] = React.useState<Order | null>(null);
+    const [selectedItemId, setSelectedItemId] = React.useState<string | null>(null);
+    const [aGradeQuantity, setAGradeQuantity] = React.useState<number | string>('');
+    const [bGradeQuantity, setBGradeQuantity] = React.useState<number | string>('');
+    const [isOrderPopoverOpen, setOrderPopoverOpen] = React.useState(false);
+    const [isItemPopoverOpen, setItemPopoverOpen] = React.useState(false);
 
-  React.useEffect(() => {
-    fetchInitialData();
-  }, [fetchInitialData]);
+    const fetchInitialData = React.useCallback(async () => {
+        setLoading(true);
+        try {
+            const [allReturns, allOrders] = await Promise.all([
+                getGoodsReturns(),
+                getOrdersFirebase(),
+            ]);
+            setReturns(allReturns);
+            setDispatchedOrders(allOrders.filter(o => o.status === 'dispatched'));
+        } catch (error) {
+            toast({ title: "Error", description: "Failed to load data.", variant: "destructive" });
+        } finally {
+            setLoading(false);
+        }
+    }, [toast]);
+
+    React.useEffect(() => {
+        fetchInitialData();
+    }, [fetchInitialData]);
+
+    const resetModalState = () => {
+        setSelectedOrder(null);
+        setSelectedItemId(null);
+        setAGradeQuantity('');
+        setBGradeQuantity('');
+        setIsSubmitting(false);
+    };
+
+    const handleOpenModal = () => {
+        resetModalState();
+        setIsModalOpen(true);
+    };
+
+    const handleRecordReturn = async () => {
+        if (!selectedOrder || !selectedItemId) {
+            toast({ title: "Incomplete Selection", description: "Please select an order and an item.", variant: "destructive" });
+            return;
+        }
+
+        const itemToReturn = selectedOrder.items.find(i => i.id === selectedItemId);
+        if (!itemToReturn) {
+            toast({ title: "Error", description: "Could not find the selected item.", variant: "destructive" });
+            return;
+        }
+
+        const aGradeNum = Number(aGradeQuantity) || 0;
+        const bGradeNum = Number(bGradeQuantity) || 0;
+
+        if (aGradeNum === 0 && bGradeNum === 0) {
+            toast({ title: "No Quantity", description: "Please enter a quantity for at least one grade.", variant: "destructive" });
+            return;
+        }
+        
+        if ((aGradeNum + bGradeNum) > itemToReturn.quantity) {
+             toast({ title: "Invalid Quantity", description: "Total returned quantity cannot exceed the ordered quantity.", variant: "destructive" });
+            return;
+        }
+
+        setIsSubmitting(true);
+        try {
+            await addGoodsReturn({
+                orderId: selectedOrder.id,
+                customerName: selectedOrder.customerName,
+                item: itemToReturn,
+                returnDate: new Date().toISOString(),
+                aGradeQuantity: aGradeNum,
+                bGradeQuantity: bGradeNum,
+            });
+            toast({ title: "Success", description: "Goods return has been recorded." });
+            fetchInitialData();
+            setIsModalOpen(false);
+        } catch (error) {
+            console.error(error);
+            toast({ title: "Error", description: "Failed to record goods return.", variant: "destructive" });
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+    
+    const selectedItem = selectedOrder?.items.find(i => i.id === selectedItemId);
 
   return (
     <MainLayout>
+        <Dialog open={isModalOpen} onOpenChange={(isOpen) => { if (!isOpen) resetModalState(); setIsModalOpen(isOpen);}}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Add Goods Return</DialogTitle>
+                    <DialogDescription>Select an order and item to record a return.</DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 py-4">
+                    <div className="grid gap-2">
+                        <Label>Select Order</Label>
+                        <Popover open={isOrderPopoverOpen} onOpenChange={setOrderPopoverOpen}>
+                            <PopoverTrigger asChild>
+                                <Button variant="outline" role="combobox" className={cn("w-full justify-between", !selectedOrder && "text-muted-foreground")}>
+                                    {selectedOrder ? `#${selectedOrder.id.substring(0,6)}... (${selectedOrder.customerName})` : "Select a dispatched order"}
+                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                <Command><CommandInput placeholder="Search order..." /><CommandList><CommandEmpty>No order found.</CommandEmpty><CommandGroup>
+                                    {dispatchedOrders.map(order => (
+                                        <CommandItem value={`${order.id} ${order.customerName}`} key={order.id} onSelect={() => {
+                                            setSelectedOrder(order);
+                                            setSelectedItemId(null); // Reset item when order changes
+                                            setOrderPopoverOpen(false);
+                                        }}>
+                                            <Check className={cn("mr-2 h-4 w-4", order.id === selectedOrder?.id ? "opacity-100" : "opacity-0")} />
+                                            #{order.id.substring(0,6)}... - {order.customerName}
+                                        </CommandItem>
+                                    ))}
+                                </CommandGroup></CommandList></Command>
+                            </PopoverContent>
+                        </Popover>
+                    </div>
+
+                    {selectedOrder && (
+                        <div className="grid gap-2">
+                            <Label>Select Item</Label>
+                             <Popover open={isItemPopoverOpen} onOpenChange={setItemPopoverOpen}>
+                                <PopoverTrigger asChild>
+                                    <Button variant="outline" role="combobox" disabled={!selectedOrder} className={cn("w-full justify-between", !selectedItemId && "text-muted-foreground")}>
+                                        {selectedItem ? `${selectedItem.boardType} ${selectedItem.thickness}mm ${selectedItem.size}ft` : "Select an item"}
+                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                    </Button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                    <Command><CommandInput placeholder="Search item..." /><CommandList><CommandEmpty>No item found.</CommandEmpty><CommandGroup>
+                                        {selectedOrder.items.map(item => (
+                                            <CommandItem value={item.id} key={item.id} onSelect={() => {
+                                                setSelectedItemId(item.id);
+                                                setItemPopoverOpen(false);
+                                            }}>
+                                                <Check className={cn("mr-2 h-4 w-4", item.id === selectedItemId ? "opacity-100" : "opacity-0")} />
+                                                <div className="flex flex-col">
+                                                    <span>{item.boardType} {item.thickness}mm {item.size}ft - {item.quantity}pcs</span>
+                                                    <span className="text-xs text-muted-foreground">{getItemDisplayString(item)}</span>
+                                                </div>
+                                            </CommandItem>
+                                        ))}
+                                    </CommandGroup></CommandList></Command>
+                                </PopoverContent>
+                            </Popover>
+                        </div>
+                    )}
+
+                    {selectedItemId && (
+                         <div className="grid grid-cols-2 gap-4 pt-4">
+                            <div className="grid gap-2">
+                                <Label htmlFor="a-grade">A-Grade Quantity</Label>
+                                <Input id="a-grade" type="number" placeholder="0" value={aGradeQuantity} onChange={(e) => setAGradeQuantity(e.target.value)} />
+                            </div>
+                             <div className="grid gap-2">
+                                <Label htmlFor="b-grade">B-Grade Quantity</Label>
+                                <Input id="b-grade" type="number" placeholder="0" value={bGradeQuantity} onChange={(e) => setBGradeQuantity(e.target.value)} />
+                            </div>
+                        </div>
+                    )}
+                </div>
+                 <DialogFooter>
+                    <Button variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button>
+                    <Button onClick={handleRecordReturn} disabled={isSubmitting || !selectedItemId}>
+                        {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Record Return
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+
+
       <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <PageHeader
@@ -67,6 +236,10 @@ export default function GoodsReturnsPage() {
                 <ArrowLeft className="mr-2 h-4 w-4" />
                 Back
               </Link>
+            </Button>
+             <Button onClick={handleOpenModal}>
+                <PlusCircle className="mr-2 h-4 w-4" />
+                Add Return
             </Button>
           </div>
         </div>
