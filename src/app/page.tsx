@@ -59,7 +59,7 @@ export default function ModulesPage() {
         disabled: false,
         },
         {
-        title: "Documents",
+        title: "Share Documents",
         description: "Share catalogues and price lists.",
         icon: FileText,
         link: "/share",

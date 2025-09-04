@@ -51,7 +51,7 @@ const modules = [
         adminOnly: false,
     },
     {
-        title: "Documents",
+        title: "Share Documents",
         icon: FileText,
         href: "/share",
         disabled: false,
