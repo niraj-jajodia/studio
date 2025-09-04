@@ -64,7 +64,6 @@ export default function GoodsReturnsPage() {
     
     const isEditMode = !!returnToEdit;
 
-
     const fetchInitialData = React.useCallback(async () => {
         setLoading(true);
         try {
@@ -86,15 +85,12 @@ export default function GoodsReturnsPage() {
         fetchInitialData();
     }, [fetchInitialData]);
     
-    const selectedItem = React.useMemo(() => {
-        if (isEditMode && returnToEdit) {
-            return returnToEdit.item;
-        }
-        if (selectedOrder && selectedItemId) {
-            return selectedOrder.items.find(item => item.id === selectedItemId);
-        }
-        return null;
-    }, [selectedOrder, selectedItemId, isEditMode, returnToEdit]);
+    const selectedItem =
+        (isEditMode && returnToEdit)
+            ? returnToEdit.item
+            : (selectedOrder && selectedItemId)
+                ? selectedOrder.items.find(item => item.id === selectedItemId)
+                : null;
 
     React.useEffect(() => {
         if (!selectedItem) {
@@ -291,8 +287,8 @@ export default function GoodsReturnsPage() {
                                     <SelectValue placeholder="Select an item from the order" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {selectedOrder.items.map((item, index) => (
-                                        <SelectItem key={`${item.id}-${index}`} value={item.id || `item-${index}`}>
+                                    {selectedOrder.items.map((item) => (
+                                        <SelectItem key={item.id || item.orderId} value={item.id || `item-${item.orderId}`}>
                                             {item.boardType} {item.thickness}mm {item.size}ft ({item.quantity}pcs) - {getItemDisplayString(item)}
                                         </SelectItem>
                                     ))}
