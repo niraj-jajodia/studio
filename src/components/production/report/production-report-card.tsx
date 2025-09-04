@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -26,7 +27,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "../ui/tooltip";
+import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 
 type ItemType = DryerPlanEntry | Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
 type MachineType = 'dryer' | 'press1' | 'press2' | 'packing';
@@ -37,7 +38,7 @@ interface ProductionReportCardProps {
     date: Date;
 }
 
-const calculateApproxWeight = (quantity: number, paperSize: string): number => {
+const calculateWeight = (quantity: number, paperSize: string): number => {
     if (!quantity || !paperSize) return 0;
     const parts = paperSize.split('x');
     if (parts.length !== 2) return 0;
