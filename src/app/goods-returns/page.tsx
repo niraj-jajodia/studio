@@ -21,12 +21,8 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format } from "date-fns";
 import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
-type ItemForReturn = {
-  orderId: string;
-  customerName: string;
-  item: OrderItem;
-};
 
 const getItemDisplayString = (item: OrderItem) => {
     const designs = (item.side1Design && item.side1Design === item.side2Design) 
@@ -46,35 +42,27 @@ const getItemDisplayString = (item: OrderItem) => {
 export default function GoodsReturnsPage() {
   const { setIsNavigating } = useAuth();
   const { toast } = useToast();
-  const [itemsForReturn, setItemsForReturn] = React.useState<ItemForReturn[]>([]);
+  const [dispatchedOrders, setDispatchedOrders] = React.useState<Order[]>([]);
   const [returns, setReturns] = React.useState<GoodsReturn[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [isModalOpen, setIsModalOpen] = React.useState(false);
   
   // Modal-specific state
-  const [selectedItem, setSelectedItem] = React.useState<ItemForReturn | null>(null);
+  const [selectedOrder, setSelectedOrder] = React.useState<Order | null>(null);
+  const [selectedItemId, setSelectedItemId] = React.useState<string | null>(null);
   const [aGradeQuantity, setAGradeQuantity] = React.useState<number | string>("");
   const [bGradeQuantity, setBGradeQuantity] = React.useState<number | string>("");
-  const [isItemPopoverOpen, setItemPopoverOpen] = React.useState(false);
+  const [isOrderPopoverOpen, setOrderPopoverOpen] = React.useState(false);
 
   const fetchInitialData = React.useCallback(async () => {
     setLoading(true);
     try {
-      const dispatchedOrders = await getOrdersFirebase();
+      const allOrders = await getOrdersFirebase();
       const allReturns = await getGoodsReturns();
 
-      const allItems = dispatchedOrders
-        .filter(o => o.status === 'dispatched')
-        .flatMap(order => 
-            order.items.map(item => ({
-                orderId: order.id,
-                customerName: order.customerName,
-                item: item
-            }))
-        );
-
-      setItemsForReturn(allItems);
+      const filteredOrders = allOrders.filter(o => o.status === 'dispatched');
+      setDispatchedOrders(filteredOrders);
       setReturns(allReturns);
     } catch (error) {
       toast({ title: "Error", description: "Failed to load data.", variant: "destructive" });
@@ -88,16 +76,32 @@ export default function GoodsReturnsPage() {
   }, [fetchInitialData]);
   
   const handleOpenModal = () => {
-    setSelectedItem(null);
+    setSelectedOrder(null);
+    setSelectedItemId(null);
     setAGradeQuantity("");
     setBGradeQuantity("");
     setIsModalOpen(true);
   }
+
+  const handleOrderSelect = (orderId: string) => {
+    const order = dispatchedOrders.find(o => o.id === orderId);
+    setSelectedOrder(order || null);
+    setSelectedItemId(null); // Reset item selection when order changes
+    setAGradeQuantity("");
+    setBGradeQuantity("");
+    setOrderPopoverOpen(false);
+  }
   
   const handleRecordReturns = async () => {
-    if (!selectedItem) {
-      toast({ title: "Selection Missing", description: "Please select an item to return.", variant: "destructive" });
+    if (!selectedOrder || !selectedItemId) {
+      toast({ title: "Selection Missing", description: "Please select an order and an item.", variant: "destructive" });
       return;
+    }
+
+    const selectedItem = selectedOrder.items.find(item => item.id === selectedItemId);
+    if (!selectedItem) {
+        toast({ title: "Item not found", description: "The selected item could not be found in the order.", variant: "destructive" });
+        return;
     }
 
     const aGradeQty = Number(aGradeQuantity) || 0;
@@ -109,17 +113,17 @@ export default function GoodsReturnsPage() {
       return;
     }
 
-    if (totalReturnQty > selectedItem.item.quantity) {
-      toast({ title: "Invalid Quantity", description: `Total return quantity (${totalReturnQty}) cannot exceed dispatched quantity of ${selectedItem.item.quantity}.`, variant: "destructive" });
+    if (totalReturnQty > selectedItem.quantity) {
+      toast({ title: "Invalid Quantity", description: `Total return quantity (${totalReturnQty}) cannot exceed dispatched quantity of ${selectedItem.quantity}.`, variant: "destructive" });
       return;
     }
     
     setIsSubmitting(true);
     try {
       await addGoodsReturn({
-          orderId: selectedItem.orderId,
-          customerName: selectedItem.customerName,
-          item: selectedItem.item,
+          orderId: selectedOrder.id,
+          customerName: selectedOrder.customerName,
+          item: selectedItem,
           returnDate: new Date().toISOString(),
           aGradeQuantity: aGradeQty,
           bGradeQuantity: bGradeQty,
@@ -142,43 +146,34 @@ export default function GoodsReturnsPage() {
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>Add Goods Return</DialogTitle>
-            <DialogDescription>Select the item that was returned from a dispatched order.</DialogDescription>
+            <DialogDescription>Select the order and item that was returned.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
-             <Popover open={isItemPopoverOpen} onOpenChange={setItemPopoverOpen}>
+             <Label>Select Order</Label>
+             <Popover open={isOrderPopoverOpen} onOpenChange={setOrderPopoverOpen}>
               <PopoverTrigger asChild>
-                  <Button variant="outline" role="combobox" className={cn("w-full justify-between h-auto text-left", !selectedItem && "text-muted-foreground")}>
-                    <div className="flex-1 whitespace-normal">
-                      {selectedItem 
-                        ? `Order #${selectedItem.orderId.substring(0,6)}... - ${selectedItem.customerName} - ${selectedItem.item.boardType} ${selectedItem.item.thickness}mm` 
-                        : "Select a returned item"
+                  <Button variant="outline" role="combobox" className={cn("w-full justify-between", !selectedOrder && "text-muted-foreground")}>
+                      {selectedOrder 
+                        ? `Order #${selectedOrder.id.substring(0,6)}... (${selectedOrder.customerName})` 
+                        : "Select a dispatched order"
                       }
-                    </div>
                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                   </Button>
               </PopoverTrigger>
               <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                 <Command>
-                    <CommandInput placeholder="Search order or item..." />
+                    <CommandInput placeholder="Search by customer or order..." />
                     <CommandList>
-                    <CommandEmpty>No items found.</CommandEmpty>
+                    <CommandEmpty>No dispatched orders found.</CommandEmpty>
                     <CommandGroup>
-                      {itemsForReturn.map(returnItem => (
+                      {dispatchedOrders.map(order => (
                         <CommandItem 
-                            value={`${returnItem.orderId}-${returnItem.item.id}`} 
-                            key={`${returnItem.orderId}-${returnItem.item.id}`} 
-                            onSelect={() => { 
-                                setSelectedItem(returnItem);
-                                setAGradeQuantity("");
-                                setBGradeQuantity("");
-                                setItemPopoverOpen(false); 
-                            }}
+                            value={`${order.id}-${order.customerName}`} 
+                            key={order.id} 
+                            onSelect={() => handleOrderSelect(order.id)}
                         >
-                          <Check className={cn("mr-2 h-4 w-4", selectedItem?.item.id === returnItem.item.id ? "opacity-100" : "opacity-0")} />
-                          <div>
-                            <p>#{returnItem.orderId.substring(0,6)}... {returnItem.customerName}</p>
-                            <p className="text-xs text-muted-foreground">{returnItem.item.boardType} {returnItem.item.thickness}mm {returnItem.item.size}ft</p>
-                          </div>
+                          <Check className={cn("mr-2 h-4 w-4", selectedOrder?.id === order.id ? "opacity-100" : "opacity-0")} />
+                          <span>#{order.id.substring(0,6)}... - <strong>{order.customerName}</strong></span>
                         </CommandItem>
                       ))}
                     </CommandGroup>
@@ -187,7 +182,27 @@ export default function GoodsReturnsPage() {
               </PopoverContent>
             </Popover>
 
-            {selectedItem && (
+            {selectedOrder && (
+                <div className="space-y-2 pt-4 border-t">
+                    <Label>Select Returned Item</Label>
+                    <RadioGroup value={selectedItemId || ""} onValueChange={setSelectedItemId}>
+                        <div className="space-y-2 max-h-60 overflow-y-auto pr-2">
+                             {selectedOrder.items.map(item => (
+                                <div key={item.id} className="flex items-center space-x-2 rounded-md border p-4">
+                                     <RadioGroupItem value={item.id} id={item.id} />
+                                     <Label htmlFor={item.id} className="flex-1 cursor-pointer">
+                                        <div className="font-medium">{item.boardType} {item.thickness}mm {item.size}ft</div>
+                                        <div className="text-xs text-muted-foreground">{getItemDisplayString(item)}</div>
+                                        <div className="text-xs font-semibold text-primary">Dispatched Qty: {item.quantity}</div>
+                                     </Label>
+                                </div>
+                             ))}
+                        </div>
+                    </RadioGroup>
+                </div>
+            )}
+            
+            {selectedItemId && (
               <div className="grid grid-cols-2 gap-4 pt-4 border-t">
                   <div className="grid gap-1.5">
                       <Label htmlFor="a-grade-qty">A-Grade Quantity (Usable)</Label>
@@ -197,7 +212,6 @@ export default function GoodsReturnsPage() {
                         placeholder="0"
                         value={aGradeQuantity}
                         onChange={(e) => setAGradeQuantity(e.target.value)}
-                        max={selectedItem.item.quantity}
                       />
                   </div>
                   <div className="grid gap-1.5">
@@ -208,7 +222,6 @@ export default function GoodsReturnsPage() {
                         placeholder="0"
                         value={bGradeQuantity}
                         onChange={(e) => setBGradeQuantity(e.target.value)}
-                        max={selectedItem.item.quantity}
                       />
                   </div>
               </div>
@@ -216,7 +229,7 @@ export default function GoodsReturnsPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button>
-            <Button onClick={handleRecordReturns} disabled={isSubmitting || !selectedItem}>
+            <Button onClick={handleRecordReturns} disabled={isSubmitting || !selectedItemId}>
                 {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Record Return
             </Button>
