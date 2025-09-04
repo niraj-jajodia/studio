@@ -81,9 +81,10 @@ export default function GoodsReturnsPage() {
 
   const handleReturnQuantityChange = (itemId: string, quantity: string) => {
     const numQuantity = Number(quantity);
-    if (!isNaN(numQuantity)) {
-      setReturnQuantities(prev => ({ ...prev, [itemId]: numQuantity }));
-    }
+    setReturnQuantities(prev => ({
+        ...prev,
+        [itemId]: isNaN(numQuantity) ? 0 : numQuantity,
+    }));
   };
 
   const handleRecordReturns = async () => {
@@ -93,30 +94,35 @@ export default function GoodsReturnsPage() {
         .filter(([, qty]) => qty > 0)
         .map(([itemId, qty]) => {
             const item = selectedOrder.items.find(i => i.id === itemId);
+            if (!item) return null;
+            if (qty > item.quantity) {
+                toast({ title: "Invalid Quantity", description: `Return quantity for ${item.boardType} cannot exceed dispatched quantity of ${item.quantity}.`, variant: "destructive" });
+                return 'error';
+            }
             return { item, qty };
         });
 
-    if (returnsToProcess.length === 0) {
+    if (returnsToProcess.some(r => r === 'error')) {
+        return; // Stop if any item has invalid quantity
+    }
+        
+    const validReturns = returnsToProcess.filter(Boolean) as { item: OrderItem; qty: number }[];
+
+    if (validReturns.length === 0) {
         toast({ title: "No quantity entered", description: "Please enter a return quantity for at least one item.", variant: "destructive" });
         return;
     }
     
     setIsSubmitting(true);
     try {
-      for (const { item, qty } of returnsToProcess) {
-        if (item && qty > item.quantity) {
-             toast({ title: "Invalid Quantity", description: `Return quantity for ${item.boardType} cannot exceed dispatched quantity of ${item.quantity}.`, variant: "destructive" });
-             continue; // Skip this item but process others
-        }
-        if (item) {
-           await addGoodsReturn({
+      for (const { item, qty } of validReturns) {
+        await addGoodsReturn({
             orderId: selectedOrder.id,
             customerName: selectedOrder.customerName,
             item: item,
             returnQuantity: qty,
             returnDate: new Date().toISOString(),
-          });
-        }
+        });
       }
       
       toast({ title: "Success", description: "Goods returns have been recorded." });
@@ -150,9 +156,8 @@ export default function GoodsReturnsPage() {
               <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                 <Command><CommandInput placeholder="Search order..." /><CommandList><CommandEmpty>No order found.</CommandEmpty><CommandGroup>
                   {orders.map(order => (
-                    <CommandItem value={order.id} key={order.id} onSelect={(currentValue) => { 
-                        const orderToSet = orders.find(o => o.id === currentValue);
-                        setSelectedOrder(orderToSet || null); 
+                    <CommandItem value={order.id} key={order.id} onSelect={() => { 
+                        setSelectedOrder(order); 
                         setReturnQuantities({}); 
                         setOrderPopoverOpen(false); 
                     }}>
