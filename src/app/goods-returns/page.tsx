@@ -86,8 +86,8 @@ export default function GoodsReturnsPage() {
     }, [fetchInitialData]);
     
     const selectedItem = selectedOrder && selectedItemId
-            ? selectedOrder.items.find(item => item.id === selectedItemId)
-            : null;
+        ? selectedOrder.items.find(item => item.id === selectedItemId)
+        : null;
 
     React.useEffect(() => {
         if (!selectedItem) {
@@ -139,14 +139,14 @@ export default function GoodsReturnsPage() {
     const handleOrderSelect = (orderId: string) => {
         const order = dispatchedOrders.find(o => o.id === orderId) || null;
         setSelectedOrder(order);
-        setSelectedItemId(null);
+        setSelectedItemId(null); // Reset item when order changes
         setAGradeQuantity('');
         setBGradeQuantity('');
         setErrorMessage(null);
         setOrderPopoverOpen(false);
     }
     
-    const handleItemSelect = (itemId: string) => {
+    const handleItemSelect = (itemId: string | null) => {
         setSelectedItemId(itemId);
         setAGradeQuantity('');
         setBGradeQuantity('');
