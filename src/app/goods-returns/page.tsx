@@ -2,9 +2,6 @@
 "use client";
 
 import * as React from "react";
-import * as z from "zod";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
@@ -26,19 +23,18 @@ import { format } from "date-fns";
 import { Label } from "@/components/ui/label";
 
 const getItemDisplayString = (item: OrderItem) => {
-    const designs = (item.side1Design && item.side1Design === item.side2Design)
-        ? [item.side1Design]
+    const designs = (item.side1Design && item.side1Design === item.side2Design) 
+        ? [item.side1Design] 
         : [item.side1Design, item.side2Design];
         
     const designsString = designs.filter(Boolean).join(' / ');
 
-    const details = [
+    return [
         item.lamination,
         designsString,
         item.laminateFinish,
         item.pvc,
     ].filter(Boolean).join(' - ');
-    return details;
 };
 
 export default function GoodsReturnsPage() {
@@ -49,9 +45,12 @@ export default function GoodsReturnsPage() {
   const [loading, setLoading] = React.useState(true);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [isModalOpen, setIsModalOpen] = React.useState(false);
-  const [isOrderPopoverOpen, setOrderPopoverOpen] = React.useState(false);
+  
+  // Modal-specific state
   const [selectedOrder, setSelectedOrder] = React.useState<Order | null>(null);
   const [returnQuantities, setReturnQuantities] = React.useState<Record<string, number>>({});
+  const [isOrderPopoverOpen, setOrderPopoverOpen] = React.useState(false);
+
 
   const fetchInitialData = React.useCallback(async () => {
     setLoading(true);
@@ -73,6 +72,13 @@ export default function GoodsReturnsPage() {
     fetchInitialData();
   }, [fetchInitialData]);
   
+  const handleOpenModal = () => {
+    // Reset modal state when opening
+    setSelectedOrder(null);
+    setReturnQuantities({});
+    setIsModalOpen(true);
+  }
+
   const handleReturnQuantityChange = (itemId: string, quantity: string) => {
     const numQuantity = Number(quantity);
     if (!isNaN(numQuantity)) {
@@ -114,8 +120,7 @@ export default function GoodsReturnsPage() {
       }
       
       toast({ title: "Success", description: "Goods returns have been recorded." });
-      setReturnQuantities({});
-      setSelectedOrder(null);
+      setIsModalOpen(false); // Close modal on success
       fetchInitialData(); // Refresh history
       
     } catch (error) {
@@ -129,22 +134,28 @@ export default function GoodsReturnsPage() {
   return (
     <MainLayout>
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-        <DialogContent>
+        <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Select Order for Return</DialogTitle>
-            <DialogDescription>Choose an order from which items are being returned.</DialogDescription>
+            <DialogTitle>Add Goods Return</DialogTitle>
+            <DialogDescription>Select an order and enter the quantity of returned items.</DialogDescription>
           </DialogHeader>
-           <Popover open={isOrderPopoverOpen} onOpenChange={setOrderPopoverOpen}>
+          <div className="space-y-4 py-4">
+             <Popover open={isOrderPopoverOpen} onOpenChange={setOrderPopoverOpen}>
               <PopoverTrigger asChild>
                   <Button variant="outline" role="combobox" className={cn("w-full justify-between", !selectedOrder && "text-muted-foreground")}>
-                    {selectedOrder ? `#${selectedOrder.id.substring(0,6)}... (${selectedOrder.customerName})` : "Select an order"}
+                    {selectedOrder ? `#${selectedOrder.id.substring(0,6)}... (${selectedOrder.customerName})` : "Select a dispatched order"}
                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                   </Button>
               </PopoverTrigger>
               <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                 <Command><CommandInput placeholder="Search order..." /><CommandList><CommandEmpty>No order found.</CommandEmpty><CommandGroup>
                   {orders.map(order => (
-                    <CommandItem value={`${order.id} ${order.customerName}`} key={order.id} onSelect={() => { setSelectedOrder(order); setReturnQuantities({}); setOrderPopoverOpen(false); setIsModalOpen(false); }}>
+                    <CommandItem value={order.id} key={order.id} onSelect={(currentValue) => { 
+                        const orderToSet = orders.find(o => o.id === currentValue);
+                        setSelectedOrder(orderToSet || null); 
+                        setReturnQuantities({}); 
+                        setOrderPopoverOpen(false); 
+                    }}>
                       <Check className={cn("mr-2 h-4 w-4", order.id === selectedOrder?.id ? "opacity-100" : "opacity-0")} />
                       #{order.id.substring(0,6)}... - {order.customerName}
                     </CommandItem>
@@ -152,6 +163,39 @@ export default function GoodsReturnsPage() {
                 </CommandGroup></CommandList></Command>
               </PopoverContent>
             </Popover>
+
+            {selectedOrder && (
+                <div className="space-y-2 max-h-64 overflow-y-auto pr-2">
+                     {selectedOrder.items.map(item => (
+                        <div key={item.id} className="p-3 border rounded-lg flex items-center justify-between gap-4">
+                             <div className="flex-1">
+                                <p className="font-semibold">{item.boardType} {item.thickness}mm {item.size}ft</p>
+                                <p className="text-sm text-muted-foreground">{getItemDisplayString(item)}</p>
+                                <p className="text-xs text-muted-foreground">Dispatched Qty: {item.quantity}</p>
+                            </div>
+                            <div className="grid gap-1.5 w-32">
+                                <Label htmlFor={`return-${item.id}`} className="text-xs">Return Qty</Label>
+                                <Input
+                                    id={`return-${item.id}`}
+                                    type="number"
+                                    placeholder="0"
+                                    value={returnQuantities[item.id] || ''}
+                                    onChange={e => handleReturnQuantityChange(item.id, e.target.value)}
+                                    max={item.quantity}
+                                />
+                            </div>
+                        </div>
+                     ))}
+                </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button>
+            <Button onClick={handleRecordReturns} disabled={isSubmitting || !selectedOrder}>
+                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Record Returns
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
       
@@ -168,50 +212,12 @@ export default function GoodsReturnsPage() {
                 Back
               </Link>
             </Button>
-            <Button onClick={() => setIsModalOpen(true)}>
+            <Button onClick={handleOpenModal}>
               <PlusCircle className="mr-2 h-4 w-4" />
               Add Return
             </Button>
           </div>
         </div>
-
-        {selectedOrder && (
-            <Card>
-                <CardHeader>
-                    <CardTitle>Items from Order #{selectedOrder.id.substring(0,6)}...</CardTitle>
-                    <CardDescription>Enter the quantity being returned for each item.</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                    {selectedOrder.items.map(item => (
-                        <Card key={item.id} className="p-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                            <div className="flex-1">
-                                <p className="font-semibold">{item.boardType} {item.thickness}mm {item.size}ft</p>
-                                <p className="text-sm text-muted-foreground">{getItemDisplayString(item)}</p>
-                                <p className="text-xs text-muted-foreground">Dispatched Qty: {item.quantity}</p>
-                            </div>
-                            <div className="grid gap-1.5 w-full md:w-32">
-                                <Label htmlFor={`return-${item.id}`} className="text-xs">Return Qty</Label>
-                                <Input
-                                    id={`return-${item.id}`}
-                                    type="number"
-                                    placeholder="0"
-                                    value={returnQuantities[item.id] || ''}
-                                    onChange={e => handleReturnQuantityChange(item.id, e.target.value)}
-                                    max={item.quantity}
-                                />
-                            </div>
-                        </Card>
-                    ))}
-                </CardContent>
-                <div className="p-4 pt-0 flex justify-end">
-                    <Button onClick={handleRecordReturns} disabled={isSubmitting}>
-                        {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        Record Returns
-                    </Button>
-                </div>
-            </Card>
-        )}
-
 
         <Card>
           <CardHeader>
