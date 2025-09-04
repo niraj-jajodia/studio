@@ -29,6 +29,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 
 
 interface ExtendedPress1PlanEntry extends Press1PlanEntry {
@@ -273,3 +274,5 @@ export function Press1ReportClientPage() {
         </MainLayout>
     );
 }
+
+    
