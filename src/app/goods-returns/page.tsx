@@ -85,12 +85,9 @@ export default function GoodsReturnsPage() {
         fetchInitialData();
     }, [fetchInitialData]);
     
-    const selectedItem =
-        (isEditMode && returnToEdit)
-            ? returnToEdit.item
-            : (selectedOrder && selectedItemId)
-                ? selectedOrder.items.find(item => item.id === selectedItemId)
-                : null;
+    const selectedItem = selectedOrder && selectedItemId
+            ? selectedOrder.items.find(item => item.id === selectedItemId)
+            : null;
 
     React.useEffect(() => {
         if (!selectedItem) {
@@ -287,8 +284,8 @@ export default function GoodsReturnsPage() {
                                     <SelectValue placeholder="Select an item from the order" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {selectedOrder.items.map((item) => (
-                                        <SelectItem key={item.id || item.orderId} value={item.id || `item-${item.orderId}`}>
+                                    {selectedOrder.items.map((item, index) => (
+                                        <SelectItem key={`${item.id}-${index}`} value={item.id || `item-${index}`}>
                                             {item.boardType} {item.thickness}mm {item.size}ft ({item.quantity}pcs) - {getItemDisplayString(item)}
                                         </SelectItem>
                                     ))}
@@ -296,7 +293,7 @@ export default function GoodsReturnsPage() {
                             </Select>
                         </div>
                     )}
-
+                    
                     {selectedItem && (
                          <>
                             <div className="p-2 rounded-md bg-muted text-muted-foreground text-sm font-semibold">
