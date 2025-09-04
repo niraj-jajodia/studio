@@ -127,6 +127,11 @@ export default function GoodsReturnsPage() {
         setIsSubmitting(false);
     }
   };
+  
+  const handleItemSelection = (itemId: string) => {
+    setSelectedItemId(itemId);
+  };
+
 
   return (
     <MainLayout>
@@ -175,7 +180,7 @@ export default function GoodsReturnsPage() {
                                 <Button 
                                     size="sm" 
                                     variant={selectedItemId === item.id ? "default" : "outline"}
-                                    onClick={() => setSelectedItemId(item.id)}
+                                    onClick={() => handleItemSelection(item.id)}
                                 >
                                     {selectedItemId === item.id ? <Check className="mr-2 h-4 w-4"/> : null}
                                     Select
