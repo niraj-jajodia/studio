@@ -7,7 +7,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/auth-context";
-import { Boxes, Factory, Truck, GanttChartSquare, Receipt, Users, FileText, ChevronDown } from "lucide-react";
+import { Boxes, Factory, Truck, GanttChartSquare, Receipt, Users, FileText, ChevronDown, FileBadge } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -57,6 +57,13 @@ const modules = [
         disabled: false,
         adminOnly: false,
     },
+    {
+        title: "Certificates",
+        icon: FileBadge,
+        href: "/certificates",
+        disabled: false,
+        adminOnly: false,
+    }
 ];
 
 const mainLinks = [
