@@ -150,6 +150,8 @@ export default function GoodsReturnsPage() {
                     <CommandItem value={order.id} key={order.id} onSelect={() => { 
                         setSelectedOrder(order); 
                         setSelectedItemId(null); // Reset item selection when order changes
+                        setAGradeQuantity("");
+                        setBGradeQuantity("");
                         setOrderPopoverOpen(false); 
                     }}>
                       <Check className={cn("mr-2 h-4 w-4", order.id === selectedOrder?.id ? "opacity-100" : "opacity-0")} />
