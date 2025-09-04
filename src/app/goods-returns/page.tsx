@@ -155,7 +155,7 @@ export default function GoodsReturnsPage() {
                       <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                         <Command><CommandInput placeholder="Search order..." /><CommandList><CommandEmpty>No order found.</CommandEmpty><CommandGroup>
                           {orders.map(order => (
-                            <CommandItem value={`${order.id} ${order.customerName}`} key={order.id} onSelect={() => { form.setValue("orderId", order.id); setOrderPopoverOpen(false); }}>
+                            <CommandItem value={order.id} key={order.id} onSelect={() => { form.setValue("orderId", order.id); setOrderPopoverOpen(false); }}>
                               <Check className={cn("mr-2 h-4 w-4", order.id === field.value ? "opacity-100" : "opacity-0")} />
                               #{order.id.substring(0,6)}... - {order.customerName}
                             </CommandItem>
