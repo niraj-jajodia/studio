@@ -23,7 +23,6 @@ import { format } from "date-fns";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
-
 const getItemDisplayString = (item: OrderItem) => {
     const designs = (item.side1Design && item.side1Design === item.side2Design) 
         ? [item.side1Design] 
@@ -185,24 +184,23 @@ export default function GoodsReturnsPage() {
             {selectedOrder && (
                 <div className="space-y-2 pt-4 border-t">
                     <Label>Select Returned Item</Label>
-                    <RadioGroup value={selectedItemId || ""} onValueChange={setSelectedItemId}>
+                    <RadioGroup value={selectedItemId || undefined} onValueChange={setSelectedItemId}>
                         <div className="space-y-2 max-h-60 overflow-y-auto pr-2">
                              {selectedOrder.items.map(item => (
-                                <Label 
+                                <div 
                                     key={item.id} 
-                                    htmlFor={item.id} 
                                     className={cn(
-                                        "flex items-center space-x-2 rounded-md border p-4 cursor-pointer transition-colors",
+                                        "flex items-center space-x-2 rounded-md border p-4 transition-colors",
                                         selectedItemId === item.id && "border-primary"
                                     )}
                                 >
                                      <RadioGroupItem value={item.id} id={item.id} />
-                                     <div className="flex-1">
+                                     <Label htmlFor={item.id} className="flex-1 cursor-pointer">
                                         <div className="font-medium">{item.boardType} {item.thickness}mm {item.size}ft</div>
                                         <div className="text-xs text-muted-foreground">{getItemDisplayString(item)}</div>
                                         <div className="text-xs font-semibold text-primary">Dispatched Qty: {item.quantity}</div>
-                                     </div>
-                                </Label>
+                                     </Label>
+                                </div>
                              ))}
                         </div>
                     </RadioGroup>
