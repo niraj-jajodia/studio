@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -160,6 +159,11 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
         let reportEntry: Omit<ProductionReportEntry, 'id'>;
         try {
             if(machine === 'dryer') {
+                 if (!existingReport && openingWeight <= 0) {
+                    toast({ title: "Stock Unavailable", description: "Paper stock is not available for production.", variant: "destructive"});
+                    setIsLoading(false);
+                    return;
+                 }
                  const numericProduced = Number(producedQty) || 0;
                  const numericPaperUsed = Number(paperUsed) || 0;
                  if (numericProduced <= 0 || numericPaperUsed <= 0) {
