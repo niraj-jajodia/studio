@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -48,23 +47,35 @@ export function PaperSelectionModal({ isOpen, onClose, requirement, onConfirm, i
         setSelectedStocks(initialState);
     }, [isOpen, requirement, initialSelections]);
 
+    const totalSelected = React.useMemo(() => {
+        return Object.values(selectedStocks).reduce((sum, stock) => sum + (stock.selected ? stock.qty : 0), 0);
+    }, [selectedStocks]);
+
     const handleToggleSelect = (key: string) => {
         setSelectedStocks(prev => {
             const current = prev[key];
-            const newQty = !current.selected ? (requirement.availableStock.find(s=>s.key.replace(/\./g, '_') === key)?.quantity || 0) : 0;
+            const isNowSelected = !current.selected;
+            let newQty = 0;
+
+            if (isNowSelected) {
+                const remainingRequired = requirement.requiredQty - totalSelected;
+                const availableInStock = requirement.availableStock.find(s=>s.key.replace(/\./g, '_') === key)?.quantity || 0;
+                newQty = Math.min(remainingRequired, availableInStock);
+            }
+
             return {
                 ...prev,
-                [key]: { selected: !current.selected, qty: newQty }
+                [key]: { selected: isNowSelected, qty: newQty }
             };
         });
     };
     
     const handleQuantityChange = (key: string, value: string) => {
         const qty = value === '' ? 0 : Number(value);
-        const maxQty = requirement.availableStock.find(s => s.key.replace(/\./g, '_') === key)?.quantity || 0;
+        const stockItem = requirement.availableStock.find(s => s.key.replace(/\./g, '_') === key);
+        const maxQty = (stockItem?.quantity || 0) - (stockItem?.blocked || 0);
         
         if (qty > maxQty) {
-            // Optionally provide feedback to the user
             return;
         }
 
@@ -73,10 +84,6 @@ export function PaperSelectionModal({ isOpen, onClose, requirement, onConfirm, i
             [key]: { ...prev[key], qty }
         }));
     };
-    
-    const totalSelected = React.useMemo(() => {
-        return Object.values(selectedStocks).reduce((sum, stock) => sum + (stock.selected ? stock.qty : 0), 0);
-    }, [selectedStocks]);
     
     const isRequirementMet = totalSelected === requirement.requiredQty;
 
@@ -118,6 +125,7 @@ export function PaperSelectionModal({ isOpen, onClose, requirement, onConfirm, i
                         <TableBody>
                             {requirement.availableStock.map(stock => {
                                 const safeKey = stock.key.replace(/\./g, '_');
+                                const availableQty = (stock.quantity || 0) - (stock.blocked || 0);
                                 return (
                                 <TableRow key={stock.key}>
                                     <TableCell>
@@ -127,14 +135,14 @@ export function PaperSelectionModal({ isOpen, onClose, requirement, onConfirm, i
                                         />
                                     </TableCell>
                                     <TableCell>{stock.size}</TableCell>
-                                    <TableCell>{stock.quantity}</TableCell>
+                                    <TableCell>{availableQty}</TableCell>
                                     <TableCell>
                                         <Input
                                             type="number"
                                             disabled={!selectedStocks[safeKey]?.selected}
                                             value={selectedStocks[safeKey]?.qty || ''}
                                             onChange={(e) => handleQuantityChange(safeKey, e.target.value)}
-                                            max={stock.quantity}
+                                            max={availableQty}
                                         />
                                     </TableCell>
                                 </TableRow>
