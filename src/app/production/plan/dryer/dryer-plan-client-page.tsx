@@ -123,29 +123,20 @@ export function DryerPlanClientPage() {
                                     <TableCell>{entry.paperSize}</TableCell>
                                     <TableCell className="text-right">{entry.quantity.toLocaleString()}</TableCell>
                                     <TableCell className="text-right">
-                                        <TooltipProvider>
-                                            <div className="flex items-center justify-end gap-2">
-                                                 <Tooltip>
-                                                    <TooltipTrigger asChild>
-                                                        <Button asChild variant="ghost" size="icon" disabled={hasReport}>
-                                                            <Link href={`/production/plan/dryer/${entry.id}/edit?date=${dateParam}`} aria-disabled={hasReport} tabIndex={hasReport ? -1 : undefined} className={cn(hasReport && "pointer-events-none opacity-50 cursor-not-allowed")}>
-                                                                <Pencil className="h-4 w-4" />
-                                                            </Link>
-                                                        </Button>
-                                                    </TooltipTrigger>
-                                                    {hasReport && <TooltipContent><p>Cannot edit a plan with a report.</p></TooltipContent>}
-                                                </Tooltip>
-
-                                                <Tooltip>
-                                                    <TooltipTrigger asChild>
-                                                        <Button variant="ghost" size="icon" onClick={() => handleDeleteEntry(entry.id)} disabled={hasReport}>
-                                                            <Trash2 className="h-4 w-4 text-destructive" />
-                                                        </Button>
-                                                    </TooltipTrigger>
-                                                    {hasReport && <TooltipContent><p>Cannot delete a plan with a report.</p></TooltipContent>}
-                                                </Tooltip>
-                                            </div>
-                                        </TooltipProvider>
+                                        <div className="flex items-center justify-end gap-2">
+                                            {!hasReport ? (
+                                                <>
+                                                    <Button asChild variant="ghost" size="icon">
+                                                        <Link href={`/production/plan/dryer/${entry.id}/edit?date=${dateParam}`}>
+                                                            <Pencil className="h-4 w-4" />
+                                                        </Link>
+                                                    </Button>
+                                                    <Button variant="ghost" size="icon" onClick={() => handleDeleteEntry(entry.id)}>
+                                                        <Trash2 className="h-4 w-4 text-destructive" />
+                                                    </Button>
+                                                </>
+                                            ) : null}
+                                        </div>
                                     </TableCell>
                                 </TableRow>
                             )})}
