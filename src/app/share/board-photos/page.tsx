@@ -127,10 +127,11 @@ export default function BoardPhotosPage() {
         };
 
         try {
-            // Use a CORS proxy to fetch the image data
             const proxyUrl = `https://cors-anywhere.herokuapp.com/${photo.url}`;
             const response = await fetch(proxyUrl);
-            if (!response.ok) throw new Error("CORS or network issue, falling back to URL share.");
+            if (!response.ok) {
+                 throw new Error("Could not fetch photo for sharing. Please check your network connection.");
+            }
 
             const blob = await response.blob();
             const file = new File([blob], photo.fileName, { type: blob.type });
@@ -152,7 +153,7 @@ export default function BoardPhotosPage() {
                 } catch (shareError: any) {
                     if (shareError.name !== 'AbortError') {
                         console.error("Error sharing URL:", shareError);
-                        toast({ title: "Error", description: "Could not share photo.", variant: "destructive" });
+                        toast({ title: "Error", description: shareError.message || "Could not share photo.", variant: "destructive" });
                     }
                 }
             }
