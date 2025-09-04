@@ -63,6 +63,10 @@ export default function GoodsReturnsPage() {
     const [isOrderPopoverOpen, setOrderPopoverOpen] = React.useState(false);
     
     const isEditMode = !!returnToEdit;
+    
+    const selectedItem = selectedOrder && selectedItemId
+        ? selectedOrder.items.find(item => item.id === selectedItemId)
+        : null;
 
     const fetchInitialData = React.useCallback(async () => {
         setLoading(true);
@@ -85,10 +89,6 @@ export default function GoodsReturnsPage() {
         fetchInitialData();
     }, [fetchInitialData]);
     
-    const selectedItem = selectedOrder && selectedItemId
-        ? selectedOrder.items.find(item => item.id === selectedItemId)
-        : null;
-
     React.useEffect(() => {
         if (!selectedItem) {
             setErrorMessage(null);
@@ -284,8 +284,8 @@ export default function GoodsReturnsPage() {
                                     <SelectValue placeholder="Select an item from the order" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {selectedOrder.items.map((item, index) => (
-                                        <SelectItem key={`${item.id}-${index}`} value={item.id || `item-${index}`}>
+                                    {selectedOrder.items.map((item) => (
+                                        <SelectItem key={item.id} value={item.id}>
                                             {item.boardType} {item.thickness}mm {item.size}ft ({item.quantity}pcs) - {getItemDisplayString(item)}
                                         </SelectItem>
                                     ))}
@@ -295,7 +295,7 @@ export default function GoodsReturnsPage() {
                     )}
                     
                     {selectedItem && (
-                         <>
+                         <div className="space-y-4">
                             <div className="p-2 rounded-md bg-muted text-muted-foreground text-sm font-semibold">
                                 Dispatched Quantity: {isEditMode && returnToEdit 
                                     ? (returnToEdit.aGradeQuantity || 0) + (returnToEdit.bGradeQuantity || 0) + (selectedItem.remainingqty ?? 0)
@@ -325,7 +325,7 @@ export default function GoodsReturnsPage() {
                                     </a>
                                 )}
                             </div>
-                         </>
+                         </div>
                     )}
                     
                      {errorMessage && (
