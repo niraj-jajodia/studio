@@ -8,13 +8,13 @@ import { format, parseISO } from "date-fns";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, ChevronsUpDown, Check, Loader2, Trash2 } from "lucide-react";
+import { ArrowLeft, ChevronsUpDown, Check, Loader2, Trash2, Pencil } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { Order, PackingPlanEntry, OrderItem, ProductVariable } from "@/lib/types";
 import { getOrdersFirebase } from "@/data/firebase-data";
-import { addPackingPlanEntry, getPackingPlanEntries, deletePackingPlanEntry, getPress1PlanEntries, getPress2PlanEntries } from "@/data/production-plan-data";
+import { addPackingPlanEntry, getPackingPlanEntries, deletePackingPlanEntry } from "@/data/production-plan-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
 
 
@@ -49,11 +49,15 @@ function PackingItemSelectionCard({ item, pvcTypeOptions, onValueChange }: Packi
         setIsSelected(nextSelectedState);
 
         if (nextSelectedState) {
-            const newValues = { 
-                quantity: item.quantity, 
-                side1Pvc: item.pvc || pvcTypeOptions[0]?.value, 
-                side2Pvc: item.pvc || pvcTypeOptions[0]?.value 
+            const newValues: SelectedItemValue = { 
+                quantity: item.remainingqty ?? item.quantity, 
             };
+            if (item.pvc === 'One Side PVC' || item.pvc === 'Both Side PVC') {
+                newValues.side1Pvc = item.pvcType || pvcTypeOptions[0]?.value;
+            }
+             if (item.pvc === 'Both Side PVC') {
+                newValues.side2Pvc = item.pvcType || pvcTypeOptions[0]?.value;
+            }
             setValues(newValues);
             onValueChange(item.id, newValues);
         } else {
@@ -87,7 +91,7 @@ function PackingItemSelectionCard({ item, pvcTypeOptions, onValueChange }: Packi
                             </p>
                         )}
                          <div className="flex items-center gap-2 pt-1">
-                            <p className="text-xs font-bold text-primary">Order Qty: {item.quantity} pcs</p>
+                            <p className="text-xs font-bold text-primary">Order Qty: {item.quantity} pcs / Rem: {item.remainingqty ?? item.quantity}</p>
                             {item.pvc && <p className="text-xs font-semibold text-purple-600">({item.pvc})</p>}
                         </div>
                     </div>
@@ -110,10 +114,10 @@ function PackingItemSelectionCard({ item, pvcTypeOptions, onValueChange }: Packi
                                 placeholder="Enter quantity"
                                 value={values.quantity ?? ''}
                                 onChange={(e) => handleValueChange('quantity', e.target.value === '' ? undefined : Number(e.target.value))}
-                                max={item.quantity}
+                                max={item.remainingqty ?? item.quantity}
                             />
-                            {values.quantity !== undefined && values.quantity > item.quantity && (
-                                <p className="text-xs text-destructive">Cannot exceed order quantity.</p>
+                            {values.quantity !== undefined && values.quantity > (item.remainingqty ?? item.quantity) && (
+                                <p className="text-xs text-destructive">Cannot exceed remaining quantity.</p>
                             )}
                         </div>
                          {showSide1Pvc && (
@@ -185,13 +189,16 @@ export function PackingPlanClientPage() {
             const packingItems = dateParam ? await getPackingPlanEntries(dateParam) : [];
             const plannedItemIds = new Set(packingItems.map(p => p.item.id));
 
-            const ordersForPacking = allOrders.filter(o => 
-                o.items.some(item => 
-                    item.orderItemStatus === 'Pending Packing' && 
-                    !plannedItemIds.has(item.id) &&
-                    (item.pvc === 'One Side PVC' || item.pvc === 'Both Side PVC')
-                )
-            );
+            const ordersForPacking = allOrders
+                .map(order => ({
+                    ...order,
+                    items: order.items.filter(item => 
+                        item.orderItemStatus === 'Pending Packing' && 
+                        !plannedItemIds.has(item.id) &&
+                        (item.pvc === 'One Side PVC' || item.pvc === 'Both Side PVC')
+                    )
+                }))
+                .filter(order => order.items.length > 0);
 
             setOrders(ordersForPacking);
             setPlannedItems(packingItems);
@@ -418,3 +425,4 @@ export function PackingPlanClientPage() {
         </MainLayout>
     );
 }
+
