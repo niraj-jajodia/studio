@@ -79,9 +79,25 @@ export default function GoodsReturnsPage() {
         fetchInitialData();
     }, [fetchInitialData]);
     
+    const selectedItem = selectedItemIndex !== null && selectedOrder ? selectedOrder.items[selectedItemIndex] : null;
+
     React.useEffect(() => {
-        setErrorMessage(null); // Clear error when inputs change
-    }, [selectedOrder, selectedItemIndex, aGradeQuantity, bGradeQuantity]);
+        if (!selectedItem) {
+            setErrorMessage(null);
+            return;
+        }
+
+        const aGradeNum = Number(aGradeQuantity) || 0;
+        const bGradeNum = Number(bGradeQuantity) || 0;
+        const totalReturned = aGradeNum + bGradeNum;
+
+        if (totalReturned > selectedItem.quantity) {
+            setErrorMessage(`Total returned quantity (${totalReturned}) cannot exceed the dispatched quantity (${selectedItem.quantity}).`);
+        } else {
+            setErrorMessage(null);
+        }
+    }, [aGradeQuantity, bGradeQuantity, selectedItem]);
+
 
     const resetModalState = () => {
         setSelectedOrder(null);
@@ -100,7 +116,7 @@ export default function GoodsReturnsPage() {
     const handleOrderSelect = (orderId: string) => {
         const order = dispatchedOrders.find(o => o.id === orderId) || null;
         setSelectedOrder(order);
-        setSelectedItemIndex(null); // Reset item when order changes
+        setSelectedItemIndex(null); 
         setAGradeQuantity('');
         setBGradeQuantity('');
         setErrorMessage(null);
@@ -124,10 +140,10 @@ export default function GoodsReturnsPage() {
             setErrorMessage("Please select an order and an item.");
             return;
         }
-
+        
         const itemToReturn = selectedOrder.items[selectedItemIndex];
         if (!itemToReturn) {
-            setErrorMessage("Could not find the selected item.");
+             setErrorMessage("Could not find the selected item.");
             return;
         }
 
@@ -145,7 +161,7 @@ export default function GoodsReturnsPage() {
         }
         
         if ((aGradeNum + bGradeNum) > itemToReturn.quantity) {
-             setErrorMessage("Total returned quantity cannot exceed the dispatched quantity.");
+             setErrorMessage(`Total returned quantity cannot exceed the dispatched quantity (${itemToReturn.quantity}).`);
             return;
         }
         
@@ -171,7 +187,6 @@ export default function GoodsReturnsPage() {
         }
     };
     
-    const selectedItem = selectedItemIndex !== null && selectedOrder ? selectedOrder.items[selectedItemIndex] : null;
 
   return (
     <MainLayout>
@@ -252,7 +267,7 @@ export default function GoodsReturnsPage() {
                 </div>
                  <DialogFooter>
                     <Button variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button>
-                    <Button onClick={handleRecordReturn} disabled={isSubmitting || selectedItemIndex === null}>
+                    <Button onClick={handleRecordReturn} disabled={isSubmitting || selectedItemIndex === null || !!errorMessage}>
                         {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         Record Return
                     </Button>
