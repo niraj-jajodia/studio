@@ -987,14 +987,31 @@ export async function getGoodsReturns(): Promise<GoodsReturn[]> {
     }
 }
 
-export async function addGoodsReturn(returnData: Omit<GoodsReturn, 'id'>): Promise<GoodsReturn> {
+async function uploadReturnSlip(returnId: string, file: File): Promise<{ url: string; fileName: string }> {
+    const filePath = `returnSlips/${returnId}/${file.name}`;
+    const fileStorageRef = storageRef(storage, filePath);
+    await uploadBytes(fileStorageRef, file);
+    const downloadUrl = await getDownloadURL(fileStorageRef);
+    return { url: downloadUrl, fileName: file.name };
+}
+
+
+export async function addGoodsReturn(returnData: Omit<GoodsReturn, 'id' | 'slipUrl' | 'slipFileName'> & { slipFile?: File }): Promise<GoodsReturn> {
     const newReturnRef = push(goodsReturnsRef);
     const newId = newReturnRef.key;
     if (!newId) throw new Error("Failed to generate a new return ID.");
+    
+    const { slipFile, ...restData } = returnData;
+    let uploadResult = null;
+    if (slipFile) {
+        uploadResult = await uploadReturnSlip(newId, slipFile);
+    }
 
     const newReturnData: GoodsReturn = {
-        ...returnData,
+        ...restData,
         id: newId,
+        slipUrl: uploadResult?.url,
+        slipFileName: uploadResult?.fileName,
     };
     
     const updates: Record<string, any> = {};
@@ -1021,7 +1038,8 @@ export async function addGoodsReturn(returnData: Omit<GoodsReturn, 'id'>): Promi
 export async function updateGoodsReturn(
     originalReturn: GoodsReturn, 
     newAGrade: number, 
-    newBGrade: number
+    newBGrade: number,
+    slipFile?: File,
 ): Promise<void> {
     const returnRef = ref(db, `goodsReturns/${originalReturn.id}`);
     
@@ -1031,6 +1049,22 @@ export async function updateGoodsReturn(
     const updates: Record<string, any> = {};
     updates[`goodsReturns/${originalReturn.id}/aGradeQuantity`] = newAGrade;
     updates[`goodsReturns/${originalReturn.id}/bGradeQuantity`] = newBGrade;
+
+    if (slipFile) {
+        // Optional: delete old slip if it exists
+        if (originalReturn.slipUrl) {
+            try {
+                const oldSlipRef = storageRef(storage, originalReturn.slipUrl);
+                await deleteObject(oldSlipRef);
+            } catch (e) {
+                console.warn("Could not delete old slip, continuing with update.", e);
+            }
+        }
+        const uploadResult = await uploadReturnSlip(originalReturn.id, slipFile);
+        updates[`goodsReturns/${originalReturn.id}/slipUrl`] = uploadResult.url;
+        updates[`goodsReturns/${originalReturn.id}/slipFileName`] = uploadResult.fileName;
+    }
+
 
     // Update inventories based on the difference
     if (aGradeDiff !== 0) {
@@ -1060,6 +1094,16 @@ export async function deleteGoodsReturn(returnToDelete: GoodsReturn): Promise<vo
         const key = getStockKeyForRawBoardItem(returnToDelete.item);
         updates[`inventory/rawBoardStock/${key}/totalBGrade`] = increment(-returnToDelete.bGradeQuantity);
     }
+    
+     if (returnToDelete.slipUrl) {
+        try {
+            const slipStorageRef = storageRef(storage, returnToDelete.slipUrl);
+            await deleteObject(slipStorageRef);
+        } catch(e) {
+            console.warn("Could not delete return slip from storage, continuing.", e);
+        }
+    }
+
 
     await update(ref(db), updates);
 }

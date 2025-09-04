@@ -5,7 +5,7 @@ import * as React from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, PlusCircle, ChevronsUpDown, Check, Undo2, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, Loader2, PlusCircle, ChevronsUpDown, Check, Undo2, Pencil, Trash2, Upload, Eye } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
@@ -55,6 +55,7 @@ export default function GoodsReturnsPage() {
     const [selectedItemId, setSelectedItemId] = React.useState<string | null>(null);
     const [aGradeQuantity, setAGradeQuantity] = React.useState<number | string>('');
     const [bGradeQuantity, setBGradeQuantity] = React.useState<number | string>('');
+    const [slipFile, setSlipFile] = React.useState<File | null>(null);
     const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
     const [returnToEdit, setReturnToEdit] = React.useState<GoodsReturn | null>(null);
     const [returnToDelete, setReturnToDelete] = React.useState<GoodsReturn | null>(null);
@@ -105,9 +106,8 @@ export default function GoodsReturnsPage() {
         const bGradeNum = Number(bGradeQuantity) || 0;
         const totalReturned = aGradeNum + bGradeNum;
         
-        // In edit mode, the "dispatched" quantity is the sum of previous return + remaining quantity
         const dispatchedQty = isEditMode && returnToEdit 
-            ? (returnToEdit.aGradeQuantity || 0) + (returnToEdit.bGradeQuantity || 0) + (selectedItem.remainingqty || 0)
+            ? (returnToEdit.aGradeQuantity || 0) + (returnToEdit.bGradeQuantity || 0) + (selectedItem.remainingqty ?? 0)
             : selectedItem.quantity;
 
         if (totalReturned > dispatchedQty) {
@@ -123,6 +123,7 @@ export default function GoodsReturnsPage() {
         setSelectedItemId(null);
         setAGradeQuantity('');
         setBGradeQuantity('');
+        setSlipFile(null);
         setErrorMessage(null);
         setIsSubmitting(false);
         setReturnToEdit(null);
@@ -186,7 +187,7 @@ export default function GoodsReturnsPage() {
         setIsSubmitting(true);
         try {
             if (isEditMode && returnToEdit) {
-                await updateGoodsReturn(returnToEdit, aGradeNum, bGradeNum);
+                await updateGoodsReturn(returnToEdit, aGradeNum, bGradeNum, slipFile || undefined);
                 toast({ title: "Success", description: "Goods return has been updated." });
             } else {
                  await addGoodsReturn({
@@ -196,6 +197,7 @@ export default function GoodsReturnsPage() {
                     returnDate: new Date().toISOString(),
                     aGradeQuantity: aGradeNum,
                     bGradeQuantity: bGradeNum,
+                    slipFile: slipFile || undefined,
                 });
                 toast({ title: "Success", description: "Goods return has been recorded." });
             }
@@ -304,7 +306,7 @@ export default function GoodsReturnsPage() {
                          <>
                             <div className="p-2 rounded-md bg-muted text-muted-foreground text-sm font-semibold">
                                 Dispatched Quantity: {isEditMode && returnToEdit 
-                                    ? (returnToEdit.aGradeQuantity || 0) + (returnToEdit.bGradeQuantity || 0) + (selectedItem.remainingqty || 0)
+                                    ? (returnToEdit.aGradeQuantity || 0) + (returnToEdit.bGradeQuantity || 0) + (selectedItem.remainingqty ?? 0)
                                     : selectedItem.quantity.toLocaleString()} pcs
                             </div>
                             <div className="grid grid-cols-2 gap-4">
@@ -316,6 +318,20 @@ export default function GoodsReturnsPage() {
                                     <Label htmlFor="b-grade">B-Grade Quantity</Label>
                                     <Input id="b-grade" type="number" placeholder="0" value={bGradeQuantity} onChange={(e) => setBGradeQuantity(e.target.value)} />
                                 </div>
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="slip-file">
+                                    <div className="flex items-center gap-2">
+                                        <Upload className="h-4 w-4" />
+                                        <span>Upload Return Slip</span>
+                                    </div>
+                                </Label>
+                                <Input id="slip-file" type="file" accept="image/*,.pdf" onChange={(e) => setSlipFile(e.target.files?.[0] || null)} />
+                                {isEditMode && returnToEdit?.slipUrl && (
+                                    <a href={returnToEdit.slipUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-primary underline">
+                                        View current slip
+                                    </a>
+                                )}
                             </div>
                          </>
                     )}
@@ -377,10 +393,9 @@ export default function GoodsReturnsPage() {
                   <TableRow>
                     <TableHead>Return Date</TableHead>
                     <TableHead>Order</TableHead>
-                    <TableHead>Customer</TableHead>
                     <TableHead>Item Details</TableHead>
-                    <TableHead className="text-right">A-Grade Qty</TableHead>
-                    <TableHead className="text-right">B-Grade Qty</TableHead>
+                    <TableHead className="text-right">A-Grade</TableHead>
+                    <TableHead className="text-right">B-Grade</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -391,8 +406,10 @@ export default function GoodsReturnsPage() {
                     return (
                       <TableRow key={r.id}>
                         <TableCell>{format(new Date(r.returnDate), 'PPP')}</TableCell>
-                        <TableCell>#{r.orderId.substring(0, 6)}...</TableCell>
-                        <TableCell>{r.customerName}</TableCell>
+                        <TableCell>
+                            <div>#{r.orderId.substring(0, 6)}...</div>
+                            <div className="text-xs text-muted-foreground">{r.customerName}</div>
+                        </TableCell>
                         <TableCell>
                            <div className="font-medium">{r.item.boardType} {r.item.thickness}mm {r.item.size}ft</div>
                            {details && <div className="text-xs text-muted-foreground">{details}</div>}
@@ -400,6 +417,13 @@ export default function GoodsReturnsPage() {
                         <TableCell className="text-right font-medium">{r.aGradeQuantity || 0}</TableCell>
                         <TableCell className="text-right font-medium text-destructive">{r.bGradeQuantity || 0}</TableCell>
                         <TableCell className="text-right">
+                             {r.slipUrl && (
+                                <a href={r.slipUrl} target="_blank" rel="noopener noreferrer">
+                                    <Button variant="ghost" size="icon">
+                                        <Eye className="h-4 w-4" />
+                                    </Button>
+                                </a>
+                            )}
                             <Button variant="ghost" size="icon" onClick={() => handleOpenModal(r)}>
                                 <Pencil className="h-4 w-4" />
                             </Button>

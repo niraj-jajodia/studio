@@ -633,4 +633,6 @@ export type GoodsReturn = {
   returnDate: string; // ISO String
   aGradeQuantity?: number;
   bGradeQuantity?: number;
+  slipUrl?: string;
+  slipFileName?: string;
 };
