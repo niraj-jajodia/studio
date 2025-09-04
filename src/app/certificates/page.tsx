@@ -183,7 +183,7 @@ export default function CertificatesPage() {
             <div className="flex flex-col gap-4">
                 <div className="flex items-center justify-between">
                     <PageHeader
-                        title="Company Certificates"
+                        title="Licenses and Certificates"
                         description="Manage all official documents and licenses."
                     />
                     <div className="flex gap-2">

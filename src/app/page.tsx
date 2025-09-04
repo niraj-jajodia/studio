@@ -66,8 +66,8 @@ export default function ModulesPage() {
         disabled: false,
         },
         {
-        title: "Certificates",
-        description: "Manage company certificates.",
+        title: "Licenses and Certificates",
+        description: "Manage licenses and certificates.",
         icon: FileBadge,
         link: "/certificates",
         disabled: false,

@@ -58,7 +58,7 @@ const modules = [
         adminOnly: false,
     },
     {
-        title: "Certificates",
+        title: "Licenses and Certificates",
         icon: FileBadge,
         href: "/certificates",
         disabled: false,
