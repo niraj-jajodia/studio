@@ -175,20 +175,18 @@ export default function GoodsReturnsPage() {
                     key={item.id}
                     htmlFor={item.id}
                     className={cn(
-                      "block border rounded-md p-3 transition-colors",
+                      "flex items-center gap-3 border rounded-md p-3 transition-colors cursor-pointer",
                       selectedItemId === item.id ? "border-primary bg-muted" : "hover:bg-muted/50"
                     )}
                   >
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="flex items-center gap-3">
-                         <RadioGroupItem value={item.id} id={item.id} />
-                         <div className="flex-1">
-                          <p className="font-semibold">{item.boardType} {item.thickness}mm {item.size}ft</p>
-                          <p className="text-sm text-muted-foreground">{getItemDisplayString(item)}</p>
+                     <RadioGroupItem value={item.id} id={item.id} />
+                     <div className="flex-1 flex justify-between items-start gap-4">
+                        <div className="flex-1">
+                            <p className="font-semibold">{item.boardType} {item.thickness}mm {item.size}ft</p>
+                            <p className="text-sm text-muted-foreground">{getItemDisplayString(item)}</p>
                         </div>
-                      </div>
-                      <p className="text-xs text-muted-foreground">Dispatched: {item.quantity}</p>
-                    </div>
+                        <p className="text-xs text-muted-foreground">Dispatched: {item.quantity}</p>
+                     </div>
                   </Label>
                 ))}
               </RadioGroup>
@@ -304,3 +302,4 @@ export default function GoodsReturnsPage() {
     </MainLayout>
   );
 }
+
