@@ -26,7 +26,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
+import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "../ui/tooltip";
 
 type ItemType = DryerPlanEntry | Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
 type MachineType = 'dryer' | 'press1' | 'press2' | 'packing';
@@ -126,7 +126,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
         if (machine === 'dryer') {
             const dryerItem = item as DryerPlanEntry;
             const stock = await getPaperRollStock();
-            const stockKey = `${dryerItem.design}-${dryerItem.width}`;
+            const stockKey = `${dryerItem.design.replace(/[.$#\[\]\/]/g, '_')}-${dryerItem.width}`;
             const paperStock = stock[stockKey];
             if (paperStock) {
                 const gross = (paperStock.totalProcured || 0) - (paperStock.usedWeight || 0) - (paperStock.damagedWeight || 0);
