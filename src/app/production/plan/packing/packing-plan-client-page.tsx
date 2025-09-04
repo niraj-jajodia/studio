@@ -187,7 +187,9 @@ export function PackingPlanClientPage() {
 
             const ordersForPacking = allOrders.filter(o => 
                 o.items.some(item => 
-                    item.orderItemStatus === 'Pending Packing' && !plannedItemIds.has(item.id)
+                    item.orderItemStatus === 'Pending Packing' && 
+                    !plannedItemIds.has(item.id) &&
+                    (item.pvc === 'One Side PVC' || item.pvc === 'Both Side PVC')
                 )
             );
 
@@ -274,7 +276,9 @@ export function PackingPlanClientPage() {
         if (!selectedOrder) return [];
         const plannedItemIds = new Set(plannedItems.map(p => p.item.id));
         return selectedOrder.items.filter(item => 
-            item.orderItemStatus === 'Pending Packing' && !plannedItemIds.has(item.id)
+            item.orderItemStatus === 'Pending Packing' && 
+            !plannedItemIds.has(item.id) &&
+            (item.pvc === 'One Side PVC' || item.pvc === 'Both Side PVC')
         );
     }, [selectedOrder, plannedItems]);
 
