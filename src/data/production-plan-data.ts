@@ -262,6 +262,21 @@ export async function getPress1PlanEntries(date: string): Promise<Press1PlanEntr
     }
 }
 
+export async function getPress1PlanEntry(date: string, entryId: string): Promise<Press1PlanEntry | null> {
+    const entryRef = ref(db, `productionPlan/${date}/press1/${entryId}`);
+    try {
+        const snapshot = await get(entryRef);
+        if (snapshot.exists()) {
+            return snapshot.val() as Press1PlanEntry;
+        }
+        return null;
+    } catch (error) {
+        console.error("Firebase read failed for single press 1 plan entry:", error);
+        return null;
+    }
+}
+
+
 async function findMappingByPlanId(planId: string): Promise<{key: string, mapping: FulfillPaperInventoryMapping} | null> {
     const queryRef = query(fulfillPaperInventoryMappingRef, orderByChild('productionPlanId'), equalTo(planId));
     const snapshot = await get(queryRef);
@@ -390,6 +405,21 @@ export async function getPress2PlanEntries(date: string): Promise<Press2PlanEntr
     }
 }
 
+export async function getPress2PlanEntry(date: string, entryId: string): Promise<Press2PlanEntry | null> {
+    const entryRef = ref(db, `productionPlan/${date}/press2/${entryId}`);
+    try {
+        const snapshot = await get(entryRef);
+        if (snapshot.exists()) {
+            return snapshot.val() as Press2PlanEntry;
+        }
+        return null;
+    } catch (error) {
+        console.error("Firebase read failed for single press 2 plan entry:", error);
+        return null;
+    }
+}
+
+
 export async function deletePress2PlanEntry(date: string, entryId: string): Promise<void> {
     const entryRef = ref(db, `productionPlan/${date}/press2/${entryId}`);
     const snapshot = await get(entryRef);
@@ -512,6 +542,21 @@ export async function getPackingPlanEntries(date: string): Promise<PackingPlanEn
         return [];
     }
 }
+
+export async function getPackingPlanEntry(date: string, entryId: string): Promise<PackingPlanEntry | null> {
+    const entryRef = ref(db, `productionPlan/${date}/packing/${entryId}`);
+    try {
+        const snapshot = await get(entryRef);
+        if (snapshot.exists()) {
+            return snapshot.val() as PackingPlanEntry;
+        }
+        return null;
+    } catch (error) {
+        console.error("Firebase read failed for single packing plan entry:", error);
+        return null;
+    }
+}
+
 
 export async function deletePackingPlanEntry(date: string, entryId: string): Promise<void> {
     const entryToDeleteRef = ref(db, `productionPlan/${date}/packing/${entryId}`);
