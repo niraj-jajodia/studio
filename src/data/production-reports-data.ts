@@ -155,6 +155,17 @@ export async function addProductionReportEntry(
     const numericProduced = Number(entry.producedQty) || 0;
     const numericPaperUsed = Number(entry.paperUsed) || 0;
     const numericPaperWastage = Number(entry.paperWastage) || 0;
+    const openingWeight = entry.openingWeight || 0;
+    const closingWeight = entry.closingWeight || 0;
+
+    if (!existingReport) {
+        if (openingWeight <= 0) {
+            throw new Error("Paper stock is not available for production.");
+        }
+        if (closingWeight < 0) {
+            throw new Error("Paper stock not enough for production.");
+        }
+    }
 
     if (numericProduced <= 0 || numericPaperUsed <= 0) {
         throw new Error("Produced Quantity and Paper Used must be greater than zero.");
@@ -187,12 +198,17 @@ export async function addProductionReportEntry(
         updates[`inventory/paperRollStock/${paperRollStockKey}/usedWeight`] = increment(paperUsedDiff);
     }
 
+    if (!existingReport) { // This is a new report, so un-block the weight
+        const blockedWeight = calculateWeight(dryerItem);
+        updates[`inventory/paperRollStock/${paperRollStockKey}/blockedWeight`] = increment(-blockedWeight);
+    }
+
 
     reportEntryData.producedQty = numericProduced;
     reportEntryData.paperUsed = numericPaperUsed;
     reportEntryData.paperWastage = numericPaperWastage;
-    reportEntryData.openingWeight = entry.openingWeight || 0;
-    reportEntryData.closingWeight = entry.closingWeight || 0;
+    reportEntryData.openingWeight = openingWeight;
+    reportEntryData.closingWeight = closingWeight;
     reportEntryData.notes = entry.notes || "";
 
   } else if (machine === 'press1' || machine === 'press2' || machine === 'packing') {
@@ -406,3 +422,15 @@ export async function deleteProductionReportEntry(
     throw new Error(`Report entry with planId: ${planId} not found for deletion.`);
   }
 }
+
+const calculateWeight = (entry: { quantity?: number; paperSize?: string }): number => {
+    if (!entry.quantity || !entry.paperSize) return 0;
+    const parts = entry.paperSize.split('x');
+    if (parts.length !== 2) return 0;
+    const length = parseFloat(parts[0]);
+    const width = parseFloat(parts[1]);
+    if (isNaN(length) || isNaN(width)) return 0;
+    const areaPerPiece = length * width;
+    const weightPerSqFt = 0.00625;
+    return entry.quantity * areaPerPiece * weightPerSqFt;
+};
