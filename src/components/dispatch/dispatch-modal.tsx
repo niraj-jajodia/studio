@@ -220,6 +220,11 @@ export function DispatchModal({ plan, isOpen, onClose, onPlanChange }: DispatchM
               className="file:text-primary"
               disabled={isUploading}
             />
+            {loadingSlips.length > 0 && (
+                <div className="text-xs text-muted-foreground mt-1">
+                    Selected: {loadingSlips.map(f => f.name).join(', ')}
+                </div>
+            )}
              {plan.loadingSlips && plan.loadingSlips.length > 0 && (
                 <div className="text-xs text-muted-foreground mt-1">
                     {plan.loadingSlips.length} slip(s) already uploaded.
@@ -242,6 +247,11 @@ export function DispatchModal({ plan, isOpen, onClose, onPlanChange }: DispatchM
               className="file:text-primary"
               disabled={isUploading}
             />
+             {invoices.length > 0 && (
+                <div className="text-xs text-muted-foreground mt-1">
+                    Selected: {invoices.map(f => f.name).join(', ')}
+                </div>
+            )}
              {plan.invoices && plan.invoices.length > 0 && (
                 <div className="text-xs text-muted-foreground mt-1">
                     {plan.invoices.length} invoice(s) already uploaded.
