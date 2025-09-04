@@ -116,6 +116,8 @@ export default function GoodsReturnsPage() {
         item.lamination,
         item.laminateFinish,
         item.pvc,
+        item.side1Design,
+        item.side2Design,
     ].filter(Boolean).join(' | ');
     return `${item.boardType} ${item.thickness}mm ${item.size}ft | ${details}`;
   };
@@ -178,17 +180,27 @@ export default function GoodsReturnsPage() {
                         </PopoverTrigger>
                         <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                           <Command><CommandInput placeholder="Search item..." /><CommandList><CommandEmpty>No item found.</CommandEmpty><CommandGroup>
-                            {selectedOrder?.items.map(item => (
-                              <CommandItem value={item.id} key={item.id} onSelect={() => { form.setValue("itemId", item.id); setItemPopoverOpen(false); }}>
-                                <Check className={cn("mr-2 h-4 w-4", item.id === field.value ? "opacity-100" : "opacity-0")} />
-                                <div>
-                                    <p className="font-medium">{item.boardType} {item.thickness}mm {item.size}ft</p>
-                                    <p className="text-xs text-muted-foreground">
-                                         {item.lamination}{item.laminateFinish && ` | ${item.laminateFinish}`}{item.pvc && ` | ${item.pvc}`} (Qty: {item.quantity})
-                                    </p>
-                                </div>
-                              </CommandItem>
-                            ))}
+                            {selectedOrder?.items.map(item => {
+                                const details = [
+                                    item.lamination,
+                                    item.laminateFinish,
+                                    item.pvc,
+                                    item.side1Design,
+                                    item.side2Design,
+                                ].filter(Boolean).join(' | ');
+
+                                return (
+                                  <CommandItem value={item.id} key={item.id} onSelect={() => { form.setValue("itemId", item.id); setItemPopoverOpen(false); }}>
+                                    <Check className={cn("mr-2 h-4 w-4", item.id === field.value ? "opacity-100" : "opacity-0")} />
+                                    <div>
+                                        <p className="font-medium">{item.boardType} {item.thickness}mm {item.size}ft</p>
+                                        <p className="text-xs text-muted-foreground">
+                                             {details} (Qty: {item.quantity})
+                                        </p>
+                                    </div>
+                                  </CommandItem>
+                                )
+                            })}
                           </CommandGroup></CommandList></Command>
                         </PopoverContent>
                       </Popover>
@@ -270,6 +282,8 @@ export default function GoodsReturnsPage() {
                       r.item.lamination,
                       r.item.laminateFinish,
                       r.item.pvc,
+                      r.item.side1Design,
+                      r.item.side2Design,
                     ].filter(Boolean).join(' | ');
 
                     return (
