@@ -112,14 +112,14 @@ export default function GoodsReturnsPage() {
   };
   
   const getItemDisplayString = (item: OrderItem) => {
+    const designs = [item.side1Design, item.side2Design].filter(Boolean).join(' / ');
     const details = [
         item.lamination,
+        designs,
         item.laminateFinish,
         item.pvc,
-        item.side1Design,
-        item.side2Design,
-    ].filter(Boolean).join(' | ');
-    return `${item.boardType} ${item.thickness}mm ${item.size}ft | ${details}`;
+    ].filter(Boolean).join(' - ');
+    return details;
   };
 
   return (
@@ -181,14 +181,7 @@ export default function GoodsReturnsPage() {
                         <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                           <Command><CommandInput placeholder="Search item..." /><CommandList><CommandEmpty>No item found.</CommandEmpty><CommandGroup>
                             {selectedOrder?.items.map(item => {
-                                const details = [
-                                    item.lamination,
-                                    item.laminateFinish,
-                                    item.pvc,
-                                    item.side1Design,
-                                    item.side2Design,
-                                ].filter(Boolean).join(' | ');
-
+                                const details = getItemDisplayString(item);
                                 return (
                                   <CommandItem value={item.id} key={item.id} onSelect={() => { form.setValue("itemId", item.id); setItemPopoverOpen(false); }}>
                                     <Check className={cn("mr-2 h-4 w-4", item.id === field.value ? "opacity-100" : "opacity-0")} />
@@ -278,13 +271,7 @@ export default function GoodsReturnsPage() {
                 </TableHeader>
                 <TableBody>
                   {returns.map(r => {
-                    const details = [
-                      r.item.lamination,
-                      r.item.laminateFinish,
-                      r.item.pvc,
-                      r.item.side1Design,
-                      r.item.side2Design,
-                    ].filter(Boolean).join(' | ');
+                    const details = getItemDisplayString(r.item);
 
                     return (
                       <TableRow key={r.id}>
