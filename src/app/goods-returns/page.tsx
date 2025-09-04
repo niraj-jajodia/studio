@@ -15,7 +15,7 @@ import { addGoodsReturn, getGoodsReturns } from "@/data/inventory-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format } from "date-fns";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
@@ -109,7 +109,7 @@ export default function GoodsReturnsPage() {
         }
         
         if ((aGradeNum + bGradeNum) > itemToReturn.quantity) {
-             toast({ title: "Invalid Quantity", description: "Total returned quantity cannot exceed the ordered quantity.", variant: "destructive" });
+             toast({ title: "Invalid Quantity", description: "Total returned quantity cannot exceed the dispatched quantity.", variant: "destructive" });
             return;
         }
 
@@ -134,7 +134,7 @@ export default function GoodsReturnsPage() {
         }
     };
     
-    const selectedItem = selectedItemIndex !== null ? selectedOrder?.items[selectedItemIndex] : null;
+    const selectedItem = selectedItemIndex !== null && selectedOrder ? selectedOrder.items[selectedItemIndex] : null;
 
   return (
     <MainLayout>
@@ -201,17 +201,22 @@ export default function GoodsReturnsPage() {
                         </div>
                     )}
 
-                    {selectedItemIndex !== null && selectedItem && (
-                         <div className="grid grid-cols-2 gap-4 pt-4">
-                            <div className="grid gap-2">
-                                <Label htmlFor="a-grade">A-Grade Quantity</Label>
-                                <Input id="a-grade" type="number" placeholder="0" value={aGradeQuantity} onChange={(e) => setAGradeQuantity(e.target.value)} />
+                    {selectedItem && (
+                         <>
+                            <div className="p-2 rounded-md bg-muted text-muted-foreground text-sm font-semibold">
+                                Dispatched Quantity: {selectedItem.quantity.toLocaleString()} pcs
                             </div>
-                             <div className="grid gap-2">
-                                <Label htmlFor="b-grade">B-Grade Quantity</Label>
-                                <Input id="b-grade" type="number" placeholder="0" value={bGradeQuantity} onChange={(e) => setBGradeQuantity(e.target.value)} />
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="grid gap-2">
+                                    <Label htmlFor="a-grade">A-Grade Quantity</Label>
+                                    <Input id="a-grade" type="number" placeholder="0" value={aGradeQuantity} onChange={(e) => setAGradeQuantity(e.target.value)} />
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="b-grade">B-Grade Quantity</Label>
+                                    <Input id="b-grade" type="number" placeholder="0" value={bGradeQuantity} onChange={(e) => setBGradeQuantity(e.target.value)} />
+                                </div>
                             </div>
-                        </div>
+                         </>
                     )}
                 </div>
                  <DialogFooter>
