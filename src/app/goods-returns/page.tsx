@@ -5,13 +5,13 @@ import * as React from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, PlusCircle, ChevronsUpDown, Check, Undo2 } from "lucide-react";
+import { ArrowLeft, Loader2, PlusCircle, ChevronsUpDown, Check, Undo2, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { Order, OrderItem, GoodsReturn } from "@/lib/types";
 import { getOrdersFirebase } from "@/data/firebase-data";
-import { addGoodsReturn, getGoodsReturns } from "@/data/inventory-data";
+import { addGoodsReturn, getGoodsReturns, updateGoodsReturn, deleteGoodsReturn } from "@/data/inventory-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format } from "date-fns";
@@ -23,12 +23,14 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+
 
 const getItemDisplayString = (item: OrderItem) => {
-    const designs = (item.side1Design && item.side1Design === item.side2Design) 
-        ? [item.side1Design] 
+    const designs = (item.side1Design && item.side1Design === item.side2Design)
+        ? [item.side1Design]
         : [item.side1Design, item.side2Design];
-        
+
     const designsString = designs.filter(Boolean).join(' / ');
 
     return [
@@ -50,12 +52,16 @@ export default function GoodsReturnsPage() {
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const [dispatchedOrders, setDispatchedOrders] = React.useState<Order[]>([]);
     const [selectedOrder, setSelectedOrder] = React.useState<Order | null>(null);
-    const [selectedItemIndex, setSelectedItemIndex] = React.useState<number | null>(null);
+    const [selectedItemId, setSelectedItemId] = React.useState<string | null>(null);
     const [aGradeQuantity, setAGradeQuantity] = React.useState<number | string>('');
     const [bGradeQuantity, setBGradeQuantity] = React.useState<number | string>('');
     const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+    const [returnToEdit, setReturnToEdit] = React.useState<GoodsReturn | null>(null);
+    const [returnToDelete, setReturnToDelete] = React.useState<GoodsReturn | null>(null);
     
     const [isOrderPopoverOpen, setOrderPopoverOpen] = React.useState(false);
+    
+    const isEditMode = !!returnToEdit;
 
 
     const fetchInitialData = React.useCallback(async () => {
@@ -78,8 +84,16 @@ export default function GoodsReturnsPage() {
     React.useEffect(() => {
         fetchInitialData();
     }, [fetchInitialData]);
-    
-    const selectedItem = selectedItemIndex !== null && selectedOrder ? selectedOrder.items[selectedItemIndex] : null;
+
+    const selectedItem = React.useMemo(() => {
+        if (isEditMode && returnToEdit) {
+            return returnToEdit.item;
+        }
+        if (selectedOrder && selectedItemId) {
+            return selectedOrder.items.find(item => item.id === selectedItemId) || null;
+        }
+        return null;
+    }, [selectedOrder, selectedItemId, isEditMode, returnToEdit]);
 
     React.useEffect(() => {
         if (!selectedItem) {
@@ -90,60 +104,69 @@ export default function GoodsReturnsPage() {
         const aGradeNum = Number(aGradeQuantity) || 0;
         const bGradeNum = Number(bGradeQuantity) || 0;
         const totalReturned = aGradeNum + bGradeNum;
+        
+        // In edit mode, the "dispatched" quantity is the sum of previous return + remaining quantity
+        const dispatchedQty = isEditMode && returnToEdit 
+            ? (returnToEdit.aGradeQuantity || 0) + (returnToEdit.bGradeQuantity || 0) + (selectedItem.remainingqty || 0)
+            : selectedItem.quantity;
 
-        if (totalReturned > selectedItem.quantity) {
-            setErrorMessage(`Total returned quantity (${totalReturned}) cannot exceed the dispatched quantity (${selectedItem.quantity}).`);
+        if (totalReturned > dispatchedQty) {
+            setErrorMessage(`Total returned quantity (${totalReturned}) cannot exceed the dispatched quantity (${dispatchedQty}).`);
         } else {
             setErrorMessage(null);
         }
-    }, [aGradeQuantity, bGradeQuantity, selectedItem]);
+    }, [aGradeQuantity, bGradeQuantity, selectedItem, isEditMode, returnToEdit]);
 
 
     const resetModalState = () => {
         setSelectedOrder(null);
-        setSelectedItemIndex(null);
+        setSelectedItemId(null);
         setAGradeQuantity('');
         setBGradeQuantity('');
         setErrorMessage(null);
         setIsSubmitting(false);
-    };
-
-    const handleOpenModal = () => {
-        resetModalState();
-        setIsModalOpen(true);
+        setReturnToEdit(null);
     };
     
+    const handleOpenModal = (returnEntry: GoodsReturn | null) => {
+        resetModalState();
+        if (returnEntry) {
+            // Editing existing return
+            setReturnToEdit(returnEntry);
+            const orderForReturn = dispatchedOrders.find(o => o.id === returnEntry.orderId);
+            setSelectedOrder(orderForReturn || null);
+            setSelectedItemId(returnEntry.item.id);
+            setAGradeQuantity(returnEntry.aGradeQuantity || '');
+            setBGradeQuantity(returnEntry.bGradeQuantity || '');
+        }
+        setIsModalOpen(true);
+    };
+
     const handleOrderSelect = (orderId: string) => {
         const order = dispatchedOrders.find(o => o.id === orderId) || null;
         setSelectedOrder(order);
-        setSelectedItemIndex(null); 
+        setSelectedItemId(null);
         setAGradeQuantity('');
         setBGradeQuantity('');
         setErrorMessage(null);
         setOrderPopoverOpen(false);
     }
     
-    const handleItemSelect = (indexStr: string) => {
-        const index = Number(indexStr);
-        if (selectedOrder && index >= 0 && index < selectedOrder.items.length) {
-            setSelectedItemIndex(index);
-        } else {
-            setSelectedItemIndex(null);
-        }
-         setAGradeQuantity('');
-         setBGradeQuantity('');
-         setErrorMessage(null);
+    const handleItemSelect = (itemId: string) => {
+        setSelectedItemId(itemId);
+        setAGradeQuantity('');
+        setBGradeQuantity('');
+        setErrorMessage(null);
     }
 
     const handleRecordReturn = async () => {
-        if (!selectedOrder || selectedItemIndex === null) {
-            setErrorMessage("Please select an order and an item.");
+        if (errorMessage) {
+            toast({ title: "Validation Error", description: errorMessage, variant: "destructive" });
             return;
         }
         
-        const itemToReturn = selectedOrder.items[selectedItemIndex];
-        if (!itemToReturn) {
-             setErrorMessage("Could not find the selected item.");
+        if (!selectedOrder || !selectedItem) {
+            setErrorMessage("Please select an order and an item.");
             return;
         }
 
@@ -160,48 +183,84 @@ export default function GoodsReturnsPage() {
             return;
         }
         
-        if ((aGradeNum + bGradeNum) > itemToReturn.quantity) {
-             setErrorMessage(`Total returned quantity cannot exceed the dispatched quantity (${itemToReturn.quantity}).`);
-            return;
-        }
-        
-        setErrorMessage(null);
         setIsSubmitting(true);
         try {
-            await addGoodsReturn({
-                orderId: selectedOrder.id,
-                customerName: selectedOrder.customerName,
-                item: itemToReturn,
-                returnDate: new Date().toISOString(),
-                aGradeQuantity: aGradeNum,
-                bGradeQuantity: bGradeNum,
-            });
-            toast({ title: "Success", description: "Goods return has been recorded." });
+            if (isEditMode && returnToEdit) {
+                await updateGoodsReturn(returnToEdit, aGradeNum, bGradeNum);
+                toast({ title: "Success", description: "Goods return has been updated." });
+            } else {
+                 await addGoodsReturn({
+                    orderId: selectedOrder.id,
+                    customerName: selectedOrder.customerName,
+                    item: selectedItem,
+                    returnDate: new Date().toISOString(),
+                    aGradeQuantity: aGradeNum,
+                    bGradeQuantity: bGradeNum,
+                });
+                toast({ title: "Success", description: "Goods return has been recorded." });
+            }
+           
             fetchInitialData();
             setIsModalOpen(false);
         } catch (error) {
             console.error(error);
-            toast({ title: "Error", description: "Failed to record goods return.", variant: "destructive" });
+            toast({ title: "Error", description: `Failed to ${isEditMode ? 'update' : 'record'} goods return.`, variant: "destructive" });
         } finally {
             setIsSubmitting(false);
         }
     };
     
+    const handleDelete = async () => {
+        if (!returnToDelete) return;
+        try {
+            await deleteGoodsReturn(returnToDelete);
+            toast({ title: "Deleted", description: "The return entry has been deleted and inventory was updated.", variant: "destructive" });
+            fetchInitialData();
+        } catch (error) {
+            console.error(error);
+            toast({ title: "Error", description: "Failed to delete return entry.", variant: "destructive" });
+        } finally {
+            setReturnToDelete(null);
+        }
+    };
+
+    const modalTitle = isEditMode ? "Edit Goods Return" : "Add Goods Return";
+    const modalDescription = isEditMode 
+        ? "Update the A-Grade or B-Grade quantities for this returned item."
+        : "Select an order and item to record a return.";
 
   return (
     <MainLayout>
+        <AlertDialog open={!!returnToDelete} onOpenChange={setReturnToDelete}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        This action cannot be undone. This will permanently delete the return record
+                        and update the corresponding inventory stock levels.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">
+                        Delete
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+
         <Dialog open={isModalOpen} onOpenChange={(isOpen) => { if (!isOpen) resetModalState(); setIsModalOpen(isOpen);}}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Add Goods Return</DialogTitle>
-                    <DialogDescription>Select an order and item to record a return.</DialogDescription>
+                    <DialogTitle>{modalTitle}</DialogTitle>
+                    <DialogDescription>{modalDescription}</DialogDescription>
                 </DialogHeader>
                 <div className="space-y-4 py-4">
                     <div className="grid gap-2">
                         <Label>Select Order</Label>
                         <Popover open={isOrderPopoverOpen} onOpenChange={setOrderPopoverOpen}>
                             <PopoverTrigger asChild>
-                                <Button variant="outline" role="combobox" className={cn("w-full justify-between", !selectedOrder && "text-muted-foreground")}>
+                                <Button variant="outline" role="combobox" className={cn("w-full justify-between", !selectedOrder && "text-muted-foreground")} disabled={isEditMode}>
                                     {selectedOrder ? `#${selectedOrder.id.substring(0,6)}... (${selectedOrder.customerName})` : "Select a dispatched order"}
                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                 </Button>
@@ -222,17 +281,17 @@ export default function GoodsReturnsPage() {
                     {selectedOrder && (
                         <div className="grid gap-2">
                             <Label>Select Item</Label>
-                            <Select 
+                            <Select
                                 onValueChange={handleItemSelect}
-                                value={selectedItemIndex !== null ? String(selectedItemIndex) : ""}
-                                disabled={!selectedOrder}
+                                value={selectedItemId || ""}
+                                disabled={!selectedOrder || isEditMode}
                             >
                                 <SelectTrigger>
                                     <SelectValue placeholder="Select an item from the order" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {selectedOrder.items.map((item, index) => (
-                                        <SelectItem key={item.id} value={String(index)}>
+                                    {selectedOrder.items.map((item) => (
+                                        <SelectItem key={item.id} value={item.id}>
                                             {item.boardType} {item.thickness}mm {item.size}ft ({item.quantity}pcs) - {getItemDisplayString(item)}
                                         </SelectItem>
                                     ))}
@@ -244,7 +303,9 @@ export default function GoodsReturnsPage() {
                     {selectedItem && (
                          <>
                             <div className="p-2 rounded-md bg-muted text-muted-foreground text-sm font-semibold">
-                                Dispatched Quantity: {selectedItem.quantity.toLocaleString()} pcs
+                                Dispatched Quantity: {isEditMode && returnToEdit 
+                                    ? (returnToEdit.aGradeQuantity || 0) + (returnToEdit.bGradeQuantity || 0) + (selectedItem.remainingqty || 0)
+                                    : selectedItem.quantity.toLocaleString()} pcs
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="grid gap-2">
@@ -267,9 +328,9 @@ export default function GoodsReturnsPage() {
                 </div>
                  <DialogFooter>
                     <Button variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button>
-                    <Button onClick={handleRecordReturn} disabled={isSubmitting || selectedItemIndex === null || !!errorMessage}>
+                    <Button onClick={handleRecordReturn} disabled={isSubmitting || !selectedItem || !!errorMessage}>
                         {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        Record Return
+                        {isEditMode ? 'Update Return' : 'Record Return'}
                     </Button>
                 </DialogFooter>
             </DialogContent>
@@ -289,7 +350,7 @@ export default function GoodsReturnsPage() {
                 Back
               </Link>
             </Button>
-             <Button onClick={handleOpenModal}>
+             <Button onClick={() => handleOpenModal(null)}>
                 <PlusCircle className="mr-2 h-4 w-4" />
                 Add Return
             </Button>
@@ -320,6 +381,7 @@ export default function GoodsReturnsPage() {
                     <TableHead>Item Details</TableHead>
                     <TableHead className="text-right">A-Grade Qty</TableHead>
                     <TableHead className="text-right">B-Grade Qty</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -337,6 +399,14 @@ export default function GoodsReturnsPage() {
                         </TableCell>
                         <TableCell className="text-right font-medium">{r.aGradeQuantity || 0}</TableCell>
                         <TableCell className="text-right font-medium text-destructive">{r.bGradeQuantity || 0}</TableCell>
+                        <TableCell className="text-right">
+                            <Button variant="ghost" size="icon" onClick={() => handleOpenModal(r)}>
+                                <Pencil className="h-4 w-4" />
+                            </Button>
+                            <Button variant="ghost" size="icon" onClick={() => setReturnToDelete(r)}>
+                                <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
+                        </TableCell>
                       </TableRow>
                     );
                   })}

@@ -1017,3 +1017,49 @@ export async function addGoodsReturn(returnData: Omit<GoodsReturn, 'id'>): Promi
     
     return newReturnData;
 }
+
+export async function updateGoodsReturn(
+    originalReturn: GoodsReturn, 
+    newAGrade: number, 
+    newBGrade: number
+): Promise<void> {
+    const returnRef = ref(db, `goodsReturns/${originalReturn.id}`);
+    
+    const aGradeDiff = newAGrade - (originalReturn.aGradeQuantity || 0);
+    const bGradeDiff = newBGrade - (originalReturn.bGradeQuantity || 0);
+
+    const updates: Record<string, any> = {};
+    updates[`goodsReturns/${originalReturn.id}/aGradeQuantity`] = newAGrade;
+    updates[`goodsReturns/${originalReturn.id}/bGradeQuantity`] = newBGrade;
+
+    // Update inventories based on the difference
+    if (aGradeDiff !== 0) {
+        const stockId = await findOrCreateGenericReadyStock(originalReturn.item);
+        updates[`inventory/readyBoardStock/${stockId}/readyQuantity`] = increment(aGradeDiff);
+    }
+    if (bGradeDiff !== 0) {
+        const key = getStockKeyForRawBoardItem(originalReturn.item);
+        updates[`inventory/rawBoardStock/${key}/totalBGrade`] = increment(bGradeDiff);
+    }
+    
+    await update(ref(db), updates);
+}
+
+export async function deleteGoodsReturn(returnToDelete: GoodsReturn): Promise<void> {
+    const returnRef = ref(db, `goodsReturns/${returnToDelete.id}`);
+    
+    const updates: Record<string, any> = {};
+    updates[`goodsReturns/${returnToDelete.id}`] = null; // Mark for deletion
+
+    // Revert inventory updates
+    if (returnToDelete.aGradeQuantity && returnToDelete.aGradeQuantity > 0) {
+        const stockId = await findOrCreateGenericReadyStock(returnToDelete.item);
+        updates[`inventory/readyBoardStock/${stockId}/readyQuantity`] = increment(-returnToDelete.aGradeQuantity);
+    }
+    if (returnToDelete.bGradeQuantity && returnToDelete.bGradeQuantity > 0) {
+        const key = getStockKeyForRawBoardItem(returnToDelete.item);
+        updates[`inventory/rawBoardStock/${key}/totalBGrade`] = increment(-returnToDelete.bGradeQuantity);
+    }
+
+    await update(ref(db), updates);
+}
