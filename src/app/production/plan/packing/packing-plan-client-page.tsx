@@ -8,7 +8,7 @@ import { format, parseISO } from "date-fns";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, ChevronsUpDown, Check, Loader2, Trash2, Pencil } from "lucide-react";
+import { ArrowLeft, ChevronsUpDown, Check, Loader2, Trash2, Pencil, AlertTriangle } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
@@ -53,10 +53,10 @@ function PackingItemSelectionCard({ item, pvcTypeOptions, onValueChange }: Packi
                 quantity: item.remainingqty ?? item.quantity, 
             };
             if (item.pvc === 'One Side PVC' || item.pvc === 'Both Side PVC') {
-                newValues.side1Pvc = item.pvcType || pvcTypeOptions[0]?.value;
+                 newValues.side1Pvc = item.side1Pvc;
             }
              if (item.pvc === 'Both Side PVC') {
-                newValues.side2Pvc = item.pvcType || pvcTypeOptions[0]?.value;
+                newValues.side2Pvc = item.side2Pvc;
             }
             setValues(newValues);
             onValueChange(item.id, newValues);
@@ -105,27 +105,14 @@ function PackingItemSelectionCard({ item, pvcTypeOptions, onValueChange }: Packi
                 </div>
 
                 {isSelected && (
-                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <div className="grid gap-2">
-                            <Label htmlFor={`quantity-${item.id}`} className="text-xs">Packing Quantity</Label>
-                            <Input
-                                id={`quantity-${item.id}`}
-                                type="number"
-                                placeholder="Enter quantity"
-                                value={values.quantity ?? ''}
-                                onChange={(e) => handleValueChange('quantity', e.target.value === '' ? undefined : Number(e.target.value))}
-                                max={item.remainingqty ?? item.quantity}
-                            />
-                            {values.quantity !== undefined && values.quantity > (item.remainingqty ?? item.quantity) && (
-                                <p className="text-xs text-destructive">Cannot exceed remaining quantity.</p>
-                            )}
-                        </div>
+                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                          {showSide1Pvc && (
                             <div className="grid gap-2">
                                 <Label htmlFor={`s1-pvc-${item.id}`} className="text-xs">Side 1 PVC</Label>
                                 <Select 
                                     value={values.side1Pvc}
                                     onValueChange={(val) => handleValueChange('side1Pvc', val)}
+                                    disabled={!!item.side1Pvc}
                                 >
                                     <SelectTrigger><SelectValue placeholder="Select PVC" /></SelectTrigger>
                                     <SelectContent>
@@ -140,6 +127,7 @@ function PackingItemSelectionCard({ item, pvcTypeOptions, onValueChange }: Packi
                                  <Select
                                     value={values.side2Pvc}
                                     onValueChange={(val) => handleValueChange('side2Pvc', val)}
+                                    disabled={!!item.side2Pvc}
                                  >
                                     <SelectTrigger><SelectValue placeholder="Select PVC" /></SelectTrigger>
                                     <SelectContent>
@@ -223,23 +211,23 @@ export function PackingPlanClientPage() {
     const handleSavePlan = async () => {
         if (!dateParam || !selectedOrder) return;
         
-        const itemsToSave = Object.entries(selectedItems)
-            .filter(([, value]) => value.quantity !== undefined && value.quantity > 0)
-            .map(([itemId, value]) => {
+        const itemsToSave = Object.keys(selectedItems)
+            .map(itemId => {
+                const value = selectedItems[itemId];
                 const originalItem = selectedOrder.items.find(i => i.id === itemId);
-                if (!originalItem) return null;
+                if (!originalItem || !value.quantity) return null; // No original item or not selected
                 return {
                     orderId: selectedOrder.id,
                     customerName: selectedOrder.customerName,
                     item: originalItem,
-                    plannedQuantity: value.quantity!,
+                    plannedQuantity: value.quantity,
                     side1Pvc: value.side1Pvc,
                     side2Pvc: value.side2Pvc,
                 }
             }).filter(Boolean);
 
         if (itemsToSave.length === 0) {
-            toast({ title: "No Items to Save", description: "Please select items and enter a quantity.", variant: "destructive" });
+            toast({ title: "No Items to Save", description: "Please select items to add to the plan.", variant: "destructive" });
             return;
         }
         
@@ -254,7 +242,6 @@ export function PackingPlanClientPage() {
             setSelectedOrder(null);
             setSelectedItems({});
             
-            // Refetch orders to update the dropdown list
             await fetchInitialData();
 
         } catch (error) {
@@ -425,4 +412,3 @@ export function PackingPlanClientPage() {
         </MainLayout>
     );
 }
-
