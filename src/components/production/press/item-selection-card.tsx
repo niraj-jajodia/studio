@@ -187,17 +187,6 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                             min={1}
                         />
                     </div>
-                     <div className="grid gap-1.5">
-                        <Label htmlFor={`lamination-${item.id}`} className="text-xs">Lamination</Label>
-                        <Select value={plannedLamination} onValueChange={setPlannedLamination} disabled={true}>
-                            <SelectTrigger className="w-[120px]">
-                                <SelectValue placeholder="Select" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {laminationOptions.map(opt => <SelectItem key={opt.id} value={opt.value}>{opt.value}</SelectItem>)}
-                            </SelectContent>
-                        </Select>
-                    </div>
                     <Button onClick={handleAddToPlanClick} disabled={isSubmitting || productionQuantity <= 0 || productionQuantity > remainingQuantity}>
                         {isSubmitting ? <Loader2 className="animate-spin" /> : "Plan"}
                     </Button>
