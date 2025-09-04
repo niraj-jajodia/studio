@@ -7,7 +7,7 @@ import { format } from "date-fns";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { DryerPlanEntry, PackingPlanEntry, Press1PlanEntry, Press2PlanEntry, ProductionReportEntry, PaperRollStockItem } from "@/lib/types";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "../ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -47,7 +47,7 @@ const calculateWeight = (quantity: number, paperSize: string): number => {
     if (isNaN(length) || isNaN(width)) return 0;
     const areaPerPiece = length * width;
     const weightPerSqFt = 0.00625;
-    return quantity * areaPerPiece * weightPerSqFt;
+    return Math.round((quantity * areaPerPiece * weightPerSqFt) * 100) / 100;
 };
 
 function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: () => void }) {
@@ -95,7 +95,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
 
     const producedWeight = React.useMemo(() => {
         if (machine === 'dryer') {
-            return calculateApproxWeight(Number(producedQty), (item as DryerPlanEntry).paperSize);
+            return calculateWeight(Number(producedQty), (item as DryerPlanEntry).paperSize);
         }
         return 0;
     }, [producedQty, item, machine]);
