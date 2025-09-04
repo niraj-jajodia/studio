@@ -85,13 +85,13 @@ export default function GoodsReturnsPage() {
     React.useEffect(() => {
         fetchInitialData();
     }, [fetchInitialData]);
-
+    
     const selectedItem = React.useMemo(() => {
         if (isEditMode && returnToEdit) {
             return returnToEdit.item;
         }
         if (selectedOrder && selectedItemId) {
-            return selectedOrder.items.find(item => item.id === selectedItemId) || null;
+            return selectedOrder.items.find(item => item.id === selectedItemId);
         }
         return null;
     }, [selectedOrder, selectedItemId, isEditMode, returnToEdit]);
