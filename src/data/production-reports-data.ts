@@ -4,10 +4,10 @@ import { db, storage } from "@/lib/firebase";
 import { get, ref, remove, set, update, increment, query, orderByChild, equalTo } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
 import { format } from "date-fns";
-import type { ProductionReportEntry, DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, ReadyBoardStockItem, Order, OrderItem } from "@/lib/types";
+import type { ProductionReportEntry, DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, ReadyBoardStockItem, Order, OrderItem, FulfillPaperInventoryMapping } from "@/lib/types";
 import { addReadyBoardStock, updateReadyBoardStockQuantity, deleteReadyBoardStock, findOrCreateGenericReadyStock, incrementReadyBoardStockQuantity } from "./inventory-data";
 import { getPaperRollStock } from "./inventory-data";
-import { getDryerPlanEntry, getPress1PlanEntry, getPress2PlanEntry, getPackingPlanEntry } from "./production-plan-data";
+import { getDryerPlanEntry, getPress1PlanEntry, getPress2PlanEntry, getPackingPlanEntry, findMappingByPlanId } from "./production-plan-data";
 import { getOrderByIdFirebase, updateOrderFirebase } from "./firebase-data";
 
 type ItemType = DryerPlanEntry | Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
@@ -274,6 +274,7 @@ export async function addProductionReportEntry(
         reportEntryData.excessStockId = genericStockId;
       }
 
+      // Update order item status and remaining quantity
       const order = await getOrderByIdFirebase(pressOrPackingItem.orderId);
       if (order) {
         const itemIndex = order.items.findIndex(i => i.id === pressOrPackingItem.item.id);
@@ -292,6 +293,23 @@ export async function addProductionReportEntry(
                 updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = newStatus;
             } else {
                  updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = 'In Production';
+            }
+        }
+      }
+
+      // Unblock and deduct AC room paper stock
+      if (machine === 'press1' || machine === 'press2') {
+        const mappingResult = await findMappingByPlanId(planId);
+        if (mappingResult && mappingResult.mapping.paperAllocations) {
+            for (const designName in mappingResult.mapping.paperAllocations) {
+                for (const stockKey in mappingResult.mapping.paperAllocations[designName]) {
+                    const qtyUsed = mappingResult.mapping.paperAllocations[designName][stockKey];
+                    if (qtyUsed > 0) {
+                        const path = `inventory/acRoomPaperStock/${stockKey}`;
+                        updates[`${path}/blocked`] = increment(-qtyUsed);
+                        updates[`${path}/quantity`] = increment(-qtyUsed);
+                    }
+                }
             }
         }
       }
@@ -413,6 +431,22 @@ export async function deleteProductionReportEntry(
                     updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = newStatus;
                 } else {
                     updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = 'In Production';
+                }
+            }
+        }
+         // Re-block AC room paper stock on deletion
+        if (machine === 'press1' || machine === 'press2') {
+            const mappingResult = await findMappingByPlanId(planId);
+            if (mappingResult && mappingResult.mapping.paperAllocations) {
+                for (const designName in mappingResult.mapping.paperAllocations) {
+                    for (const stockKey in mappingResult.mapping.paperAllocations[designName]) {
+                        const qtyUsed = mappingResult.mapping.paperAllocations[designName][stockKey];
+                        if (qtyUsed > 0) {
+                            const path = `inventory/acRoomPaperStock/${stockKey}`;
+                            updates[`${path}/blocked`] = increment(qtyUsed);
+                            updates[`${path}/quantity`] = increment(qtyUsed);
+                        }
+                    }
                 }
             }
         }

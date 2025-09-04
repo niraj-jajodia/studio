@@ -26,7 +26,6 @@ const calculateWeight = (entry: { quantity?: number; paperSize?: string }): numb
     if (isNaN(length) || isNaN(width)) return 0;
     const areaPerPiece = length * width;
     const weightPerSqFt = 0.00625;
-    const totalWeight = entry.quantity * areaPerPiece * weightPerSqFt;
     // Round to 2 decimal places to avoid floating point issues
     return Math.round(totalWeight * 100) / 100;
 };
@@ -279,7 +278,7 @@ export async function getPress1PlanEntry(date: string, entryId: string): Promise
 }
 
 
-async function findMappingByPlanId(planId: string): Promise<{key: string, mapping: FulfillPaperInventoryMapping} | null> {
+export async function findMappingByPlanId(planId: string): Promise<{key: string, mapping: FulfillPaperInventoryMapping} | null> {
     const queryRef = query(fulfillPaperInventoryMappingRef, orderByChild('productionPlanId'), equalTo(planId));
     const snapshot = await get(queryRef);
     if (snapshot.exists()) {
