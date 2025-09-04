@@ -144,7 +144,7 @@ export function EditDryerDesignClientPage() {
     const { netWeight, grossWeight } = React.useMemo(() => {
         if (!watchedValues.design || !watchedValues.width || !paperRollStock) return { netWeight: 0, grossWeight: 0 };
         
-        const key = `${watchedValues.design}-${watchedValues.width}`;
+        const key = `${watchedValues.design.replace(/[.$#\[\]\/]/g, '_')}-${watchedValues.width}`;
         
         const stock = paperRollStock[key];
         
@@ -378,7 +378,7 @@ export function EditDryerDesignClientPage() {
                                                 </FormControl>
                                                  {watchedValues.quantity > 0 && (
                                                     <p className="text-xs text-muted-foreground mt-1">
-                                                        (Approx Required Weight ~ {requiredWeight.toFixed(2)} kgs)
+                                                        (Required Weight ~ {requiredWeight.toFixed(2)} kgs)
                                                     </p>
                                                 )}
                                                 <FormMessage />

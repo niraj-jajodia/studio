@@ -138,7 +138,7 @@ export function AddDryerDesignClientPage() {
     const { netWeight, grossWeight } = React.useMemo(() => {
         if (!watchedDesign || !watchedWidth || !paperRollStock) return { netWeight: 0, grossWeight: 0 };
         
-        const key = `${watchedDesign}-${watchedWidth}`;
+        const key = `${watchedDesign.replace(/[.$#\[\]\/]/g, '_')}-${watchedWidth}`;
         
         const stock = paperRollStock[key];
         
