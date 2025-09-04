@@ -112,10 +112,15 @@ export default function GoodsReturnsPage() {
   };
   
   const getItemDisplayString = (item: OrderItem) => {
-    const designs = [item.side1Design, item.side2Design].filter(Boolean).join(' / ');
+    const designs = (item.side1Design === item.side2Design)
+        ? [item.side1Design]
+        : [item.side1Design, item.side2Design];
+        
+    const designsString = designs.filter(Boolean).join(' / ');
+
     const details = [
         item.lamination,
-        designs,
+        designsString,
         item.laminateFinish,
         item.pvc,
     ].filter(Boolean).join(' - ');
