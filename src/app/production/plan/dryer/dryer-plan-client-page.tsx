@@ -126,24 +126,20 @@ export function DryerPlanClientPage() {
                                             <div className="flex items-center justify-end gap-2">
                                                  <Tooltip>
                                                     <TooltipTrigger asChild>
-                                                        <span tabIndex={0}>
-                                                            <Button asChild variant="ghost" size="icon" disabled={hasReport}>
-                                                                <Link href={`/production/plan/dryer/${entry.id}/edit?date=${dateParam}`}>
-                                                                    <Pencil className="h-4 w-4" />
-                                                                </Link>
-                                                            </Button>
-                                                        </span>
+                                                        <Button asChild variant="ghost" size="icon" disabled={hasReport}>
+                                                            <Link href={`/production/plan/dryer/${entry.id}/edit?date=${dateParam}`} aria-disabled={hasReport} tabIndex={hasReport ? -1 : undefined} className={hasReport ? "pointer-events-none" : ""}>
+                                                                <Pencil className="h-4 w-4" />
+                                                            </Link>
+                                                        </Button>
                                                     </TooltipTrigger>
                                                     {hasReport && <TooltipContent><p>Cannot edit a plan with a report.</p></TooltipContent>}
                                                 </Tooltip>
 
                                                 <Tooltip>
                                                     <TooltipTrigger asChild>
-                                                        <span tabIndex={0}>
-                                                            <Button variant="ghost" size="icon" onClick={() => handleDeleteEntry(entry.id)} disabled={hasReport}>
-                                                                <Trash2 className="h-4 w-4 text-destructive" />
-                                                            </Button>
-                                                        </span>
+                                                        <Button variant="ghost" size="icon" onClick={() => handleDeleteEntry(entry.id)} disabled={hasReport}>
+                                                            <Trash2 className="h-4 w-4 text-destructive" />
+                                                        </Button>
                                                     </TooltipTrigger>
                                                     {hasReport && <TooltipContent><p>Cannot delete a plan with a report.</p></TooltipContent>}
                                                 </Tooltip>
