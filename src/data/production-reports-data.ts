@@ -159,12 +159,10 @@ export async function addProductionReportEntry(
     const closingWeight = entry.closingWeight || 0;
 
     if (!existingReport && openingWeight <= 0) {
-        toast({ title: "Stock Unavailable", description: "Paper stock is not available for production.", variant: "destructive"});
-        return;
+        throw new Error("Paper stock is not available for production.");
     }
     if (!existingReport && closingWeight < 0) {
-        toast({ title: "Insufficient Stock", description: "Paper stock not enough for production.", variant: "destructive" });
-        return;
+        throw new Error("Paper stock not enough for production.");
     }
 
     if (numericProduced <= 0 || numericPaperUsed <= 0) {
@@ -253,7 +251,7 @@ export async function addProductionReportEntry(
               side1Design: pressOrPackingItem.item.side1Design,
               side2Design: pressOrPackingItem.item.side2Design,
               laminateFinish: pressOrPackingItem.item.laminateFinish,
-              pvc: pressOrPackingItem.item.pvc,
+              pvc: "No PVC", // As requested
               readyQuantity: producedForOrder,
               orderQuantity: pressOrPackingItem.item.quantity
           });
@@ -440,4 +438,5 @@ const calculateWeight = (entry: { quantity?: number; paperSize?: string }): numb
     const weightPerSqFt = 0.00625;
     return entry.quantity * areaPerPiece * weightPerSqFt;
 };
+
 
