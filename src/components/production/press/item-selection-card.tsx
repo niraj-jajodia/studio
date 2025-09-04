@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -13,13 +12,13 @@ import {
 } from "@/components/ui/dialog";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { OrderItem, ProductionShift, ProductVariable } from "@/lib/types";
+import { OrderItem, ProductionShift, ProductVariable, AcRoomPaperStockItem } from "@/lib/types";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getAcRoomPaperStock } from "@/data/inventory-data";
 import { Loader2, Edit, Weight } from "lucide-react";
-import { Badge } from "../ui/badge";
+import { Badge } from "@/components/ui/badge";
 import { PaperSelectionModal } from "./paper-selection-modal";
 import { ShiftSelectionModal } from "./shift-selection-modal";
 import { useToast } from "@/hooks/use-toast";
@@ -190,7 +189,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                     </div>
                      <div className="grid gap-1.5">
                         <Label htmlFor={`lamination-${item.id}`} className="text-xs">Lamination</Label>
-                        <Select value={plannedLamination} onValueChange={setPlannedLamination} disabled>
+                        <Select value={plannedLamination} onValueChange={setPlannedLamination} disabled={true}>
                             <SelectTrigger className="w-[120px]">
                                 <SelectValue placeholder="Select" />
                             </SelectTrigger>
