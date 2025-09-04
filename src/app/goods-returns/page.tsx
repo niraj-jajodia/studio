@@ -17,21 +17,29 @@ import { getOrdersFirebase } from "@/data/firebase-data";
 import { addGoodsReturn, getGoodsReturns } from "@/data/inventory-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format } from "date-fns";
+import { Label } from "@/components/ui/label";
 
-const returnSchema = z.object({
-  orderId: z.string().min(1, "Order is required"),
-  itemId: z.string().min(1, "Item is required"),
-  returnQuantity: z.coerce.number().min(1, "Return quantity must be at least 1"),
-});
+const getItemDisplayString = (item: OrderItem) => {
+    const designs = (item.side1Design && item.side1Design === item.side2Design)
+        ? [item.side1Design]
+        : [item.side1Design, item.side2Design];
+        
+    const designsString = designs.filter(Boolean).join(' / ');
 
-type ReturnFormValues = z.infer<typeof returnSchema>;
+    const details = [
+        item.lamination,
+        designsString,
+        item.laminateFinish,
+        item.pvc,
+    ].filter(Boolean).join(' - ');
+    return details;
+};
 
 export default function GoodsReturnsPage() {
   const { setIsNavigating } = useAuth();
@@ -42,20 +50,8 @@ export default function GoodsReturnsPage() {
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [isModalOpen, setIsModalOpen] = React.useState(false);
   const [isOrderPopoverOpen, setOrderPopoverOpen] = React.useState(false);
-  const [isItemPopoverOpen, setItemPopoverOpen] = React.useState(false);
-
-  const form = useForm<ReturnFormValues>({
-    resolver: zodResolver(returnSchema),
-  });
-
-  const { watch, setValue, reset } = form;
-  const watchedOrderId = watch("orderId");
-  const selectedOrder = orders.find(o => o.id === watchedOrderId);
-  
-  React.useEffect(() => {
-    setValue("itemId", ""); // Reset item when order changes
-  }, [watchedOrderId, setValue]);
-  
+  const [selectedOrder, setSelectedOrder] = React.useState<Order | null>(null);
+  const [returnQuantities, setReturnQuantities] = React.useState<Record<string, number>>({});
 
   const fetchInitialData = React.useCallback(async () => {
     setLoading(true);
@@ -76,157 +72,86 @@ export default function GoodsReturnsPage() {
   React.useEffect(() => {
     fetchInitialData();
   }, [fetchInitialData]);
+  
+  const handleReturnQuantityChange = (itemId: string, quantity: string) => {
+    const numQuantity = Number(quantity);
+    if (!isNaN(numQuantity)) {
+        setReturnQuantities(prev => ({ ...prev, [itemId]: numQuantity }));
+    }
+  };
 
-  const onSubmit = async (data: ReturnFormValues) => {
-    const order = orders.find(o => o.id === data.orderId);
-    const item = order?.items.find(i => i.id === data.itemId);
+  const handleRecordReturns = async () => {
+    if (!selectedOrder) return;
     
-    if (!order || !item) {
-        toast({ title: "Error", description: "Could not find the selected order or item.", variant: "destructive" });
+    const returnsToProcess = Object.entries(returnQuantities)
+        .filter(([, qty]) => qty > 0)
+        .map(([itemId, qty]) => {
+            const item = selectedOrder.items.find(i => i.id === itemId);
+            return { item, qty };
+        });
+
+    if (returnsToProcess.length === 0) {
+        toast({ title: "No quantity entered", description: "Please enter a return quantity for at least one item.", variant: "destructive" });
         return;
     }
     
-    if (data.returnQuantity > item.quantity) {
-        form.setError("returnQuantity", { message: "Return quantity cannot exceed dispatched quantity." });
-        return;
-    }
-
     setIsSubmitting(true);
     try {
-      await addGoodsReturn({
-        orderId: order.id,
-        customerName: order.customerName,
-        item: item,
-        returnQuantity: data.returnQuantity,
-        returnDate: new Date().toISOString(),
-      });
-      toast({ title: "Success", description: "Goods return has been recorded." });
-      setIsModalOpen(false);
-      reset();
-      fetchInitialData();
+      for (const { item, qty } of returnsToProcess) {
+        if (item && qty > item.quantity) {
+             toast({ title: "Invalid Quantity", description: `Return quantity for ${item.boardType} cannot exceed dispatched quantity of ${item.quantity}.`, variant: "destructive" });
+             continue; // Skip this item but process others
+        }
+        if (item) {
+           await addGoodsReturn({
+            orderId: selectedOrder.id,
+            customerName: selectedOrder.customerName,
+            item: item,
+            returnQuantity: qty,
+            returnDate: new Date().toISOString(),
+          });
+        }
+      }
+      
+      toast({ title: "Success", description: "Goods returns have been recorded." });
+      setReturnQuantities({});
+      setSelectedOrder(null);
+      fetchInitialData(); // Refresh history
+      
     } catch (error) {
-      toast({ title: "Error", description: "Failed to record goods return.", variant: "destructive" });
+        toast({ title: "Error", description: "Failed to record goods returns.", variant: "destructive" });
     } finally {
-      setIsSubmitting(false);
+        setIsSubmitting(false);
     }
   };
-  
-  const getItemDisplayString = (item: OrderItem) => {
-    const designs = (item.side1Design === item.side2Design)
-        ? [item.side1Design]
-        : [item.side1Design, item.side2Design];
-        
-    const designsString = designs.filter(Boolean).join(' / ');
 
-    const details = [
-        item.lamination,
-        designsString,
-        item.laminateFinish,
-        item.pvc,
-    ].filter(Boolean).join(' - ');
-    return details;
-  };
 
   return (
     <MainLayout>
-      <Dialog open={isModalOpen} onOpenChange={(isOpen) => { if (!isOpen) reset(); setIsModalOpen(isOpen); }}>
+      <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Add Goods Return</DialogTitle>
-            <DialogDescription>Select the order and item being returned.</DialogDescription>
+            <DialogTitle>Select Order for Return</DialogTitle>
+            <DialogDescription>Choose an order from which items are being returned.</DialogDescription>
           </DialogHeader>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-              <FormField
-                control={form.control}
-                name="orderId"
-                render={({ field }) => (
-                  <FormItem className="flex flex-col">
-                    <FormLabel>Order</FormLabel>
-                    <Popover open={isOrderPopoverOpen} onOpenChange={setOrderPopoverOpen}>
-                      <PopoverTrigger asChild>
-                        <FormControl>
-                          <Button variant="outline" role="combobox" className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>
-                            {field.value ? `#${orders.find(o => o.id === field.value)?.id.substring(0,6)}... (${orders.find(o => o.id === field.value)?.customerName})` : "Select an order"}
-                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                          </Button>
-                        </FormControl>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                        <Command><CommandInput placeholder="Search order..." /><CommandList><CommandEmpty>No order found.</CommandEmpty><CommandGroup>
-                          {orders.map(order => (
-                            <CommandItem value={order.id} key={order.id} onSelect={() => { form.setValue("orderId", order.id); setOrderPopoverOpen(false); }}>
-                              <Check className={cn("mr-2 h-4 w-4", order.id === field.value ? "opacity-100" : "opacity-0")} />
-                              #{order.id.substring(0,6)}... - {order.customerName}
-                            </CommandItem>
-                          ))}
-                        </CommandGroup></CommandList></Command>
-                      </PopoverContent>
-                    </Popover>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              {watchedOrderId && (
-                <FormField
-                  control={form.control}
-                  name="itemId"
-                  render={({ field }) => (
-                    <FormItem className="flex flex-col">
-                      <FormLabel>Item</FormLabel>
-                      <Popover open={isItemPopoverOpen} onOpenChange={setItemPopoverOpen}>
-                        <PopoverTrigger asChild>
-                          <FormControl>
-                            <Button variant="outline" role="combobox" className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>
-                              {field.value ? `${selectedOrder?.items.find(i => i.id === field.value)?.boardType} ${selectedOrder?.items.find(i => i.id === field.value)?.thickness}mm...` : "Select an item"}
-                              <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                            </Button>
-                          </FormControl>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                          <Command><CommandInput placeholder="Search item..." /><CommandList><CommandEmpty>No item found.</CommandEmpty><CommandGroup>
-                            {selectedOrder?.items.map(item => {
-                                const details = getItemDisplayString(item);
-                                return (
-                                  <CommandItem value={item.id} key={item.id} onSelect={() => { form.setValue("itemId", item.id); setItemPopoverOpen(false); }}>
-                                    <Check className={cn("mr-2 h-4 w-4", item.id === field.value ? "opacity-100" : "opacity-0")} />
-                                    <div>
-                                        <p className="font-medium">{item.boardType} {item.thickness}mm {item.size}ft</p>
-                                        <p className="text-xs text-muted-foreground">
-                                             {details} (Qty: {item.quantity})
-                                        </p>
-                                    </div>
-                                  </CommandItem>
-                                )
-                            })}
-                          </CommandGroup></CommandList></Command>
-                        </PopoverContent>
-                      </Popover>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              )}
-               <FormField
-                control={form.control}
-                name="returnQuantity"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Return Quantity</FormLabel>
-                    <FormControl><Input type="number" placeholder="0" {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button>
-                <Button type="submit" disabled={isSubmitting}>
-                  {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Add Return
-                </Button>
-              </DialogFooter>
-            </form>
-          </Form>
+           <Popover open={isOrderPopoverOpen} onOpenChange={setOrderPopoverOpen}>
+              <PopoverTrigger asChild>
+                  <Button variant="outline" role="combobox" className={cn("w-full justify-between", !selectedOrder && "text-muted-foreground")}>
+                    {selectedOrder ? `#${selectedOrder.id.substring(0,6)}... (${selectedOrder.customerName})` : "Select an order"}
+                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                  </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                <Command><CommandInput placeholder="Search order..." /><CommandList><CommandEmpty>No order found.</CommandEmpty><CommandGroup>
+                  {orders.map(order => (
+                    <CommandItem value={`${order.id} ${order.customerName}`} key={order.id} onSelect={() => { setSelectedOrder(order); setReturnQuantities({}); setOrderPopoverOpen(false); setIsModalOpen(false); }}>
+                      <Check className={cn("mr-2 h-4 w-4", order.id === selectedOrder?.id ? "opacity-100" : "opacity-0")} />
+                      #{order.id.substring(0,6)}... - {order.customerName}
+                    </CommandItem>
+                  ))}
+                </CommandGroup></CommandList></Command>
+              </PopoverContent>
+            </Popover>
         </DialogContent>
       </Dialog>
       
@@ -249,6 +174,45 @@ export default function GoodsReturnsPage() {
             </Button>
           </div>
         </div>
+
+        {selectedOrder && (
+            <Card>
+                <CardHeader>
+                    <CardTitle>Items from Order #{selectedOrder.id.substring(0,6)}...</CardTitle>
+                    <CardDescription>Enter the quantity being returned for each item.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    {selectedOrder.items.map(item => (
+                        <Card key={item.id} className="p-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                            <div className="flex-1">
+                                <p className="font-semibold">{item.boardType} {item.thickness}mm {item.size}ft</p>
+                                <p className="text-sm text-muted-foreground">{getItemDisplayString(item)}</p>
+                                <p className="text-xs text-muted-foreground">Dispatched Qty: {item.quantity}</p>
+                            </div>
+                            <div className="grid gap-1.5 w-full md:w-32">
+                                <Label htmlFor={`return-${item.id}`} className="text-xs">Return Qty</Label>
+                                <Input
+                                    id={`return-${item.id}`}
+                                    type="number"
+                                    placeholder="0"
+                                    value={returnQuantities[item.id] || ''}
+                                    onChange={e => handleReturnQuantityChange(item.id, e.target.value)}
+                                    max={item.quantity}
+                                />
+                            </div>
+                        </Card>
+                    ))}
+                </CardContent>
+                <div className="p-4 pt-0 flex justify-end">
+                    <Button onClick={handleRecordReturns} disabled={isSubmitting}>
+                        {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Record Returns
+                    </Button>
+                </div>
+            </Card>
+        )}
+
+
         <Card>
           <CardHeader>
             <CardTitle>Return History</CardTitle>
