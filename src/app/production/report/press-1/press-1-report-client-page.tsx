@@ -48,14 +48,16 @@ function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: (
                         An Error Occurred
                     </AlertDialogTitle>
                     <AlertDialogDescription>
-                        The following error was encountered during the operation.
+                        The following error was encountered during the operation. This might be due to incomplete data or a problem connecting to the database.
+                        If a report was created before inventory mapping was implemented, it may need to be deleted and recreated.
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm overflow-y-auto max-h-60">
-                    {error}
+                    <p className="font-bold text-foreground">Error Details:</p>
+                    <p>{error}</p>
                 </div>
                 <DialogFooter>
-                    <Button onClick={onClose}>Close</Button>
+                    <Button variant="outline" onClick={onClose}>Close</Button>
                 </DialogFooter>
             </AlertDialogContent>
         </AlertDialog>
