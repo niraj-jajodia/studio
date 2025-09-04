@@ -1,7 +1,7 @@
 
 
 import { db, storage } from "@/lib/firebase";
-import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem, BoardPhoto, StockAllocation, OrderItem, FulfillInventoryMapping, Notification } from "@/lib/types";
+import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem, BoardPhoto, StockAllocation, OrderItem, FulfillInventoryMapping, Notification, Certificate } from "@/lib/types";
 import { get, ref, remove, set, update, push, increment, query, orderByChild, equalTo } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, listAll, deleteObject } from "firebase/storage";
 import { designOptions as defaultDesignOptions } from "./design-options";
@@ -12,6 +12,7 @@ const customersRef = ref(db, 'customers');
 const configRef = ref(db, 'productConfiguration');
 const usersRef = ref(db, 'users');
 const notificationsRef = ref(db, 'notifications');
+const certificatesRef = ref(db, 'certificates');
 
 
 export type SharedDocument = 'productCatalogue' | 'priceList' | 'bankDetails';
@@ -171,8 +172,8 @@ export async function addOrderFirebase(order: Omit<Order, 'id'>): Promise<Order>
     return newOrder;
 }
 
-export async function updateOrderFirebase(orderId: string, updates: Partial<Omit<Order, 'id' | 'createdAt'>>, oldOrder?: Order): Promise<void> {
-    const originalOrder = oldOrder ? oldOrder : await getOrderByIdFirebase(orderId);
+export async function updateOrderFirebase(orderId: string, updates: Partial<Omit<Order, 'id' | 'createdAt'>>): Promise<void> {
+    const originalOrder = await getOrderByIdFirebase(orderId);
     if (!originalOrder) {
         console.error("Old order data is missing, cannot perform accurate inventory updates.");
         const orderRef = ref(db, `orders/${orderId}`);
@@ -648,23 +649,58 @@ export async function updateProductConfig(config: ProductConfig): Promise<void> 
     }
 }
 
-async function deleteFolderContents(path: string) {
-    if (path === 'resources') {
-        console.log("Skipping deletion of resources folder.");
-        return;
-    }
-    const folderRef = storageRef(storage, path);
+// --- Certificates ---
+
+export async function uploadCertificate(file: File, title: string, expiresAt?: string): Promise<Certificate> {
+    const newCertRef = push(certificatesRef);
+    const newId = newCertRef.key;
+    if (!newId) throw new Error("Failed to generate new certificate ID.");
+    
+    const filePath = `certificates/${newId}/${file.name}`;
+    const fileStorageRef = storageRef(storage, filePath);
+    await uploadBytes(fileStorageRef, file);
+    const downloadUrl = await getDownloadURL(fileStorageRef);
+    
+    const newCert: Certificate = {
+        id: newId,
+        title,
+        url: downloadUrl,
+        fileName: file.name,
+        uploadedAt: new Date().toISOString(),
+        ...(expiresAt && { expiresAt }),
+    };
+
+    await set(newCertRef, newCert);
+    return newCert;
+}
+
+export async function getCertificates(): Promise<Certificate[]> {
     try {
-        const res = await listAll(folderRef);
-        const deletePromises = res.items.map((itemRef) => deleteObject(itemRef));
-        await Promise.all(deletePromises);
-        // Also delete subfolders
-        const folderPromises = res.prefixes.map(prefixRef => deleteFolderContents(prefixRef.fullPath));
-        await Promise.all(folderPromises);
+        const snapshot = await get(certificatesRef);
+        if (snapshot.exists()) {
+            const data = snapshot.val() as Record<string, Certificate>;
+            return Object.values(data).sort((a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime());
+        }
+        return [];
     } catch (error) {
-        console.error(`Failed to delete folder contents at ${path}:`, error);
-        // Don't re-throw, allow other deletions to proceed.
+        console.error("Firebase: Could not fetch certificates", error);
+        return [];
     }
+}
+
+export async function deleteCertificate(certificate: Certificate): Promise<void> {
+    const certDbRef = ref(db, `certificates/${certificate.id}`);
+    const certStorageRef = storageRef(storage, certificate.url);
+
+    try {
+        await deleteObject(certStorageRef);
+    } catch (error: any) {
+         if (error.code !== 'storage/object-not-found') {
+            console.error("Failed to delete certificate from storage:", error);
+            throw error;
+        }
+    }
+    await remove(certDbRef);
 }
 
 
@@ -687,6 +723,7 @@ export async function resetAllData(): Promise<void> {
         '/boardPhotos': null,
         '/incomingStock': null,
         '/fulfillInventoryMapping': null,
+        '/certificates': null,
     };
 
     const storageFoldersToDelete = [
@@ -700,6 +737,7 @@ export async function resetAllData(): Promise<void> {
         'dispatch',
         'boardPhotos',
         'incomingStock',
+        'certificates',
     ];
 
     try {
@@ -712,5 +750,24 @@ export async function resetAllData(): Promise<void> {
     } catch (error) {
         console.error("Firebase data reset failed:", error);
         throw error;
+    }
+}
+
+async function deleteFolderContents(path: string) {
+    if (path === 'resources') {
+        console.log("Skipping deletion of resources folder.");
+        return;
+    }
+    const folderRef = storageRef(storage, path);
+    try {
+        const res = await listAll(folderRef);
+        const deletePromises = res.items.map((itemRef) => deleteObject(itemRef));
+        await Promise.all(deletePromises);
+        // Also delete subfolders
+        const folderPromises = res.prefixes.map(prefixRef => deleteFolderContents(prefixRef.fullPath));
+        await Promise.all(folderPromises);
+    } catch (error) {
+        console.error(`Failed to delete folder contents at ${path}:`, error);
+        // Don't re-throw, allow other deletions to proceed.
     }
 }

@@ -615,3 +615,12 @@ export type Notification = {
   createdAt: string;
   read: boolean;
 };
+
+export type Certificate = {
+  id: string;
+  title: string;
+  url: string;
+  fileName: string;
+  uploadedAt: string; // ISO string
+  expiresAt?: string; // ISO string, optional
+};

@@ -6,13 +6,13 @@ import { useAuth } from "@/context/auth-context";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { ModuleCard } from "@/components/module-card";
-import { Boxes, Factory, Truck, GanttChartSquare, Receipt, Users, FileText, Undo2 } from "lucide-react";
+import { Boxes, Factory, Truck, GanttChartSquare, Receipt, Users, FileText, Undo2, FileBadge } from "lucide-react";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 
 
 export default function ModulesPage() {
-    const { userDetails, loading, setIsNavigating } = useAuth();
+    const { user, userDetails, loading, setIsNavigating } = useAuth();
     const router = useRouter();
     const [loadingModule, setLoadingModule] = React.useState<string | null>(null);
 
@@ -63,6 +63,13 @@ export default function ModulesPage() {
         description: "Share catalogues and price lists.",
         icon: FileText,
         link: "/share",
+        disabled: false,
+        },
+        {
+        title: "Certificates",
+        description: "Manage company certificates.",
+        icon: FileBadge,
+        link: "/certificates",
         disabled: false,
         },
         {

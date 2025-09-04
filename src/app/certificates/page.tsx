@@ -1,0 +1,248 @@
+
+"use client";
+
+import * as React from "react";
+import * as z from "zod";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { MainLayout } from "@/components/layout/main-layout";
+import { PageHeader } from "@/components/layout/page-header";
+import { Button } from "@/components/ui/button";
+import { ArrowLeft, Loader2, PlusCircle, CalendarIcon, Trash2, Download, File } from "lucide-react";
+import Link from "next/link";
+import { useAuth } from "@/context/auth-context";
+import { useToast } from "@/hooks/use-toast";
+import { Certificate } from "@/lib/types";
+import { getCertificates, uploadCertificate, deleteCertificate } from "@/data/firebase-data";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { format, parseISO } from "date-fns";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+
+const certificateSchema = z.object({
+    title: z.string().min(1, "Document title is required."),
+    expiresAt: z.date().optional(),
+    file: z.instanceof(File).refine(file => file.size > 0, "A file is required."),
+});
+
+type CertificateFormValues = z.infer<typeof certificateSchema>;
+
+export default function CertificatesPage() {
+    const { setIsNavigating } = useAuth();
+    const { toast } = useToast();
+    const [certificates, setCertificates] = React.useState<Certificate[]>([]);
+    const [loading, setLoading] = React.useState(true);
+    const [isSubmitting, setIsSubmitting] = React.useState(false);
+    const [isModalOpen, setIsModalOpen] = React.useState(false);
+    const [isDatePickerOpen, setIsDatePickerOpen] = React.useState(false);
+    const [docToDelete, setDocToDelete] = React.useState<Certificate | null>(null);
+
+    const form = useForm<CertificateFormValues>({
+        resolver: zodResolver(certificateSchema),
+    });
+
+    const fetchCertificates = React.useCallback(async () => {
+        setLoading(true);
+        try {
+            const data = await getCertificates();
+            setCertificates(data);
+        } catch (error) {
+            toast({ title: "Error", description: "Failed to load certificates.", variant: "destructive" });
+        } finally {
+            setLoading(false);
+        }
+    }, [toast]);
+    
+    React.useEffect(() => {
+        fetchCertificates();
+    }, [fetchCertificates]);
+    
+    const onSubmit = async (data: CertificateFormValues) => {
+        setIsSubmitting(true);
+        try {
+            await uploadCertificate(data.file, data.title, data.expiresAt?.toISOString());
+            toast({ title: "Success", description: "Certificate uploaded." });
+            setIsModalOpen(false);
+            form.reset();
+            fetchCertificates();
+        } catch (error) {
+            toast({ title: "Error", description: `Failed to upload certificate.`, variant: "destructive" });
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+    
+     const handleDelete = async () => {
+        if (!docToDelete) return;
+        try {
+            await deleteCertificate(docToDelete);
+            toast({ title: "Success", description: "Certificate deleted.", variant: "destructive"});
+            fetchCertificates();
+        } catch (error) {
+            toast({ title: "Error", description: "Could not delete certificate.", variant: "destructive"});
+        } finally {
+            setDocToDelete(null);
+        }
+    };
+
+    return (
+        <MainLayout>
+             <AlertDialog open={!!docToDelete} onOpenChange={() => setDocToDelete(null)}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This action cannot be undone. This will permanently delete the document titled "{docToDelete?.title}".
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">
+                            Delete
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+             <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Upload Certificate</DialogTitle>
+                        <DialogDescription>Enter the document details and upload the file.</DialogDescription>
+                    </DialogHeader>
+                     <Form {...form}>
+                        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                            <FormField control={form.control} name="title" render={({ field }) => (<FormItem><FormLabel>Document Title</FormLabel><FormControl><Input placeholder="e.g. Factory License" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                            <FormField
+                                control={form.control}
+                                name="expiresAt"
+                                render={({ field }) => (
+                                    <FormItem className="flex flex-col">
+                                        <FormLabel>Expiration Date (Optional)</FormLabel>
+                                        <Popover open={isDatePickerOpen} onOpenChange={setIsDatePickerOpen}>
+                                            <PopoverTrigger asChild>
+                                                <FormControl>
+                                                    <Button variant={"outline"} className={cn("pl-3 text-left font-normal", !field.value && "text-muted-foreground")}>
+                                                        {field.value ? format(field.value, "PPP") : <span>Pick a date</span>}
+                                                        <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                                                    </Button>
+                                                </FormControl>
+                                            </PopoverTrigger>
+                                            <PopoverContent className="w-auto p-0" align="start">
+                                                <Calendar
+                                                    mode="single"
+                                                    selected={field.value}
+                                                    onSelect={(date) => {
+                                                        field.onChange(date);
+                                                        setIsDatePickerOpen(false);
+                                                    }}
+                                                    initialFocus
+                                                />
+                                            </PopoverContent>
+                                        </Popover>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="file"
+                                render={({ field: { onChange, value, ...rest } }) => (
+                                    <FormItem>
+                                        <FormLabel>Document File</FormLabel>
+                                        <FormControl>
+                                            <Input
+                                                type="file"
+                                                accept="image/*,.pdf"
+                                                onChange={(e) => onChange(e.target.files?.[0])}
+                                                {...rest}
+                                            />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+
+                             <DialogFooter>
+                                <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button>
+                                <Button type="submit" disabled={isSubmitting}>
+                                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                    Upload
+                                </Button>
+                            </DialogFooter>
+                        </form>
+                    </Form>
+                </DialogContent>
+            </Dialog>
+
+            <div className="flex flex-col gap-4">
+                <div className="flex items-center justify-between">
+                    <PageHeader
+                        title="Company Certificates"
+                        description="Manage all official documents and licenses."
+                    />
+                    <div className="flex gap-2">
+                        <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
+                            <Link href="/">
+                                <ArrowLeft className="mr-2 h-4 w-4" />
+                                Back
+                            </Link>
+                        </Button>
+                        <Button onClick={() => setIsModalOpen(true)}>
+                            <PlusCircle className="mr-2 h-4 w-4" />
+                            Upload Document
+                        </Button>
+                    </div>
+                </div>
+                 <Card>
+                    <CardHeader>
+                        <CardTitle>Uploaded Documents</CardTitle>
+                        <CardDescription>List of all saved certificates and licenses.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                         {loading ? (
+                            <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+                        ) : certificates.length === 0 ? (
+                            <div className="text-center p-8 text-muted-foreground">No documents found.</div>
+                        ) : (
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Title</TableHead>
+                                        <TableHead>Uploaded On</TableHead>
+                                        <TableHead>Expires On</TableHead>
+                                        <TableHead className="w-24 text-right">Actions</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {certificates.map(doc => (
+                                        <TableRow key={doc.id}>
+                                            <TableCell className="font-medium flex items-center gap-2"><File className="h-4 w-4 text-muted-foreground"/>{doc.title}</TableCell>
+                                            <TableCell>{format(parseISO(doc.uploadedAt), 'PPP')}</TableCell>
+                                            <TableCell>{doc.expiresAt ? format(parseISO(doc.expiresAt), 'PPP') : 'N/A'}</TableCell>
+                                            <TableCell className="text-right">
+                                                 <a href={doc.url} target="_blank" rel="noopener noreferrer">
+                                                    <Button variant="ghost" size="icon">
+                                                        <Download className="h-4 w-4" />
+                                                    </Button>
+                                                </a>
+                                                <Button variant="ghost" size="icon" onClick={() => setDocToDelete(doc)}>
+                                                    <Trash2 className="h-4 w-4 text-destructive" />
+                                                </Button>
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        )}
+                    </CardContent>
+                </Card>
+            </div>
+        </MainLayout>
+    )
+}
