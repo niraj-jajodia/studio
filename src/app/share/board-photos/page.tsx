@@ -127,8 +127,9 @@ export default function BoardPhotosPage() {
         };
 
         try {
-            // First, try to fetch the image and share it as a file
-            const response = await fetch(photo.url);
+            // Use a CORS proxy to fetch the image data
+            const proxyUrl = `https://cors-anywhere.herokuapp.com/${photo.url}`;
+            const response = await fetch(proxyUrl);
             if (!response.ok) throw new Error("CORS or network issue, falling back to URL share.");
 
             const blob = await response.blob();
@@ -141,12 +142,9 @@ export default function BoardPhotosPage() {
                     text: shareData.text,
                 });
             } else {
-                // If file sharing specifically is not supported, share the URL.
                 await navigator.share(shareData);
             }
         } catch (error: any) {
-            // If fetching the file fails (e.g., CORS), fallback to sharing the URL.
-            // Don't show an error if the user cancels the share dialog
             if (error.name !== 'AbortError') {
                  console.warn("Could not share file directly, falling back to URL:", error);
                 try {
