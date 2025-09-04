@@ -26,7 +26,9 @@ const calculateWeight = (entry: { quantity?: number; paperSize?: string }): numb
     if (isNaN(length) || isNaN(width)) return 0;
     const areaPerPiece = length * width;
     const weightPerSqFt = 0.00625;
-    return entry.quantity * areaPerPiece * weightPerSqFt;
+    const totalWeight = entry.quantity * areaPerPiece * weightPerSqFt;
+    // Round to 2 decimal places to avoid floating point issues
+    return Math.round(totalWeight * 100) / 100;
 };
 
 export async function addDryerPlanEntry(date: string, entry: Omit<DryerPlanEntry, 'id' | 'createdAt' | 'date'>): Promise<DryerPlanEntry> {
@@ -247,18 +249,18 @@ export async function addPress1PlanEntry(date: string, entry: Omit<Press1PlanEnt
     return newEntry;
 }
 
-export async function getPress1PlanEntries(date: string): Promise<Press1PlanEntry[]> {
+export async function getPress1PlanEntries(date: string): Promise<Record<string, Press1PlanEntry>> {
     const press1PlanRef = getPress1PlanRefForDate(date);
     try {
         const snapshot = await get(press1PlanRef);
         if (snapshot.exists()) {
-            return Object.values(snapshot.val());
+            return snapshot.val();
         } else {
-            return [];
+            return {};
         }
     } catch (error) {
         console.error("Firebase read failed for Press 1 plan:", error);
-        return [];
+        return {};
     }
 }
 
@@ -390,18 +392,18 @@ export async function addPress2PlanEntry(date: string, entry: Omit<Press2PlanEnt
     return newEntry;
 }
 
-export async function getPress2PlanEntries(date: string): Promise<Press2PlanEntry[]> {
+export async function getPress2PlanEntries(date: string): Promise<Record<string, Press2PlanEntry>> {
     const press2PlanRef = getPress2PlanRefForDate(date);
     try {
         const snapshot = await get(press2PlanRef);
         if (snapshot.exists()) {
-            return Object.values(snapshot.val());
+            return snapshot.val();
         } else {
-            return [];
+            return {};
         }
     } catch (error) {
         console.error("Firebase read failed for Press 2 plan:", error);
-        return [];
+        return {};
     }
 }
 
