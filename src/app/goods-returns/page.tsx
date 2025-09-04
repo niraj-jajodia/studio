@@ -82,7 +82,7 @@ export default function GoodsReturnsPage() {
   const handleReturnQuantityChange = (itemId: string, quantity: string) => {
     const numQuantity = Number(quantity);
     if (!isNaN(numQuantity)) {
-        setReturnQuantities(prev => ({ ...prev, [itemId]: numQuantity }));
+      setReturnQuantities(prev => ({ ...prev, [itemId]: numQuantity }));
     }
   };
 
