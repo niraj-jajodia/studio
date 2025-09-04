@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format } from "date-fns";
 import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 const getItemDisplayString = (item: OrderItem) => {
     const designs = (item.side1Design && item.side1Design === item.side2Design) 
@@ -168,27 +169,29 @@ export default function GoodsReturnsPage() {
             </Popover>
 
             {selectedOrder && (
-                <div className="space-y-2 max-h-64 overflow-y-auto pr-2">
-                     {selectedOrder.items.map(item => (
-                        <Card key={item.id} className={cn(selectedItemId === item.id && "border-primary bg-muted")}>
-                            <CardContent className="p-3 flex items-center justify-between gap-4">
-                                <div className="flex-1">
-                                    <p className="font-semibold">{item.boardType} {item.thickness}mm {item.size}ft</p>
-                                    <p className="text-sm text-muted-foreground">{getItemDisplayString(item)}</p>
-                                    <p className="text-xs text-muted-foreground">Dispatched Qty: {item.quantity}</p>
-                                </div>
-                                <Button 
-                                    size="sm" 
-                                    variant={selectedItemId === item.id ? "default" : "outline"}
-                                    onClick={() => handleItemSelection(item.id)}
-                                >
-                                    {selectedItemId === item.id ? <Check className="mr-2 h-4 w-4"/> : null}
-                                    Select
-                                </Button>
-                            </CardContent>
-                        </Card>
-                     ))}
-                </div>
+              <RadioGroup value={selectedItemId || ""} onValueChange={handleItemSelection} className="space-y-2 max-h-64 overflow-y-auto pr-2">
+                {selectedOrder.items.map(item => (
+                  <Label
+                    key={item.id}
+                    htmlFor={item.id}
+                    className={cn(
+                      "block border rounded-md p-3 transition-colors",
+                      selectedItemId === item.id ? "border-primary bg-muted" : "hover:bg-muted/50"
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex items-center gap-3">
+                         <RadioGroupItem value={item.id} id={item.id} />
+                         <div className="flex-1">
+                          <p className="font-semibold">{item.boardType} {item.thickness}mm {item.size}ft</p>
+                          <p className="text-sm text-muted-foreground">{getItemDisplayString(item)}</p>
+                        </div>
+                      </div>
+                      <p className="text-xs text-muted-foreground">Dispatched: {item.quantity}</p>
+                    </div>
+                  </Label>
+                ))}
+              </RadioGroup>
             )}
 
             {selectedItemId && (
