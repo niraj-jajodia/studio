@@ -624,3 +624,13 @@ export type Certificate = {
   uploadedAt: string; // ISO string
   expiresAt?: string; // ISO string, optional
 };
+
+export type GoodsReturn = {
+  id: string;
+  orderId: string;
+  customerName: string;
+  item: OrderItem;
+  returnDate: string; // ISO String
+  aGradeQuantity?: number;
+  bGradeQuantity?: number;
+};

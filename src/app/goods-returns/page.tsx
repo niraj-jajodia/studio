@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format } from "date-fns";
 import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 const getItemDisplayString = (item: OrderItem) => {
     const designs = (item.side1Design && item.side1Design === item.side2Design) 
@@ -48,7 +49,9 @@ export default function GoodsReturnsPage() {
   
   // Modal-specific state
   const [selectedOrder, setSelectedOrder] = React.useState<Order | null>(null);
-  const [returnQuantities, setReturnQuantities] = React.useState<Record<string, number>>({});
+  const [selectedItemId, setSelectedItemId] = React.useState<string | null>(null);
+  const [aGradeQuantity, setAGradeQuantity] = React.useState<number | string>("");
+  const [bGradeQuantity, setBGradeQuantity] = React.useState<number | string>("");
   const [isOrderPopoverOpen, setOrderPopoverOpen] = React.useState(false);
 
 
@@ -73,69 +76,62 @@ export default function GoodsReturnsPage() {
   }, [fetchInitialData]);
   
   const handleOpenModal = () => {
-    // Reset modal state when opening
     setSelectedOrder(null);
-    setReturnQuantities({});
+    setSelectedItemId(null);
+    setAGradeQuantity("");
+    setBGradeQuantity("");
     setIsModalOpen(true);
   }
-
-  const handleReturnQuantityChange = (itemId: string, quantity: string) => {
-    const numQuantity = Number(quantity);
-    setReturnQuantities(prev => ({
-        ...prev,
-        [itemId]: isNaN(numQuantity) ? 0 : numQuantity,
-    }));
-  };
-
+  
   const handleRecordReturns = async () => {
-    if (!selectedOrder) return;
-    
-    const returnsToProcess = Object.entries(returnQuantities)
-        .filter(([, qty]) => qty > 0)
-        .map(([itemId, qty]) => {
-            const item = selectedOrder.items.find(i => i.id === itemId);
-            if (!item) return null;
-            if (qty > item.quantity) {
-                toast({ title: "Invalid Quantity", description: `Return quantity for ${item.boardType} cannot exceed dispatched quantity of ${item.quantity}.`, variant: "destructive" });
-                return 'error';
-            }
-            return { item, qty };
-        });
-
-    if (returnsToProcess.some(r => r === 'error')) {
-        return; // Stop if any item has invalid quantity
+    if (!selectedOrder || !selectedItemId) {
+      toast({ title: "Selection Missing", description: "Please select an order and an item to return.", variant: "destructive" });
+      return;
     }
-        
-    const validReturns = returnsToProcess.filter(Boolean) as { item: OrderItem; qty: number }[];
 
-    if (validReturns.length === 0) {
-        toast({ title: "No quantity entered", description: "Please enter a return quantity for at least one item.", variant: "destructive" });
-        return;
+    const itemToReturn = selectedOrder.items.find(i => i.id === selectedItemId);
+    if (!itemToReturn) {
+      toast({ title: "Error", description: "Could not find the selected item.", variant: "destructive" });
+      return;
+    }
+
+    const aGradeQty = Number(aGradeQuantity) || 0;
+    const bGradeQty = Number(bGradeQuantity) || 0;
+    const totalReturnQty = aGradeQty + bGradeQty;
+
+    if (totalReturnQty <= 0) {
+      toast({ title: "No Quantity Entered", description: "Please enter a quantity for A-Grade or B-Grade returns.", variant: "destructive" });
+      return;
+    }
+
+    if (totalReturnQty > itemToReturn.quantity) {
+      toast({ title: "Invalid Quantity", description: `Total return quantity (${totalReturnQty}) cannot exceed dispatched quantity of ${itemToReturn.quantity}.`, variant: "destructive" });
+      return;
     }
     
     setIsSubmitting(true);
     try {
-      for (const { item, qty } of validReturns) {
-        await addGoodsReturn({
-            orderId: selectedOrder.id,
-            customerName: selectedOrder.customerName,
-            item: item,
-            returnQuantity: qty,
-            returnDate: new Date().toISOString(),
-        });
-      }
+      await addGoodsReturn({
+          orderId: selectedOrder.id,
+          customerName: selectedOrder.customerName,
+          item: itemToReturn,
+          returnDate: new Date().toISOString(),
+          aGradeQuantity: aGradeQty,
+          bGradeQuantity: bGradeQty,
+      });
       
-      toast({ title: "Success", description: "Goods returns have been recorded." });
-      setIsModalOpen(false); // Close modal on success
-      fetchInitialData(); // Refresh history
+      toast({ title: "Success", description: "Goods return has been recorded." });
+      setIsModalOpen(false);
+      fetchInitialData();
       
     } catch (error) {
-        toast({ title: "Error", description: "Failed to record goods returns.", variant: "destructive" });
+        toast({ title: "Error", description: "Failed to record goods return.", variant: "destructive" });
     } finally {
         setIsSubmitting(false);
     }
   };
 
+  const selectedItemForReturn = selectedOrder?.items.find(i => i.id === selectedItemId);
 
   return (
     <MainLayout>
@@ -143,7 +139,7 @@ export default function GoodsReturnsPage() {
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>Add Goods Return</DialogTitle>
-            <DialogDescription>Select an order and enter the quantity of returned items.</DialogDescription>
+            <DialogDescription>Select an order and the item that was returned.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
              <Popover open={isOrderPopoverOpen} onOpenChange={setOrderPopoverOpen}>
@@ -156,9 +152,9 @@ export default function GoodsReturnsPage() {
               <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                 <Command><CommandInput placeholder="Search order..." /><CommandList><CommandEmpty>No order found.</CommandEmpty><CommandGroup>
                   {orders.map(order => (
-                    <CommandItem value={order.id} key={order.id} onSelect={() => { 
+                    <CommandItem value={`${order.id} ${order.customerName}`} key={order.id} onSelect={() => { 
                         setSelectedOrder(order); 
-                        setReturnQuantities({}); 
+                        setSelectedItemId(null); // Reset item selection when order changes
                         setOrderPopoverOpen(false); 
                     }}>
                       <Check className={cn("mr-2 h-4 w-4", order.id === selectedOrder?.id ? "opacity-100" : "opacity-0")} />
@@ -170,35 +166,54 @@ export default function GoodsReturnsPage() {
             </Popover>
 
             {selectedOrder && (
+              <RadioGroup value={selectedItemId || ""} onValueChange={setSelectedItemId}>
                 <div className="space-y-2 max-h-64 overflow-y-auto pr-2">
                      {selectedOrder.items.map(item => (
-                        <div key={item.id} className="p-3 border rounded-lg flex items-center justify-between gap-4">
-                             <div className="flex-1">
+                        <Label key={item.id} htmlFor={item.id} className={cn("p-3 border rounded-lg flex items-center justify-between gap-4 cursor-pointer", selectedItemId === item.id && "border-primary bg-muted")}>
+                           <div className="flex-1">
                                 <p className="font-semibold">{item.boardType} {item.thickness}mm {item.size}ft</p>
                                 <p className="text-sm text-muted-foreground">{getItemDisplayString(item)}</p>
                                 <p className="text-xs text-muted-foreground">Dispatched Qty: {item.quantity}</p>
                             </div>
-                            <div className="grid gap-1.5 w-32">
-                                <Label htmlFor={`return-${item.id}`} className="text-xs">Return Qty</Label>
-                                <Input
-                                    id={`return-${item.id}`}
-                                    type="number"
-                                    placeholder="0"
-                                    value={returnQuantities[item.id] || ''}
-                                    onChange={e => handleReturnQuantityChange(item.id, e.target.value)}
-                                    max={item.quantity}
-                                />
-                            </div>
-                        </div>
+                           <RadioGroupItem value={item.id} id={item.id} />
+                        </Label>
                      ))}
                 </div>
+              </RadioGroup>
+            )}
+
+            {selectedItemForReturn && (
+              <div className="grid grid-cols-2 gap-4 pt-4 border-t">
+                  <div className="grid gap-1.5">
+                      <Label htmlFor="a-grade-qty">A-Grade Quantity (Usable)</Label>
+                      <Input
+                        id="a-grade-qty"
+                        type="number"
+                        placeholder="0"
+                        value={aGradeQuantity}
+                        onChange={(e) => setAGradeQuantity(e.target.value)}
+                        max={selectedItemForReturn.quantity}
+                      />
+                  </div>
+                  <div className="grid gap-1.5">
+                      <Label htmlFor="b-grade-qty">B-Grade Quantity (Damaged)</Label>
+                      <Input
+                        id="b-grade-qty"
+                        type="number"
+                        placeholder="0"
+                        value={bGradeQuantity}
+                        onChange={(e) => setBGradeQuantity(e.target.value)}
+                        max={selectedItemForReturn.quantity}
+                      />
+                  </div>
+              </div>
             )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button>
-            <Button onClick={handleRecordReturns} disabled={isSubmitting || !selectedOrder}>
+            <Button onClick={handleRecordReturns} disabled={isSubmitting || !selectedItemId}>
                 {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Record Returns
+                Record Return
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -246,7 +261,8 @@ export default function GoodsReturnsPage() {
                     <TableHead>Order</TableHead>
                     <TableHead>Customer</TableHead>
                     <TableHead>Item Details</TableHead>
-                    <TableHead className="text-right">Returned Qty</TableHead>
+                    <TableHead className="text-right">A-Grade Qty</TableHead>
+                    <TableHead className="text-right">B-Grade Qty</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -262,7 +278,8 @@ export default function GoodsReturnsPage() {
                            <div className="font-medium">{r.item.boardType} {r.item.thickness}mm {r.item.size}ft</div>
                            {details && <div className="text-xs text-muted-foreground">{details}</div>}
                         </TableCell>
-                        <TableCell className="text-right font-medium">{r.returnQuantity}</TableCell>
+                        <TableCell className="text-right font-medium">{r.aGradeQuantity || 0}</TableCell>
+                        <TableCell className="text-right font-medium text-destructive">{r.bGradeQuantity || 0}</TableCell>
                       </TableRow>
                     );
                   })}

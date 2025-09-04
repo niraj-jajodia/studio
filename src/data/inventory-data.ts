@@ -997,14 +997,23 @@ export async function addGoodsReturn(returnData: Omit<GoodsReturn, 'id'>): Promi
         id: newId,
     };
     
-    // Find a generic stock item to add the quantity back to
-    const stockId = await findOrCreateGenericReadyStock(returnData.item);
-    
-    // Increment the ready stock quantity
-    await incrementReadyBoardStockQuantity(stockId, returnData.returnQuantity);
+    const updates: Record<string, any> = {};
 
-    // Save the return record
-    await set(newReturnRef, newReturnData);
+    // Handle A-Grade returns by adding to ready stock
+    if (returnData.aGradeQuantity && returnData.aGradeQuantity > 0) {
+        const stockId = await findOrCreateGenericReadyStock(returnData.item);
+        updates[`inventory/readyBoardStock/${stockId}/readyQuantity`] = increment(returnData.aGradeQuantity);
+    }
+    
+    // Handle B-Grade returns by adding to raw board B-Grade stock
+    if (returnData.bGradeQuantity && returnData.bGradeQuantity > 0) {
+        const key = getStockKeyForRawBoardItem(returnData.item);
+        updates[`inventory/rawBoardStock/${key}/totalBGrade`] = increment(returnData.bGradeQuantity);
+    }
+    
+    updates[`goodsReturns/${newId}`] = newReturnData;
+    
+    await update(ref(db), updates);
     
     return newReturnData;
 }
