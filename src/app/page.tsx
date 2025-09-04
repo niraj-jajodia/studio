@@ -41,8 +41,8 @@ export default function ModulesPage() {
         title: "Goods Returns",
         description: "Manage returned goods.",
         icon: Undo2,
-        link: "#",
-        disabled: true,
+        link: "/goods-returns",
+        disabled: false,
         },
         {
         title: "Inventory",

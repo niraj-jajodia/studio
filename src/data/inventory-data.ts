@@ -1,7 +1,7 @@
 
 
 import { db, storage } from "@/lib/firebase";
-import { AcRoomPaperStockItem, ChemicalStockItem, OrderItem, PaperRollSupply, PvcStockItem, RawBoardStockItem, RawBoardSupply, ReadyBoardStockItem, ChemicalSupply, PvcSupply, StockAllocation, Order, FulfillInventoryMapping } from "@/lib/types";
+import { AcRoomPaperStockItem, ChemicalStockItem, OrderItem, PaperRollSupply, PvcStockItem, RawBoardStockItem, RawBoardSupply, ReadyBoardStockItem, ChemicalSupply, PvcSupply, StockAllocation, Order, FulfillInventoryMapping, GoodsReturn } from "@/lib/types";
 import { get, ref, update, push, set, increment, remove, query, orderByChild, equalTo, onValue } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
 
@@ -17,6 +17,7 @@ const paperRollSupplyRef = ref(db, 'incomingStock/paperRollSupply');
 const chemicalSupplyRef = ref(db, 'incomingStock/chemicalSupply');
 const pvcSupplyRef = ref(db, 'incomingStock/pvcSupply');
 const fulfillInventoryMappingRef = ref(db, 'fulfillInventoryMapping');
+const goodsReturnsRef = ref(db, 'goodsReturns');
 
 
 export async function getRawBoardStock(): Promise<Record<string, RawBoardStockItem>> {
@@ -967,4 +968,43 @@ export async function deletePvcSupply(supplyId: string): Promise<void> {
 export async function approvePvcSupply(supplyId: string): Promise<void> {
     const supplyRef = ref(db, `incomingStock/pvcSupply/${supplyId}`);
     return update(supplyRef, { isApproved: true, updatedAt: new Date().toISOString() });
+}
+
+// --- Goods Returns ---
+
+export async function getGoodsReturns(): Promise<GoodsReturn[]> {
+    try {
+        const snapshot = await get(goodsReturnsRef);
+        if (snapshot.exists()) {
+            const data = snapshot.val();
+            const returns = Object.values(data) as GoodsReturn[];
+            return returns.sort((a,b) => new Date(b.returnDate).getTime() - new Date(a.returnDate).getTime());
+        }
+        return [];
+    } catch (error) {
+        console.error("Firebase: Could not fetch goods returns", error);
+        throw error;
+    }
+}
+
+export async function addGoodsReturn(returnData: Omit<GoodsReturn, 'id'>): Promise<GoodsReturn> {
+    const newReturnRef = push(goodsReturnsRef);
+    const newId = newReturnRef.key;
+    if (!newId) throw new Error("Failed to generate a new return ID.");
+
+    const newReturnData: GoodsReturn = {
+        ...returnData,
+        id: newId,
+    };
+    
+    // Find a generic stock item to add the quantity back to
+    const stockId = await findOrCreateGenericReadyStock(returnData.item);
+    
+    // Increment the ready stock quantity
+    await incrementReadyBoardStockQuantity(stockId, returnData.returnQuantity);
+
+    // Save the return record
+    await set(newReturnRef, newReturnData);
+    
+    return newReturnData;
 }
