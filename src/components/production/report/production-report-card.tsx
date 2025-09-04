@@ -26,16 +26,10 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
-import { Textarea } from "../ui/textarea";
+import { Textarea } from "@/components/ui/textarea";
 
 type ItemType = DryerPlanEntry | Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
 type MachineType = 'dryer' | 'press1' | 'press2' | 'packing';
-
-interface ProductionReportCardProps {
-    item: ItemType;
-    machine: MachineType;
-    date: Date;
-}
 
 const calculateWeight = (quantity: number, paperSize: string): number => {
     if (!quantity || !paperSize) return 0;
@@ -76,6 +70,11 @@ function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: (
     )
 }
 
+interface ProductionReportCardProps {
+    item: ItemType;
+    machine: MachineType;
+    date: Date;
+}
 
 export function ProductionReportCard({ item, machine, date }: ProductionReportCardProps) {
     const { toast } = useToast();
