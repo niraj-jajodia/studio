@@ -184,18 +184,12 @@ export default function GoodsReturnsPage() {
             {selectedOrder && (
                 <div className="space-y-2 pt-4 border-t">
                     <Label>Select Returned Item</Label>
-                    <RadioGroup value={selectedItemId || undefined} onValueChange={setSelectedItemId}>
+                    <RadioGroup value={selectedItemId || ''} onValueChange={setSelectedItemId}>
                         <div className="space-y-2 max-h-60 overflow-y-auto pr-2">
                              {selectedOrder.items.map(item => (
-                                <div 
-                                    key={item.id} 
-                                    className={cn(
-                                        "flex items-center space-x-2 rounded-md border p-4 transition-colors",
-                                        selectedItemId === item.id && "border-primary"
-                                    )}
-                                >
+                                <div key={item.id} className={cn("flex items-center space-x-3 rounded-md border p-4 transition-colors", selectedItemId === item.id && "border-primary")}>
                                      <RadioGroupItem value={item.id} id={item.id} />
-                                     <Label htmlFor={item.id} className="flex-1 cursor-pointer">
+                                     <Label htmlFor={item.id} className="flex-1 cursor-pointer font-normal">
                                         <div className="font-medium">{item.boardType} {item.thickness}mm {item.size}ft</div>
                                         <div className="text-xs text-muted-foreground">{getItemDisplayString(item)}</div>
                                         <div className="text-xs font-semibold text-primary">Dispatched Qty: {item.quantity}</div>
