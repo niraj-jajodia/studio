@@ -11,7 +11,7 @@ import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { Order, OrderItem, GoodsReturn } from "@/lib/types";
 import { getOrdersFirebase } from "@/data/firebase-data";
-import { addGoodsReturn, getGoodsReturns, updateGoodsReturn, deleteGoodsReturn } from "@/data/inventory-data";
+import { addGoodsReturn, getGoodsReturns, updateGoodsReturn, deleteGoodsReturn, uploadReturnSlip } from "@/data/inventory-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format } from "date-fns";
@@ -63,31 +63,10 @@ export default function GoodsReturnsPage() {
     const [isOrderPopoverOpen, setOrderPopoverOpen] = React.useState(false);
     
     const isEditMode = !!returnToEdit;
-    
+
     const selectedItem = selectedOrder && selectedItemId
         ? selectedOrder.items.find(item => item.id === selectedItemId)
         : null;
-
-    const fetchInitialData = React.useCallback(async () => {
-        setLoading(true);
-        try {
-            const [allReturns, allOrders] = await Promise.all([
-                getGoodsReturns(),
-                getOrdersFirebase(),
-            ]);
-            setReturns(allReturns);
-            const dispatched = allOrders.filter(o => o.status === 'dispatched');
-            setDispatchedOrders(dispatched);
-        } catch (error) {
-            toast({ title: "Error", description: "Failed to load data.", variant: "destructive" });
-        } finally {
-            setLoading(false);
-        }
-    }, [toast]);
-
-    React.useEffect(() => {
-        fetchInitialData();
-    }, [fetchInitialData]);
     
     React.useEffect(() => {
         if (!selectedItem) {
@@ -110,6 +89,26 @@ export default function GoodsReturnsPage() {
         }
     }, [aGradeQuantity, bGradeQuantity, selectedItem, isEditMode, returnToEdit]);
 
+    const fetchInitialData = React.useCallback(async () => {
+        setLoading(true);
+        try {
+            const [allReturns, allOrders] = await Promise.all([
+                getGoodsReturns(),
+                getOrdersFirebase(),
+            ]);
+            setReturns(allReturns);
+            const dispatched = allOrders.filter(o => o.status === 'dispatched');
+            setDispatchedOrders(dispatched);
+        } catch (error) {
+            toast({ title: "Error", description: "Failed to load data.", variant: "destructive" });
+        } finally {
+            setLoading(false);
+        }
+    }, [toast]);
+
+    React.useEffect(() => {
+        fetchInitialData();
+    }, [fetchInitialData]);
 
     const resetModalState = () => {
         setSelectedOrder(null);
@@ -125,7 +124,6 @@ export default function GoodsReturnsPage() {
     const handleOpenModal = (returnEntry: GoodsReturn | null) => {
         resetModalState();
         if (returnEntry) {
-            // Editing existing return
             setReturnToEdit(returnEntry);
             const orderForReturn = dispatchedOrders.find(o => o.id === returnEntry.orderId);
             setSelectedOrder(orderForReturn || null);
@@ -284,7 +282,9 @@ export default function GoodsReturnsPage() {
                                     <SelectValue placeholder="Select an item from the order" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {selectedOrder.items.map((item) => (
+                                    {selectedOrder.items
+                                        .filter(item => item.id) // Ensure item has a valid ID
+                                        .map((item) => (
                                         <SelectItem key={item.id} value={item.id}>
                                             {item.boardType} {item.thickness}mm {item.size}ft ({item.quantity}pcs) - {getItemDisplayString(item)}
                                         </SelectItem>
