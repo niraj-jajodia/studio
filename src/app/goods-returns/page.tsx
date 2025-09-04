@@ -152,7 +152,7 @@ export default function GoodsReturnsPage() {
               <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                 <Command><CommandInput placeholder="Search order..." /><CommandList><CommandEmpty>No order found.</CommandEmpty><CommandGroup>
                   {orders.map(order => (
-                    <CommandItem value={`${order.id} ${order.customerName}`} key={order.id} onSelect={() => { 
+                    <CommandItem value={order.id} key={order.id} onSelect={() => { 
                         setSelectedOrder(order); 
                         setSelectedItemId(null); // Reset item selection when order changes
                         setOrderPopoverOpen(false); 
@@ -169,14 +169,14 @@ export default function GoodsReturnsPage() {
               <RadioGroup value={selectedItemId || ""} onValueChange={setSelectedItemId}>
                 <div className="space-y-2 max-h-64 overflow-y-auto pr-2">
                      {selectedOrder.items.map(item => (
-                        <Label key={item.id} htmlFor={item.id} className={cn("p-3 border rounded-lg flex items-center justify-between gap-4 cursor-pointer", selectedItemId === item.id && "border-primary bg-muted")}>
-                           <div className="flex-1">
+                        <div key={item.id} className={cn("p-3 border rounded-lg flex items-center justify-between gap-4 cursor-pointer", selectedItemId === item.id && "border-primary bg-muted")}>
+                           <Label htmlFor={item.id} className="flex-1 cursor-pointer">
                                 <p className="font-semibold">{item.boardType} {item.thickness}mm {item.size}ft</p>
                                 <p className="text-sm text-muted-foreground">{getItemDisplayString(item)}</p>
                                 <p className="text-xs text-muted-foreground">Dispatched Qty: {item.quantity}</p>
-                            </div>
+                           </Label>
                            <RadioGroupItem value={item.id} id={item.id} />
-                        </Label>
+                        </div>
                      ))}
                 </div>
               </RadioGroup>
