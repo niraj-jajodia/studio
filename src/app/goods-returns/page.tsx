@@ -110,6 +110,15 @@ export default function GoodsReturnsPage() {
       setIsSubmitting(false);
     }
   };
+  
+  const getItemDisplayString = (item: OrderItem) => {
+    const details = [
+        item.lamination,
+        item.laminateFinish,
+        item.pvc,
+    ].filter(Boolean).join(' | ');
+    return `${item.boardType} ${item.thickness}mm ${item.size}ft | ${details}`;
+  };
 
   return (
     <MainLayout>
@@ -162,7 +171,7 @@ export default function GoodsReturnsPage() {
                         <PopoverTrigger asChild>
                           <FormControl>
                             <Button variant="outline" role="combobox" className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>
-                              {field.value ? `${selectedOrder?.items.find(i => i.id === field.value)?.boardType} ${selectedOrder?.items.find(i => i.id === field.value)?.thickness}mm` : "Select an item"}
+                              {field.value ? `${selectedOrder?.items.find(i => i.id === field.value)?.boardType} ${selectedOrder?.items.find(i => i.id === field.value)?.thickness}mm...` : "Select an item"}
                               <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                             </Button>
                           </FormControl>
@@ -172,7 +181,12 @@ export default function GoodsReturnsPage() {
                             {selectedOrder?.items.map(item => (
                               <CommandItem value={item.id} key={item.id} onSelect={() => { form.setValue("itemId", item.id); setItemPopoverOpen(false); }}>
                                 <Check className={cn("mr-2 h-4 w-4", item.id === field.value ? "opacity-100" : "opacity-0")} />
-                                {item.boardType} {item.thickness}mm {item.size}ft (Qty: {item.quantity})
+                                <div>
+                                    <p className="font-medium">{item.boardType} {item.thickness}mm {item.size}ft</p>
+                                    <p className="text-xs text-muted-foreground">
+                                         {item.lamination}{item.laminateFinish && ` | ${item.laminateFinish}`}{item.pvc && ` | ${item.pvc}`} (Qty: {item.quantity})
+                                    </p>
+                                </div>
                               </CommandItem>
                             ))}
                           </CommandGroup></CommandList></Command>
