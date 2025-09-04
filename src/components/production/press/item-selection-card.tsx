@@ -68,18 +68,28 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
             setDesignRequirements([]);
             return;
         }
-        
-        const requiredPaperQty = plannedLamination === 'BSL' ? productionQuantity * 2 : productionQuantity;
-        const designsToProcure = new Set<string>();
-        if (item.side1Design) designsToProcure.add(item.side1Design);
-        if (shouldShowSide2 && item.side2Design) designsToProcure.add(item.side2Design);
 
+        const designsToProcure = new Map<string, number>();
+
+        if (plannedLamination === 'BSL') {
+            if (item.side1Design) {
+                designsToProcure.set(item.side1Design, (designsToProcure.get(item.side1Design) || 0) + productionQuantity);
+            }
+            if (item.side2Design) {
+                designsToProcure.set(item.side2Design, (designsToProcure.get(item.side2Design) || 0) + productionQuantity);
+            }
+        } else if (plannedLamination === 'OSL' || plannedLamination === 'OSR') {
+            if (item.side1Design) {
+                 designsToProcure.set(item.side1Design, productionQuantity);
+            }
+        }
+        
         const stock = await getAcRoomPaperStock();
-        const requirements: DesignRequirement[] = Array.from(designsToProcure).map(designName => {
+        const requirements: DesignRequirement[] = Array.from(designsToProcure.entries()).map(([designName, requiredQty]) => {
             const stockForDesign = Object.values(stock).filter(s => s.designName === designName && (s.quantity || 0) - (s.blocked || 0) > 0);
             return {
                 designName,
-                requiredQty: requiredPaperQty,
+                requiredQty,
                 selectedQty: 0,
                 availableStock: stockForDesign
             }
@@ -88,7 +98,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
         setDesignRequirements(requirements);
         setSelectedPaper({});
 
-    }, [plannedLamination, productionQuantity, item.side1Design, item.side2Design, shouldShowSide2]);
+    }, [plannedLamination, productionQuantity, item.side1Design, item.side2Design]);
 
 
     React.useEffect(() => {
