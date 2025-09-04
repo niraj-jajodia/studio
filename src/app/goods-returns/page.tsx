@@ -48,7 +48,7 @@ export default function GoodsReturnsPage() {
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const [dispatchedOrders, setDispatchedOrders] = React.useState<Order[]>([]);
     const [selectedOrder, setSelectedOrder] = React.useState<Order | null>(null);
-    const [selectedItemId, setSelectedItemId] = React.useState<string | null>(null);
+    const [selectedItemIndex, setSelectedItemIndex] = React.useState<number | null>(null);
     const [aGradeQuantity, setAGradeQuantity] = React.useState<number | string>('');
     const [bGradeQuantity, setBGradeQuantity] = React.useState<number | string>('');
     const [isOrderPopoverOpen, setOrderPopoverOpen] = React.useState(false);
@@ -62,7 +62,8 @@ export default function GoodsReturnsPage() {
                 getOrdersFirebase(),
             ]);
             setReturns(allReturns);
-            setDispatchedOrders(allOrders.filter(o => o.status === 'dispatched'));
+            const dispatched = allOrders.filter(o => o.status === 'dispatched');
+            setDispatchedOrders(dispatched);
         } catch (error) {
             toast({ title: "Error", description: "Failed to load data.", variant: "destructive" });
         } finally {
@@ -76,7 +77,7 @@ export default function GoodsReturnsPage() {
 
     const resetModalState = () => {
         setSelectedOrder(null);
-        setSelectedItemId(null);
+        setSelectedItemIndex(null);
         setAGradeQuantity('');
         setBGradeQuantity('');
         setIsSubmitting(false);
@@ -88,12 +89,12 @@ export default function GoodsReturnsPage() {
     };
 
     const handleRecordReturn = async () => {
-        if (!selectedOrder || !selectedItemId) {
+        if (!selectedOrder || selectedItemIndex === null) {
             toast({ title: "Incomplete Selection", description: "Please select an order and an item.", variant: "destructive" });
             return;
         }
 
-        const itemToReturn = selectedOrder.items.find(i => i.id === selectedItemId);
+        const itemToReturn = selectedOrder.items[selectedItemIndex];
         if (!itemToReturn) {
             toast({ title: "Error", description: "Could not find the selected item.", variant: "destructive" });
             return;
@@ -133,7 +134,7 @@ export default function GoodsReturnsPage() {
         }
     };
     
-    const selectedItem = selectedOrder?.items.find(i => i.id === selectedItemId);
+    const selectedItem = selectedItemIndex !== null ? selectedOrder?.items[selectedItemIndex] : null;
 
   return (
     <MainLayout>
@@ -158,7 +159,7 @@ export default function GoodsReturnsPage() {
                                     {dispatchedOrders.map(order => (
                                         <CommandItem value={`${order.id} ${order.customerName}`} key={order.id} onSelect={() => {
                                             setSelectedOrder(order);
-                                            setSelectedItemId(null); // Reset item when order changes
+                                            setSelectedItemIndex(null); // Reset item when order changes
                                             setOrderPopoverOpen(false);
                                         }}>
                                             <Check className={cn("mr-2 h-4 w-4", order.id === selectedOrder?.id ? "opacity-100" : "opacity-0")} />
@@ -175,19 +176,19 @@ export default function GoodsReturnsPage() {
                             <Label>Select Item</Label>
                              <Popover open={isItemPopoverOpen} onOpenChange={setItemPopoverOpen}>
                                 <PopoverTrigger asChild>
-                                    <Button variant="outline" role="combobox" disabled={!selectedOrder} className={cn("w-full justify-between", !selectedItemId && "text-muted-foreground")}>
+                                    <Button variant="outline" role="combobox" disabled={!selectedOrder} className={cn("w-full justify-between", selectedItemIndex === null && "text-muted-foreground")}>
                                         {selectedItem ? `${selectedItem.boardType} ${selectedItem.thickness}mm ${selectedItem.size}ft` : "Select an item"}
                                         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                     </Button>
                                 </PopoverTrigger>
                                 <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                                     <Command><CommandInput placeholder="Search item..." /><CommandList><CommandEmpty>No item found.</CommandEmpty><CommandGroup>
-                                        {selectedOrder.items.map(item => (
+                                        {selectedOrder.items.map((item, index) => (
                                             <CommandItem value={item.id} key={item.id} onSelect={() => {
-                                                setSelectedItemId(item.id);
+                                                setSelectedItemIndex(index);
                                                 setItemPopoverOpen(false);
                                             }}>
-                                                <Check className={cn("mr-2 h-4 w-4", item.id === selectedItemId ? "opacity-100" : "opacity-0")} />
+                                                <Check className={cn("mr-2 h-4 w-4", index === selectedItemIndex ? "opacity-100" : "opacity-0")} />
                                                 <div className="flex flex-col">
                                                     <span>{item.boardType} {item.thickness}mm {item.size}ft - {item.quantity}pcs</span>
                                                     <span className="text-xs text-muted-foreground">{getItemDisplayString(item)}</span>
@@ -200,7 +201,7 @@ export default function GoodsReturnsPage() {
                         </div>
                     )}
 
-                    {selectedItemId && (
+                    {selectedItemIndex !== null && selectedItem && (
                          <div className="grid grid-cols-2 gap-4 pt-4">
                             <div className="grid gap-2">
                                 <Label htmlFor="a-grade">A-Grade Quantity</Label>
@@ -215,7 +216,7 @@ export default function GoodsReturnsPage() {
                 </div>
                  <DialogFooter>
                     <Button variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button>
-                    <Button onClick={handleRecordReturn} disabled={isSubmitting || !selectedItemId}>
+                    <Button onClick={handleRecordReturn} disabled={isSubmitting || selectedItemIndex === null}>
                         {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         Record Return
                     </Button>
