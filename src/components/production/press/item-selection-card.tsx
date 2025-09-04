@@ -19,7 +19,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getAcRoomPaperStock } from "@/data/inventory-data";
 import { Loader2, Edit, Weight } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "../ui/badge";
 import { PaperSelectionModal } from "./paper-selection-modal";
 import { ShiftSelectionModal } from "./shift-selection-modal";
 import { useToast } from "@/hooks/use-toast";
@@ -190,7 +190,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                     </div>
                      <div className="grid gap-1.5">
                         <Label htmlFor={`lamination-${item.id}`} className="text-xs">Lamination</Label>
-                        <Select value={plannedLamination} onValueChange={setPlannedLamination}>
+                        <Select value={plannedLamination} onValueChange={setPlannedLamination} disabled>
                             <SelectTrigger className="w-[120px]">
                                 <SelectValue placeholder="Select" />
                             </SelectTrigger>
