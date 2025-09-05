@@ -33,67 +33,6 @@ const certificateSchema = z.object({
 
 type CertificateFormValues = z.infer<typeof certificateSchema>;
 
-const CertificateForm = ({ onFormSubmit, isSubmitting, formRef }: { onFormSubmit: (data: CertificateFormValues) => void; isSubmitting: boolean; formRef: React.RefObject<HTMLFormElement> }) => {
-    const [fileName, setFileName] = React.useState<string | null>(null);
-    const [isDatePickerOpen, setIsDatePickerOpen] = React.useState(false);
-
-    const form = useForm<CertificateFormValues>({
-        resolver: zodResolver(certificateSchema),
-    });
-
-    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        if (e.target.files && e.target.files.length > 0) {
-            const file = e.target.files[0];
-            form.setValue('file', file, { shouldValidate: true });
-            setFileName(file.name);
-        } else {
-            form.setValue('file', new File([], ""), { shouldValidate: true });
-            setFileName(null);
-        }
-    };
-
-    return (
-        <Form {...form}>
-            <form ref={formRef} onSubmit={form.handleSubmit(onFormSubmit)} className="space-y-4">
-                <FormField control={form.control} name="title" render={({ field }) => (<FormItem><FormLabel>Document Title</FormLabel><FormControl><Input placeholder="e.g. Factory License" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                <FormField
-                    control={form.control}
-                    name="expiresAt"
-                    render={({ field }) => (
-                        <FormItem className="flex flex-col">
-                            <FormLabel>Expiration Date (Optional)</FormLabel>
-                            <Popover open={isDatePickerOpen} onOpenChange={setIsDatePickerOpen}><PopoverTrigger asChild><FormControl><Button variant={"outline"} className={cn("pl-3 text-left font-normal", !field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={(date) => { field.onChange(date); setIsDatePickerOpen(false); }} initialFocus /></PopoverContent>
-                            </Popover>
-                            <FormMessage />
-                        </FormItem>
-                    )}
-                />
-                 <FormField
-                    control={form.control}
-                    name="file"
-                    render={() => (
-                        <FormItem>
-                            <FormLabel>Document File</FormLabel>
-                            <FormControl>
-                                <Input
-                                    type="file"
-                                    accept="image/*,.pdf"
-                                    onChange={handleFileChange}
-                                />
-                            </FormControl>
-                            <FormMessage />
-                        </FormItem>
-                    )}
-                />
-                {fileName && (
-                    <p className="text-sm text-muted-foreground mt-2">Selected: {fileName}</p>
-                )}
-            </form>
-        </Form>
-    );
-};
-
-
 export default function CertificatesPage() {
     const { setIsNavigating } = useAuth();
     const { toast } = useToast();
@@ -102,8 +41,12 @@ export default function CertificatesPage() {
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const [isModalOpen, setIsModalOpen] = React.useState(false);
     const [docToDelete, setDocToDelete] = React.useState<Certificate | null>(null);
+    const [isDatePickerOpen, setIsDatePickerOpen] = React.useState(false);
+    const [selectedFileName, setSelectedFileName] = React.useState<string | null>(null);
 
-    const formRef = React.useRef<HTMLFormElement>(null);
+    const form = useForm<CertificateFormValues>({
+        resolver: zodResolver(certificateSchema),
+    });
 
     const fetchCertificates = React.useCallback(async () => {
         setLoading(true);
@@ -148,6 +91,14 @@ export default function CertificatesPage() {
         }
     };
     
+    // Reset form when modal closes
+    React.useEffect(() => {
+        if (!isModalOpen) {
+            form.reset({ title: '', expiresAt: undefined, file: undefined });
+            setSelectedFileName(null);
+        }
+    }, [isModalOpen, form]);
+
     return (
         <MainLayout>
              <AlertDialog open={!!docToDelete} onOpenChange={() => setDocToDelete(null)}>
@@ -162,18 +113,67 @@ export default function CertificatesPage() {
                         <DialogTitle>Upload Certificate</DialogTitle>
                         <DialogDescription>Enter the document details and upload the file.</DialogDescription>
                     </DialogHeader>
-                    <CertificateForm onFormSubmit={onSubmit} isSubmitting={isSubmitting} formRef={formRef} />
-                    <DialogFooter>
-                        <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button>
-                        <Button
-                            type="button"
-                            onClick={() => formRef.current?.requestSubmit()}
-                            disabled={isSubmitting}
-                        >
-                            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            Upload
-                        </Button>
-                    </DialogFooter>
+                    <Form {...form}>
+                        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                            <FormField control={form.control} name="title" render={({ field }) => (<FormItem><FormLabel>Document Title</FormLabel><FormControl><Input placeholder="e.g. Factory License" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                            <FormField
+                                control={form.control}
+                                name="expiresAt"
+                                render={({ field }) => (
+                                    <FormItem className="flex flex-col">
+                                        <FormLabel>Expiration Date (Optional)</FormLabel>
+                                        <Popover open={isDatePickerOpen} onOpenChange={setIsDatePickerOpen}>
+                                            <PopoverTrigger asChild>
+                                                <FormControl>
+                                                    <Button variant={"outline"} className={cn("pl-3 text-left font-normal", !field.value && "text-muted-foreground")}>
+                                                        <CalendarIcon className="mr-2 h-4 w-4" />
+                                                        {field.value ? format(field.value, "PPP") : <span>Pick a date</span>}
+                                                    </Button>
+                                                </FormControl>
+                                            </PopoverTrigger>
+                                            <PopoverContent className="w-auto p-0" align="start">
+                                                <Calendar mode="single" selected={field.value} onSelect={(date) => { field.onChange(date); setIsDatePickerOpen(false); }} initialFocus />
+                                            </PopoverContent>
+                                        </Popover>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                             <FormField
+                                control={form.control}
+                                name="file"
+                                render={({ field: { onChange, ...fieldProps }}) => (
+                                    <FormItem>
+                                        <FormLabel>Document File</FormLabel>
+                                        <FormControl>
+                                            <Input
+                                                {...fieldProps}
+                                                type="file"
+                                                accept="image/*,.pdf"
+                                                onChange={(e) => {
+                                                    const file = e.target.files?.[0];
+                                                    onChange(file);
+                                                    setSelectedFileName(file?.name || null);
+                                                }}
+                                            />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            {selectedFileName && (
+                                <p className="text-sm text-muted-foreground">Selected: {selectedFileName}</p>
+                            )}
+
+                            <DialogFooter>
+                                <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button>
+                                <Button type="submit" disabled={isSubmitting}>
+                                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                    Upload
+                                </Button>
+                            </DialogFooter>
+                        </form>
+                    </Form>
                 </DialogContent>
             </Dialog>
 
