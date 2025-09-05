@@ -152,7 +152,7 @@ export default function CertificatesPage() {
                             <FormField
                                 control={form.control}
                                 name="file"
-                                render={({ field: { onChange }}) => (
+                                render={({ field: { onChange, value, ...rest }}) => (
                                     <FormItem>
                                         <FormLabel>Document File</FormLabel>
                                         <FormControl>
@@ -160,21 +160,22 @@ export default function CertificatesPage() {
                                                 type="file"
                                                 accept="image/*,.pdf"
                                                 onChange={(e) => onChange(e.target.files?.[0])}
+                                                {...rest}
                                             />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
                                 )}
                             />
+                            <DialogFooter>
+                                <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button>
+                                <Button type="submit" disabled={isSubmitting}>
+                                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                    Upload
+                                </Button>
+                            </DialogFooter>
                         </form>
                     </Form>
-                     <DialogFooter>
-                        <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button>
-                        <Button type="button" onClick={form.handleSubmit(onSubmit)} disabled={isSubmitting}>
-                            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            Upload
-                        </Button>
-                    </DialogFooter>
                 </DialogContent>
             </Dialog>
 
