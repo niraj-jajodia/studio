@@ -106,6 +106,21 @@ export default function OrderEstimationPage() {
 
     }, [selectedOrder]);
 
+    React.useEffect(() => {
+        if (groupedItems.length > 0) {
+            const newPricingData: Record<string, Partial<PricingInfo>> = {};
+            groupedItems.forEach(group => {
+                newPricingData[group.key] = {
+                    ...pricingData[group.key],
+                    gstPercent: group.boardType === 'Bagasse' ? 12 : 18,
+                };
+            });
+            setPricingData(newPricingData);
+        }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [groupedItems]);
+
+
     const handlePricingChange = (key: string, field: keyof PricingInfo, value: string) => {
         const numericValue = value === '' ? undefined : Number(value);
         setPricingData(prev => ({
