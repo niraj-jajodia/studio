@@ -36,6 +36,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import * as z from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm, useFieldArray } from "react-hook-form";
 
 
 type ItemType = DryerPlanEntry | Press1PlanEntry | Press2PlanEntry | PackingPlanEntry | KettlePlanEntry;
@@ -127,12 +128,12 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
         },
     });
 
-    const { control, reset, handleSubmit } = form;
-    const { fields, append, remove } = (form.control as any)._options.context?.useFieldArray({
+    const { control, reset, handleSubmit, watch } = form;
+    const { fields, append, remove } = useFieldArray({
         control, name: "chemicalsUsed"
-    }) || { fields: [], append: () => {}, remove: () => {} };
+    });
     
-    const { producedQty, paperUsed, paperWastage } = watch(form);
+    const { producedQty, paperUsed, paperWastage } = watch();
     
     const producedWeight = React.useMemo(() => {
         if (machine === 'dryer') {
@@ -324,7 +325,6 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
     const isCompleted = existingReport && existingReport.producedQty >= plannedQty;
 
     const totalPaperUsed = (existingReport?.paperUsed || 0) + (existingReport?.paperWastage || 0);
-    const { watch } = form;
 
     return (
         <>
@@ -351,10 +351,11 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                         <DialogDescription asChild>{getModalDescription()}</DialogDescription>
                     </DialogHeader>
                     <Form {...form}>
-                        <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4 pt-4">
-                             {machine === 'kettle' ? (
-                                <ScrollArea className="max-h-[60vh] -mx-6 pr-6 px-6">
-                                    <div className="space-y-4">
+                        <form onSubmit={handleSubmit(handleFormSubmit)}>
+                            {machine === 'kettle' ? (
+                                <div className="py-4">
+                                <ScrollArea className="max-h-[60vh] -mx-6 px-6 pr-2">
+                                    <div className="space-y-4 pr-4">
                                         <FormField control={control} name="producedQty" render={({ field }) => (<FormItem><Label>Production Quantity (MT)</Label><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
                                         <div className="space-y-2">
                                             <div className="flex items-center justify-between">
@@ -378,8 +379,9 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                                         <FormField control={control} name="notes" render={({ field }) => (<FormItem><Label>Notes</Label><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>)} />
                                     </div>
                                 </ScrollArea>
+                                </div>
                             ) : (
-                               <div className="space-y-4">
+                               <div className="space-y-4 py-4">
                                  {machine === 'dryer' && (
                                     <Table>
                                         <TableBody>
@@ -449,10 +451,10 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                         {machine === 'kettle' ? (
                             <>
                                 <Badge variant={isCompleted ? "default" : "secondary"}>
-                                    Planned: {plannedQty} MT
+                                    Planned Batch: {plannedQty} MT
                                 </Badge>
                                 <Badge variant="outline">
-                                    Produced: {existingReport?.producedQty || 0} MT
+                                    Prod Batch: {existingReport?.producedQty || 0} MT
                                 </Badge>
                             </>
                         ) : (
