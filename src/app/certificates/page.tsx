@@ -154,7 +154,7 @@ export default function CertificatesPage() {
                             <FormField
                                 control={form.control}
                                 name="file"
-                                render={({ field: { onChange, ...restField }}) => (
+                                render={({ field: { onChange, value, ...rest }}) => (
                                     <FormItem>
                                         <FormLabel>Document File</FormLabel>
                                         <FormControl>
@@ -162,7 +162,7 @@ export default function CertificatesPage() {
                                                 type="file"
                                                 accept="image/*,.pdf"
                                                 onChange={(e) => onChange(e.target.files?.[0])}
-                                                {...restField}
+                                                {...rest}
                                             />
                                         </FormControl>
                                         {watchedFile && <p className="text-xs text-muted-foreground mt-1">Selected: {watchedFile.name}</p>}
