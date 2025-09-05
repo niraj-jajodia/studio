@@ -17,7 +17,7 @@ import { getOrdersFirebase } from "@/data/firebase-data";
 import { addPackingPlanEntry, getPackingPlanEntries, deletePackingPlanEntry } from "@/data/production-plan-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -62,7 +62,7 @@ function PackingItemSelectionCard({ item, pvcTypeOptions, onValueChange }: Packi
             onValueChange(item.id, newValues);
         } else {
             setValues({});
-            onValueChange(item.id, {});
+            onValueChange(item.id, {}); // This should clear the item from the parent state
         }
     };
     
@@ -202,10 +202,15 @@ export function PackingPlanClientPage() {
     }, [fetchInitialData]);
     
     const handleItemValueChange = (itemId: string, values: SelectedItemValue) => {
-        setSelectedItems(prev => ({
-            ...prev,
-            [itemId]: { ...prev[itemId], ...values }
-        }));
+        setSelectedItems(prev => {
+            const newSelectedItems = { ...prev };
+            if (Object.keys(values).length === 0) {
+                delete newSelectedItems[itemId];
+            } else {
+                newSelectedItems[itemId] = { ...newSelectedItems[itemId], ...values };
+            }
+            return newSelectedItems;
+        });
     }
 
     const handleSavePlan = async () => {
