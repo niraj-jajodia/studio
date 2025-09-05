@@ -21,6 +21,7 @@ import {
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
+  AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
@@ -79,9 +80,9 @@ function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: (
                     <p className="font-bold text-foreground">Error Details:</p>
                     <p>{error}</p>
                 </div>
-                <DialogFooter>
+                <AlertDialogFooter>
                     <Button variant="outline" onClick={onClose}>Close</Button>
-                </DialogFooter>
+                </AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>
     )
@@ -162,7 +163,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
         if (machine === 'dryer') {
             const dryerItem = item as DryerPlanEntry;
             const stock = await getPaperRollStock();
-            const stockKey = `${dryerItem.design.replace(/[.$#[\]\/]/g, '_')}-${dryerItem.width}`;
+            const stockKey = `${dryerItem.design.replace(/[.\$#\[\]\/]/g, '_')}-${dryerItem.width}`;
             const paperStock = stock[stockKey];
             if (paperStock) {
                 const gross = (paperStock.totalProcured || 0) - (paperStock.usedWeight || 0) - (paperStock.damagedWeight || 0);
@@ -319,7 +320,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                                                     ))}
                                                 </div>
                                             </div>
-                                             <FormField control={control} name="notes" render={({ field }) => (<FormItem><Label>Notes</Label><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                             <FormField control={control} name="notes" render={({ field }) => (<FormItem><FormLabel>Notes</FormLabel><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>)} />
                                         </div>
                                     ) : (
                                         <div className="space-y-4">
@@ -343,7 +344,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                                                     <FormField control={control} name="bGradeQty" render={({ field }) => (<FormItem><FormLabel>B-Grade Qty (pcs)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
                                                 )}
                                             </div>
-                                             <FormField control={control} name="notes" render={({ field }) => (<FormItem><Label>Notes</Label><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                             <FormField control={control} name="notes" render={({ field }) => (<FormItem><FormLabel>Notes</FormLabel><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>)} />
                                         </div>
                                     )}
                                 </CardContent>
@@ -427,3 +428,5 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
         </>
     );
 }
+
+    
