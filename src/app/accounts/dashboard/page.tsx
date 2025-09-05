@@ -69,8 +69,8 @@ export default function AccountsDashboardPage() {
             title: "Cash Expenses",
             description: "Track and manage cash expenses.",
             icon: Wallet,
-            link: "#",
-            disabled: true,
+            link: "/accounts/cash-expenses",
+            disabled: false,
         },
     ];
 

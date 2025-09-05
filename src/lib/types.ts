@@ -1,5 +1,4 @@
 
-
 import type { ThemeName } from "./themes";
 import { SortOption, FilterValues } from "./types-ui";
 
@@ -635,4 +634,16 @@ export type GoodsReturn = {
   bGradeQuantity?: number;
   slipUrl?: string;
   slipFileName?: string;
+};
+
+export type CashExpenseItem = {
+    id: string;
+    description: string;
+    amount: number;
+};
+
+export type DailyCashExpense = {
+    date: string; // YYYY-MM-DD, will be the key
+    creditItems?: CashExpenseItem[];
+    debitItems?: CashExpenseItem[];
 };
