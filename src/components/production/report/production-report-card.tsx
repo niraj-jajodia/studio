@@ -33,7 +33,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { ChevronsUpDown, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Form, FormControl, FormField, FormItem, FormMessage } from "../ui/form";
+import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import * as z from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 
@@ -127,13 +127,12 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
         },
     });
 
-    const { control, reset, getValues, watch } = form;
-    const producedQty = watch('producedQty');
-    const paperUsed = watch('paperUsed');
-    const paperWastage = watch('paperWastage');
-    const { fields, append, remove } = React.useContext(form.control._options.context as any)?.useFieldArray({
+    const { control, reset, handleSubmit } = form;
+    const { fields, append, remove } = (form.control as any)._options.context?.useFieldArray({
         control, name: "chemicalsUsed"
     }) || { fields: [], append: () => {}, remove: () => {} };
+    
+    const { producedQty, paperUsed, paperWastage } = watch(form);
     
     const producedWeight = React.useMemo(() => {
         if (machine === 'dryer') {
@@ -157,7 +156,14 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
             });
         } else {
             setExistingReport(null);
-            reset();
+            reset({
+                producedQty: undefined,
+                bGradeQty: undefined,
+                paperUsed: undefined,
+                paperWastage: undefined,
+                notes: '',
+                chemicalsUsed: [],
+            });
         }
 
         if (machine === 'dryer') {
@@ -190,7 +196,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
         append({ id: `new-${Date.now()}`, chemicalName: '', weight: 0 });
     };
 
-    const handleSubmit = async (data: ReportFormValues) => {
+    const handleFormSubmit = async (data: ReportFormValues) => {
         setIsLoading(true);
         let reportEntry: Omit<ProductionReportEntry, 'id'>;
         try {
@@ -318,6 +324,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
     const isCompleted = existingReport && existingReport.producedQty >= plannedQty;
 
     const totalPaperUsed = (existingReport?.paperUsed || 0) + (existingReport?.paperWastage || 0);
+    const { watch } = form;
 
     return (
         <>
@@ -343,62 +350,59 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                         <DialogTitle>Add Production Report</DialogTitle>
                         <DialogDescription asChild>{getModalDescription()}</DialogDescription>
                     </DialogHeader>
-                    
                     <Form {...form}>
-                         <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4 pt-4">
-                            <ScrollArea className="max-h-[60vh] pr-6">
-                                <div className="space-y-4">
-                                {machine === 'dryer' ? (
+                        <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4 pt-4">
+                             {machine === 'kettle' ? (
+                                <ScrollArea className="max-h-[60vh] -mx-6 pr-6 px-6">
                                     <div className="space-y-4">
-                                        <Table>
-                                            <TableBody>
-                                                <TableRow><TableCell className="font-medium">Opening Weight</TableCell><TableCell className="text-right">{openingWeight.toFixed(2)} kgs</TableCell></TableRow>
-                                                <TableRow><TableCell className="font-medium text-blue-600">Approx Required Weight</TableCell><TableCell className="text-right text-blue-600">{producedWeight.toFixed(2)} kgs</TableCell></TableRow>
-                                                <TableRow><TableCell className="font-medium">Closing Weight</TableCell><TableCell className="text-right">{closingWeight.toFixed(2)} kgs</TableCell></TableRow>
-                                            </TableBody>
-                                        </Table>
-                                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                            <FormField control={control} name="producedQty" render={({ field }) => (<FormItem><FormLabel>Production (pcs)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                            <FormField control={control} name="paperUsed" render={({ field }) => (<FormItem><FormLabel>Paper Used (kgs)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                            <FormField control={control} name="paperWastage" render={({ field }) => (<FormItem><FormLabel>Paper Wastage (kgs)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                        </div>
-                                        <FormField control={control} name="notes" render={({ field }) => (<FormItem><FormLabel>Notes</FormLabel><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                    </div>
-                                ) : machine === 'kettle' ? (
-                                    <div className="space-y-4">
-                                        <FormField control={control} name="producedQty" render={({ field }) => (<FormItem><FormLabel>Production Quantity (MT)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                        <FormField control={control} name="producedQty" render={({ field }) => (<FormItem><Label>Production Quantity (MT)</Label><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
                                         <div className="space-y-2">
                                             <div className="flex items-center justify-between">
                                                 <Label>Chemicals Used</Label>
                                                 <Button type="button" size="sm" variant="outline" onClick={addChemicalRow}><PlusCircle className="mr-2 h-4 w-4" /> Add</Button>
                                             </div>
                                             <div className="space-y-2">
-                                                {fields.map((chem: ReportChemicalUsage, index: number) => (
+                                                {fields.map((chem: any, index: number) => (
                                                     <div key={chem.id || index} className="grid grid-cols-12 gap-2 items-center">
-                                                         <div className="col-span-7">
+                                                            <div className="col-span-7">
                                                             <FormField control={control} name={`chemicalsUsed.${index}.chemicalName`} render={({ field }) => (<FormItem><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select chemical" /></SelectTrigger></FormControl><SelectContent>{productConfig?.chemicalNames.map(c => <SelectItem key={c.id} value={c.value}>{c.value}</SelectItem>)}</SelectContent></Select><FormMessage /></FormItem>)} />
                                                         </div>
                                                         <div className="col-span-4">
-                                                             <FormField control={control} name={`chemicalsUsed.${index}.weight`} render={({ field }) => (<FormItem><FormControl><Input type="number" placeholder="Weight (kgs)" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                                                <FormField control={control} name={`chemicalsUsed.${index}.weight`} render={({ field }) => (<FormItem><FormControl><Input type="number" placeholder="Weight (kgs)" {...field} /></FormControl><FormMessage /></FormItem>)} />
                                                         </div>
                                                         <Button type="button" variant="ghost" size="icon" className="col-span-1" onClick={() => remove(index)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                                                     </div>
                                                 ))}
                                             </div>
                                         </div>
-                                        <FormField control={control} name="notes" render={({ field }) => (<FormItem><FormLabel>Notes</FormLabel><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                        <FormField control={control} name="notes" render={({ field }) => (<FormItem><Label>Notes</Label><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>)} />
                                     </div>
-                                ) : (
-                                    <div className="space-y-4">
-                                        <div className="grid grid-cols-2 gap-4">
-                                            <FormField control={control} name="producedQty" render={({ field }) => (<FormItem><FormLabel>Production Qty (pcs)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                            <FormField control={control} name="bGradeQty" render={({ field }) => (<FormItem><FormLabel>B-Grade Qty (pcs)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                        </div>
-                                        <FormField control={control} name="notes" render={({ field }) => (<FormItem><FormLabel>Notes</FormLabel><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                    </div>
-                                )}
+                                </ScrollArea>
+                            ) : (
+                               <div className="space-y-4">
+                                 {machine === 'dryer' && (
+                                    <Table>
+                                        <TableBody>
+                                            <TableRow><TableCell className="font-medium">Opening Weight</TableCell><TableCell className="text-right">{openingWeight.toFixed(2)} kgs</TableCell></TableRow>
+                                            <TableRow><TableCell className="font-medium text-blue-600">Approx Required Weight</TableCell><TableCell className="text-right text-blue-600">{producedWeight.toFixed(2)} kgs</TableCell></TableRow>
+                                            <TableRow><TableCell className="font-medium">Closing Weight</TableCell><TableCell className="text-right">{closingWeight.toFixed(2)} kgs</TableCell></TableRow>
+                                        </TableBody>
+                                    </Table>
+                                 )}
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                    <FormField control={control} name="producedQty" render={({ field }) => (<FormItem><Label>Production (pcs)</Label><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                    {machine === 'dryer' ? (
+                                        <>
+                                            <FormField control={control} name="paperUsed" render={({ field }) => (<FormItem><Label>Paper Used (kgs)</Label><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                            <FormField control={control} name="paperWastage" render={({ field }) => (<FormItem><Label>Paper Wastage (kgs)</Label><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                        </>
+                                    ) : (
+                                         <FormField control={control} name="bGradeQty" render={({ field }) => (<FormItem><Label>B-Grade Qty (pcs)</Label><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                    )}
                                 </div>
-                            </ScrollArea>
+                                <FormField control={control} name="notes" render={({ field }) => (<FormItem><Label>Notes</Label><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                </div>
+                            )}
                             <DialogFooter>
                                 <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button>
                                 <Button type="submit" disabled={isLoading}>
@@ -445,21 +449,21 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                         {machine === 'kettle' ? (
                             <>
                                 <Badge variant={isCompleted ? "default" : "secondary"}>
-                                    Planned Batch: {plannedQty} MT
+                                    Planned: {plannedQty} MT
                                 </Badge>
                                 <Badge variant="outline">
-                                    Prod. Batch: {existingReport?.producedQty || 0} MT
+                                    Produced: {existingReport?.producedQty || 0} MT
                                 </Badge>
                             </>
                         ) : (
-                             <>
+                            <>
                                 <Badge variant={isCompleted ? "default" : "secondary"}>
                                     Plan: {plannedQty} pcs
                                 </Badge>
                                 <Badge variant="outline">
                                     Prod: {existingReport?.producedQty || 0} pcs
                                 </Badge>
-                             </>
+                            </>
                         )}
                         
                         {machine === 'dryer' ? (
