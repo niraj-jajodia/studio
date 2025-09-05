@@ -289,7 +289,6 @@ export default function WaterCanSupplyPage() {
                                                 type="file"
                                                 accept="image/*,.pdf"
                                                 onChange={(e) => onChange(e.target.files?.[0])}
-                                                {...rest}
                                             />
                                         </FormControl>
                                         <FormMessage />

@@ -66,7 +66,16 @@ export default function FirewoodSupplyPage() {
 
     const form = useForm<SupplyFormValues>({
         resolver: zodResolver(supplySchema),
-        defaultValues: { date: new Date(), slipFile: undefined }
+        defaultValues: { 
+            date: new Date(), 
+            slipFile: undefined, 
+            vendorId: '', 
+            vendorName: '',
+            totalWeight: undefined,
+            costPerKg: undefined,
+            totalCost: 0,
+            advancePaid: 0,
+        }
     });
 
     const { watch, setValue, reset } = form;
@@ -279,7 +288,6 @@ export default function FirewoodSupplyPage() {
                                                 type="file"
                                                 accept="image/*,.pdf"
                                                 onChange={(e) => onChange(e.target.files?.[0])}
-                                                {...rest}
                                             />
                                         </FormControl>
                                         <FormMessage />

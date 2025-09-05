@@ -46,6 +46,11 @@ export default function CertificatesPage() {
 
     const form = useForm<CertificateFormValues>({
         resolver: zodResolver(certificateSchema),
+        defaultValues: {
+            title: '',
+            expiresAt: undefined,
+            file: undefined,
+        }
     });
 
     const fetchCertificates = React.useCallback(async () => {
@@ -147,7 +152,6 @@ export default function CertificatesPage() {
                                         <FormLabel>Document File</FormLabel>
                                         <FormControl>
                                             <Input
-                                                {...fieldProps}
                                                 type="file"
                                                 accept="image/*,.pdf"
                                                 onChange={(e) => {

@@ -84,6 +84,7 @@ export default function LoadingUnloadingJobPage() {
             vendorId: '',
             vendorName: '',
             jobType: undefined,
+            description: '',
             totalWeight: undefined,
             costPerMt: undefined,
             totalCost: 0,
@@ -139,7 +140,7 @@ export default function LoadingUnloadingJobPage() {
             });
         } else {
             setJobToEdit(null);
-            reset({ date: new Date(), vendorId: '', vendorName: '', jobType: undefined, totalWeight: undefined, costPerMt: undefined, totalCost: 0, advancePaid: 0, slipFile: undefined });
+            reset({ date: new Date(), vendorId: '', vendorName: '', jobType: undefined, description: '', totalWeight: undefined, costPerMt: undefined, totalCost: 0, advancePaid: 0, slipFile: undefined });
         }
         setIsModalOpen(true);
     };
@@ -320,7 +321,6 @@ export default function LoadingUnloadingJobPage() {
                                                 type="file"
                                                 accept="image/*,.pdf"
                                                 onChange={(e) => onChange(e.target.files?.[0])}
-                                                {...rest}
                                             />
                                         </FormControl>
                                         <FormMessage />

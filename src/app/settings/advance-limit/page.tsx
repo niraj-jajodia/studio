@@ -107,7 +107,7 @@ export default function AdvanceLimitSettingsPage() {
                                         <FormItem>
                                             <FormLabel>Amount (₹)</FormLabel>
                                             <FormControl>
-                                                <Input type="number" placeholder="Enter amount" {...field} />
+                                                <Input type="number" placeholder="Enter amount" {...field} value={field.value ?? ''} />
                                             </FormControl>
                                             <FormMessage />
                                         </FormItem>

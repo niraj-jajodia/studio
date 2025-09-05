@@ -186,7 +186,7 @@ export default function AccountSettingsPage() {
                                     render={({ field }) => (
                                         <FormItem>
                                             <FormLabel>Contact Number</FormLabel>
-                                            <FormControl><Input placeholder="+91 98765 43210" {...field} /></FormControl>
+                                            <FormControl><Input placeholder="+91 98765 43210" {...field} value={field.value ?? ''} /></FormControl>
                                             <FormMessage />
                                         </FormItem>
                                     )}

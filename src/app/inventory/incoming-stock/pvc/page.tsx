@@ -74,7 +74,15 @@ export default function PvcSupplyPage() {
 
     const form = useForm<SupplyFormValues>({
         resolver: zodResolver(supplySchema),
-        defaultValues: { items: [] },
+        defaultValues: { 
+            items: [],
+            notes: '',
+            reportFile: undefined,
+            supplier: '',
+            supplierInvoiceNumber: '',
+            transportName: '',
+            vehicleNumber: '',
+        },
     });
     
     const { fields, append, remove } = useFieldArray({
@@ -123,7 +131,7 @@ export default function PvcSupplyPage() {
                 vehicleNumber: '',
                 arrivalDateTime: new Date(),
                 completedDateTime: new Date(),
-                items: [{ id: 'new-0', pvcType: '', width: undefined, quantity: undefined }],
+                items: [{ id: `new-${Date.now()}`, pvcType: '', width: undefined, quantity: undefined }],
                 notes: '',
                 reportFile: undefined,
             });
@@ -349,7 +357,7 @@ export default function PvcSupplyPage() {
                                     <CardHeader><CardTitle>Notes & Report</CardTitle></CardHeader>
                                     <CardContent className="space-y-4">
                                         <FormField control={form.control} name="notes" render={({ field }) => (<FormItem><FormLabel>Notes (Optional)</FormLabel><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                        <FormField control={form.control} name="reportFile" render={({ field: { onChange, value, ...rest } }) => (<FormItem><FormLabel><div className="flex items-center gap-2"><Upload className="h-4 w-4" /><span>Upload Report (PDF)</span></div></FormLabel><FormControl><Input type="file" accept=".pdf" onChange={(e) => onChange(e.target.files?.[0])} {...rest} /></FormControl>{supplyToEdit?.reportUrl && <Link href={supplyToEdit.reportUrl} target="_blank" className="text-sm text-primary underline">View current report</Link>}<FormMessage /></FormItem>)} />
+                                        <FormField control={form.control} name="reportFile" render={({ field: { onChange, value, ...rest } }) => (<FormItem><FormLabel><div className="flex items-center gap-2"><Upload className="h-4 w-4" /><span>Upload Report (PDF)</span></div></FormLabel><FormControl><Input type="file" accept=".pdf" onChange={(e) => onChange(e.target.files?.[0])} /></FormControl>{supplyToEdit?.reportUrl && <Link href={supplyToEdit.reportUrl} target="_blank" className="text-sm text-primary underline">View current report</Link>}<FormMessage /></FormItem>)} />
                                     </CardContent>
                                 </Card>
                             </fieldset>
