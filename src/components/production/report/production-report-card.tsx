@@ -6,7 +6,7 @@ import { format } from "date-fns";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { DryerPlanEntry, PackingPlanEntry, Press1PlanEntry, Press2PlanEntry, ProductionReportEntry, PaperRollStockItem, KettlePlanEntry, ReportChemicalUsage, ProductVariable } from "@/lib/types";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "../ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,11 +21,10 @@ import {
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
-  AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
+import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "../ui/tooltip";
 import { Textarea } from "@/components/ui/textarea";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
@@ -304,9 +303,9 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                     </DialogHeader>
                     <Form {...form}>
                         <form onSubmit={handleSubmit(handleFormSubmit)}>
-                            <ScrollArea className="max-h-[60vh] -mx-6 px-6">
-                                <div className="py-4">
-                                    <Card>
+                            <ScrollArea className="max-h-[70vh] -mx-6 px-6">
+                                <div className="space-y-4 pt-4">
+                                     <Card>
                                         <CardContent className="pt-6 space-y-4">
                                             {machine === 'kettle' ? (
                                                 <>
@@ -443,3 +442,5 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
         </>
     );
 }
+
+    
