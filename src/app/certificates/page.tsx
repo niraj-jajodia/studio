@@ -149,7 +149,7 @@ export default function CertificatesPage() {
                     </DialogHeader>
                     <Form {...form}>
                         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                            <FormField control={form.control} name="title" render={({ field }) => (<FormItem><FormLabel>Document Title</FormLabel><FormControl><Input placeholder="e.g. Factory License" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>)} />
+                            <FormField control={form.control} name="title" render={({ field }) => (<FormItem><FormLabel>Document Title</FormLabel><FormControl><Input placeholder="e.g. Factory License" {...field} /></FormControl><FormMessage /></FormItem>)} />
                             <FormField
                                 control={form.control}
                                 name="expiresAt"
@@ -226,7 +226,12 @@ export default function CertificatesPage() {
                                 <TableBody>
                                     {certificates.map(doc => (
                                         <TableRow key={doc.id}>
-                                            <TableCell className="font-medium flex items-center gap-2 py-2"><FileIcon className="h-4 w-4 text-muted-foreground"/>{doc.title}</TableCell>
+                                            <TableCell className="font-medium py-2">
+                                                <div className="flex items-center gap-2">
+                                                    <FileIcon className="h-4 w-4 text-muted-foreground"/>
+                                                    {doc.title}
+                                                </div>
+                                            </TableCell>
                                             <TableCell className="py-2">{format(parseISO(doc.uploadedAt), 'PPP')}</TableCell>
                                             <TableCell className="py-2">{doc.expiresAt ? format(parseISO(doc.expiresAt), 'PPP') : 'N/A'}</TableCell>
                                             <TableCell className="text-right py-2">
