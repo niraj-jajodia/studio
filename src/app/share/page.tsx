@@ -5,7 +5,7 @@ import * as React from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { FileText, Share2, Banknote, BookOpen, Loader2, Images } from "lucide-react";
+import { FileText, Share2, Banknote, BookOpen, Loader2, Images, FileSpreadsheet } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { getDocumentUrl, SharedDocument } from "@/data/firebase-data";
 import { MainLayout } from "@/components/layout/main-layout";
@@ -63,38 +63,19 @@ export default function SharePage() {
                 });
                 return;
             }
-            
-            // Fetch the file from the URL
-            const response = await fetch(url);
-            if (!response.ok) {
-                throw new Error('Failed to fetch the document.');
-            }
-            const blob = await response.blob();
-            const file = new File([blob], `${docType}.pdf`, { type: 'application/pdf' });
-            
-            if (navigator.canShare && navigator.canShare({ files: [file] })) {
-                 await navigator.share({
-                    files: [file],
-                    title: title,
-                    text: message,
-                });
-                 toast({
-                    title: "Shared Successfully!",
-                    description: `The ${title.toLowerCase()} has been shared.`,
-                });
-            } else {
-                 // This fallback to sharing the link is now removed per user request.
-                 // If direct file sharing is not possible, we show an error.
-                 throw new Error("Your browser does not support sharing files directly. Please try on a mobile device.");
-            }
+
+            await navigator.share({
+                title: title,
+                text: `${message}\n\nView Document: ${url}`,
+                url: url,
+            });
 
         } catch (error: any) {
-            // Don't show an error if the user cancels the share dialog
             if (error.name !== 'AbortError') {
                 console.error("Failed to share document", error);
                 toast({
                     title: "Error Sharing Document",
-                    description: error.message || "Could not share the document. Please try again.",
+                    description: "Could not share the document. Please try again.",
                     variant: "destructive",
                 });
             }
@@ -150,6 +131,22 @@ export default function SharePage() {
                                 <Link href="/share/board-photos">
                                     <Share2 />
                                     <span>Share Photos</span>
+                                </Link>
+                            </Button>
+                        </CardContent>
+                    </Card>
+                    <Card>
+                        <CardHeader className="flex flex-row items-center gap-4 space-y-0">
+                             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+                                <FileSpreadsheet className="h-6 w-6" />
+                            </div>
+                            <CardTitle>Order Estimation</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <Button asChild className="w-full" onClick={() => setIsNavigating(true)}>
+                                <Link href="/share/order-estimation">
+                                    <Share2 />
+                                    <span>Generate Estimate</span>
                                 </Link>
                             </Button>
                         </CardContent>
