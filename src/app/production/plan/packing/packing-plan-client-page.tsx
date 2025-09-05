@@ -57,7 +57,7 @@ interface PackingItemSelectionCardProps {
 }
 
 function PackingItemSelectionCard({ item, pvcTypeOptions, onValueChange, isSelected, onSelectToggle }: PackingItemSelectionCardProps) {
-    const [values, setValues] = React.useState<SelectedItemValue>({});
+    const [values, setValues] = React.useState<SelectedItemValue>({ quantity: item.remainingqty ?? item.quantity });
     
     const shouldShowSide2 = item.side2Design && !(item.lamination === 'BSL' && item.side1Design === item.side2Design);
     const remainingQty = item.remainingqty ?? item.quantity;
@@ -201,7 +201,7 @@ export function PackingPlanClientPage() {
             const plannedItemIds = new Set(packingItems.map(p => p.item.id));
             
             const ordersForPacking = allOrders
-                .filter(o => (o.status === 'active' || o.status === 'completed') && o.items)
+                .filter(o => o && o.items && (o.status === 'active' || o.status === 'completed'))
                 .map(order => ({
                     ...order,
                     items: order.items.filter(item =>
