@@ -11,7 +11,7 @@ import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { getCertificates } from "@/data/firebase-data";
 import { Certificate } from "@/lib/types";
-import { differenceInDays, isAfter, parseISO, isBefore, startOfToday } from "date-fns";
+import { differenceInDays, isAfter, parseISO, isBefore, startOfToday, format } from "date-fns";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import Link from "next/link";
 
