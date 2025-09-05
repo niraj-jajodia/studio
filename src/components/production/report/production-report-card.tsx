@@ -5,7 +5,7 @@ import * as React from "react";
 import { format } from "date-fns";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { DryerPlanEntry, PackingPlanEntry, Press1PlanEntry, Press2PlanEntry, ProductionReportEntry, PaperRollStockItem } from "@/lib/types";
+import { DryerPlanEntry, PackingPlanEntry, Press1PlanEntry, Press2PlanEntry, ProductionReportEntry, PaperRollStockItem, KettlePlanEntry } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -25,11 +25,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
+import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "../ui/tooltip";
 import { Textarea } from "@/components/ui/textarea";
 
-type ItemType = DryerPlanEntry | Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
-type MachineType = 'dryer' | 'press1' | 'press2' | 'packing';
+type ItemType = DryerPlanEntry | Press1PlanEntry | Press2PlanEntry | PackingPlanEntry | KettlePlanEntry;
+type MachineType = 'dryer' | 'press1' | 'press2' | 'packing' | 'kettle';
 
 const calculateWeight = (quantity: number, paperSize: string): number => {
     if (!quantity || !paperSize) return 0;
@@ -229,12 +229,14 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
     };
     
     const getTitle = () => {
+        if (machine === 'kettle') return `Production: ${(item as KettlePlanEntry).productionType}`;
         if ('design' in item) return `${item.design} - ${item.paperSize}`;
         if ('item' in item) return `${item.item.boardType} - ${item.item.thickness}mm - ${item.item.size}ft`;
         return 'Unknown Item';
     }
 
     const getDetails = () => {
+        if (machine === 'kettle') return `Planned Weight: ${(item as KettlePlanEntry).batchWeight} MT`;
         if ('item' in item) {
             const details = [item.item.lamination];
             if (item.item.laminateFinish) details.push(item.item.laminateFinish);
@@ -247,6 +249,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
     }
     
     const getModalDescription = () => {
+        if (machine === 'kettle') return `Log production for the ${(item as KettlePlanEntry).batchWeight} MT batch.`;
         if ('item' in item) { // For Press and Packing
             return (
                 <div className="space-y-1 text-sm">
@@ -259,7 +262,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
         return getTitle();
     };
 
-    const plannedQty = 'plannedQuantity' in item ? item.plannedQuantity : item.quantity;
+    const plannedQty = 'plannedQuantity' in item ? item.plannedQuantity : ('quantity' in item ? item.quantity : (item as KettlePlanEntry).batchWeight);
     const isCompleted = existingReport && existingReport.producedQty >= plannedQty;
 
     const totalPaperUsed = (existingReport?.paperUsed || 0) + (existingReport?.paperWastage || 0);
@@ -363,6 +366,10 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                         {machine === 'dryer' ? (
                             <Badge variant="outline" className="text-blue-600">
                                 Used: {totalPaperUsed.toFixed(1)}kg
+                            </Badge>
+                        ) : machine === 'kettle' ? (
+                            <Badge variant="outline">
+                                Batch: {(item as KettlePlanEntry).batchWeight} MT
                             </Badge>
                         ) : (
                             <Badge variant="outline" className="text-destructive">
