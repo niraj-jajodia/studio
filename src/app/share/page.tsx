@@ -130,7 +130,7 @@ export default function SharePage() {
                             <Button asChild className="w-full" onClick={() => setIsNavigating(true)}>
                                 <Link href="/share/board-photos">
                                     <Share2 />
-                                    <span>Share Photos</span>
+                                    <span>View Photos</span>
                                 </Link>
                             </Button>
                         </CardContent>
@@ -146,7 +146,7 @@ export default function SharePage() {
                             <Button asChild className="w-full" onClick={() => setIsNavigating(true)}>
                                 <Link href="/share/order-estimation">
                                     <Share2 />
-                                    <span>Generate Estimate</span>
+                                    <span>Create Estimate</span>
                                 </Link>
                             </Button>
                         </CardContent>
