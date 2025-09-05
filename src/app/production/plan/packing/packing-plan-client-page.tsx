@@ -76,7 +76,7 @@ function PackingItemSelectionCard({ item, pvcTypeOptions, onValueChange, isSelec
             setValues(newValues);
             onValueChange(item.id, newValues);
         } else {
-            setValues({});
+            // When deselecting, we need to signal a removal
             onValueChange(item.id, {});
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -200,17 +200,21 @@ export function PackingPlanClientPage() {
 
             const plannedItemIds = new Set(packingItems.map(p => p.item.id));
             
-            const ordersForPacking = allOrders
-                .filter(o => o && o.items && (o.status === 'active' || o.status === 'completed'))
-                .map(order => ({
-                    ...order,
-                    items: order.items.filter(item =>
-                        (item.orderItemStatus === 'Pending Packing' || item.orderItemStatus === 'Completed') &&
-                        !plannedItemIds.has(item.id) &&
-                        (item.pvc === 'One Side PVC' || item.pvc === 'Both Side PVC')
-                    )
-                }))
-                .filter(order => order.items.length > 0);
+             const ordersForPacking = allOrders.filter(order => {
+                // An order is eligible if it's active AND has at least one item ready for packing that isn't already planned.
+                if (order.status !== 'active' && order.status !== 'completed') {
+                    return false;
+                }
+                if (!Array.isArray(order.items)) {
+                    return false;
+                }
+                return order.items.some(item => 
+                    (item.orderItemStatus === 'Pending Packing' || item.orderItemStatus === 'Completed') &&
+                    (item.pvc === 'One Side PVC' || item.pvc === 'Both Side PVC') &&
+                    !plannedItemIds.has(item.id)
+                );
+            });
+
 
             setOrders(ordersForPacking);
             setPlannedItems(packingItems);
@@ -245,7 +249,7 @@ export function PackingPlanClientPage() {
     const handleItemValueChange = (itemId: string, values: SelectedItemValue) => {
         setSelectedItems(prev => {
             const newSelectedItems = { ...prev };
-            if (Object.keys(values).length === 0) {
+            if (Object.keys(values).length === 0 && !values.quantity) {
                  if(newSelectedItems[itemId]) delete newSelectedItems[itemId];
             } else {
                 newSelectedItems[itemId] = { ...newSelectedItems[itemId], ...values };
