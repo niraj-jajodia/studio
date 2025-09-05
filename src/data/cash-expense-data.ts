@@ -10,7 +10,10 @@ export async function getDailyCashExpenses(): Promise<DailyCashExpense[]> {
         const snapshot = await get(cashExpensesRef);
         if (snapshot.exists()) {
             const data = snapshot.val();
-            const expenses = Object.values(data) as DailyCashExpense[];
+            const expenses = Object.entries(data).map(([date, values]) => ({
+                date,
+                ...(values as Omit<DailyCashExpense, 'date'>)
+            }));
             return expenses.sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime());
         }
         return [];
