@@ -24,6 +24,7 @@ type GroupedItem = {
     boardType: string;
     thickness: number;
     size: string;
+    pvc?: string;
     totalQuantity: number;
     subItems: OrderItem[];
 };
@@ -39,7 +40,7 @@ const getItemDisplayString = (item: OrderItem) => {
         item.lamination,
         designsString,
         item.laminateFinish,
-        item.pvc,
+        // item.pvc, // PVC is now part of the group title
     ].filter(Boolean).join(' - ');
 };
 
@@ -75,13 +76,15 @@ export default function OrderEstimationPage() {
         const groups: Record<string, GroupedItem> = {};
 
         selectedOrder.items.forEach(item => {
-            const key = `${item.boardType}-${item.thickness}-${item.size}`;
+            const pvcValue = item.pvc || 'No PVC';
+            const key = `${item.boardType}-${item.thickness}-${item.size}-${pvcValue}`;
             if (!groups[key]) {
                 groups[key] = {
                     key,
                     boardType: item.boardType,
                     thickness: item.thickness,
                     size: item.size,
+                    pvc: item.pvc,
                     totalQuantity: 0,
                     subItems: [],
                 };
@@ -119,7 +122,7 @@ export default function OrderEstimationPage() {
                                 {groupedItems.map(group => (
                                     <TableRow key={group.key}>
                                         <TableCell>
-                                            <div className="font-bold">{group.boardType} {group.thickness}mm {group.size}ft</div>
+                                            <div className="font-bold">{group.boardType} {group.thickness}mm {group.size}ft ({group.pvc || 'No PVC'})</div>
                                             <ul className="list-disc list-inside pl-2 text-muted-foreground text-xs mt-1">
                                                 {group.subItems.map(subItem => (
                                                     <li key={subItem.id}>
