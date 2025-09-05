@@ -137,6 +137,7 @@ export default function OrderEstimationPage() {
         
         const doc = new jsPDF({
             orientation: "landscape",
+            compress: true,
         });
         
         doc.setFont("Helvetica");
@@ -292,7 +293,7 @@ export default function OrderEstimationPage() {
                         </Button>
                         <Button disabled={!selectedOrderId} onClick={() => setIsModalOpen(true)}>
                             <FileSpreadsheet className="mr-2 h-4 w-4" />
-                            Generate Estimate
+                            Create Estimate
                         </Button>
                     </div>
                 </div>
