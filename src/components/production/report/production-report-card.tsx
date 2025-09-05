@@ -33,10 +33,29 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { ChevronsUpDown, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Form, FormControl, FormField, FormItem, FormMessage } from "../ui/form";
+import * as z from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
 
 
 type ItemType = DryerPlanEntry | Press1PlanEntry | Press2PlanEntry | PackingPlanEntry | KettlePlanEntry;
 type MachineType = 'dryer' | 'press1' | 'press2' | 'packing' | 'kettle';
+
+const reportSchema = z.object({
+    producedQty: z.coerce.number().optional(),
+    bGradeQty: z.coerce.number().optional(),
+    paperUsed: z.coerce.number().optional(),
+    paperWastage: z.coerce.number().optional(),
+    notes: z.string().optional(),
+    chemicalsUsed: z.array(z.object({
+        id: z.string(),
+        chemicalName: z.string().min(1, "Required"),
+        weight: z.coerce.number().min(0.01, "Required"),
+    })).optional()
+});
+
+type ReportFormValues = z.infer<typeof reportSchema>;
+
 
 const calculateWeight = (quantity: number, paperSize: string): number => {
     if (!quantity || !paperSize) return 0;
@@ -87,12 +106,6 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
     const { toast } = useToast();
     const { productConfig } = useOrderFormData();
     const [isModalOpen, setIsModalOpen] = React.useState(false);
-    const [producedQty, setProducedQty] = React.useState<number | string>("");
-    const [bGradeQty, setBGradeQty] = React.useState<number | string>("");
-    const [paperUsed, setPaperUsed] = React.useState<number | string>("");
-    const [paperWastage, setPaperWastage] = React.useState<number | string>("");
-    const [notes, setNotes] = React.useState("");
-    const [chemicalsUsed, setChemicalsUsed] = React.useState<ReportChemicalUsage[]>([]);
     const [isLoading, setIsLoading] = React.useState(false);
     const [existingReport, setExistingReport] = React.useState<ProductionReportEntry | null>(null);
     const [openingWeight, setOpeningWeight] = React.useState(0);
@@ -100,39 +113,51 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
     const [isDeleteAlertOpen, setIsDeleteAlertOpen] = React.useState(false);
     const [error, setError] = React.useState<string | null>(null);
 
+    const dateString = format(date, "yyyy-MM-dd");
+    
+     const form = useForm<ReportFormValues>({
+        resolver: zodResolver(reportSchema),
+        defaultValues: {
+            producedQty: undefined,
+            bGradeQty: undefined,
+            paperUsed: undefined,
+            paperWastage: undefined,
+            notes: '',
+            chemicalsUsed: [],
+        },
+    });
+
+    const { control, reset, getValues, watch } = form;
+    const producedQty = watch('producedQty');
+    const paperUsed = watch('paperUsed');
+    const paperWastage = watch('paperWastage');
+    const { fields, append, remove } = React.useContext(form.control._options.context as any)?.useFieldArray({
+        control, name: "chemicalsUsed"
+    }) || { fields: [], append: () => {}, remove: () => {} };
+    
     const producedWeight = React.useMemo(() => {
         if (machine === 'dryer') {
-            return calculateWeight(Number(producedQty), (item as DryerPlanEntry).paperSize);
+            return calculateWeight(Number(producedQty) || 0, (item as DryerPlanEntry).paperSize);
         }
         return 0;
     }, [producedQty, item, machine]);
 
-    const dateString = format(date, "yyyy-MM-dd");
-    
     const fetchReport = React.useCallback(async () => {
         setIsLoading(true);
         const report = await getProductionReportEntry(dateString, machine, item.id);
         if (report) {
             setExistingReport(report);
-            setProducedQty(report.producedQty || "");
-            setNotes(report.notes || "");
-
-            if (machine === 'dryer') {
-                setPaperUsed(report.paperUsed || "");
-                setPaperWastage(report.paperWastage || "");
-            } else if (machine === 'kettle') {
-                setChemicalsUsed(report.chemicalsUsed || []);
-            } else {
-                setBGradeQty(report.bGradeQty || "");
-            }
+            reset({
+                producedQty: report.producedQty || undefined,
+                bGradeQty: report.bGradeQty || undefined,
+                paperUsed: report.paperUsed || undefined,
+                paperWastage: report.paperWastage || undefined,
+                notes: report.notes || '',
+                chemicalsUsed: report.chemicalsUsed || [],
+            });
         } else {
             setExistingReport(null);
-            setProducedQty("");
-            setBGradeQty("");
-            setPaperUsed("");
-            setPaperWastage("");
-            setNotes("");
-            setChemicalsUsed([]);
+            reset();
         }
 
         if (machine === 'dryer') {
@@ -146,12 +171,8 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
             }
         }
         setIsLoading(false);
-    }, [dateString, machine, item]);
+    }, [dateString, machine, item, reset]);
 
-
-    React.useEffect(() => {
-        fetchReport();
-    }, [fetchReport]);
 
     React.useEffect(() => {
         if(isModalOpen) {
@@ -166,24 +187,10 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
     }, [openingWeight, paperUsed, paperWastage]);
 
     const addChemicalRow = () => {
-        setChemicalsUsed(prev => [...prev, { id: `new-${Date.now()}`, chemicalName: '', weight: 0 }]);
-    };
-    
-    const removeChemicalRow = (id: string) => {
-        setChemicalsUsed(prev => prev.filter(c => c.id !== id));
+        append({ id: `new-${Date.now()}`, chemicalName: '', weight: 0 });
     };
 
-    const handleChemicalChange = (id: string, key: 'chemicalName' | 'weight', value: string) => {
-        setChemicalsUsed(prev => prev.map(c => {
-            if (c.id === id) {
-                return { ...c, [key]: value };
-            }
-            return c;
-        }));
-    };
-
-
-    const handleSubmit = async () => {
+    const handleSubmit = async (data: ReportFormValues) => {
         setIsLoading(true);
         let reportEntry: Omit<ProductionReportEntry, 'id'>;
         try {
@@ -198,8 +205,8 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                      setIsLoading(false);
                      return;
                  }
-                 const numericProduced = Number(producedQty) || 0;
-                 const numericPaperUsed = Number(paperUsed) || 0;
+                 const numericProduced = data.producedQty || 0;
+                 const numericPaperUsed = data.paperUsed || 0;
                  if (numericProduced <= 0 || numericPaperUsed <= 0) {
                      toast({ title: "Invalid Input", description: "Produced Quantity and Paper Used must be greater than zero.", variant: "destructive"});
                      setIsLoading(false);
@@ -210,13 +217,13 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                     planId: item.id,
                     producedQty: numericProduced,
                     paperUsed: numericPaperUsed,
-                    paperWastage: Number(paperWastage) || 0,
+                    paperWastage: data.paperWastage || 0,
                     openingWeight: openingWeight,
                     closingWeight: closingWeight,
-                    notes: notes,
+                    notes: data.notes || "",
                 };
             } else if (machine === 'kettle') {
-                const numericProduced = Number(producedQty) || 0;
+                const numericProduced = data.producedQty || 0;
                 if(numericProduced <= 0) {
                      toast({ title: "Invalid Quantity", description: "Please enter a valid production quantity.", variant: "destructive"});
                      setIsLoading(false);
@@ -227,12 +234,12 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                     planId: item.id,
                     producedQty: numericProduced,
                     batchWeight: (item as KettlePlanEntry).batchWeight,
-                    chemicalsUsed: chemicalsUsed.map(c => ({...c, weight: Number(c.weight)})).filter(c => c.chemicalName && c.weight > 0),
-                    notes: notes,
+                    chemicalsUsed: data.chemicalsUsed?.map(c => ({...c, weight: Number(c.weight)})).filter(c => c.chemicalName && c.weight > 0),
+                    notes: data.notes || "",
                 };
             } else {
-                const numericProduced = Number(producedQty);
-                if (isNaN(numericProduced) || numericProduced <= 0) {
+                const numericProduced = data.producedQty;
+                if (!numericProduced || numericProduced <= 0) {
                     toast({ title: "Invalid Quantity", description: "Please enter a valid production quantity.", variant: "destructive"});
                     setIsLoading(false);
                     return;
@@ -241,8 +248,8 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                     id: item.id,
                     planId: item.id,
                     producedQty: numericProduced,
-                    bGradeQty: Number(bGradeQty) || 0,
-                    notes: notes,
+                    bGradeQty: data.bGradeQty || 0,
+                    notes: data.notes || "",
                 };
             }
 
@@ -336,71 +343,71 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                         <DialogTitle>Add Production Report</DialogTitle>
                         <DialogDescription asChild>{getModalDescription()}</DialogDescription>
                     </DialogHeader>
-                    <ScrollArea className="max-h-[60vh] -mx-6 px-6">
-                         <fieldset className="space-y-4 py-4">
-                            {machine === 'dryer' ? (
+                    
+                    <Form {...form}>
+                         <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4 pt-4">
+                            <ScrollArea className="max-h-[60vh] pr-6">
                                 <div className="space-y-4">
-                                    <Table>
-                                        <TableBody>
-                                            <TableRow><TableCell className="font-medium">Opening Weight</TableCell><TableCell className="text-right">{openingWeight.toFixed(2)} kgs</TableCell></TableRow>
-                                            <TableRow><TableCell className="font-medium text-blue-600">Approx Required Weight</TableCell><TableCell className="text-right text-blue-600">{producedWeight.toFixed(2)} kgs</TableCell></TableRow>
-                                            <TableRow><TableCell className="font-medium">Closing Weight</TableCell><TableCell className="text-right">{closingWeight.toFixed(2)} kgs</TableCell></TableRow>
-                                        </TableBody>
-                                    </Table>
-                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                        <div className="space-y-2"><Label htmlFor="produced-qty">Production (pcs)</Label><Input id="produced-qty" type="number" value={producedQty} onChange={(e) => setProducedQty(e.target.value)} /></div>
-                                        <div className="space-y-2"><Label htmlFor="paper-used">Paper Used (kgs)</Label><Input id="paper-used" type="number" value={paperUsed} onChange={(e) => setPaperUsed(e.target.value)} /></div>
-                                        <div className="space-y-2"><Label htmlFor="paper-wastage">Paper Wastage (kgs)</Label><Input id="paper-wastage" type="number" value={paperWastage} onChange={(e) => setPaperWastage(e.target.value)} /></div>
-                                    </div>
-                                    <div className="space-y-2"><Label htmlFor="notes">Notes</Label><Textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
-                                </div>
-                            ) : machine === 'kettle' ? (
-                                <div className="space-y-4">
-                                    <div className="space-y-2"><Label htmlFor="produced-qty">Production Quantity (MT)</Label><Input id="produced-qty" type="number" value={producedQty} onChange={(e) => setProducedQty(e.target.value)} /></div>
-                                    <div className="space-y-2">
-                                        <div className="flex items-center justify-between">
-                                            <Label>Chemicals Used</Label>
-                                            <Button type="button" size="sm" variant="outline" onClick={addChemicalRow}><PlusCircle className="mr-2 h-4 w-4" /> Add</Button>
+                                {machine === 'dryer' ? (
+                                    <div className="space-y-4">
+                                        <Table>
+                                            <TableBody>
+                                                <TableRow><TableCell className="font-medium">Opening Weight</TableCell><TableCell className="text-right">{openingWeight.toFixed(2)} kgs</TableCell></TableRow>
+                                                <TableRow><TableCell className="font-medium text-blue-600">Approx Required Weight</TableCell><TableCell className="text-right text-blue-600">{producedWeight.toFixed(2)} kgs</TableCell></TableRow>
+                                                <TableRow><TableCell className="font-medium">Closing Weight</TableCell><TableCell className="text-right">{closingWeight.toFixed(2)} kgs</TableCell></TableRow>
+                                            </TableBody>
+                                        </Table>
+                                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                            <FormField control={control} name="producedQty" render={({ field }) => (<FormItem><FormLabel>Production (pcs)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                            <FormField control={control} name="paperUsed" render={({ field }) => (<FormItem><FormLabel>Paper Used (kgs)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                            <FormField control={control} name="paperWastage" render={({ field }) => (<FormItem><FormLabel>Paper Wastage (kgs)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
                                         </div>
+                                        <FormField control={control} name="notes" render={({ field }) => (<FormItem><FormLabel>Notes</FormLabel><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                    </div>
+                                ) : machine === 'kettle' ? (
+                                    <div className="space-y-4">
+                                        <FormField control={control} name="producedQty" render={({ field }) => (<FormItem><FormLabel>Production Quantity (MT)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
                                         <div className="space-y-2">
-                                            {chemicalsUsed.map((chem, index) => (
-                                                <div key={chem.id || index} className="grid grid-cols-12 gap-2 items-center">
-                                                    <div className="col-span-7">
-                                                        <Select onValueChange={(val) => handleChemicalChange(chem.id, 'chemicalName', val)} value={chem.chemicalName}>
-                                                            <SelectTrigger><SelectValue placeholder="Select chemical" /></SelectTrigger>
-                                                            <SelectContent>
-                                                                {productConfig?.chemicalNames.map(c => <SelectItem key={c.id} value={c.value}>{c.value}</SelectItem>)}
-                                                            </SelectContent>
-                                                        </Select>
+                                            <div className="flex items-center justify-between">
+                                                <Label>Chemicals Used</Label>
+                                                <Button type="button" size="sm" variant="outline" onClick={addChemicalRow}><PlusCircle className="mr-2 h-4 w-4" /> Add</Button>
+                                            </div>
+                                            <div className="space-y-2">
+                                                {fields.map((chem: ReportChemicalUsage, index: number) => (
+                                                    <div key={chem.id || index} className="grid grid-cols-12 gap-2 items-center">
+                                                         <div className="col-span-7">
+                                                            <FormField control={control} name={`chemicalsUsed.${index}.chemicalName`} render={({ field }) => (<FormItem><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select chemical" /></SelectTrigger></FormControl><SelectContent>{productConfig?.chemicalNames.map(c => <SelectItem key={c.id} value={c.value}>{c.value}</SelectItem>)}</SelectContent></Select><FormMessage /></FormItem>)} />
+                                                        </div>
+                                                        <div className="col-span-4">
+                                                             <FormField control={control} name={`chemicalsUsed.${index}.weight`} render={({ field }) => (<FormItem><FormControl><Input type="number" placeholder="Weight (kgs)" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                                        </div>
+                                                        <Button type="button" variant="ghost" size="icon" className="col-span-1" onClick={() => remove(index)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                                                     </div>
-                                                    <div className="col-span-4">
-                                                        <Input type="number" placeholder="Weight (kgs)" value={chem.weight} onChange={(e) => handleChemicalChange(chem.id, 'weight', e.target.value)} />
-                                                    </div>
-                                                    <Button type="button" variant="ghost" size="icon" className="col-span-1" onClick={() => removeChemicalRow(chem.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
-                                                </div>
-                                            ))}
+                                                ))}
+                                            </div>
                                         </div>
+                                        <FormField control={control} name="notes" render={({ field }) => (<FormItem><FormLabel>Notes</FormLabel><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>)} />
                                     </div>
-                                    <div className="space-y-2"><Label htmlFor="notes">Notes</Label><Textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
-                                </div>
-                            ) : (
-                                <div className="space-y-4">
-                                    <div className="grid grid-cols-2 gap-4">
-                                        <div className="space-y-2"><Label htmlFor="produced-qty">Production Quantity (pcs)</Label><Input id="produced-qty" type="number" value={producedQty} onChange={(e) => setProducedQty(e.target.value)} /></div>
-                                        <div className="space-y-2"><Label htmlFor="b-grade-qty">B-Grade Quantity (pcs)</Label><Input id="b-grade-qty" type="number" value={bGradeQty} onChange={(e) => setBGradeQty(e.target.value)} /></div>
+                                ) : (
+                                    <div className="space-y-4">
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <FormField control={control} name="producedQty" render={({ field }) => (<FormItem><FormLabel>Production Qty (pcs)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                            <FormField control={control} name="bGradeQty" render={({ field }) => (<FormItem><FormLabel>B-Grade Qty (pcs)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                        </div>
+                                        <FormField control={control} name="notes" render={({ field }) => (<FormItem><FormLabel>Notes</FormLabel><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>)} />
                                     </div>
-                                    <div className="space-y-2"><Label htmlFor="notes">Notes</Label><Textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
+                                )}
                                 </div>
-                            )}
-                        </fieldset>
-                    </ScrollArea>
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button>
-                        <Button onClick={handleSubmit} disabled={isLoading}>
-                            {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            Save Report
-                        </Button>
-                    </DialogFooter>
+                            </ScrollArea>
+                            <DialogFooter>
+                                <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button>
+                                <Button type="submit" disabled={isLoading}>
+                                    {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                    Save Report
+                                </Button>
+                            </DialogFooter>
+                        </form>
+                    </Form>
                 </DialogContent>
             </Dialog>
 
