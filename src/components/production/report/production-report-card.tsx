@@ -337,7 +337,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                         <DialogDescription asChild>{getModalDescription()}</DialogDescription>
                     </DialogHeader>
                     <ScrollArea className="max-h-[60vh] -mx-6 px-6">
-                        <div className="space-y-4 py-4 pr-1">
+                         <fieldset className="space-y-4 py-4 pr-1">
                             {machine === 'dryer' ? (
                                 <div className="space-y-4">
                                     <Table>
@@ -363,9 +363,9 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                                             <Button type="button" size="sm" variant="outline" onClick={addChemicalRow}><PlusCircle className="mr-2 h-4 w-4" /> Add</Button>
                                         </div>
                                         <div className="space-y-2">
-                                            {chemicalsUsed.map((chem) => (
-                                                <div key={chem.id} className="grid grid-cols-3 gap-2 items-center">
-                                                    <div className="col-span-2">
+                                            {chemicalsUsed.map((chem, index) => (
+                                                <div key={chem.id || index} className="grid grid-cols-12 gap-2 items-center">
+                                                    <div className="col-span-7">
                                                         <Select onValueChange={(val) => handleChemicalChange(chem.id, 'chemicalName', val)} value={chem.chemicalName}>
                                                             <SelectTrigger><SelectValue placeholder="Select chemical" /></SelectTrigger>
                                                             <SelectContent>
@@ -373,8 +373,10 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                                                             </SelectContent>
                                                         </Select>
                                                     </div>
-                                                    <Input type="number" placeholder="Weight" value={chem.weight} onChange={(e) => handleChemicalChange(chem.id, 'weight', e.target.value)} />
-                                                    <Button type="button" variant="ghost" size="icon" className="col-start-4" onClick={() => removeChemicalRow(chem.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                                                    <div className="col-span-4">
+                                                        <Input type="number" placeholder="Weight" value={chem.weight} onChange={(e) => handleChemicalChange(chem.id, 'weight', e.target.value)} />
+                                                    </div>
+                                                    <Button type="button" variant="ghost" size="icon" className="col-span-1" onClick={() => removeChemicalRow(chem.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                                                 </div>
                                             ))}
                                         </div>
@@ -390,7 +392,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                                     <div className="space-y-2"><Label htmlFor="notes">Notes</Label><Textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
                                 </div>
                             )}
-                        </div>
+                        </fieldset>
                     </ScrollArea>
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button>
