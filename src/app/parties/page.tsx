@@ -109,7 +109,7 @@ export default function ManageCustomersPage() {
                             <TableBody>
                                 {orders.map(order => (
                                     <TableRow key={order.id}>
-                                        <TableCell><Link className="text-primary hover:underline" href={`/orders/${order.id}/edit`}>{order.id.substring(0,6)}...</Link></TableCell>
+                                        <TableCell><Link className="text-primary hover:underline" href={`/orders/${order.id}/edit`} onClick={() => setIsNavigating(true)}>{order.id.substring(0,6)}...</Link></TableCell>
                                         <TableCell>{format(new Date(order.createdAt), "PPP")}</TableCell>
                                         <TableCell><Badge variant="outline" className={statusColors[order.status]}>{order.status}</Badge></TableCell>
                                     </TableRow>

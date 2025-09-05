@@ -302,12 +302,11 @@ export async function getOrderByIdFirebase(orderId: string): Promise<Order | nul
 
 export async function getOrdersByCustomerId(customerId: string): Promise<Order[]> {
     try {
-        const q = query(ordersRef, orderByChild('customerId'), equalTo(customerId));
-        const snapshot = await get(q);
+        const snapshot = await get(query(ordersRef, orderByChild('customerId'), equalTo(customerId)));
         if (snapshot.exists()) {
-            const data = snapshot.val();
-            const orders = Object.entries(data).map(([id, orderData]) => toOrder(id, orderData));
-            return orders.sort((a,b) => b.createdAt.getTime() - a.createdAt.getTime());
+            const allOrdersForCustomer = snapshot.val();
+            const ordersArray = Object.entries(allOrdersForCustomer).map(([id, orderData]) => toOrder(id, orderData));
+            return ordersArray.sort((a,b) => b.createdAt.getTime() - a.createdAt.getTime());
         }
         return [];
     } catch (error) {
@@ -916,3 +915,4 @@ async function deleteFolderContents(path: string) {
         // Don't re-throw, allow other deletions to proceed.
     }
 }
+
