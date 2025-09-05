@@ -155,11 +155,11 @@ export async function addProductionReportEntry(
   
   if (machine === 'dryer') {
     const dryerItem = planItem as DryerPlanEntry;
-    const numericProduced = data.producedQty || 0;
-    const numericPaperUsed = data.paperUsed || 0;
-    const numericPaperWastage = data.paperWastage || 0;
-    const openingWeight = data.openingWeight || 0;
-    const closingWeight = data.closingWeight || 0;
+    const numericProduced = entry.producedQty || 0;
+    const numericPaperUsed = entry.paperUsed || 0;
+    const numericPaperWastage = entry.paperWastage || 0;
+    const openingWeight = entry.openingWeight || 0;
+    const closingWeight = entry.closingWeight || 0;
 
     if (!existingReport && openingWeight <= 0) {
         throw new Error("Paper stock is not available for production.");
@@ -525,5 +525,4 @@ const calculateWeight = (entry: { quantity?: number; paperSize?: string }): numb
 
 
 
-    
     
