@@ -33,60 +33,6 @@ const certificateSchema = z.object({
 
 type CertificateFormValues = z.infer<typeof certificateSchema>;
 
-function CertificateForm({
-  onSubmit,
-  isSubmitting,
-  submitButtonRef,
-  initialData,
-}: {
-  onSubmit: (data: CertificateFormValues) => void;
-  isSubmitting: boolean;
-  submitButtonRef: React.RefObject<HTMLButtonElement>;
-  initialData?: Partial<CertificateFormValues>;
-}) {
-    const [isDatePickerOpen, setIsDatePickerOpen] = React.useState(false);
-
-    const form = useForm<CertificateFormValues>({
-        resolver: zodResolver(certificateSchema),
-        defaultValues: initialData || {
-            title: '',
-            expiresAt: undefined,
-            file: undefined,
-        }
-    });
-
-    return (
-        <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                <FormField control={form.control} name="title" render={({ field }) => (<FormItem><FormLabel>Document Title</FormLabel><FormControl><Input placeholder="e.g. Factory License" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                <FormField
-                    control={form.control}
-                    name="expiresAt"
-                    render={({ field }) => (
-                        <FormItem className="flex flex-col">
-                            <FormLabel>Expiration Date (Optional)</FormLabel>
-                            <Popover open={isDatePickerOpen} onOpenChange={setIsDatePickerOpen}><PopoverTrigger asChild><FormControl><Button variant={"outline"} className={cn("pl-3 text-left font-normal", !field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={(date) => { field.onChange(date); setIsDatePickerOpen(false); }} initialFocus /></PopoverContent></Popover>
-                            <FormMessage />
-                        </FormItem>
-                    )}
-                />
-                <FormField
-                    control={form.control}
-                    name="file"
-                    render={({ field: { onChange, value, ...rest } }) => (
-                        <FormItem>
-                            <FormLabel>Document File {initialData?.title ? '(Optional: only if replacing)' : '*'}</FormLabel>
-                            <FormControl><Input type="file" accept="image/*,.pdf" onChange={(e) => onChange(e.target.files?.[0])} /></FormControl>
-                            <FormMessage />
-                        </FormItem>
-                    )}
-                />
-                <button type="submit" ref={submitButtonRef} className="hidden" />
-            </form>
-        </Form>
-    );
-}
-
 export default function CertificatesPage() {
     const { setIsNavigating } = useAuth();
     const { toast } = useToast();
@@ -96,9 +42,17 @@ export default function CertificatesPage() {
     const [isModalOpen, setIsModalOpen] = React.useState(false);
     const [docToDelete, setDocToDelete] = React.useState<Certificate | null>(null);
     const [entryToEdit, setEntryToEdit] = React.useState<Certificate | null>(null);
-    const submitButtonRef = React.useRef<HTMLButtonElement>(null);
 
     const isEditMode = !!entryToEdit;
+
+    const form = useForm<CertificateFormValues>({
+        resolver: zodResolver(certificateSchema),
+        defaultValues: {
+            title: '',
+            expiresAt: undefined,
+            file: undefined,
+        }
+    });
 
     const fetchCertificates = React.useCallback(async () => {
         setLoading(true);
@@ -117,7 +71,21 @@ export default function CertificatesPage() {
     }, [fetchCertificates]);
     
     const handleOpenModal = (cert: Certificate | null) => {
-        setEntryToEdit(cert);
+        if (cert) {
+            setEntryToEdit(cert);
+            form.reset({
+                title: cert.title,
+                expiresAt: cert.expiresAt ? parseISO(cert.expiresAt) : undefined,
+                file: undefined,
+            });
+        } else {
+            setEntryToEdit(null);
+            form.reset({
+                title: '',
+                expiresAt: undefined,
+                file: undefined,
+            });
+        }
         setIsModalOpen(true);
     };
 
@@ -138,6 +106,8 @@ export default function CertificatesPage() {
             }
             
             setIsModalOpen(false);
+            setEntryToEdit(null);
+            form.reset();
             fetchCertificates();
         } catch (error) {
             toast({ title: "Error", description: `Failed to save certificate.`, variant: "destructive" });
@@ -171,28 +141,46 @@ export default function CertificatesPage() {
                 </AlertDialogContent>
             </AlertDialog>
             
-             <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+             <Dialog open={isModalOpen} onOpenChange={(isOpen) => { if(!isOpen) setEntryToEdit(null); setIsModalOpen(isOpen);}}>
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>{modalTitle}</DialogTitle>
                         <DialogDescription>{modalDescription}</DialogDescription>
                     </DialogHeader>
-                    <CertificateForm 
-                        onSubmit={onSubmit}
-                        isSubmitting={isSubmitting}
-                        submitButtonRef={submitButtonRef}
-                        initialData={isEditMode ? {
-                            title: entryToEdit?.title,
-                            expiresAt: entryToEdit?.expiresAt ? parseISO(entryToEdit.expiresAt) : undefined,
-                        } : {}}
-                    />
-                     <DialogFooter>
-                        <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button>
-                        <Button type="button" onClick={() => submitButtonRef.current?.click()} disabled={isSubmitting}>
-                            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            {isEditMode ? 'Update' : 'Upload'}
-                        </Button>
-                    </DialogFooter>
+                    <Form {...form}>
+                        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                            <FormField control={form.control} name="title" render={({ field }) => (<FormItem><FormLabel>Document Title</FormLabel><FormControl><Input placeholder="e.g. Factory License" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                            <FormField
+                                control={form.control}
+                                name="expiresAt"
+                                render={({ field }) => (
+                                    <FormItem className="flex flex-col">
+                                        <FormLabel>Expiration Date (Optional)</FormLabel>
+                                        <Popover><PopoverTrigger asChild><FormControl><Button variant={"outline"} className={cn("pl-3 text-left font-normal", !field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={field.onChange} initialFocus /></PopoverContent></Popover>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="file"
+                                render={({ field: { onChange } }) => (
+                                    <FormItem>
+                                        <FormLabel>Document File {initialData?.title ? '(Optional: only if replacing)' : '*'}</FormLabel>
+                                        <FormControl><Input type="file" accept="image/*,.pdf" onChange={(e) => onChange(e.target.files?.[0])} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            <DialogFooter>
+                                <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button>
+                                <Button type="submit" disabled={isSubmitting}>
+                                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                    {isEditMode ? 'Update' : 'Upload'}
+                                </Button>
+                            </DialogFooter>
+                        </form>
+                    </Form>
                 </DialogContent>
             </Dialog>
 
@@ -232,16 +220,16 @@ export default function CertificatesPage() {
                                         <TableHead>Title</TableHead>
                                         <TableHead>Uploaded On</TableHead>
                                         <TableHead>Expires On</TableHead>
-                                        <TableHead className="w-[120px] text-right">Actions</TableHead>
+                                        <TableHead className="w-[150px] text-right">Actions</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {certificates.map(doc => (
                                         <TableRow key={doc.id}>
-                                            <TableCell className="font-medium flex items-center gap-2"><FileIcon className="h-4 w-4 text-muted-foreground"/>{doc.title}</TableCell>
-                                            <TableCell>{format(parseISO(doc.uploadedAt), 'PPP')}</TableCell>
-                                            <TableCell>{doc.expiresAt ? format(parseISO(doc.expiresAt), 'PPP') : 'N/A'}</TableCell>
-                                            <TableCell className="text-right">
+                                            <TableCell className="font-medium flex items-center gap-2 py-2"><FileIcon className="h-4 w-4 text-muted-foreground"/>{doc.title}</TableCell>
+                                            <TableCell className="py-2">{format(parseISO(doc.uploadedAt), 'PPP')}</TableCell>
+                                            <TableCell className="py-2">{doc.expiresAt ? format(parseISO(doc.expiresAt), 'PPP') : 'N/A'}</TableCell>
+                                            <TableCell className="text-right py-2">
                                                  <a href={doc.url} target="_blank" rel="noopener noreferrer">
                                                     <Button variant="ghost" size="icon">
                                                         <Download className="h-4 w-4" />
