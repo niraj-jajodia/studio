@@ -94,7 +94,7 @@ export function PaperSelectionModal({ isOpen, onClose, requirement, onConfirm, i
                 confirmedQuantities[key] = selectedStocks[key].qty;
             }
         }
-        onConfirm(requirement.designName, confirmedQuantities);
+        onConfirm(requirement.designName.replace(/[.$#\[\]\/]/g, '_'), confirmedQuantities);
     }
     
     if (!isOpen) return null;

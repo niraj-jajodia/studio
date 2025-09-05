@@ -162,7 +162,6 @@ async function updateBlockedPaperForPress(updates: Record<string, any>, selected
         for (const stockKey in selectedPapers[designName]) {
             const qty = selectedPapers[designName][stockKey];
             if(qty > 0) {
-                // The stockKey is already sanitized, but the designName in the path is not
                 updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(qty * incrementValue);
             }
         }
@@ -227,6 +226,11 @@ export async function addPress1PlanEntry(date: string, entry: Omit<Press1PlanEnt
     if (!newId) {
         throw new Error("Failed to generate a new Press 1 plan entry ID.");
     }
+    
+    const sanitizedSelectedPaper = Object.entries(entry.selectedPaper || {}).reduce((acc, [key, value]) => {
+        acc[key.replace(/[.$#\[\]\/]/g, '_')] = value;
+        return acc;
+    }, {} as Record<string, Record<string, number>>);
 
     const newEntry: Press1PlanEntry = {
         ...entry,
@@ -234,7 +238,7 @@ export async function addPress1PlanEntry(date: string, entry: Omit<Press1PlanEnt
         date: date,
         createdAt: new Date().toISOString(),
         item: sanitizeItem(entry.item),
-        selectedPaper: entry.selectedPaper || {},
+        selectedPaper: sanitizedSelectedPaper,
     };
 
     const stockUpdates: Record<string, any> = {};
@@ -371,13 +375,18 @@ export async function addPress2PlanEntry(date: string, entry: Omit<Press2PlanEnt
         throw new Error("Failed to generate a new Press 2 plan entry ID.");
     }
     
+    const sanitizedSelectedPaper = Object.entries(entry.selectedPaper || {}).reduce((acc, [key, value]) => {
+        acc[key.replace(/[.$#\[\]\/]/g, '_')] = value;
+        return acc;
+    }, {} as Record<string, Record<string, number>>);
+
     const newEntry: Press2PlanEntry = {
         ...entry,
         id: newId,
         date: date,
         createdAt: new Date().toISOString(),
         item: sanitizeItem(entry.item),
-        selectedPaper: entry.selectedPaper || {},
+        selectedPaper: sanitizedSelectedPaper,
     };
     
     const stockUpdates: Record<string, any> = {};

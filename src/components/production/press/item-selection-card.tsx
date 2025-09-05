@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -19,7 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getAcRoomPaperStock } from "@/data/inventory-data";
 import { Loader2, Edit, Weight } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "../ui/badge";
 import { PaperSelectionModal } from "./paper-selection-modal";
 import { ShiftSelectionModal } from "./shift-selection-modal";
 import { useToast } from "@/hooks/use-toast";
@@ -121,7 +120,8 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
     }
     
     const handlePaperSelectionConfirm = (designName: string, quantities: Record<string, number>) => {
-        const newSelectedPaper = { ...selectedPaper, [designName]: quantities };
+        const safeDesignName = designName.replace(/[.$#\[\]\/]/g, '_');
+        const newSelectedPaper = { ...selectedPaper, [safeDesignName]: quantities };
         setSelectedPaper(newSelectedPaper);
         
         const newSelectedQty = Object.values(quantities).reduce((a,b) => a+b, 0);
@@ -157,7 +157,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                 onClose={() => setIsPaperModalOpen(false)}
                 requirement={designRequirements.find(r => r.designName === currentDesignForModal)!}
                 onConfirm={handlePaperSelectionConfirm}
-                initialSelections={selectedPaper[currentDesignForModal] || {}}
+                initialSelections={selectedPaper[currentDesignForModal.replace(/[.$#\[\]\/]/g, '_')] || {}}
             />
         )}
 
