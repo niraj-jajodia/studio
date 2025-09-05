@@ -8,7 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, PlusCircle, CalendarIcon, Trash2, Download, File } from "lucide-react";
+import { ArrowLeft, Loader2, PlusCircle, CalendarIcon, Trash2, Download, File as FileIcon } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
@@ -50,7 +50,7 @@ function CertificateForm({
         defaultValues: {
             title: '',
             expiresAt: undefined,
-            file: new File([], ""),
+            file: undefined,
         }
     });
 
@@ -217,7 +217,7 @@ export default function CertificatesPage() {
                                 <TableBody>
                                     {certificates.map(doc => (
                                         <TableRow key={doc.id}>
-                                            <TableCell className="font-medium flex items-center gap-2"><File className="h-4 w-4 text-muted-foreground"/>{doc.title}</TableCell>
+                                            <TableCell className="font-medium flex items-center gap-2"><FileIcon className="h-4 w-4 text-muted-foreground"/>{doc.title}</TableCell>
                                             <TableCell>{format(parseISO(doc.uploadedAt), 'PPP')}</TableCell>
                                             <TableCell>{doc.expiresAt ? format(parseISO(doc.expiresAt), 'PPP') : 'N/A'}</TableCell>
                                             <TableCell className="text-right">
