@@ -1,6 +1,5 @@
 
 
-
 import type { ThemeName } from "./themes";
 import { SortOption, FilterValues } from "./types-ui";
 
@@ -320,10 +319,17 @@ export type AttendanceData = {
     isShutdown?: boolean;
 } & Record<string, AttendanceRecord>;
 
+export type ReportChemicalUsage = {
+    id: string;
+    chemicalName: string;
+    weight: number;
+}
+
 export type ProductionReportEntry = {
     id: string; // This will be the same as the planId for easy mapping
     planId: string; // ID of the DryerPlanEntry, PressPlanEntry, etc.
-    producedQty: number;
+    // For Press/Packing/Kettle
+    producedQty: number; // for dryer/press/packing it's pcs, for kettle it's kgs
     // For Press/Packing
     boardType?: string;
     thickness?: number;
@@ -334,6 +340,9 @@ export type ProductionReportEntry = {
     paperWastage?: number;
     openingWeight?: number;
     closingWeight?: number;
+    // For Kettle
+    batchWeight?: number;
+    chemicalsUsed?: ReportChemicalUsage[];
     // Common
     notes?: string;
     readyBoardStockId?: string; // ID of the created ready board stock item for this specific order item

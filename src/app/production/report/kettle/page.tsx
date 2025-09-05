@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -12,9 +13,9 @@ import { useToast } from "@/hooks/use-toast";
 import { KettlePlanEntry } from "@/lib/types";
 import { getKettlePlanEntries } from "@/data/production-plan-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format, parseISO } from "date-fns";
 import { useSearchParams } from "next/navigation";
+import { ProductionReportCard } from "@/components/production/report/production-report-card";
 
 
 export default function KettleReportPage() {
@@ -50,7 +51,7 @@ export default function KettleReportPage() {
         <MainLayout>
             <div className="flex flex-col gap-4">
                 <div className="flex items-center justify-between">
-                    <PageHeader title="Kettle Report" description={`Review the plan for ${format(selectedDate, 'PPP')}`} />
+                    <PageHeader title="Kettle Report" description={`Log production details for ${format(selectedDate, 'PPP')}`} />
                      <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
                         <Link href={`/production/report?date=${dateParam}`}>
                             <ArrowLeft className="mr-2 h-4 w-4" />
@@ -62,28 +63,15 @@ export default function KettleReportPage() {
                  <Card>
                     <CardHeader>
                         <CardTitle>Planned Batches</CardTitle>
-                        <CardDescription>List of all kettle batches planned for this date.</CardDescription>
+                        <CardDescription>File reports for kettle batches planned for this date.</CardDescription>
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className="space-y-4">
                         {loading ? <div className="flex justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
                         : entries.length === 0 ? <div className="text-center p-8 text-muted-foreground">No kettle batches planned for this date.</div>
                         : (
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Production Type</TableHead>
-                                        <TableHead className="text-right">Batch Weight (MT)</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {entries.map(entry => (
-                                        <TableRow key={entry.id}>
-                                            <TableCell className="font-medium">{entry.productionType}</TableCell>
-                                            <TableCell className="text-right">{entry.batchWeight.toLocaleString()}</TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
+                           entries.map(item => (
+                            <ProductionReportCard key={item.id} item={item} machine="kettle" date={selectedDate} />
+                           ))
                         )}
                     </CardContent>
                 </Card>
