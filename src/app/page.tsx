@@ -14,6 +14,7 @@ import { Certificate } from "@/lib/types";
 import { differenceInDays, isAfter, parseISO, isBefore, startOfToday, format } from "date-fns";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import Link from "next/link";
+import { cn } from "@/lib/utils";
 
 
 export default function ModulesPage() {
@@ -157,15 +158,19 @@ export default function ModulesPage() {
                             <AlertTriangle className="h-4 w-4" />
                             <AlertTitle>Licenses Expiring Soon or Expired</AlertTitle>
                             <AlertDescription>
-                                The following documents need attention:
                                 <ul className="list-disc list-inside mt-2">
-                                    {expiringCerts.map(cert => (
-                                        <li key={cert.id}>
-                                           <Link href="/certificates" className="hover:underline">
-                                                <strong>{cert.title}</strong> expires/expired on {format(parseISO(cert.expiresAt!), 'PPP')}
-                                           </Link>
-                                        </li>
-                                    ))}
+                                    {expiringCerts.map(cert => {
+                                        const expiryDate = parseISO(cert.expiresAt!);
+                                        const isExpired = isBefore(expiryDate, startOfToday());
+                                        const textColor = isExpired ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-400';
+                                        return (
+                                            <li key={cert.id} className={cn("font-semibold", textColor)}>
+                                                <Link href="/certificates" className="hover:underline">
+                                                    {cert.title} {isExpired ? 'expired' : 'expires'} on {format(expiryDate, 'PPP')}
+                                                </Link>
+                                            </li>
+                                        )
+                                    })}
                                 </ul>
                             </AlertDescription>
                         </Alert>
