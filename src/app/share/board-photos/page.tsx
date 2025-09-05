@@ -5,7 +5,7 @@ import * as React from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, Upload, Trash2, Check, ChevronsUpDown, Download, AlertTriangle, Images } from "lucide-react";
+import { ArrowLeft, Loader2, Upload, Trash2, Check, ChevronsUpDown, Eye, AlertTriangle, Images } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
@@ -112,7 +112,7 @@ export default function BoardPhotosPage() {
         }
     };
     
-    const handleDownload = (photo: BoardPhoto) => {
+    const handleView = (photo: BoardPhoto) => {
         // This opens the image in a new tab. It's a reliable workaround for CORS issues
         // that block direct downloading from JavaScript. The user can then save from the new tab.
         window.open(photo.url, '_blank');
@@ -211,9 +211,9 @@ export default function BoardPhotosPage() {
                                      <div key={photo.id} className="relative group border rounded-lg overflow-hidden">
                                         <img src={photo.url} alt={photo.designName} className="aspect-square w-full object-cover"/>
                                         <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center p-2 gap-2">
-                                            <Button size="sm" className="w-full" onClick={() => handleDownload(photo)}>
-                                                <Download className="mr-2 h-4 w-4"/>
-                                                Download
+                                            <Button size="sm" className="w-full" onClick={() => handleView(photo)}>
+                                                <Eye className="mr-2 h-4 w-4"/>
+                                                VIEW
                                             </Button>
                                              <Button variant="destructive" size="sm" className="w-full" onClick={() => setPhotoToDelete(photo)}>
                                                 <Trash2 className="mr-2 h-4 w-4"/>
