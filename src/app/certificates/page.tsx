@@ -15,7 +15,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Certificate } from "@/lib/types";
 import { getCertificates, uploadCertificate, deleteCertificate } from "@/data/firebase-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { format, parseISO } from "date-fns";
@@ -28,7 +28,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 const certificateSchema = z.object({
     title: z.string().min(1, "Document title is required."),
     expiresAt: z.date().optional(),
-    file: z.instanceof(File).refine(file => file.size > 0, "A file is required."),
+    file: z.instanceof(File, { message: "A file is required." }).refine(file => file.size > 0, "A file is required."),
 });
 
 type CertificateFormValues = z.infer<typeof certificateSchema>;
@@ -90,6 +90,8 @@ export default function CertificatesPage() {
             setDocToDelete(null);
         }
     };
+    
+    const watchedFile = form.watch('file');
 
     return (
         <MainLayout>
@@ -152,7 +154,7 @@ export default function CertificatesPage() {
                             <FormField
                                 control={form.control}
                                 name="file"
-                                render={({ field: { onChange, value, ...rest } }) => (
+                                render={({ field: { onChange, ...restField }}) => (
                                     <FormItem>
                                         <FormLabel>Document File</FormLabel>
                                         <FormControl>
@@ -160,9 +162,10 @@ export default function CertificatesPage() {
                                                 type="file"
                                                 accept="image/*,.pdf"
                                                 onChange={(e) => onChange(e.target.files?.[0])}
-                                                {...rest}
+                                                {...restField}
                                             />
                                         </FormControl>
+                                        {watchedFile && <p className="text-xs text-muted-foreground mt-1">Selected: {watchedFile.name}</p>}
                                         <FormMessage />
                                     </FormItem>
                                 )}
