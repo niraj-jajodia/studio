@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -145,34 +146,13 @@ export default function CashExpensesPage() {
 
     const totalCredit = expenses.reduce((sum, day) => sum + (day.creditItems?.reduce((s, i) => s + i.amount, 0) || 0), 0);
     const totalDebit = expenses.reduce((sum, day) => sum + (day.debitItems?.reduce((s, i) => s + i.amount, 0) || 0), 0);
-    const balance = totalCredit - totalDebit;
-
-    const walletBalances = React.useMemo(() => {
-        const balances: Record<string, { name: string, balance: number }> = {};
-        wallets.forEach(w => {
-            balances[w.id] = { name: w.name, balance: 0 };
-        });
-
-        expenses.forEach(day => {
-            day.creditItems?.forEach(item => {
-                if (balances[item.walletId]) {
-                    balances[item.walletId].balance += item.amount;
-                }
-            });
-            day.debitItems?.forEach(item => {
-                if (balances[item.walletId]) {
-                    balances[item.walletId].balance -= item.amount;
-                }
-            });
-        });
-        return Object.values(balances);
-    }, [expenses, wallets]);
-
+    const balance = wallets.reduce((sum, w) => sum + (w.balance || 0), 0);
+    
     return (
         <MainLayout>
             <AlertDialog open={!!entryToDelete} onOpenChange={() => setEntryToDelete(null)}>
                 <AlertDialogContent>
-                    <AlertDialogHeader><AlertDialogTitle>Are you sure?</AlertDialogTitle><AlertDialogDescription>This will permanently delete the expense record for {entryToDelete ? format(parseISO(entryToDelete.date), 'PPP') : ''}.</AlertDialogDescription></AlertDialogHeader>
+                    <AlertDialogHeader><AlertDialogTitle>Are you sure?</AlertDialogTitle><AlertDialogDescription>This will permanently delete the expense record for {entryToDelete ? format(parseISO(entryToDelete.date), 'PPP') : ''}. This action will also update the wallet balances.</AlertDialogDescription></AlertDialogHeader>
                     <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction></AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
@@ -183,10 +163,10 @@ export default function CashExpensesPage() {
                     <Table>
                         <TableHeader><TableRow><TableHead>Wallet Name</TableHead><TableHead className="text-right">Balance</TableHead></TableRow></TableHeader>
                         <TableBody>
-                            {walletBalances.map(wallet => (
-                                <TableRow key={wallet.name}>
+                            {wallets.map(wallet => (
+                                <TableRow key={wallet.id}>
                                     <TableCell className="font-medium">{wallet.name}</TableCell>
-                                    <TableCell className="text-right font-semibold">₹{wallet.balance.toLocaleString()}</TableCell>
+                                    <TableCell className="text-right font-semibold">₹{(wallet.balance || 0).toLocaleString()}</TableCell>
                                 </TableRow>
                             ))}
                         </TableBody>

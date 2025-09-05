@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -28,6 +29,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 
 const walletFormSchema = z.object({
   name: z.string().min(1, "Wallet name is required."),
@@ -86,8 +88,8 @@ export default function WalletsPage() {
             await deleteWallet(walletToDelete.id);
             toast({ title: "Deleted", description: `Wallet "${walletToDelete.name}" has been deleted.`, variant: "destructive" });
             fetchWallets();
-        } catch(error) {
-            toast({ title: "Error", description: "Could not delete wallet. Make sure it has no transactions.", variant: "destructive"});
+        } catch(error: any) {
+            toast({ title: "Error", description: error.message || "Could not delete wallet.", variant: "destructive"});
         } finally {
             setWalletToDelete(null);
         }
@@ -97,7 +99,7 @@ export default function WalletsPage() {
         <MainLayout>
             <AlertDialog open={!!walletToDelete} onOpenChange={() => setWalletToDelete(null)}>
                 <AlertDialogContent>
-                    <AlertDialogHeader><AlertDialogTitle>Are you sure?</AlertDialogTitle><AlertDialogDescription>This will permanently delete the wallet "{walletToDelete?.name}". This action cannot be undone.</AlertDialogDescription></AlertDialogHeader>
+                    <AlertDialogHeader><AlertDialogTitle>Are you sure?</AlertDialogTitle><AlertDialogDescription>This will permanently delete the wallet "{walletToDelete?.name}". This action cannot be undone and is only allowed if the wallet balance is zero.</AlertDialogDescription></AlertDialogHeader>
                     <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction></AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
@@ -133,7 +135,10 @@ export default function WalletsPage() {
                                 {wallets.map(wallet => (
                                     <div key={wallet.id} className="flex items-center justify-between p-4 border rounded-lg">
                                         <div className="font-semibold">{wallet.name}</div>
-                                        <Button variant="ghost" size="icon" onClick={() => setWalletToDelete(wallet)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                                        <div className="flex items-center gap-4">
+                                            <Badge variant="outline">Balance: ₹{(wallet.balance || 0).toLocaleString()}</Badge>
+                                            <Button variant="ghost" size="icon" onClick={() => setWalletToDelete(wallet)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                                        </div>
                                     </div>
                                 ))}
                             </div>

@@ -647,6 +647,7 @@ export type CashExpenseItem = {
 export type Wallet = {
     id: string;
     name: string;
+    balance?: number;
 };
 
 export type DailyCashExpense = {
@@ -654,5 +655,3 @@ export type DailyCashExpense = {
     creditItems?: CashExpenseItem[];
     debitItems?: CashExpenseItem[];
 };
-
-    
