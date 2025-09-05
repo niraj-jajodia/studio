@@ -1,4 +1,5 @@
 
+
 import type { ThemeName } from "./themes";
 import { SortOption, FilterValues } from "./types-ui";
 
@@ -638,6 +639,7 @@ export type GoodsReturn = {
 
 export type CashExpenseItem = {
     id: string;
+    walletId: string;
     description: string;
     amount: number;
 };
@@ -649,8 +651,6 @@ export type Wallet = {
 
 export type DailyCashExpense = {
     date: string; // YYYY-MM-DD
-    walletId: string;
-    walletName: string; // Denormalized for display
     creditItems?: CashExpenseItem[];
     debitItems?: CashExpenseItem[];
 };

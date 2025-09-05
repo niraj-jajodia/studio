@@ -32,19 +32,18 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 
 const expenseItemSchema = z.object({
   id: z.string(),
+  walletId: z.string().min(1, "Wallet is required."),
   description: z.string().min(1, "Description is required."),
   amount: z.coerce.number().min(0.01, "Amount must be greater than zero."),
 });
 
 const formSchema = z.object({
   date: z.date({ required_error: "Date is required." }),
-  walletId: z.string().min(1, "Wallet is required."),
   creditItems: z.array(expenseItemSchema),
   debitItems: z.array(expenseItemSchema),
 });
@@ -56,7 +55,6 @@ export default function CashExpensesPage() {
     const { toast } = useToast();
     const [expenses, setExpenses] = React.useState<DailyCashExpense[]>([]);
     const [wallets, setWallets] = React.useState<WalletType[]>([]);
-    const [activeTab, setActiveTab] = React.useState<string>("");
     const [loading, setLoading] = React.useState(true);
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const [isModalOpen, setIsModalOpen] = React.useState(false);
@@ -76,40 +74,22 @@ export default function CashExpensesPage() {
     const fetchWalletsAndExpenses = React.useCallback(async () => {
         setLoading(true);
         try {
-            const walletData = await getWallets();
+            const [walletData, expenseData] = await Promise.all([
+                getWallets(),
+                getDailyCashExpenses()
+            ]);
             setWallets(walletData);
-
-            if (walletData.length > 0) {
-                const initialTab = activeTab || walletData[0].id;
-                setActiveTab(initialTab);
-                const expenseData = await getDailyCashExpenses(initialTab);
-                setExpenses(expenseData);
-            } else {
-                setExpenses([]);
-            }
+            setExpenses(expenseData);
         } catch (error) {
             toast({ title: "Error", description: "Failed to load expense data.", variant: "destructive" });
         } finally {
             setLoading(false);
         }
-    }, [toast, activeTab]);
+    }, [toast]);
 
     React.useEffect(() => {
         fetchWalletsAndExpenses();
     }, [fetchWalletsAndExpenses]);
-    
-    const handleTabChange = async (walletId: string) => {
-        setActiveTab(walletId);
-        setLoading(true);
-        try {
-            const data = await getDailyCashExpenses(walletId);
-            setExpenses(data);
-        } catch (error) {
-            toast({ title: "Error", description: `Failed to load expenses for ${walletId}.`, variant: "destructive" });
-        } finally {
-            setLoading(false);
-        }
-    };
 
 
     const handleOpenModal = (entry: DailyCashExpense | null) => {
@@ -117,7 +97,6 @@ export default function CashExpensesPage() {
             setEntryToEdit(entry);
             form.reset({
                 date: parseISO(entry.date),
-                walletId: entry.walletId,
                 creditItems: entry.creditItems || [],
                 debitItems: entry.debitItems || [],
             });
@@ -125,9 +104,8 @@ export default function CashExpensesPage() {
             setEntryToEdit(null);
             form.reset({
                 date: new Date(),
-                walletId: activeTab,
-                creditItems: [{ id: `new-${Date.now()}`, description: '', amount: 0 }],
-                debitItems: [{ id: `new-${Date.now() + 1}`, description: '', amount: 0 }],
+                creditItems: [{ id: `new-${Date.now()}`, walletId: '', description: '', amount: 0 }],
+                debitItems: [],
             });
         }
         setIsModalOpen(true);
@@ -142,9 +120,7 @@ export default function CashExpensesPage() {
             });
             toast({ title: "Success", description: `Expenses for ${format(data.date, 'PPP')} have been saved.` });
             setIsModalOpen(false);
-            if(data.walletId === activeTab) {
-                handleTabChange(activeTab);
-            }
+            fetchWalletsAndExpenses();
         } catch (error) {
             toast({ title: "Error", description: "Failed to save expenses.", variant: "destructive" });
         } finally {
@@ -155,11 +131,9 @@ export default function CashExpensesPage() {
     const handleDelete = async () => {
         if (!entryToDelete) return;
         try {
-            await deleteDailyCashExpense(entryToDelete.walletId, entryToDelete.date);
+            await deleteDailyCashExpense(entryToDelete.date);
             toast({ title: "Deleted", description: `Expense record for ${format(parseISO(entryToDelete.date), 'PPP')} has been deleted.`, variant: "destructive" });
-            if(entryToDelete.walletId === activeTab) {
-                handleTabChange(activeTab);
-            }
+            fetchWalletsAndExpenses();
         } catch(error) {
             toast({ title: "Error", description: "Could not delete expense record.", variant: "destructive"});
         } finally {
@@ -181,17 +155,15 @@ export default function CashExpensesPage() {
             </AlertDialog>
 
             <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-                <DialogContent className="max-w-2xl">
+                <DialogContent className="max-w-3xl">
                     <DialogHeader><DialogTitle>{isEditMode ? 'Edit' : 'Add'} Cash Expenses</DialogTitle><DialogDescription>Record petty cash transactions for a specific day.</DialogDescription></DialogHeader>
                     <Form {...form}>
                         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 max-h-[70vh] overflow-y-auto pr-4">
-                             <div className="grid grid-cols-2 gap-4">
-                                <FormField control={form.control} name="date" render={({ field }) => (<FormItem className="flex flex-col"><FormLabel>Date</FormLabel><Popover><PopoverTrigger asChild><FormControl><Button variant={"outline"} className={cn("pl-3 text-left font-normal",!field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : (<span>Pick a date</span>)}</Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={field.onChange} disabled={(date) => date > new Date()} /></PopoverContent></Popover><FormMessage /></FormItem>)} />
-                                <FormField control={form.control} name="walletId" render={({ field }) => (<FormItem><FormLabel>Wallet</FormLabel><Select onValueChange={field.onChange} value={field.value} disabled={isEditMode}><FormControl><SelectTrigger><SelectValue placeholder="Select a wallet" /></SelectTrigger></FormControl><SelectContent>{wallets.map(w => <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>)}</SelectContent></Select><FormMessage /></FormItem>)} />
-                            </div>
+                            <FormField control={form.control} name="date" render={({ field }) => (<FormItem className="flex flex-col w-full sm:w-1/3"><FormLabel>Date</FormLabel><Popover><PopoverTrigger asChild><FormControl><Button variant={"outline"} className={cn("pl-3 text-left font-normal",!field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : (<span>Pick a date</span>)}</Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={field.onChange} disabled={(date) => date > new Date() || isEditMode} /></PopoverContent></Popover><FormMessage /></FormItem>)} />
+                            
                             <div className="space-y-6">
-                                <Card><CardHeader><CardTitle className="flex items-center justify-between text-green-600">Credit / Income <Button type="button" size="icon" variant="ghost" onClick={() => appendCredit({ id: `new-${Date.now()}`, description: '', amount: 0 })}><PlusCircle className="h-4 w-4" /></Button></CardTitle></CardHeader><CardContent className="space-y-4">{creditFields.map((field, index) => <div key={field.id} className="flex gap-2 items-end"><FormField control={form.control} name={`creditItems.${index}.description`} render={({ field }) => (<FormItem className="flex-1"><FormLabel className="text-xs">Description</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} /><FormField control={form.control} name={`creditItems.${index}.amount`} render={({ field }) => (<FormItem className="w-28"><FormLabel className="text-xs">Amount</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} /><Button type="button" size="icon" variant="ghost" onClick={() => removeCredit(index)}><Trash2 className="h-4 w-4 text-destructive" /></Button></div>)}</CardContent></Card>
-                                <Card><CardHeader><CardTitle className="flex items-center justify-between text-red-600">Debit / Expense <Button type="button" size="icon" variant="ghost" onClick={() => appendDebit({ id: `new-${Date.now()}`, description: '', amount: 0 })}><PlusCircle className="h-4 w-4" /></Button></CardTitle></CardHeader><CardContent className="space-y-4">{debitFields.map((field, index) => <div key={field.id} className="flex gap-2 items-end"><FormField control={form.control} name={`debitItems.${index}.description`} render={({ field }) => (<FormItem className="flex-1"><FormLabel className="text-xs">Description</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} /><FormField control={form.control} name={`debitItems.${index}.amount`} render={({ field }) => (<FormItem className="w-28"><FormLabel className="text-xs">Amount</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} /><Button type="button" size="icon" variant="ghost" onClick={() => removeDebit(index)}><Trash2 className="h-4 w-4 text-destructive" /></Button></div>)}</CardContent></Card>
+                                <Card><CardHeader><CardTitle className="flex items-center justify-between text-green-600">Credit / Income <Button type="button" size="icon" variant="ghost" onClick={() => appendCredit({ id: `new-${Date.now()}`, walletId: '', description: '', amount: 0 })}><PlusCircle className="h-4 w-4" /></Button></CardTitle></CardHeader><CardContent className="space-y-4">{creditFields.map((field, index) => <div key={field.id} className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end"><FormField control={form.control} name={`creditItems.${index}.description`} render={({ field }) => (<FormItem className="sm:col-span-2"><FormLabel className="text-xs">Description</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} /><FormField control={form.control} name={`creditItems.${index}.walletId`} render={({ field }) => (<FormItem><FormLabel className="text-xs">Wallet</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl><SelectContent>{wallets.map(w => <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>)}</SelectContent></Select><FormMessage /></FormItem>)} /><FormField control={form.control} name={`creditItems.${index}.amount`} render={({ field }) => (<FormItem><FormLabel className="text-xs">Amount</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} /><Button type="button" size="icon" variant="ghost" className="sm:col-start-5" onClick={() => removeCredit(index)}><Trash2 className="h-4 w-4 text-destructive" /></Button></div>)}</CardContent></Card>
+                                <Card><CardHeader><CardTitle className="flex items-center justify-between text-red-600">Debit / Expense <Button type="button" size="icon" variant="ghost" onClick={() => appendDebit({ id: `new-${Date.now()}`, walletId: '', description: '', amount: 0 })}><PlusCircle className="h-4 w-4" /></Button></CardTitle></CardHeader><CardContent className="space-y-4">{debitFields.map((field, index) => <div key={field.id} className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end"><FormField control={form.control} name={`debitItems.${index}.description`} render={({ field }) => (<FormItem className="sm:col-span-2"><FormLabel className="text-xs">Description</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} /><FormField control={form.control} name={`debitItems.${index}.walletId`} render={({ field }) => (<FormItem><FormLabel className="text-xs">Wallet</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl><SelectContent>{wallets.map(w => <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>)}</SelectContent></Select><FormMessage /></FormItem>)} /><FormField control={form.control} name={`debitItems.${index}.amount`} render={({ field }) => (<FormItem><FormLabel className="text-xs">Amount</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} /><Button type="button" size="icon" variant="ghost" className="sm:col-start-5" onClick={() => removeDebit(index)}><Trash2 className="h-4 w-4 text-destructive" /></Button></div>)}</CardContent></Card>
                             </div>
                             <DialogFooter><Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button><Button type="submit" disabled={isSubmitting}>{isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Save Entry</Button></DialogFooter>
                         </form>
@@ -210,46 +182,41 @@ export default function CashExpensesPage() {
                 </div>
                 
                 {wallets.length > 0 ? (
-                    <Tabs value={activeTab} onValueChange={handleTabChange}>
-                        <TabsList>
-                            {wallets.map(w => <TabsTrigger key={w.id} value={w.id}>{w.name}</TabsTrigger>)}
-                        </TabsList>
-                        <TabsContent value={activeTab} className="mt-4">
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                                <Card><CardHeader><CardTitle className="text-green-600 flex items-center gap-2"><ArrowDown/>Total Credit</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">₹{totalCredit.toLocaleString()}</p></CardContent></Card>
-                                <Card><CardHeader><CardTitle className="text-red-600 flex items-center gap-2"><ArrowUp/>Total Debit</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">₹{totalDebit.toLocaleString()}</p></CardContent></Card>
-                                <Card className={cn(balance >= 0 ? "bg-green-50" : "bg-red-50")}><CardHeader><CardTitle className="flex items-center gap-2"><Wallet/>Cash in Hand</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">₹{balance.toLocaleString()}</p></CardContent></Card>
-                            </div>
-                             <Card className="mt-4">
-                                <CardHeader><CardTitle>Transaction History for {wallets.find(w=>w.id === activeTab)?.name}</CardTitle><CardDescription>List of all daily cash expense records for this wallet.</CardDescription></CardHeader>
-                                <CardContent>
-                                    {loading ? <div className="flex justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-                                    : expenses.length === 0 ? <div className="text-center p-8 text-muted-foreground">No expense entries found for this wallet.</div>
-                                    : (
-                                        <div className="space-y-2">
-                                            {expenses.map(exp => {
-                                                const dailyCredit = exp.creditItems?.reduce((s, i) => s + i.amount, 0) || 0;
-                                                const dailyDebit = exp.debitItems?.reduce((s, i) => s + i.amount, 0) || 0;
-                                                return (
-                                                    <div key={exp.date} className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50">
-                                                        <div className="font-semibold">{format(parseISO(exp.date), "PPP")}</div>
-                                                        <div className="flex items-center gap-6 text-sm">
-                                                            <div className="text-green-600 font-medium">Credit: ₹{dailyCredit.toLocaleString()}</div>
-                                                            <div className="text-red-600 font-medium">Debit: ₹{dailyDebit.toLocaleString()}</div>
-                                                        </div>
-                                                        <div>
-                                                            <Button variant="ghost" size="icon" onClick={() => handleOpenModal(exp)}><Pencil className="h-4 w-4" /></Button>
-                                                            <Button variant="ghost" size="icon" onClick={() => setEntryToDelete(exp)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
-                                                        </div>
+                    <>
+                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <Card><CardHeader><CardTitle className="text-green-600 flex items-center gap-2"><ArrowDown/>Total Credit</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">₹{totalCredit.toLocaleString()}</p></CardContent></Card>
+                            <Card><CardHeader><CardTitle className="text-red-600 flex items-center gap-2"><ArrowUp/>Total Debit</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">₹{totalDebit.toLocaleString()}</p></CardContent></Card>
+                            <Card className={cn(balance >= 0 ? "bg-green-50" : "bg-red-50")}><CardHeader><CardTitle className="flex items-center gap-2"><Wallet/>Cash in Hand</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">₹{balance.toLocaleString()}</p></CardContent></Card>
+                        </div>
+                         <Card className="mt-4">
+                            <CardHeader><CardTitle>Transaction History</CardTitle><CardDescription>List of all daily cash expense records.</CardDescription></CardHeader>
+                            <CardContent>
+                                {loading ? <div className="flex justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+                                : expenses.length === 0 ? <div className="text-center p-8 text-muted-foreground">No expense entries found.</div>
+                                : (
+                                    <div className="space-y-2">
+                                        {expenses.map(exp => {
+                                            const dailyCredit = exp.creditItems?.reduce((s, i) => s + i.amount, 0) || 0;
+                                            const dailyDebit = exp.debitItems?.reduce((s, i) => s + i.amount, 0) || 0;
+                                            return (
+                                                <div key={exp.date} className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50">
+                                                    <div className="font-semibold">{format(parseISO(exp.date), "PPP")}</div>
+                                                    <div className="flex items-center gap-6 text-sm">
+                                                        <div className="text-green-600 font-medium">Credit: ₹{dailyCredit.toLocaleString()}</div>
+                                                        <div className="text-red-600 font-medium">Debit: ₹{dailyDebit.toLocaleString()}</div>
                                                     </div>
-                                                )
-                                            })}
-                                        </div>
-                                    )}
-                                </CardContent>
-                            </Card>
-                        </TabsContent>
-                    </Tabs>
+                                                    <div>
+                                                        <Button variant="ghost" size="icon" onClick={() => handleOpenModal(exp)}><Pencil className="h-4 w-4" /></Button>
+                                                        <Button variant="ghost" size="icon" onClick={() => setEntryToDelete(exp)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                                                    </div>
+                                                </div>
+                                            )
+                                        })}
+                                    </div>
+                                )}
+                            </CardContent>
+                        </Card>
+                    </>
                 ) : (
                     <Card className="mt-4">
                         <CardContent className="p-8 text-center text-muted-foreground">

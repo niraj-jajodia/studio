@@ -97,7 +97,7 @@ export default function WalletsPage() {
         <MainLayout>
             <AlertDialog open={!!walletToDelete} onOpenChange={() => setWalletToDelete(null)}>
                 <AlertDialogContent>
-                    <AlertDialogHeader><AlertDialogTitle>Are you sure?</AlertDialogTitle><AlertDialogDescription>This will permanently delete the wallet "{walletToDelete?.name}". This action cannot be undone if there are transactions associated with it.</AlertDialogDescription></AlertDialogHeader>
+                    <AlertDialogHeader><AlertDialogTitle>Are you sure?</AlertDialogTitle><AlertDialogDescription>This will permanently delete the wallet "{walletToDelete?.name}". This action cannot be undone.</AlertDialogDescription></AlertDialogHeader>
                     <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction></AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
@@ -144,5 +144,3 @@ export default function WalletsPage() {
         </MainLayout>
     );
 }
-
-    
