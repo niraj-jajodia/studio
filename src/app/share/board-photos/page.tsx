@@ -5,7 +5,7 @@ import * as React from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, Upload, Trash2, Check, ChevronsUpDown, Share2, AlertTriangle, Images } from "lucide-react";
+import { ArrowLeft, Loader2, Upload, Trash2, Check, ChevronsUpDown, Download, AlertTriangle, Images } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
@@ -36,7 +36,7 @@ export default function BoardPhotosPage() {
     const [filesToUpload, setFilesToUpload] = React.useState<File[]>([]);
     const [isPopoverOpen, setIsPopoverOpen] = React.useState(false);
     const [photoToDelete, setPhotoToDelete] = React.useState<BoardPhoto | null>(null);
-    const [sharing, setSharing] = React.useState<string | null>(null); // Stores ID of photo being shared
+    const [downloading, setDownloading] = React.useState<string | null>(null);
 
     const fetchPhotos = React.useCallback(async () => {
         setLoading(true);
@@ -113,27 +113,29 @@ export default function BoardPhotosPage() {
         }
     };
     
-    const handleShare = async (photo: BoardPhoto) => {
-        if (!navigator.share) {
-            toast({ title: "Sharing Not Supported", description: "Your browser does not support the Web Share API.", variant: "destructive" });
-            return;
-        }
-        setSharing(photo.id);
-        
+    const handleDownload = async (photo: BoardPhoto) => {
+        setDownloading(photo.id);
         try {
-            // Share the URL directly. Most apps will unfurl it into an image preview.
-            await navigator.share({
-                title: 'Board Design Photo',
-                text: `Design: ${photo.designName}`,
-                url: photo.url,
-            });
-        } catch (error: any) {
-            if (error.name !== 'AbortError') { // User cancellation is not an error
-                console.error("Error sharing URL:", error);
-                toast({ title: "Error Sharing", description: "Could not share the photo link.", variant: "destructive" });
+            const response = await fetch(photo.url);
+            if (!response.ok) {
+                throw new Error("Network response was not ok.");
             }
+            const blob = await response.blob();
+            const objectUrl = window.URL.createObjectURL(blob);
+
+            const link = document.createElement('a');
+            link.href = objectUrl;
+            link.download = photo.fileName || `${photo.designName}.jpg`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            window.URL.revokeObjectURL(objectUrl);
+        } catch (error) {
+            console.error("Download failed:", error);
+            toast({ title: "Download Failed", description: "Could not download the photo. Check your connection or console for errors.", variant: "destructive" });
         } finally {
-            setSharing(null);
+            setDownloading(null);
         }
     };
 
@@ -186,7 +188,7 @@ export default function BoardPhotosPage() {
                                     <CommandList><CommandEmpty>No design found.</CommandEmpty><CommandGroup>
                                         {productConfig?.designOptions.map(d => (
                                             <CommandItem value={d.value} key={d.id} onSelect={() => { setSelectedDesign(d.value); setIsPopoverOpen(false); }}>
-                                                {d.value}<Check className={cn("ml-auto h-4 w-4", d.value === selectedDesign ? "opacity-100" : "opacity-0")} />
+                                                {d.value}<Check className={cn("mr-2 h-4 w-4", d.value === selectedDesign ? "opacity-100" : "opacity-0")} />
                                             </CommandItem>
                                         ))}
                                     </CommandGroup></CommandList>
@@ -226,9 +228,9 @@ export default function BoardPhotosPage() {
                                      <div key={photo.id} className="relative group border rounded-lg overflow-hidden">
                                         <img src={photo.url} alt={photo.designName} className="aspect-square w-full object-cover"/>
                                         <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center p-2 gap-2">
-                                            <Button size="sm" className="w-full" onClick={() => handleShare(photo)} disabled={sharing === photo.id}>
-                                                {sharing === photo.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Share2 className="mr-2 h-4 w-4"/>}
-                                                Share
+                                            <Button size="sm" className="w-full" onClick={() => handleDownload(photo)} disabled={downloading === photo.id}>
+                                                {downloading === photo.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Download className="mr-2 h-4 w-4"/>}
+                                                Download
                                             </Button>
                                              <Button variant="destructive" size="sm" className="w-full" onClick={() => setPhotoToDelete(photo)}>
                                                 <Trash2 className="mr-2 h-4 w-4"/>
