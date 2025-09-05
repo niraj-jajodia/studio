@@ -337,33 +337,44 @@ export function OrderForm({ order }: OrderFormProps) {
         let customerId = data.customerId;
         const existingCustomer = customers.find(c => c.name.toLowerCase() === data.customerName.toLowerCase());
         
-        if (isEditMode) {
-             if (existingCustomer && existingCustomer.id !== order?.customerId) {
-                setError('customerName', { type: 'manual', message: 'Another customer with this name already exists. Please choose a unique name.'});
+        if (isEditMode && order) { // EDIT MODE LOGIC
+            if (existingCustomer && existingCustomer.id !== order.customerId) {
+                setError('customerName', { type: 'manual', message: 'Another customer with this name already exists.'});
                 setIsSubmitting(false);
                 return;
             }
-        }
-
-        if (existingCustomer) {
-            customerId = existingCustomer.id;
-            if (data.contactNumber && data.contactNumber !== existingCustomer.contactNumber) {
-                await updateCustomerFirebase(existingCustomer.id, { contactNumber: data.contactNumber });
+             // If name is changed, it implies new customer creation logic should NOT run
+            if (data.customerName.toLowerCase() !== order.customerName.toLowerCase()) {
+                setError('customerName', {type: 'manual', message: 'To change customer, please create a new order.'});
+                setIsSubmitting(false);
+                return;
             }
-        } else {
-            try {
-                const newCustomer = await addCustomerFirebase({
-                    name: data.customerName,
-                    contactNumber: data.contactNumber || ''
-                });
-                customerId = newCustomer.id;
-            } catch (error: any) {
-                if (error.message.includes("Customer name must be unique")) {
-                     setError('customerName', { type: 'manual', message: 'This customer name already exists. Please select them from the list.'});
-                     setIsSubmitting(false);
-                     return;
+            customerId = order.customerId;
+            if(data.contactNumber && data.contactNumber !== order.contactNumber) {
+                 await updateCustomerFirebase(order.customerId!, { contactNumber: data.contactNumber });
+            }
+
+        } else { // ADD MODE LOGIC
+            if (existingCustomer) {
+                customerId = existingCustomer.id;
+                if (data.contactNumber && data.contactNumber !== existingCustomer.contactNumber) {
+                    await updateCustomerFirebase(existingCustomer.id, { contactNumber: data.contactNumber });
                 }
-                throw error;
+            } else {
+                 try {
+                    const newCustomer = await addCustomerFirebase({
+                        name: data.customerName,
+                        contactNumber: data.contactNumber || ''
+                    });
+                    customerId = newCustomer.id;
+                } catch (error: any) {
+                    if (error.message.includes("Customer name must be unique")) {
+                         setError('customerName', { type: 'manual', message: 'This customer name already exists. Please select them from the list.'});
+                         setIsSubmitting(false);
+                         return;
+                    }
+                    throw error;
+                }
             }
         }
         
@@ -510,7 +521,7 @@ export function OrderForm({ order }: OrderFormProps) {
     
     // Customer contact update confirmation
     const existingCustomer = customers.find(c => c.id === data.customerId);
-    if (existingCustomer && data.contactNumber !== existingCustomer.contactNumber) {
+    if (isEditMode && existingCustomer && data.contactNumber !== existingCustomer.contactNumber) {
         setIsSubmitting(false); // Stop spinner if alert is shown
         setIsConfirmingUpdate(true);
     } else {
