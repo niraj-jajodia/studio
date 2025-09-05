@@ -14,7 +14,7 @@ import {
 import { auth, db } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
 import { UserDetails, Order } from '@/lib/types';
-import { getUserDetails, setUserDetails, updateUserDetails as updateUserDetailsFirebase, uploadProfilePicture as uploadProfilePictureFirebase, sendExpiryNotifications } from '@/data/firebase-data';
+import { getUserDetails, setUserDetails, updateUserDetails as updateUserDetailsFirebase, uploadProfilePicture as uploadProfilePictureFirebase } from '@/data/firebase-data';
 import { get, ref, remove, set } from 'firebase/database';
 import { getEmployees, updateEmployee } from '@/data/employee-data';
 
@@ -67,10 +67,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     let details = await getUserDetails(firebaseUser.uid);
     if (details) {
         setUserDetailsState(details);
-        // Check for expiring licenses for admins/managers
-        if (details.role === 'Admin' || details.role === 'Manager') {
-            await sendExpiryNotifications();
-        }
     } else {
         // If user details are not found by UID, check for a pre-existing record by email
         // This handles the first login after an admin creates the employee record
