@@ -6,7 +6,7 @@ import { format } from "date-fns";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { DryerPlanEntry, PackingPlanEntry, Press1PlanEntry, Press2PlanEntry, ProductionReportEntry, PaperRollStockItem, KettlePlanEntry, ReportChemicalUsage, ProductVariable } from "@/lib/types";
-import { Badge } from "./ui/badge";
+import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,7 +29,7 @@ import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/comp
 import { Textarea } from "@/components/ui/textarea";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "../ui/command";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { ChevronsUpDown, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -279,7 +279,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
     }
 
     const getDetails = () => {
-        if (machine === 'kettle') return `Planned Weight: ${(item as KettlePlanEntry).batchWeight} MT`;
+        if (machine === 'kettle') return `Planned Batch: ${(item as KettlePlanEntry).batchWeight} MT`;
         if ('item' in item) {
             const details = [item.item.lamination];
             if (item.item.laminateFinish) details.push(item.item.laminateFinish);
