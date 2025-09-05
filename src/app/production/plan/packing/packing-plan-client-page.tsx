@@ -188,6 +188,8 @@ export function PackingPlanClientPage() {
     const [returnToDelete, setReturnToDelete] = React.useState<GoodsReturn | null>(null);
     
     
+    const dateParam = React.useMemo(() => new URLSearchParams(window.location.search).get('date'), []);
+    
     const fetchInitialData = React.useCallback(async () => {
         setLoading(true);
         try {
@@ -197,8 +199,9 @@ export function PackingPlanClientPage() {
             ]);
 
             const plannedItemIds = new Set(packingItems.map(p => p.item.id));
-
+            
             const ordersForPacking = allOrders
+                .filter(o => o.status === 'active' || o.status === 'completed')
                 .map(order => ({
                     ...order,
                     items: order.items.filter(item =>
@@ -216,9 +219,8 @@ export function PackingPlanClientPage() {
         } finally {
             setLoading(false);
         }
-    }, [toast]);
+    }, [toast, dateParam]);
 
-    const dateParam = React.useMemo(() => new URLSearchParams(window.location.search).get('date'), []);
     const selectedDate = dateParam ? new Date(dateParam) : new Date();
 
     React.useEffect(() => {
@@ -271,7 +273,7 @@ export function PackingPlanClientPage() {
             }).filter(Boolean);
 
         if (itemsToSave.length === 0) {
-            toast({ title: "No Items to Save", description: "Please select items to add to the plan.", variant: "destructive" });
+            toast({ title: "No Items to Save", description: "Please select items and ensure their quantities are greater than zero.", variant: "destructive" });
             return;
         }
         
