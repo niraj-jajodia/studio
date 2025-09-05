@@ -53,9 +53,9 @@ const productionSections = [
   {
     title: "Kettle",
     icon: Beaker,
-    link: "#",
+    link: "/production/plan/kettle",
     disabled: false,
-    isModal: true,
+    isModal: false,
   },
   {
     title: "Packing Machine",

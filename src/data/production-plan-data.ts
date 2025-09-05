@@ -1,7 +1,8 @@
 
 
+
 import { db } from "@/lib/firebase";
-import { DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PaperRollStockItem, PackingPlanEntry, OrderItem, ProductionShift, RawBoardStockItem, AcRoomPaperStockItem, FulfillPaperInventoryMapping, Order } from "@/lib/types";
+import { DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PaperRollStockItem, PackingPlanEntry, OrderItem, ProductionShift, RawBoardStockItem, AcRoomPaperStockItem, FulfillPaperInventoryMapping, Order, KettlePlanEntry } from "@/lib/types";
 import { get, ref, remove, set, push, update, increment, query, orderByChild, equalTo } from "firebase/database";
 import { getOrderByIdFirebase, updateOrderFirebase } from "./firebase-data";
 
@@ -9,6 +10,7 @@ const getDryerPlanRefForDate = (date: string) => ref(db, `productionPlan/${date}
 const getPress1PlanRefForDate = (date: string) => ref(db, `productionPlan/${date}/press1`);
 const getPress2PlanRefForDate = (date: string) => ref(db, `productionPlan/${date}/press2`);
 const getPackingPlanRefForDate = (date: string) => ref(db, `productionPlan/${date}/packing`);
+const getKettlePlanRefForDate = (date: string) => ref(db, `productionPlan/${date}/kettle`);
 const paperRollStockRef = ref(db, 'inventory/paperRollStock');
 const acRoomPaperStockRef = ref(db, 'inventory/acRoomPaperStock');
 const rawBoardStockRef = ref(db, 'inventory/rawBoardStock');
@@ -501,6 +503,50 @@ export async function updatePress2PlanEntry(date: string, entryId: string, updat
     const entryToUpdateRef = ref(db, `productionPlan/${date}/press2/${entryId}`);
     return update(entryToUpdateRef, updates);
 }
+
+// --- Kettle Plan ---
+export async function addKettlePlanEntry(date: string, entry: Omit<KettlePlanEntry, 'id' | 'createdAt' | 'date'>): Promise<KettlePlanEntry> {
+    const kettlePlanRef = getKettlePlanRefForDate(date);
+    const newEntryRef = push(kettlePlanRef);
+    const newId = newEntryRef.key;
+    if (!newId) throw new Error("Failed to generate a new Kettle plan entry ID.");
+    
+    const newEntry: KettlePlanEntry = {
+        ...entry,
+        id: newId,
+        date: date,
+        createdAt: new Date().toISOString(),
+    };
+    
+    await set(newEntryRef, newEntry);
+    return newEntry;
+}
+
+export async function getKettlePlanEntries(date: string): Promise<KettlePlanEntry[]> {
+    const kettlePlanRef = getKettlePlanRefForDate(date);
+    try {
+        const snapshot = await get(kettlePlanRef);
+        if (snapshot.exists()) {
+            const data = snapshot.val();
+            return Object.values(data) as KettlePlanEntry[];
+        }
+        return [];
+    } catch (error) {
+        console.error("Firebase read failed for kettle plan:", error);
+        return [];
+    }
+}
+
+export async function updateKettlePlanEntry(date: string, entryId: string, updates: Partial<Omit<KettlePlanEntry, 'id' | 'createdAt' | 'date'>>): Promise<void> {
+    const entryRef = ref(db, `productionPlan/${date}/kettle/${entryId}`);
+    return update(entryRef, updates);
+}
+
+export async function deleteKettlePlanEntry(date: string, entryId: string): Promise<void> {
+    const entryRef = ref(db, `productionPlan/${date}/kettle/${entryId}`);
+    return remove(entryRef);
+}
+
 
 // --- Packing Plan ---
 

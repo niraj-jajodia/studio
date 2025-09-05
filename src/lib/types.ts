@@ -1,5 +1,6 @@
 
 
+
 import type { ThemeName } from "./themes";
 import { SortOption, FilterValues } from "./types-ui";
 
@@ -141,6 +142,15 @@ export type Press2PlanEntry = PressPlanEntry & { plannedLamination: string; sele
 export type PackingPlanEntry = PressPlanEntry & {
   side1Pvc?: string;
   side2Pvc?: string;
+};
+
+export type KettleProductionType = 'UF' | 'MF';
+export type KettlePlanEntry = {
+    id: string;
+    date: string;
+    createdAt: string;
+    productionType: KettleProductionType;
+    batchWeight: number;
 };
 
 
