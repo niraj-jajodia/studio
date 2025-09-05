@@ -9,7 +9,7 @@ import { ArrowLeft, Loader2, FileSpreadsheet } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
-import { Order } from "@/lib/types";
+import { Order, OrderItem } from "@/lib/types";
 import { getOrdersFirebase } from "@/data/firebase-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -18,6 +18,30 @@ import { format } from "date-fns";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
+
+type GroupedItem = {
+    key: string;
+    boardType: string;
+    thickness: number;
+    size: string;
+    totalQuantity: number;
+    subItems: OrderItem[];
+};
+
+const getItemDisplayString = (item: OrderItem) => {
+    const designs = (item.side1Design && item.side1Design === item.side2Design) 
+        ? [item.side1Design] 
+        : [item.side1Design, item.side2Design];
+
+    const designsString = designs.filter(Boolean).join(' / ');
+
+    return [
+        item.lamination,
+        designsString,
+        item.laminateFinish,
+        item.pvc,
+    ].filter(Boolean).join(' - ');
+};
 
 export default function OrderEstimationPage() {
     const { setIsNavigating } = useAuth();
@@ -44,6 +68,31 @@ export default function OrderEstimationPage() {
     }, [toast]);
 
     const selectedOrder = orders.find(o => o.id === selectedOrderId);
+    
+    const groupedItems = React.useMemo(() => {
+        if (!selectedOrder) return [];
+        
+        const groups: Record<string, GroupedItem> = {};
+
+        selectedOrder.items.forEach(item => {
+            const key = `${item.boardType}-${item.thickness}-${item.size}`;
+            if (!groups[key]) {
+                groups[key] = {
+                    key,
+                    boardType: item.boardType,
+                    thickness: item.thickness,
+                    size: item.size,
+                    totalQuantity: 0,
+                    subItems: [],
+                };
+            }
+            groups[key].totalQuantity += item.quantity;
+            groups[key].subItems.push(item);
+        });
+
+        return Object.values(groups);
+
+    }, [selectedOrder]);
 
     return (
         <MainLayout>
@@ -60,20 +109,26 @@ export default function OrderEstimationPage() {
                             <TableHeader>
                                 <TableRow>
                                     <TableHead>Item Details</TableHead>
-                                    <TableHead className="w-24">Qty</TableHead>
+                                    <TableHead className="w-24">Total Qty</TableHead>
                                     <TableHead className="w-32">Selling Price (incl. GST)</TableHead>
                                     <TableHead className="w-32">Billing Price</TableHead>
                                     <TableHead className="w-24">GST %</TableHead>
                                 </TableRow>
                             </TableHeader>
-                            <TableBody>
-                                {selectedOrder?.items.map(item => (
-                                    <TableRow key={item.id}>
+                             <TableBody>
+                                {groupedItems.map(group => (
+                                    <TableRow key={group.key}>
                                         <TableCell>
-                                            <div className="font-medium">{item.boardType} {item.thickness}mm {item.size}ft</div>
-                                            <div className="text-xs text-muted-foreground">{item.side1Design}</div>
+                                            <div className="font-bold">{group.boardType} {group.thickness}mm {group.size}ft</div>
+                                            <ul className="list-disc list-inside pl-2 text-muted-foreground text-xs mt-1">
+                                                {group.subItems.map(subItem => (
+                                                    <li key={subItem.id}>
+                                                        {getItemDisplayString(subItem)} ({subItem.quantity} pcs)
+                                                    </li>
+                                                ))}
+                                            </ul>
                                         </TableCell>
-                                        <TableCell>{item.quantity}</TableCell>
+                                        <TableCell className="font-bold text-center">{group.totalQuantity}</TableCell>
                                         <TableCell><Input type="number" placeholder="0.00" /></TableCell>
                                         <TableCell><Input type="number" placeholder="0.00" /></TableCell>
                                         <TableCell><Input type="number" placeholder="0" /></TableCell>
