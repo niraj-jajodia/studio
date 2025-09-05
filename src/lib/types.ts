@@ -343,6 +343,9 @@ export type ProductionReportEntry = {
     // For Kettle
     batchWeight?: number;
     chemicalsUsed?: ReportChemicalUsage[];
+    phValue?: number;
+    waterTolerance?: number;
+    flowTime?: number;
     // Common
     notes?: string;
     readyBoardStockId?: string; // ID of the created ready board stock item for this specific order item

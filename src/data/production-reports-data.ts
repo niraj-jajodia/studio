@@ -1,4 +1,5 @@
 
+
 import { db, storage } from "@/lib/firebase";
 import { get, ref, remove, set, update, increment, query, orderByChild, equalTo } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
@@ -154,11 +155,11 @@ export async function addProductionReportEntry(
   
   if (machine === 'dryer') {
     const dryerItem = planItem as DryerPlanEntry;
-    const numericProduced = Number(entry.producedQty) || 0;
-    const numericPaperUsed = Number(entry.paperUsed) || 0;
-    const numericPaperWastage = Number(entry.paperWastage) || 0;
-    const openingWeight = entry.openingWeight || 0;
-    const closingWeight = entry.closingWeight || 0;
+    const numericProduced = data.producedQty || 0;
+    const numericPaperUsed = data.paperUsed || 0;
+    const numericPaperWastage = data.paperWastage || 0;
+    const openingWeight = data.openingWeight || 0;
+    const closingWeight = data.closingWeight || 0;
 
     if (!existingReport && openingWeight <= 0) {
         throw new Error("Paper stock is not available for production.");
@@ -216,6 +217,9 @@ export async function addProductionReportEntry(
       if (numericProduced <= 0) {
           throw new Error("Please enter a valid production quantity.");
       }
+      if (!entry.phValue || !entry.waterTolerance || !entry.flowTime) {
+          throw new Error("pH, Water Tolerance, and Flow Time are mandatory.");
+      }
 
       const oldChemicals = new Map((existingReport?.chemicalsUsed || []).map(c => [c.chemicalName, c.weight]));
       const newChemicals = new Map((entry.chemicalsUsed || []).map(c => [c.chemicalName, c.weight]));
@@ -235,8 +239,11 @@ export async function addProductionReportEntry(
       reportEntryData.batchWeight = (planItem as KettlePlanEntry).batchWeight;
       reportEntryData.chemicalsUsed = entry.chemicalsUsed?.map(c => ({...c, weight: Number(c.weight)})).filter(c => c.chemicalName && c.weight > 0);
       reportEntryData.notes = entry.notes || "";
+      reportEntryData.phValue = entry.phValue;
+      reportEntryData.waterTolerance = entry.waterTolerance;
+      reportEntryData.flowTime = entry.flowTime;
       
-  } else {
+  } else { 
     const pressOrPackingItem = planItem as Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
     const newProducedQty = entry.producedQty || 0;
     const newBGradeQty = entry.bGradeQty || 0;

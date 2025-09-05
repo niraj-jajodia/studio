@@ -47,6 +47,9 @@ const reportSchema = z.object({
     bGradeQty: z.coerce.number().optional(),
     paperUsed: z.coerce.number().optional(),
     paperWastage: z.coerce.number().optional(),
+    phValue: z.coerce.number().min(0, "pH cannot be negative."),
+    waterTolerance: z.coerce.number().min(0, "Water Tolerance cannot be negative."),
+    flowTime: z.coerce.number().min(0, "Flow Time cannot be negative."),
     notes: z.string().optional(),
     chemicalsUsed: z.array(z.object({
         id: z.string(),
@@ -125,6 +128,9 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
             paperWastage: undefined,
             notes: '',
             chemicalsUsed: [],
+            phValue: undefined,
+            waterTolerance: undefined,
+            flowTime: undefined,
         },
     });
 
@@ -154,6 +160,9 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                 paperWastage: report.paperWastage || undefined,
                 notes: report.notes || '',
                 chemicalsUsed: report.chemicalsUsed || [],
+                phValue: report.phValue || undefined,
+                waterTolerance: report.waterTolerance || undefined,
+                flowTime: report.flowTime || undefined,
             });
         } else {
             setExistingReport(null);
@@ -164,6 +173,9 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                 paperWastage: undefined,
                 notes: '',
                 chemicalsUsed: [],
+                phValue: undefined,
+                waterTolerance: undefined,
+                flowTime: undefined,
             });
         }
 
@@ -243,6 +255,9 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                     batchWeight: (item as KettlePlanEntry).batchWeight,
                     chemicalsUsed: data.chemicalsUsed?.map(c => ({...c, weight: Number(c.weight)})).filter(c => c.chemicalName && c.weight > 0),
                     notes: data.notes || "",
+                    phValue: data.phValue,
+                    waterTolerance: data.waterTolerance,
+                    flowTime: data.flowTime,
                 };
             } else {
                 const numericProduced = data.producedQty;
@@ -353,11 +368,16 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                     <Form {...form}>
                         <form onSubmit={handleSubmit(handleFormSubmit)}>
                             {machine === 'kettle' ? (
-                                <Card className="border-none shadow-none">
-                                    <CardContent className="p-0">
-                                        <ScrollArea className="max-h-[60vh] p-1">
-                                            <div className="space-y-4 p-4">
-                                                <FormField control={control} name="producedQty" render={({ field }) => (<FormItem><Label>Production Quantity (MT)</Label><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                 <Card className="border-none shadow-none">
+                                     <CardContent className="p-0">
+                                        <ScrollArea className="max-h-[60vh] -mx-6 px-6">
+                                            <div className="space-y-4 pt-4">
+                                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                                    <FormField control={control} name="producedQty" render={({ field }) => (<FormItem><Label>Production Quantity (MT)</Label><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                                    <FormField control={control} name="phValue" render={({ field }) => (<FormItem><Label>pH Value</Label><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                                    <FormField control={control} name="waterTolerance" render={({ field }) => (<FormItem><Label>Water Tolerance</Label><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                                    <FormField control={control} name="flowTime" render={({ field }) => (<FormItem><Label>Flow Time</Label><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                                 </div>
                                                 <div className="space-y-2">
                                                     <div className="flex items-center justify-between">
                                                         <Label>Chemicals Used</Label>
@@ -381,7 +401,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                                             </div>
                                         </ScrollArea>
                                     </CardContent>
-                                </Card>
+                                 </Card>
                             ) : (
                                <div className="space-y-4 py-4">
                                  {machine === 'dryer' && (
@@ -453,10 +473,10 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                         {machine === 'kettle' ? (
                             <>
                                 <Badge variant={isCompleted ? "default" : "secondary"}>
-                                    Planned: {plannedQty} MT
+                                    Planned Batch: {plannedQty} MT
                                 </Badge>
                                 <Badge variant="outline">
-                                    Produced: {existingReport?.producedQty || 0} MT
+                                    Prod Batch: {existingReport?.producedQty || 0} MT
                                 </Badge>
                             </>
                         ) : (
