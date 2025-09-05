@@ -302,11 +302,12 @@ export async function getOrderByIdFirebase(orderId: string): Promise<Order | nul
 
 export async function getOrdersByCustomerId(customerId: string): Promise<Order[]> {
     try {
-        const snapshot = await get(query(ordersRef, orderByChild('customerId'), equalTo(customerId)));
+        const q = query(ordersRef, orderByChild('customerId'), equalTo(customerId));
+        const snapshot = await get(q);
         if (snapshot.exists()) {
-            const allOrdersForCustomer = snapshot.val();
-            const ordersArray = Object.entries(allOrdersForCustomer).map(([id, orderData]) => toOrder(id, orderData));
-            return ordersArray.sort((a,b) => b.createdAt.getTime() - a.createdAt.getTime());
+            const data = snapshot.val();
+            const orders = Object.entries(data).map(([id, orderData]) => toOrder(id, orderData));
+            return orders.sort((a,b) => b.createdAt.getTime() - a.createdAt.getTime());
         }
         return [];
     } catch (error) {
@@ -342,6 +343,7 @@ export async function getCustomersFirebase(): Promise<Customer[]> {
         // Deduplicate customers by name, keeping the one with the contact number if possible.
         const uniqueCustomers: Record<string, Customer> = {};
         for(const customer of customersArray) {
+            if (!customer.name) continue;
             const nameKey = customer.name.toLowerCase().trim();
             if (!uniqueCustomers[nameKey] || (customer.contactNumber && !uniqueCustomers[nameKey].contactNumber)) {
                 uniqueCustomers[nameKey] = customer;
@@ -915,4 +917,5 @@ async function deleteFolderContents(path: string) {
         // Don't re-throw, allow other deletions to proceed.
     }
 }
+
 
