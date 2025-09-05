@@ -8,9 +8,11 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Calendar } from "@/components/ui/calendar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Loader2, PowerOff, Flame, Layers, Package, ChevronRight } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
+import { Loader2, PowerOff, Flame, Layers, Package, ChevronRight, Beaker } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { getProductionReports, ReportInfo, setProductionShutdownStatus } from "@/data/production-reports-data";
+import { useToast } from "@/hooks/use-toast";
+import { Attachments } from "@/components/production/attachments";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -22,9 +24,9 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/auth-context";
-import { Attachments } from "@/components/production/attachments";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Input } from "@/components/ui/input";
 
 const productionSections = [
   {
@@ -41,6 +43,11 @@ const productionSections = [
     title: "Press 2",
     icon: Layers,
     link: "/production/report/press-2",
+  },
+   {
+    title: "Kettle",
+    icon: Beaker,
+    link: "/production/report/kettle",
   },
   {
     title: "Packing Machine",
