@@ -528,7 +528,7 @@ export async function sendExpiryNotifications() {
         const expiryDate = new Date(cert.expiresAt);
         const daysUntilExpiry = differenceInDays(expiryDate, today);
 
-        if (daysUntilExpiry > 0 && daysUntilExpiry <= 30) {
+        if (daysUntilExpiry <= 30) {
             for (const uid of adminUids) {
                 const userNotificationsRef = ref(db, `notifications/${uid}`);
                 // Check if a notification for this cert already exists to avoid duplicates
@@ -730,19 +730,19 @@ export async function uploadCertificate(file: File, title: string, expiresAt?: s
 export async function updateCertificate(
   originalCert: Certificate, 
   title: string, 
-  expiresAt?: string, 
+  expiresAt: Date | undefined, 
   newFile?: File
 ): Promise<void> {
     const certRef = ref(db, `certificates/${originalCert.id}`);
     
     const updates: Partial<Certificate> = {
         title,
-        expiresAt: expiresAt || '',
+        expiresAt: expiresAt ? expiresAt.toISOString() : '',
         updatedAt: new Date().toISOString()
     };
 
     if (newFile) {
-        // Delete old file from storage before uploading new one
+        // Optional: delete old file from storage before uploading new one
         if(originalCert.url) {
             try {
                 const oldFileRef = storageRef(storage, originalCert.url);

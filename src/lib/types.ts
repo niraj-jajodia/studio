@@ -626,6 +626,7 @@ export type Certificate = {
   fileName: string;
   uploadedAt: string; // ISO string
   expiresAt?: string; // ISO string, optional
+  updatedAt?: string; // ISO string, optional
 };
 
 export type GoodsReturn = {
