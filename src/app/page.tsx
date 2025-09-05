@@ -11,7 +11,7 @@ import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { getCertificates } from "@/data/firebase-data";
 import { Certificate } from "@/lib/types";
-import { differenceInDays, isAfter, parseISO, isBefore, startOfToday, format } from "date-fns";
+import { differenceInDays, isBefore, startOfToday, format } from "date-fns";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
@@ -99,15 +99,17 @@ export default function ModulesPage() {
             const checkCertificates = async () => {
                 const certs = await getCertificates();
                 const today = startOfToday();
-                const thirtyDaysFromNow = new Date();
-                thirtyDaysFromNow.setDate(today.getDate() + 30);
-
+                
                 const expiringOrExpired = certs.filter(cert => {
                     if (!cert.expiresAt) return false;
-                    const expiryDate = parseISO(cert.expiresAt);
-                    // Show if it has already expired OR if it will expire within 30 days.
-                    return isBefore(expiryDate, thirtyDaysFromNow);
+                    const expiryDate = new Date(cert.expiresAt);
+                    const daysUntilExpiry = differenceInDays(expiryDate, today);
+                    // Show if it has already expired (negative difference) OR if it will expire within 30 days.
+                    return daysUntilExpiry <= 30;
                 });
+
+                expiringOrExpired.sort((a,b) => new Date(a.expiresAt!).getTime() - new Date(b.expiresAt!).getTime());
+
                 setExpiringCerts(expiringOrExpired);
             };
             checkCertificates();
@@ -160,7 +162,7 @@ export default function ModulesPage() {
                             <AlertDescription>
                                 <ul className="list-disc list-inside mt-2">
                                     {expiringCerts.map(cert => {
-                                        const expiryDate = parseISO(cert.expiresAt!);
+                                        const expiryDate = new Date(cert.expiresAt!);
                                         const isExpired = isBefore(expiryDate, startOfToday());
                                         const textColor = isExpired ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-400';
                                         return (
