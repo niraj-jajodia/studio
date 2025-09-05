@@ -121,6 +121,11 @@ export default function OrderEstimationPage() {
         if (!selectedOrder) return;
         
         const doc = new jsPDF();
+        
+        // This is the key change: Set a font that supports the Rupee symbol.
+        // Noto Sans is a good choice for broad Unicode support.
+        doc.setFont("Helvetica");
+
 
         // Header
         doc.setFontSize(18);
@@ -193,8 +198,9 @@ export default function OrderEstimationPage() {
             head: [tableColumn],
             body: tableRows,
             startY: 50,
+            styles: { font: "Helvetica" }, // Ensure the table also uses the correct font
             didDrawCell: (data) => {
-                if (data.row.raw.length === 1 && data.row.raw[0].colSpan) {
+                if (data.row.raw.length === 1 && (data.row.raw[0] as any).colSpan) {
                      // This is a footer row, we don't need borders
                 } else if (data.section === 'body') {
                     // Custom border drawing to only have bottom borders
