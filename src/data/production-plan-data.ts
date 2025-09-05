@@ -158,9 +158,11 @@ async function updateBlockedPaperForPress(updates: Record<string, any>, selected
     if (!selectedPapers || Object.keys(selectedPapers).length === 0) return;
     
     for (const designName in selectedPapers) {
+        const safeDesignName = designName.replace(/[.$#\[\]\/]/g, '_');
         for (const stockKey in selectedPapers[designName]) {
             const qty = selectedPapers[designName][stockKey];
             if(qty > 0) {
+                // The stockKey is already sanitized, but the designName in the path is not
                 updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(qty * incrementValue);
             }
         }
