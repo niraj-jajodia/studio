@@ -120,10 +120,10 @@ export default function OrderEstimationPage() {
     const handleGenerateAndShare = () => {
         if (!selectedOrder) return;
         
-        const doc = new jsPDF();
+        const doc = new jsPDF({
+            orientation: "landscape",
+        });
         
-        // This is the key change: Set a font that supports the Rupee symbol.
-        // Noto Sans is a good choice for broad Unicode support.
         doc.setFont("Helvetica");
 
 
@@ -171,24 +171,24 @@ export default function OrderEstimationPage() {
 
             const row = [
                 itemDetails,
-                group.totalQuantity.toLocaleString(),
-                `₹ ${sellingPrice.toFixed(2)}`,
-                `₹ ${billingPrice.toFixed(2)}`,
+                group.totalQuantity.toLocaleString('en-IN'),
+                `Rs. ${sellingPrice.toFixed(2)}`,
+                `Rs. ${billingPrice.toFixed(2)}`,
                 `${gstPercent}%`,
-                `₹ ${totalAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`,
-                `₹ ${billingAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`,
-                `₹ ${remainingAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`,
+                `Rs. ${totalAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`,
+                `Rs. ${billingAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`,
+                `Rs. ${remainingAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`,
             ];
             tableRows.push(row);
         });
         
         const footerRow = [
              { content: 'Total', colSpan: 1, styles: { halign: 'right', fontStyle: 'bold' } },
-             { content: grandTotalQty.toLocaleString(), styles: { fontStyle: 'bold' } },
+             { content: grandTotalQty.toLocaleString('en-IN'), styles: { fontStyle: 'bold' } },
              { content: '', colSpan: 3},
-             { content: `₹ ${grandTotalAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`, styles: { fontStyle: 'bold' } },
-             { content: `₹ ${grandTotalBillingAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`, styles: { fontStyle: 'bold' } },
-             { content: `₹ ${grandTotalRemaining.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`, styles: { fontStyle: 'bold' } },
+             { content: `Rs. ${grandTotalAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`, styles: { fontStyle: 'bold' } },
+             { content: `Rs. ${grandTotalBillingAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`, styles: { fontStyle: 'bold' } },
+             { content: `Rs. ${grandTotalRemaining.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`, styles: { fontStyle: 'bold' } },
         ];
         
         tableRows.push(footerRow);
@@ -198,12 +198,10 @@ export default function OrderEstimationPage() {
             head: [tableColumn],
             body: tableRows,
             startY: 50,
-            styles: { font: "Helvetica" }, // Ensure the table also uses the correct font
+            styles: { font: "Helvetica" },
             didDrawCell: (data) => {
                 if (data.row.raw.length === 1 && (data.row.raw[0] as any).colSpan) {
-                     // This is a footer row, we don't need borders
                 } else if (data.section === 'body') {
-                    // Custom border drawing to only have bottom borders
                     doc.setDrawColor(200);
                     doc.line(data.cell.x, data.cell.y + data.cell.height, data.cell.x + data.cell.width, data.cell.y + data.cell.height);
                 }
