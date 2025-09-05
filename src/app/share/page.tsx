@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -65,11 +64,8 @@ export default function SharePage() {
                 return;
             }
             
-            // Use a more reliable CORS proxy to bypass browser restrictions.
-            const proxyUrl = `https://cors-anywhere.herokuapp.com/${url}`;
-
-            // Fetch the file from the URL via the proxy
-            const response = await fetch(proxyUrl);
+            // Fetch the file from the URL
+            const response = await fetch(url);
             if (!response.ok) {
                 throw new Error('Failed to fetch the document.');
             }
@@ -87,16 +83,9 @@ export default function SharePage() {
                     description: `The ${title.toLowerCase()} has been shared.`,
                 });
             } else {
-                 toast({
-                    title: "Cannot Share File",
-                    description: "Your browser does not support sharing files directly. Sharing a link instead.",
-                });
-                 // Fallback to sharing the link if files are not supported
-                await navigator.share({
-                    title: title,
-                    text: `${message}\n\nYou can view it here: ${url}`,
-                    url: url,
-                });
+                 // This fallback to sharing the link is now removed per user request.
+                 // If direct file sharing is not possible, we show an error.
+                 throw new Error("Your browser does not support sharing files directly. Please try on a mobile device.");
             }
 
         } catch (error: any) {
@@ -105,7 +94,7 @@ export default function SharePage() {
                 console.error("Failed to share document", error);
                 toast({
                     title: "Error Sharing Document",
-                    description: "Could not share the document. This may be due to a temporary issue with the CORS proxy or network. Please try again.",
+                    description: error.message || "Could not share the document. Please try again.",
                     variant: "destructive",
                 });
             }

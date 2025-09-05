@@ -115,20 +115,13 @@ export default function BoardPhotosPage() {
     
     const handleShare = async (photo: BoardPhoto) => {
         if (!navigator.share) {
-            toast({ title: "Sharing Not Supported", variant: "destructive" });
+            toast({ title: "Sharing Not Supported", description: "Your browser does not support the Web Share API.", variant: "destructive" });
             return;
         }
         setSharing(photo.id);
         
-        const shareData = {
-            title: 'Board Design Photo',
-            text: `Design: ${photo.designName}`,
-            url: photo.url,
-        };
-
         try {
-            const proxyUrl = `https://cors-anywhere.herokuapp.com/${photo.url}`;
-            const response = await fetch(proxyUrl);
+            const response = await fetch(photo.url);
             if (!response.ok) {
                  throw new Error("Could not fetch photo for sharing. Please check your network connection.");
             }
@@ -139,23 +132,16 @@ export default function BoardPhotosPage() {
             if (navigator.canShare && navigator.canShare({ files: [file] })) {
                 await navigator.share({
                     files: [file],
-                    title: shareData.title,
-                    text: shareData.text,
+                    title: 'Board Design Photo',
+                    text: `Design: ${photo.designName}`,
                 });
             } else {
-                await navigator.share(shareData);
+                 throw new Error("Your browser does not support sharing files directly.");
             }
         } catch (error: any) {
-            if (error.name !== 'AbortError') {
-                 console.warn("Could not share file directly, falling back to URL:", error);
-                try {
-                    await navigator.share(shareData);
-                } catch (shareError: any) {
-                    if (shareError.name !== 'AbortError') {
-                        console.error("Error sharing URL:", shareError);
-                        toast({ title: "Error", description: shareError.message || "Could not share photo.", variant: "destructive" });
-                    }
-                }
+            if (error.name !== 'AbortError') { // Don't show error if user cancels share sheet
+                console.error("Error sharing file:", error);
+                toast({ title: "Error Sharing", description: error.message || "Could not share photo.", variant: "destructive" });
             }
         } finally {
             setSharing(null);
