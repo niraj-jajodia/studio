@@ -287,7 +287,7 @@ export default function DashboardPage() {
                 const calculatedWeight = isCancelled ? 0 : (weightPerBoard * item.quantity);
                 
                 acc[key].items.push({
-                    id: '', // Will be generated
+                    id: `item-${Date.now()}-${Math.random()}`, // Assign unique ID
                     boardType: item.boardType,
                     thickness: item.thickness,
                     size: item.size,
