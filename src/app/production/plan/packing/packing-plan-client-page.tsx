@@ -201,7 +201,7 @@ export function PackingPlanClientPage() {
             const plannedItemIds = new Set(packingItems.map(p => p.item.id));
             
             const ordersForPacking = allOrders
-                .filter(o => o.status === 'active' || o.status === 'completed')
+                .filter(o => (o.status === 'active' || o.status === 'completed') && o.items)
                 .map(order => ({
                     ...order,
                     items: order.items.filter(item =>
@@ -313,7 +313,7 @@ export function PackingPlanClientPage() {
 
 
     const itemsForSelectedOrder = React.useMemo(() => {
-        if (!selectedOrder) return [];
+        if (!selectedOrder || !selectedOrder.items) return [];
         return selectedOrder.items
             .filter(item =>
                 (item.orderItemStatus === 'Pending Packing' || item.orderItemStatus === 'Completed') &&
@@ -462,5 +462,3 @@ export function PackingPlanClientPage() {
     </MainLayout>
   );
 }
-
-    
