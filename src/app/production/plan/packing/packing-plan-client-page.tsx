@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -29,8 +28,8 @@ import { useOrderFormData } from "@/hooks/use-order-form-data";
 
 
 const getItemDisplayString = (item: OrderItem) => {
-    const designs = (item.side1Design && item.side1Design === item.side2Design)
-        ? [item.side1Design]
+    const designs = (item.side1Design && item.side1Design === item.side2Design) 
+        ? [item.side1Design] 
         : [item.side1Design, item.side2Design];
 
     const designsString = designs.filter(Boolean).join(' / ');
@@ -53,21 +52,18 @@ interface PackingItemSelectionCardProps {
     item: OrderItem;
     pvcTypeOptions: ProductVariable[];
     onValueChange: (itemId: string, values: SelectedItemValue) => void;
+    isSelected: boolean;
+    onSelectToggle: (itemId: string) => void;
 }
 
-function PackingItemSelectionCard({ item, pvcTypeOptions, onValueChange }: PackingItemSelectionCardProps) {
-    const [isSelected, setIsSelected] = React.useState(false);
+function PackingItemSelectionCard({ item, pvcTypeOptions, onValueChange, isSelected, onSelectToggle }: PackingItemSelectionCardProps) {
     const [values, setValues] = React.useState<SelectedItemValue>({});
     
     const shouldShowSide2 = item.side2Design && !(item.lamination === 'BSL' && item.side1Design === item.side2Design);
     const remainingQty = item.remainingqty ?? item.quantity;
-
-
-    const handleSelect = () => {
-        const nextSelectedState = !isSelected;
-        setIsSelected(nextSelectedState);
-
-        if (nextSelectedState) {
+    
+    React.useEffect(() => {
+        if(isSelected) {
             const newValues: SelectedItemValue = { 
                 quantity: remainingQty,
             };
@@ -83,7 +79,8 @@ function PackingItemSelectionCard({ item, pvcTypeOptions, onValueChange }: Packi
             setValues({});
             onValueChange(item.id, {});
         }
-    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isSelected, item, remainingQty]);
     
     const handleValueChange = <K extends keyof SelectedItemValue>(key: K, value: SelectedItemValue[K]) => {
         const newValues = { ...values, [key]: value };
@@ -117,7 +114,7 @@ function PackingItemSelectionCard({ item, pvcTypeOptions, onValueChange }: Packi
                     <Button 
                         type="button" 
                         variant={isSelected ? 'default' : 'outline'}
-                        onClick={handleSelect}
+                        onClick={() => onSelectToggle(item.id)}
                     >
                         {isSelected ? 'Selected' : 'Select'}
                     </Button>
@@ -173,7 +170,7 @@ function PackingItemSelectionCard({ item, pvcTypeOptions, onValueChange }: Packi
     );
 }
 
-export default function PackingPlanClientPage() {
+export function PackingPlanClientPage() {
     const { setIsNavigating } = useAuth();
     const { toast } = useToast();
     const { productConfig } = useOrderFormData();
@@ -228,11 +225,26 @@ export default function PackingPlanClientPage() {
         fetchInitialData();
     }, [fetchInitialData]);
 
+    const handleSelectToggle = (itemId: string) => {
+        setSelectedItems(prev => {
+            const newSelected = { ...prev };
+            if (newSelected[itemId]) {
+                delete newSelected[itemId];
+            } else {
+                const item = itemsForSelectedOrder.find(i => i.id === itemId);
+                if (item) {
+                     newSelected[itemId] = { quantity: item.remainingqty ?? item.quantity };
+                }
+            }
+            return newSelected;
+        });
+    }
+
     const handleItemValueChange = (itemId: string, values: SelectedItemValue) => {
         setSelectedItems(prev => {
             const newSelectedItems = { ...prev };
             if (Object.keys(values).length === 0) {
-                delete newSelectedItems[itemId];
+                 if(newSelectedItems[itemId]) delete newSelectedItems[itemId];
             } else {
                 newSelectedItems[itemId] = { ...newSelectedItems[itemId], ...values };
             }
@@ -380,6 +392,8 @@ export default function PackingPlanClientPage() {
                                 item={item}
                                 pvcTypeOptions={productConfig?.pvcTypeOptions || []}
                                 onValueChange={handleItemValueChange}
+                                isSelected={!!selectedItems[item.id]}
+                                onSelectToggle={handleSelectToggle}
                             />
                         ))
                     ) : (
@@ -446,3 +460,5 @@ export default function PackingPlanClientPage() {
     </MainLayout>
   );
 }
+
+    
