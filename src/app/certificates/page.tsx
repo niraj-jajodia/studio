@@ -91,8 +91,6 @@ export default function CertificatesPage() {
         }
     };
     
-    const watchedFile = form.watch('file');
-
     return (
         <MainLayout>
              <AlertDialog open={!!docToDelete} onOpenChange={() => setDocToDelete(null)}>
@@ -154,7 +152,7 @@ export default function CertificatesPage() {
                             <FormField
                                 control={form.control}
                                 name="file"
-                                render={({ field: { onChange, value, ...rest }}) => (
+                                render={({ field: { onChange }}) => (
                                     <FormItem>
                                         <FormLabel>Document File</FormLabel>
                                         <FormControl>
@@ -164,7 +162,6 @@ export default function CertificatesPage() {
                                                 onChange={(e) => onChange(e.target.files?.[0])}
                                             />
                                         </FormControl>
-                                        {watchedFile && <p className="text-xs text-muted-foreground mt-1">Selected: {watchedFile.name}</p>}
                                         <FormMessage />
                                     </FormItem>
                                 )}
