@@ -18,6 +18,8 @@ import { format } from "date-fns";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 
 type GroupedItem = {
     key: string;
@@ -28,6 +30,13 @@ type GroupedItem = {
     totalQuantity: number;
     subItems: OrderItem[];
 };
+
+type PricingInfo = {
+    sellingPrice: number;
+    billingPrice: number;
+    gstPercent: number;
+};
+
 
 const getItemDisplayString = (item: OrderItem) => {
     const designs = (item.side1Design && item.side1Design === item.side2Design) 
@@ -40,7 +49,6 @@ const getItemDisplayString = (item: OrderItem) => {
         item.lamination,
         designsString,
         item.laminateFinish,
-        // item.pvc, // PVC is now part of the group title
     ].filter(Boolean).join(' - ');
 };
 
@@ -51,6 +59,7 @@ export default function OrderEstimationPage() {
     const [loading, setLoading] = React.useState(true);
     const [selectedOrderId, setSelectedOrderId] = React.useState<string | null>(null);
     const [isModalOpen, setIsModalOpen] = React.useState(false);
+    const [pricingData, setPricingData] = React.useState<Record<string, Partial<PricingInfo>>>({});
 
     React.useEffect(() => {
         const fetchOrders = async () => {
@@ -97,6 +106,108 @@ export default function OrderEstimationPage() {
 
     }, [selectedOrder]);
 
+    const handlePricingChange = (key: string, field: keyof PricingInfo, value: string) => {
+        const numericValue = value === '' ? undefined : Number(value);
+        setPricingData(prev => ({
+            ...prev,
+            [key]: {
+                ...prev[key],
+                [field]: numericValue
+            }
+        }));
+    };
+    
+    const handleGenerateAndShare = () => {
+        if (!selectedOrder) return;
+        
+        const doc = new jsPDF();
+
+        // Header
+        doc.setFontSize(18);
+        doc.text(`Estimate For: ${selectedOrder.customerName}`, 14, 22);
+        doc.setFontSize(11);
+        doc.text(`Order Date: ${format(new Date(selectedOrder.createdAt), 'PPP')}`, 14, 32);
+        doc.text(`Contact: ${selectedOrder.contactNumber || 'N/A'}`, 14, 38);
+
+        // Table
+        const tableColumn = ["Item Details", "Total Qty", "Selling Price (incl. GST)", "Billing Price", "GST %", "Total Amount", "Billing Amount", "Remaining Amt."];
+        const tableRows: any[][] = [];
+        let grandTotalQty = 0;
+        let grandTotalAmount = 0;
+        let grandTotalBillingAmount = 0;
+        let grandTotalRemaining = 0;
+
+        groupedItems.forEach(group => {
+            const priceInfo = pricingData[group.key] || {};
+            const sellingPrice = priceInfo.sellingPrice || 0;
+            const billingPrice = priceInfo.billingPrice || 0;
+            const gstPercent = priceInfo.gstPercent || 0;
+
+            const sizeParts = group.size.split('x').map(Number);
+            const sqft = sizeParts.length === 2 ? sizeParts[0] * sizeParts[1] : 0;
+            
+            const totalAmount = sellingPrice * group.totalQuantity * sqft;
+            const billingBase = billingPrice * group.totalQuantity * sqft;
+            const gstAmount = billingBase * (gstPercent / 100);
+            const billingAmount = billingBase + gstAmount;
+            const remainingAmount = totalAmount - billingAmount;
+            
+            grandTotalQty += group.totalQuantity;
+            grandTotalAmount += totalAmount;
+            grandTotalBillingAmount += billingAmount;
+            grandTotalRemaining += remainingAmount;
+
+
+            const itemDetails = [
+                `${group.boardType} ${group.thickness}mm ${group.size}ft (${group.pvc || 'No PVC'})`,
+                ...group.subItems.map(si => `  - ${getItemDisplayString(si)} (${si.quantity} pcs)`)
+            ].join('\n');
+
+
+            const row = [
+                itemDetails,
+                group.totalQuantity.toLocaleString(),
+                `Rs. ${sellingPrice.toFixed(2)}`,
+                `Rs. ${billingPrice.toFixed(2)}`,
+                `${gstPercent}%`,
+                `Rs. ${totalAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`,
+                `Rs. ${billingAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`,
+                `Rs. ${remainingAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`,
+            ];
+            tableRows.push(row);
+        });
+        
+        const footerRow = [
+             { content: 'Total', colSpan: 1, styles: { halign: 'right', fontStyle: 'bold' } },
+             { content: grandTotalQty.toLocaleString(), styles: { fontStyle: 'bold' } },
+             { content: '', colSpan: 3},
+             { content: `Rs. ${grandTotalAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`, styles: { fontStyle: 'bold' } },
+             { content: `Rs. ${grandTotalBillingAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`, styles: { fontStyle: 'bold' } },
+             { content: `Rs. ${grandTotalRemaining.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`, styles: { fontStyle: 'bold' } },
+        ];
+        
+        tableRows.push(footerRow);
+
+
+        autoTable(doc, {
+            head: [tableColumn],
+            body: tableRows,
+            startY: 50,
+            didDrawCell: (data) => {
+                if (data.row.raw.length === 1 && data.row.raw[0].colSpan) {
+                     // This is a footer row, we don't need borders
+                } else if (data.section === 'body') {
+                    // Custom border drawing to only have bottom borders
+                    doc.setDrawColor(200);
+                    doc.line(data.cell.x, data.cell.y + data.cell.height, data.cell.x + data.cell.width, data.cell.y + data.cell.height);
+                }
+            }
+        });
+
+        doc.save(`Estimate_${selectedOrder.id.substring(0,6)}_${selectedOrder.customerName}.pdf`);
+        toast({ title: "PDF Generated", description: "Estimate has been downloaded."});
+    }
+
     return (
         <MainLayout>
             <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
@@ -132,9 +243,9 @@ export default function OrderEstimationPage() {
                                             </ul>
                                         </TableCell>
                                         <TableCell className="font-bold text-center">{group.totalQuantity}</TableCell>
-                                        <TableCell><Input type="number" placeholder="0.00" /></TableCell>
-                                        <TableCell><Input type="number" placeholder="0.00" /></TableCell>
-                                        <TableCell><Input type="number" placeholder="0" /></TableCell>
+                                        <TableCell><Input type="number" placeholder="0.00" value={pricingData[group.key]?.sellingPrice || ''} onChange={(e) => handlePricingChange(group.key, 'sellingPrice', e.target.value)} /></TableCell>
+                                        <TableCell><Input type="number" placeholder="0.00" value={pricingData[group.key]?.billingPrice || ''} onChange={(e) => handlePricingChange(group.key, 'billingPrice', e.target.value)} /></TableCell>
+                                        <TableCell><Input type="number" placeholder="0" value={pricingData[group.key]?.gstPercent || ''} onChange={(e) => handlePricingChange(group.key, 'gstPercent', e.target.value)} /></TableCell>
                                     </TableRow>
                                 ))}
                             </TableBody>
@@ -142,7 +253,7 @@ export default function OrderEstimationPage() {
                     </div>
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button>
-                        <Button>Generate & Share</Button>
+                        <Button onClick={handleGenerateAndShare}>Generate & Share</Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
