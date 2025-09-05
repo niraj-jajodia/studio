@@ -56,15 +56,15 @@ interface PackingItemSelectionCardProps {
 }
 
 function PackingItemSelectionCard({ item, pvcTypeOptions, onValueChange, isSelected, onSelectToggle }: PackingItemSelectionCardProps) {
-    const [values, setValues] = React.useState<SelectedItemValue>({ quantity: item.remainingqty ?? item.quantity });
+    const [values, setValues] = React.useState<SelectedItemValue>({ quantity: item.quantity });
     
     const shouldShowSide2 = item.side2Design && !(item.lamination === 'BSL' && item.side1Design === item.side2Design);
-    const remainingQty = item.remainingqty ?? item.quantity;
+    const orderQuantity = item.quantity;
     
     React.useEffect(() => {
         if(isSelected) {
             const newValues: SelectedItemValue = { 
-                quantity: remainingQty,
+                quantity: orderQuantity,
             };
             if (item.pvc === 'One Side PVC' || item.pvc === 'Both Side PVC') {
                  newValues.side1Pvc = item.side1Pvc;
@@ -79,7 +79,7 @@ function PackingItemSelectionCard({ item, pvcTypeOptions, onValueChange, isSelec
             onValueChange(item.id, {});
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isSelected, item, remainingQty]);
+    }, [isSelected, item, orderQuantity]);
     
     const handleValueChange = <K extends keyof SelectedItemValue>(key: K, value: SelectedItemValue[K]) => {
         const newValues = { ...values, [key]: value };
@@ -106,7 +106,7 @@ function PackingItemSelectionCard({ item, pvcTypeOptions, onValueChange, isSelec
                             </p>
                         )}
                          <div className="flex items-center gap-2 pt-1">
-                            <p className="text-xs font-bold text-primary">Order Qty: {item.quantity} pcs / Rem: {remainingQty}</p>
+                            <p className="text-xs font-bold text-primary">Order Qty: {item.quantity} pcs</p>
                             {item.pvc && <p className="text-xs font-semibold text-purple-600">({item.pvc})</p>}
                         </div>
                     </div>
@@ -158,7 +158,7 @@ function PackingItemSelectionCard({ item, pvcTypeOptions, onValueChange, isSelec
                                 type="number" 
                                 value={values.quantity || ''}
                                 onChange={(e) => handleValueChange('quantity', Number(e.target.value))}
-                                max={remainingQty}
+                                max={orderQuantity}
                                 min={1}
                             />
                           </div>
@@ -169,7 +169,7 @@ function PackingItemSelectionCard({ item, pvcTypeOptions, onValueChange, isSelec
     );
 }
 
-export default function PackingPlanClientPage() {
+export function PackingPlanClientPage() {
     const { setIsNavigating } = useAuth();
     const { toast } = useToast();
     const { productConfig } = useOrderFormData();
@@ -200,15 +200,11 @@ export default function PackingPlanClientPage() {
             const plannedItemIds = new Set(packingItems.map(p => p.item.id));
             
              const ordersForPacking = allOrders.filter(order => {
-                if (order.status !== 'active') {
-                    return false;
-                }
-                if (!Array.isArray(order.items)) {
-                    return false;
-                }
+                if (order.status !== 'active') return false;
+                if (!Array.isArray(order.items)) return false;
+
                 return order.items.some(item => 
                     item.orderItemStatus === 'Pending Packing' &&
-                    (item.remainingqty ?? item.quantity) > 0 &&
                     !plannedItemIds.has(item.id)
                 );
             });
@@ -237,7 +233,7 @@ export default function PackingPlanClientPage() {
             } else {
                 const item = itemsForSelectedOrder.find(i => i.id === itemId);
                 if (item) {
-                     newSelected[itemId] = { quantity: item.remainingqty ?? item.quantity };
+                     newSelected[itemId] = { quantity: item.quantity };
                 }
             }
             return newSelected;
@@ -247,7 +243,7 @@ export default function PackingPlanClientPage() {
     const handleItemValueChange = (itemId: string, values: SelectedItemValue) => {
         setSelectedItems(prev => {
             const newSelectedItems = { ...prev };
-            if (Object.keys(values).length === 0 && !values.quantity) {
+            if (Object.keys(values).length === 0 || !values.quantity) {
                  if(newSelectedItems[itemId]) delete newSelectedItems[itemId];
             } else {
                 newSelectedItems[itemId] = { ...newSelectedItems[itemId], ...values };
@@ -319,8 +315,7 @@ export default function PackingPlanClientPage() {
         return selectedOrder.items
             .filter(item =>
                 item.orderItemStatus === 'Pending Packing' &&
-                (item.pvc === 'One Side PVC' || item.pvc === 'Both Side PVC') &&
-                (item.remainingqty ?? item.quantity) > 0
+                (item.pvc === 'One Side PVC' || item.pvc === 'Both Side PVC')
             );
     }, [selectedOrder]);
 
