@@ -121,27 +121,16 @@ export default function BoardPhotosPage() {
         setSharing(photo.id);
         
         try {
-            const response = await fetch(photo.url);
-            if (!response.ok) {
-                 throw new Error("Could not fetch photo for sharing. Please check your network connection.");
-            }
-
-            const blob = await response.blob();
-            const file = new File([blob], photo.fileName, { type: blob.type });
-            
-            if (navigator.canShare && navigator.canShare({ files: [file] })) {
-                await navigator.share({
-                    files: [file],
-                    title: 'Board Design Photo',
-                    text: `Design: ${photo.designName}`,
-                });
-            } else {
-                 throw new Error("Your browser does not support sharing files directly.");
-            }
+            // Share the URL directly. Most apps will unfurl it into an image preview.
+            await navigator.share({
+                title: 'Board Design Photo',
+                text: `Design: ${photo.designName}`,
+                url: photo.url,
+            });
         } catch (error: any) {
-            if (error.name !== 'AbortError') { // Don't show error if user cancels share sheet
-                console.error("Error sharing file:", error);
-                toast({ title: "Error Sharing", description: error.message || "Could not share photo.", variant: "destructive" });
+            if (error.name !== 'AbortError') { // User cancellation is not an error
+                console.error("Error sharing URL:", error);
+                toast({ title: "Error Sharing", description: "Could not share the photo link.", variant: "destructive" });
             }
         } finally {
             setSharing(null);
