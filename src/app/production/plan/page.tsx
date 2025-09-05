@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Calendar } from "@/components/ui/calendar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Flame, Layers, Package, ChevronRight, PowerOff, Loader2 } from "lucide-react";
+import { Flame, Layers, Package, ChevronRight, PowerOff, Loader2, Beaker } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { getProductionReports, ReportInfo, setProductionShutdownStatus } from "@/data/production-reports-data";
 import { useToast } from "@/hooks/use-toast";
@@ -25,6 +25,8 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/context/auth-context";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Input } from "@/components/ui/input";
 
 const productionSections = [
   {
@@ -32,24 +34,35 @@ const productionSections = [
     icon: Flame,
     link: "/production/plan/dryer",
     disabled: false,
+    isModal: false,
   },
   {
     title: "Press 1",
     icon: Layers,
     link: "/production/plan/press-1",
     disabled: false,
+    isModal: false,
   },
   {
     title: "Press 2",
     icon: Layers,
     link: "/production/plan/press-2",
-    disabled: false
+    disabled: false,
+    isModal: false
+  },
+  {
+    title: "Kettle",
+    icon: Beaker,
+    link: "#",
+    disabled: false,
+    isModal: true,
   },
   {
     title: "Packing Machine",
     icon: Package,
     link: "/production/plan/packing",
-    disabled: false
+    disabled: false,
+    isModal: false,
   },
 ];
 
@@ -62,6 +75,7 @@ export default function ProductionPlanPage() {
     const [reports, setReports] = React.useState<Record<string, ReportInfo>>({});
     const [loadingReports, setLoadingReports] = React.useState(true);
     const [isShutdownModalOpen, setIsShutdownModalOpen] = React.useState(false);
+    const [isKettleModalOpen, setIsKettleModalOpen] = React.useState(false);
     const [shutdownReason, setShutdownReason] = React.useState("");
     const [loading, setLoading] = React.useState(false);
 
@@ -90,10 +104,16 @@ export default function ProductionPlanPage() {
         setSelectedDate(date);
     }
     
-    const handleSectionClick = (link: string) => {
-        if (link === "#" || !selectedDate || isShutdown) return;
-        setIsNavigating(true);
-        router.push(`${link}?date=${dateString}`);
+    const handleSectionClick = (link: string, isModal: boolean) => {
+        if (isShutdown) return;
+        if (isModal) {
+            if (link === '#kettle') { // Simple check for now
+                setIsKettleModalOpen(true);
+            }
+        } else if (link !== "#" && selectedDate) {
+            setIsNavigating(true);
+            router.push(`${link}?date=${dateString}`);
+        }
     }
 
     const datesWithShutdown = React.useMemo(() => {
@@ -168,6 +188,35 @@ export default function ProductionPlanPage() {
                 </DialogContent>
             </Dialog>
 
+            <Dialog open={isKettleModalOpen} onOpenChange={setIsKettleModalOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Create Kettle Plan</DialogTitle>
+                        <DialogDescription>Select production type and batch weight.</DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4 py-4">
+                        <RadioGroup defaultValue="uf">
+                            <div className="flex items-center space-x-2">
+                                <RadioGroupItem value="uf" id="uf-radio"/>
+                                <Label htmlFor="uf-radio">UF Production</Label>
+                            </div>
+                             <div className="flex items-center space-x-2">
+                                <RadioGroupItem value="mf" id="mf-radio"/>
+                                <Label htmlFor="mf-radio">MF Production</Label>
+                            </div>
+                        </RadioGroup>
+                        <div className="grid gap-2">
+                            <Label htmlFor="batch-weight">Batch Weight (kg)</Label>
+                            <Input id="batch-weight" type="number" placeholder="Enter weight in kgs"/>
+                        </div>
+                    </div>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setIsKettleModalOpen(false)}>Cancel</Button>
+                        <Button>Save Plan</Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
             <PageHeader
                 title="Production Plan"
                 description="Select a date and a section to view or create a production plan."
@@ -239,7 +288,7 @@ export default function ProductionPlanPage() {
                                         {productionSections.map((section) => (
                                             <button 
                                                 key={section.title}
-                                                onClick={() => handleSectionClick(section.link)} 
+                                                onClick={() => handleSectionClick(section.link, !!section.isModal)} 
                                                 disabled={section.disabled || !selectedDate}
                                                 className="w-full"
                                             >
