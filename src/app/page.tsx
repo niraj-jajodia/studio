@@ -98,13 +98,13 @@ export default function ModulesPage() {
         if (isManagerOrAdmin) {
             const checkCertificates = async () => {
                 const certs = await getCertificates();
-                const today = startOfToday();
+                const today = new Date();
                 
                 const expiringOrExpired = certs.filter(cert => {
                     if (!cert.expiresAt) return false;
                     const expiryDate = new Date(cert.expiresAt);
                     const daysUntilExpiry = differenceInDays(expiryDate, today);
-                    // Show if it has already expired (negative difference) OR if it will expire within 30 days.
+                    // Show if it has already expired (negative or zero difference) OR if it will expire within 30 days.
                     return daysUntilExpiry <= 30;
                 });
 
@@ -163,7 +163,7 @@ export default function ModulesPage() {
                                 <ul className="list-disc list-inside mt-2">
                                     {expiringCerts.map(cert => {
                                         const expiryDate = new Date(cert.expiresAt!);
-                                        const isExpired = isBefore(expiryDate, startOfToday());
+                                        const isExpired = isBefore(expiryDate, new Date());
                                         const textColor = isExpired ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-400';
                                         return (
                                             <li key={cert.id} className={cn("font-semibold", textColor)}>
