@@ -5,12 +5,12 @@ import * as React from "react";
 import { format } from "date-fns";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { DryerPlanEntry, PackingPlanEntry, Press1PlanEntry, Press2PlanEntry, ProductionReportEntry, PaperRollStockItem, KettlePlanEntry } from "@/lib/types";
+import { DryerPlanEntry, PackingPlanEntry, Press1PlanEntry, Press2PlanEntry, ProductionReportEntry, PaperRollStockItem, KettlePlanEntry, ReportChemicalUsage, ProductVariable } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, Trash2, Pencil, AlertTriangle } from "lucide-react";
+import { Loader2, Trash2, Pencil, AlertTriangle, PlusCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { addProductionReportEntry, getProductionReportEntry, deleteProductionReportEntry } from "@/data/production-reports-data";
 import { getPaperRollStock } from "@/data/inventory-data";
@@ -25,8 +25,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "../ui/tooltip";
+import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { Textarea } from "@/components/ui/textarea";
+import { useOrderFormData } from "@/hooks/use-order-form-data";
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "../ui/command";
+import { ChevronsUpDown, Check } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 type ItemType = DryerPlanEntry | Press1PlanEntry | Press2PlanEntry | PackingPlanEntry | KettlePlanEntry;
 type MachineType = 'dryer' | 'press1' | 'press2' | 'packing' | 'kettle';
@@ -78,12 +83,14 @@ interface ProductionReportCardProps {
 
 export function ProductionReportCard({ item, machine, date }: ProductionReportCardProps) {
     const { toast } = useToast();
+    const { productConfig } = useOrderFormData();
     const [isModalOpen, setIsModalOpen] = React.useState(false);
     const [producedQty, setProducedQty] = React.useState<number | string>("");
     const [bGradeQty, setBGradeQty] = React.useState<number | string>("");
     const [paperUsed, setPaperUsed] = React.useState<number | string>("");
     const [paperWastage, setPaperWastage] = React.useState<number | string>("");
     const [notes, setNotes] = React.useState("");
+    const [chemicalsUsed, setChemicalsUsed] = React.useState<ReportChemicalUsage[]>([]);
     const [isLoading, setIsLoading] = React.useState(false);
     const [existingReport, setExistingReport] = React.useState<ProductionReportEntry | null>(null);
     const [openingWeight, setOpeningWeight] = React.useState(0);
@@ -106,13 +113,16 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
         if (report) {
             setExistingReport(report);
             setProducedQty(report.producedQty || "");
+            setNotes(report.notes || "");
+
             if (machine === 'dryer') {
                 setPaperUsed(report.paperUsed || "");
                 setPaperWastage(report.paperWastage || "");
+            } else if (machine === 'kettle') {
+                setChemicalsUsed(report.chemicalsUsed || []);
             } else {
                 setBGradeQty(report.bGradeQty || "");
             }
-            setNotes(report.notes || "");
         } else {
             setExistingReport(null);
             setProducedQty("");
@@ -120,6 +130,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
             setPaperUsed("");
             setPaperWastage("");
             setNotes("");
+            setChemicalsUsed([]);
         }
 
         if (machine === 'dryer') {
@@ -152,6 +163,23 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
         setClosingWeight(openingWeight - used - wastage);
     }, [openingWeight, paperUsed, paperWastage]);
 
+    const addChemicalRow = () => {
+        setChemicalsUsed(prev => [...prev, { id: `new-${Date.now()}`, chemicalName: '', weight: 0 }]);
+    };
+    
+    const removeChemicalRow = (id: string) => {
+        setChemicalsUsed(prev => prev.filter(c => c.id !== id));
+    };
+
+    const handleChemicalChange = (id: string, key: 'chemicalName' | 'weight', value: string) => {
+        setChemicalsUsed(prev => prev.map(c => {
+            if (c.id === id) {
+                return { ...c, [key]: value };
+            }
+            return c;
+        }));
+    };
+
 
     const handleSubmit = async () => {
         setIsLoading(true);
@@ -183,6 +211,21 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                     paperWastage: Number(paperWastage) || 0,
                     openingWeight: openingWeight,
                     closingWeight: closingWeight,
+                    notes: notes,
+                };
+            } else if (machine === 'kettle') {
+                const numericProduced = Number(producedQty) || 0;
+                if(numericProduced <= 0) {
+                     toast({ title: "Invalid Quantity", description: "Please enter a valid production quantity.", variant: "destructive"});
+                     setIsLoading(false);
+                     return;
+                }
+                reportEntry = {
+                    id: item.id,
+                    planId: item.id,
+                    producedQty: numericProduced,
+                    batchWeight: (item as KettlePlanEntry).batchWeight,
+                    chemicalsUsed: chemicalsUsed.map(c => ({...c, weight: Number(c.weight)})).filter(c => c.chemicalName && c.weight > 0),
                     notes: notes,
                 };
             } else {
@@ -230,7 +273,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
     
     const getTitle = () => {
         if (machine === 'kettle') return `Production: ${(item as KettlePlanEntry).productionType}`;
-        if ('design' in item) return `${item.design} - ${item.paperSize}`;
+        if ('designName' in item) return `${item.designName} - ${item.paperSize}`; // For DryerPlanEntry
         if ('item' in item) return `${item.item.boardType} - ${item.item.thickness}mm - ${item.item.size}ft`;
         return 'Unknown Item';
     }
@@ -307,6 +350,33 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                             </div>
                             <div className="space-y-2"><Label htmlFor="notes">Notes</Label><Textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
                         </div>
+                    ) : machine === 'kettle' ? (
+                         <div className="space-y-4 py-4 max-h-[60vh] overflow-y-auto pr-2">
+                             <div className="space-y-2"><Label htmlFor="produced-qty">Production Quantity (MT)</Label><Input id="produced-qty" type="number" value={producedQty} onChange={(e) => setProducedQty(e.target.value)} /></div>
+                             <div className="space-y-2">
+                                <div className="flex items-center justify-between">
+                                    <Label>Chemicals Used</Label>
+                                    <Button type="button" size="sm" variant="outline" onClick={addChemicalRow}><PlusCircle className="mr-2 h-4 w-4" /> Add</Button>
+                                </div>
+                                <div className="space-y-2">
+                                     {chemicalsUsed.map((chem) => (
+                                        <div key={chem.id} className="grid grid-cols-3 gap-2 items-center">
+                                            <div className="col-span-2">
+                                                <Select onValueChange={(val) => handleChemicalChange(chem.id, 'chemicalName', val)} value={chem.chemicalName}>
+                                                    <SelectTrigger><SelectValue placeholder="Select chemical" /></SelectTrigger>
+                                                    <SelectContent>
+                                                        {productConfig?.chemicalNames.map(c => <SelectItem key={c.id} value={c.value}>{c.value}</SelectItem>)}
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
+                                            <Input type="number" placeholder="Weight" value={chem.weight} onChange={(e) => handleChemicalChange(chem.id, 'weight', e.target.value)} />
+                                            <Button type="button" variant="ghost" size="icon" className="col-start-4" onClick={() => removeChemicalRow(chem.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                                        </div>
+                                    ))}
+                                </div>
+                             </div>
+                             <div className="space-y-2"><Label htmlFor="notes">Notes</Label><Textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
+                         </div>
                     ) : (
                         <div className="space-y-4 py-4">
                             <div className="grid grid-cols-2 gap-4">
