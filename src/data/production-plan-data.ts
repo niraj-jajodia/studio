@@ -26,6 +26,7 @@ const calculateWeight = (entry: { quantity?: number; paperSize?: string }): numb
     if (isNaN(length) || isNaN(width)) return 0;
     const areaPerPiece = length * width;
     const weightPerSqFt = 0.00625;
+    const totalWeight = entry.quantity * areaPerPiece * weightPerSqFt;
     // Round to 2 decimal places to avoid floating point issues
     return Math.round(totalWeight * 100) / 100;
 };
