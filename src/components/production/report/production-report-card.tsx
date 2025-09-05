@@ -33,7 +33,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { ChevronsUpDown, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import * as z from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useFieldArray } from "react-hook-form";
@@ -211,7 +211,6 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
 
     const handleFormSubmit = async (data: ReportFormValues) => {
         setIsLoading(true);
-        let reportEntry: Omit<ProductionReportEntry, 'id'>;
         try {
             await addProductionReportEntry(dateString, machine, item, data, existingReport);
             toast({ title: "Success", description: "Production report has been saved." });
