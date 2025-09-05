@@ -3,28 +3,45 @@
 "use client";
 
 import * as React from "react";
-import { useSearchParams, useRouter } from "next/navigation";
-import { format, parseISO } from "date-fns";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, ChevronsUpDown, Check, Loader2, Trash2, Pencil, AlertTriangle } from "lucide-react";
+import { ArrowLeft, Loader2, PlusCircle, ChevronsUpDown, Check, Undo2, Pencil, Trash2, Upload, Eye, CheckCircle } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
-import { Order, PackingPlanEntry, OrderItem, ProductVariable } from "@/lib/types";
+import { Order, OrderItem, GoodsReturn, PackingPlanEntry, ProductVariable } from "@/lib/types";
 import { getOrdersFirebase } from "@/data/firebase-data";
-import { addPackingPlanEntry, getPackingPlanEntries, deletePackingPlanEntry } from "@/data/production-plan-data";
+import { addPackingPlanEntry, getPackingPlanEntries, deletePackingPlanEntry } from "@/data/inventory-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { format } from "date-fns";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
 
+
+const getItemDisplayString = (item: OrderItem) => {
+    const designs = (item.side1Design && item.side1Design === item.side2Design)
+        ? [item.side1Design]
+        : [item.side1Design, item.side2Design];
+
+    const designsString = designs.filter(Boolean).join(' / ');
+
+    return [
+        item.lamination,
+        designsString,
+        item.laminateFinish,
+        item.pvc,
+    ].filter(Boolean).join(' - ');
+};
 
 type SelectedItemValue = {
     quantity?: number;
@@ -43,6 +60,8 @@ function PackingItemSelectionCard({ item, pvcTypeOptions, onValueChange }: Packi
     const [values, setValues] = React.useState<SelectedItemValue>({});
     
     const shouldShowSide2 = item.side2Design && !(item.lamination === 'BSL' && item.side1Design === item.side2Design);
+    const remainingQty = item.remainingqty ?? item.quantity;
+
 
     const handleSelect = () => {
         const nextSelectedState = !isSelected;
@@ -50,7 +69,7 @@ function PackingItemSelectionCard({ item, pvcTypeOptions, onValueChange }: Packi
 
         if (nextSelectedState) {
             const newValues: SelectedItemValue = { 
-                quantity: item.remainingqty ?? item.quantity, 
+                quantity: remainingQty,
             };
             if (item.pvc === 'One Side PVC' || item.pvc === 'Both Side PVC') {
                  newValues.side1Pvc = item.side1Pvc;
@@ -62,7 +81,7 @@ function PackingItemSelectionCard({ item, pvcTypeOptions, onValueChange }: Packi
             onValueChange(item.id, newValues);
         } else {
             setValues({});
-            onValueChange(item.id, {}); // This should clear the item from the parent state
+            onValueChange(item.id, {});
         }
     };
     
@@ -91,7 +110,7 @@ function PackingItemSelectionCard({ item, pvcTypeOptions, onValueChange }: Packi
                             </p>
                         )}
                          <div className="flex items-center gap-2 pt-1">
-                            <p className="text-xs font-bold text-primary">Order Qty: {item.quantity} pcs / Rem: {item.remainingqty ?? item.quantity}</p>
+                            <p className="text-xs font-bold text-primary">Order Qty: {item.quantity} pcs / Rem: {remainingQty}</p>
                             {item.pvc && <p className="text-xs font-semibold text-purple-600">({item.pvc})</p>}
                         </div>
                     </div>
@@ -105,7 +124,7 @@ function PackingItemSelectionCard({ item, pvcTypeOptions, onValueChange }: Packi
                 </div>
 
                 {isSelected && (
-                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                          {showSide1Pvc && (
                             <div className="grid gap-2">
                                 <Label htmlFor={`s1-pvc-${item.id}`} className="text-xs">Side 1 PVC</Label>
@@ -136,6 +155,17 @@ function PackingItemSelectionCard({ item, pvcTypeOptions, onValueChange }: Packi
                                 </Select>
                             </div>
                          )}
+                          <div className="grid gap-2">
+                            <Label htmlFor={`qty-${item.id}`} className="text-xs">Planned Quantity</Label>
+                            <Input 
+                                id={`qty-${item.id}`}
+                                type="number" 
+                                value={values.quantity || ''}
+                                onChange={(e) => handleValueChange('quantity', Number(e.target.value))}
+                                max={remainingQty}
+                                min={1}
+                            />
+                          </div>
                     </div>
                 )}
             </CardContent>
@@ -143,45 +173,39 @@ function PackingItemSelectionCard({ item, pvcTypeOptions, onValueChange }: Packi
     );
 }
 
-export function PackingPlanClientPage() {
-    const searchParams = useSearchParams();
-    const { toast } = useToast();
+export default function PackingPlanClientPage() {
     const { setIsNavigating } = useAuth();
+    const { toast } = useToast();
     const { productConfig } = useOrderFormData();
-    
-    const dateParam = searchParams.get('date');
-    const selectedDate = dateParam ? parseISO(dateParam) : new Date();
-
+    const [returns, setReturns] = React.useState<GoodsReturn[]>([]);
     const [loading, setLoading] = React.useState(true);
+    const [isModalOpen, setIsModalOpen] = React.useState(false);
+
+    // State for the modal
     const [isSaving, setIsSaving] = React.useState(false);
     const [orders, setOrders] = React.useState<Order[]>([]);
     const [selectedOrder, setSelectedOrder] = React.useState<Order | null>(null);
-    const [isOrderPopoverOpen, setOrderPopoverOpen] = React.useState(false);
     const [selectedItems, setSelectedItems] = React.useState<Record<string, SelectedItemValue>>({});
+    const [isOrderPopoverOpen, setOrderPopoverOpen] = React.useState(false);
     const [plannedItems, setPlannedItems] = React.useState<PackingPlanEntry[]>([]);
-
-    const fetchPlannedItems = React.useCallback(async () => {
-        if (!dateParam) return;
-        try {
-            const packingItems = await getPackingPlanEntries(dateParam);
-            setPlannedItems(packingItems);
-        } catch (error) {
-            toast({ title: "Error", description: "Could not load existing packing plan.", variant: "destructive" });
-        }
-    }, [dateParam, toast]);
+    const [returnToDelete, setReturnToDelete] = React.useState<GoodsReturn | null>(null);
+    
     
     const fetchInitialData = React.useCallback(async () => {
         setLoading(true);
         try {
-            const allOrders = await getOrdersFirebase();
-            const packingItems = dateParam ? await getPackingPlanEntries(dateParam) : [];
+            const [allOrders, packingItems] = await Promise.all([
+                getOrdersFirebase(),
+                getPackingPlanEntries(dateParam || format(new Date(), "yyyy-MM-dd")),
+            ]);
+
             const plannedItemIds = new Set(packingItems.map(p => p.item.id));
 
             const ordersForPacking = allOrders
                 .map(order => ({
                     ...order,
-                    items: order.items.filter(item => 
-                        item.orderItemStatus === 'Pending Packing' && 
+                    items: order.items.filter(item =>
+                        (item.orderItemStatus === 'Pending Packing' || item.orderItemStatus === 'Completed') &&
                         !plannedItemIds.has(item.id) &&
                         (item.pvc === 'One Side PVC' || item.pvc === 'Both Side PVC')
                     )
@@ -191,16 +215,19 @@ export function PackingPlanClientPage() {
             setOrders(ordersForPacking);
             setPlannedItems(packingItems);
         } catch (error) {
-            toast({ title: "Error", description: "Could not load initial data.", variant: "destructive" });
+            toast({ title: "Error", description: "Failed to load data.", variant: "destructive" });
         } finally {
             setLoading(false);
         }
-    }, [dateParam, toast]);
-    
+    }, [toast]);
+
+    const dateParam = React.useMemo(() => new URLSearchParams(window.location.search).get('date'), []);
+    const selectedDate = dateParam ? new Date(dateParam) : new Date();
+
     React.useEffect(() => {
         fetchInitialData();
     }, [fetchInitialData]);
-    
+
     const handleItemValueChange = (itemId: string, values: SelectedItemValue) => {
         setSelectedItems(prev => {
             const newSelectedItems = { ...prev };
@@ -220,7 +247,7 @@ export function PackingPlanClientPage() {
             .map(itemId => {
                 const value = selectedItems[itemId];
                 const originalItem = selectedOrder.items.find(i => i.id === itemId);
-                if (!originalItem || !value.quantity) return null; // No original item or not selected
+                if (!originalItem || !value?.quantity || value.quantity <= 0) return null;
                 return {
                     orderId: selectedOrder.id,
                     customerName: selectedOrder.customerName,
@@ -256,7 +283,7 @@ export function PackingPlanClientPage() {
         }
     };
     
-     const handleDeleteEntry = async (entryId: string) => {
+    const handleDeleteEntry = async (entryId: string) => {
         if (!dateParam) return;
 
         try {
@@ -273,147 +300,149 @@ export function PackingPlanClientPage() {
 
     const itemsForSelectedOrder = React.useMemo(() => {
         if (!selectedOrder) return [];
-        const plannedItemIds = new Set(plannedItems.map(p => p.item.id));
-        return selectedOrder.items.filter(item => 
-            item.orderItemStatus === 'Pending Packing' && 
-            !plannedItemIds.has(item.id) &&
-            (item.pvc === 'One Side PVC' || item.pvc === 'Both Side PVC')
-        );
-    }, [selectedOrder, plannedItems]);
+        return selectedOrder.items
+            .filter(item =>
+                (item.orderItemStatus === 'Pending Packing' || item.orderItemStatus === 'Completed') &&
+                (item.pvc === 'One Side PVC' || item.pvc === 'Both Side PVC')
+            );
+    }, [selectedOrder]);
 
-    return (
-        <MainLayout>
-            <div className="flex flex-col gap-8">
-                <div className="flex items-center justify-between">
-                    <PageHeader 
-                        title="Packing Machine Plan"
-                        description={`Planning for ${format(selectedDate, 'PPP')}`}
-                    />
-                    <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
-                        <Link href={`/production/plan?date=${dateParam}`}>
-                            <ArrowLeft className="mr-2 h-4 w-4" />
-                            Back to Plan
-                        </Link>
-                    </Button>
-                </div>
-                
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Select an Order</CardTitle>
-                        <CardDescription>Choose an order with items pending for packing.</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                         {loading ? (
-                            <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-                        ) : (
-                             <Popover open={isOrderPopoverOpen} onOpenChange={setOrderPopoverOpen}>
-                                <PopoverTrigger asChild>
-                                    <Button variant="outline" role="combobox" className={cn("w-full justify-between", !selectedOrder && "text-muted-foreground")}>
-                                        {selectedOrder ? `Order #${selectedOrder.id.substring(0,6)}... (${selectedOrder.customerName})` : "Select an order"}
-                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                    </Button>
-                                </PopoverTrigger>
-                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                    <Command>
-                                        <CommandInput placeholder="Search by Order ID or Customer..." />
-                                        <CommandList>
-                                            <CommandEmpty>No orders waiting for packing.</CommandEmpty>
-                                            <CommandGroup>
-                                                {orders.map((order) => (
-                                                    <CommandItem value={`${order.id} ${order.customerName}`} key={order.id} onSelect={() => {
-                                                        setSelectedOrder(order);
-                                                        setSelectedItems({});
-                                                        setOrderPopoverOpen(false);
-                                                    }}>
-                                                        <Check className={cn("mr-2 h-4 w-4", order.id === selectedOrder?.id ? "opacity-100" : "opacity-0")} />
-                                                        <span>#{order.id.substring(0,6)}... - <strong>{order.customerName}</strong></span>
-                                                    </CommandItem>
-                                                ))}
-                                            </CommandGroup>
-                                        </CommandList>
-                                    </Command>
-                                </PopoverContent>
-                            </Popover>
-                        )}
-                    </CardContent>
-                </Card>
+  return (
+    <MainLayout>
+      <div className="flex flex-col gap-8">
+        <div className="flex items-center justify-between">
+          <PageHeader
+            title="Packing Machine Plan"
+            description={`Planning for ${format(selectedDate, 'PPP')}`}
+          />
+          <div className="flex gap-2">
+            <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
+              <Link href={`/production/plan?date=${dateParam}`}>
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                Back
+              </Link>
+            </Button>
+          </div>
+        </div>
 
-                {selectedOrder && (
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Select Items for Packing</CardTitle>
-                            <CardDescription>Only items with status 'Pending Packing' are shown.</CardDescription>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                            {itemsForSelectedOrder.length > 0 ? (
-                                itemsForSelectedOrder.map((item) => (
-                                    <PackingItemSelectionCard 
-                                        key={item.id}
-                                        item={item}
-                                        pvcTypeOptions={productConfig?.pvcTypeOptions || []}
-                                        onValueChange={handleItemValueChange}
-                                    />
-                                ))
-                            ) : (
-                                <div className="text-center text-muted-foreground py-4">
-                                    No more items from this order are waiting for packing.
-                                </div>
-                            )}
-                        </CardContent>
-                         {itemsForSelectedOrder.length > 0 && (
-                            <div className="p-6 pt-0 flex justify-end">
-                                <Button onClick={handleSavePlan} disabled={isSaving}>
-                                    {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                    Add to Packing Plan
-                                </Button>
-                            </div>
-                         )}
-                    </Card>
+        <Card>
+            <CardHeader>
+                <CardTitle>Select an Order</CardTitle>
+                <CardDescription>Choose an order with items pending for packing.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                 {loading ? (
+                    <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+                ) : (
+                     <Popover open={isOrderPopoverOpen} onOpenChange={setOrderPopoverOpen}>
+                        <PopoverTrigger asChild>
+                            <Button variant="outline" role="combobox" className={cn("w-full justify-between", !selectedOrder && "text-muted-foreground")}>
+                                {selectedOrder ? `Order #${selectedOrder.id.substring(0,6)}... (${selectedOrder.customerName})` : "Select an order"}
+                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                            </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                            <Command>
+                                <CommandInput placeholder="Search by Order ID or Customer..." />
+                                <CommandList>
+                                    <CommandEmpty>No orders waiting for packing.</CommandEmpty>
+                                    <CommandGroup>
+                                        {orders.map((order) => (
+                                            <CommandItem value={`${order.id} ${order.customerName}`} key={order.id} onSelect={() => {
+                                                setSelectedOrder(order);
+                                                setSelectedItems({});
+                                                setOrderPopoverOpen(false);
+                                            }}>
+                                                <Check className={cn("mr-2 h-4 w-4", order.id === selectedOrder?.id ? "opacity-100" : "opacity-0")} />
+                                                <span>#{order.id.substring(0,6)}... - <strong>{order.customerName}</strong></span>
+                                            </CommandItem>
+                                        ))}
+                                    </CommandGroup>
+                                </CommandList>
+                            </Command>
+                        </PopoverContent>
+                    </Popover>
                 )}
-
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Planned for Today</CardTitle>
-                        <CardDescription>Items already scheduled for Packing on {format(selectedDate, 'PPP')}.</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                       {loading ? (
-                             <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-                        ) : plannedItems.length > 0 ? (
-                             <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Customer</TableHead>
-                                        <TableHead>Item Details</TableHead>
-                                        <TableHead className="text-right">Planned Qty</TableHead>
-                                        <TableHead className="w-[50px]"></TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {plannedItems.map(entry => (
-                                        <TableRow key={entry.id}>
-                                            <TableCell className="font-medium">{entry.customerName}</TableCell>
-                                            <TableCell>
-                                                <div className="font-medium">{entry.item.boardType} {entry.item.thickness}mm {entry.item.size}ft</div>
-                                                <div className="text-muted-foreground text-xs">{entry.item.lamination} - {entry.item.side1Design}{entry.item.side2Design && ` / ${entry.item.side2Design}`}</div>
-                                                <div className="text-purple-600 text-xs font-semibold">S1: {entry.side1Pvc || 'N/A'} | S2: {entry.side2Pvc || 'N/A'}</div>
-                                            </TableCell>
-                                            <TableCell className="text-right font-bold">{entry.plannedQuantity.toLocaleString()}</TableCell>
-                                            <TableCell>
-                                                 <Button variant="ghost" size="icon" onClick={() => handleDeleteEntry(entry.id)}>
-                                                    <Trash2 className="h-4 w-4 text-destructive" />
-                                                </Button>
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        ) : (
-                             <div className="text-center text-muted-foreground py-8">No items planned for Packing on this date.</div>
-                        )}
-                    </CardContent>
-                </Card>
-            </div>
-        </MainLayout>
-    );
+            </CardContent>
+        </Card>
+        
+        {selectedOrder && (
+            <Card>
+                <CardHeader>
+                    <CardTitle>Select Items for Packing</CardTitle>
+                    <CardDescription>Only items with status 'Pending Packing' or 'Completed' are shown.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    {itemsForSelectedOrder.length > 0 ? (
+                        itemsForSelectedOrder.map((item) => (
+                            <PackingItemSelectionCard 
+                                key={item.id}
+                                item={item}
+                                pvcTypeOptions={productConfig?.pvcTypeOptions || []}
+                                onValueChange={handleItemValueChange}
+                            />
+                        ))
+                    ) : (
+                        <div className="text-center text-muted-foreground py-4">
+                            No more items from this order are waiting for packing.
+                        </div>
+                    )}
+                </CardContent>
+                 {itemsForSelectedOrder.length > 0 && (
+                    <div className="p-6 pt-0 flex justify-end">
+                        <Button onClick={handleSavePlan} disabled={isSaving}>
+                            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            Add to Packing Plan
+                        </Button>
+                    </div>
+                 )}
+            </Card>
+        )}
+        
+         <Card>
+            <CardHeader>
+                <CardTitle>Planned for Today</CardTitle>
+                <CardDescription>Items already scheduled for Packing on {format(selectedDate, 'PPP')}.</CardDescription>
+            </CardHeader>
+            <CardContent>
+               {loading ? (
+                     <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+                ) : plannedItems.length > 0 ? (
+                     <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Customer</TableHead>
+                                <TableHead>Item Details</TableHead>
+                                <TableHead className="text-right">Planned Qty</TableHead>
+                                <TableHead className="w-[50px]"></TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {plannedItems.map(entry => (
+                                <TableRow key={entry.id}>
+                                    <TableCell className="font-medium">{entry.customerName}</TableCell>
+                                    <TableCell>
+                                        <div className="font-medium">{entry.item.boardType} {entry.item.thickness}mm {entry.item.size}ft</div>
+                                        <div className="text-muted-foreground text-xs">{entry.item.lamination} - {entry.item.side1Design}{entry.item.side2Design && ` / ${entry.item.side2Design}`}</div>
+                                        <div className="text-purple-600 text-xs font-semibold">S1: {entry.side1Pvc || 'N/A'} | S2: {entry.side2Pvc || 'N/A'}</div>
+                                    </TableCell>
+                                    <TableCell className="text-right font-bold">{entry.plannedQuantity.toLocaleString()}</TableCell>
+                                    <TableCell>
+                                         <Button variant="ghost" size="icon" onClick={() => handleDeleteEntry(entry.id)}>
+                                            <Trash2 className="h-4 w-4 text-destructive" />
+                                        </Button>
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                ) : (
+                     <div className="text-center text-muted-foreground py-8">No items planned for Packing on this date.</div>
+                )}
+            </CardContent>
+        </Card>
+        
+      </div>
+    </MainLayout>
+  );
 }
