@@ -8,13 +8,12 @@ import { Button } from "@/components/ui/button";
 import { PlusCircle, Loader2, Pencil, Trash2, Eye } from "lucide-react";
 import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
-import { Customer, Order } from "@/lib/types";
+import { Customer, Order, OrderStatus } from "@/lib/types";
 import { getCustomersFirebase, deleteCustomerFirebase, getOrdersByCustomerId } from "@/data/firebase-data";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/auth-context";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { OrderDetailsModal } from "@/components/orders/order-details-modal";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
@@ -28,6 +27,54 @@ const statusColors: Record<Order['status'], string> = {
     draft: "border-gray-500 text-gray-500",
 };
 
+interface OrdersModalProps {
+    isOpen: boolean;
+    onClose: () => void;
+    customer: Customer | null;
+    orders: Order[];
+    loading: boolean;
+}
+
+function OrdersModal({ isOpen, onClose, customer, orders, loading }: OrdersModalProps) {
+    return (
+        <Dialog open={isOpen} onOpenChange={onClose}>
+            <DialogContent className="max-w-3xl">
+                <DialogHeader>
+                    <DialogTitle>Orders for {customer?.name}</DialogTitle>
+                </DialogHeader>
+                 <div className="max-h-[60vh] overflow-y-auto pr-2">
+                     {loading ? (
+                         <div className="flex justify-center p-8"><Loader2 className="h-8 w-8 animate-spin" /></div>
+                    ) : orders.length === 0 ? (
+                        <div className="text-center p-8 text-muted-foreground">No orders found for this customer.</div>
+                    ) : (
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Order ID</TableHead>
+                                    <TableHead>Date</TableHead>
+                                    <TableHead>Status</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {orders.map(order => (
+                                    <TableRow key={order.id}>
+                                        <TableCell><Link className="text-primary hover:underline" href={`/orders/${order.id}/edit`}>{order.id.substring(0,6)}...</Link></TableCell>
+                                        <TableCell>{format(new Date(order.createdAt), "PPP")}</TableCell>
+                                        <TableCell><Badge variant="outline" className={statusColors[order.status]}>{order.status}</Badge></TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    )}
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" onClick={onClose}>Close</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
 
 export default function ManageCustomersPage() {
     const { setIsNavigating } = useAuth();
@@ -86,41 +133,6 @@ export default function ManageCustomersPage() {
         }
     };
     
-    const OrdersModal = () => (
-        <Dialog open={!!customerToViewOrders} onOpenChange={() => setCustomerToViewOrders(null)}>
-            <DialogContent className="max-w-3xl">
-                <DialogHeader>
-                    <DialogTitle>Orders for {customerToViewOrders?.name}</DialogTitle>
-                </DialogHeader>
-                 <div className="max-h-[60vh] overflow-y-auto pr-2">
-                     {loadingOrders ? (
-                         <div className="flex justify-center p-8"><Loader2 className="h-8 w-8 animate-spin" /></div>
-                    ) : orders.length === 0 ? (
-                        <div className="text-center p-8 text-muted-foreground">No orders found for this customer.</div>
-                    ) : (
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>Order ID</TableHead>
-                                    <TableHead>Date</TableHead>
-                                    <TableHead>Status</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {orders.map(order => (
-                                    <TableRow key={order.id}>
-                                        <TableCell><Link className="text-primary hover:underline" href={`/orders/${order.id}/edit`} onClick={() => setIsNavigating(true)}>{order.id.substring(0,6)}...</Link></TableCell>
-                                        <TableCell>{format(new Date(order.createdAt), "PPP")}</TableCell>
-                                        <TableCell><Badge variant="outline" className={statusColors[order.status]}>{order.status}</Badge></TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    )}
-                </div>
-            </DialogContent>
-        </Dialog>
-    );
 
     return (
         <MainLayout>
@@ -139,7 +151,13 @@ export default function ManageCustomersPage() {
                 </AlertDialogContent>
             </AlertDialog>
             
-            <OrdersModal />
+            <OrdersModal 
+                isOpen={!!customerToViewOrders}
+                onClose={() => setCustomerToViewOrders(null)}
+                customer={customerToViewOrders}
+                orders={orders}
+                loading={loadingOrders}
+            />
 
             <div className="flex flex-col gap-4">
                  <div className="flex items-center justify-between">
