@@ -8,12 +8,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, PlusCircle, CalendarIcon, Trash2, Download, File as FileIcon } from "lucide-react";
+import { ArrowLeft, Loader2, PlusCircle, CalendarIcon, Trash2, Download, FileIcon, Pencil } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { Certificate } from "@/lib/types";
-import { getCertificates, uploadCertificate, deleteCertificate } from "@/data/firebase-data";
+import { getCertificates, uploadCertificate, deleteCertificate, updateCertificate } from "@/data/firebase-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -28,26 +28,27 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 const certificateSchema = z.object({
     title: z.string().min(1, "Document title is required."),
     expiresAt: z.date().optional(),
-    file: z.instanceof(File, { message: "A file is required." }).refine(file => file.size > 0, "A file is required."),
+    file: z.instanceof(File).optional(),
 });
 
 type CertificateFormValues = z.infer<typeof certificateSchema>;
 
-// A new component for the form content
 function CertificateForm({
   onSubmit,
   isSubmitting,
-  submitButtonRef
+  submitButtonRef,
+  initialData,
 }: {
   onSubmit: (data: CertificateFormValues) => void;
   isSubmitting: boolean;
   submitButtonRef: React.RefObject<HTMLButtonElement>;
+  initialData?: Partial<CertificateFormValues>;
 }) {
     const [isDatePickerOpen, setIsDatePickerOpen] = React.useState(false);
 
     const form = useForm<CertificateFormValues>({
         resolver: zodResolver(certificateSchema),
-        defaultValues: {
+        defaultValues: initialData || {
             title: '',
             expiresAt: undefined,
             file: undefined,
@@ -64,12 +65,7 @@ function CertificateForm({
                     render={({ field }) => (
                         <FormItem className="flex flex-col">
                             <FormLabel>Expiration Date (Optional)</FormLabel>
-                            <Popover open={isDatePickerOpen} onOpenChange={setIsDatePickerOpen}>
-                                <PopoverTrigger asChild>
-                                    <FormControl><Button variant={"outline"} className={cn("pl-3 text-left font-normal", !field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></FormControl>
-                                </PopoverTrigger>
-                                <PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={(date) => { field.onChange(date); setIsDatePickerOpen(false); }} initialFocus /></PopoverContent>
-                            </Popover>
+                            <Popover open={isDatePickerOpen} onOpenChange={setIsDatePickerOpen}><PopoverTrigger asChild><FormControl><Button variant={"outline"} className={cn("pl-3 text-left font-normal", !field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={(date) => { field.onChange(date); setIsDatePickerOpen(false); }} initialFocus /></PopoverContent></Popover>
                             <FormMessage />
                         </FormItem>
                     )}
@@ -79,7 +75,7 @@ function CertificateForm({
                     name="file"
                     render={({ field: { onChange, value, ...rest } }) => (
                         <FormItem>
-                            <FormLabel>Document File</FormLabel>
+                            <FormLabel>Document File {initialData?.title ? '(Optional: only if replacing)' : '*'}</FormLabel>
                             <FormControl><Input type="file" accept="image/*,.pdf" onChange={(e) => onChange(e.target.files?.[0])} /></FormControl>
                             <FormMessage />
                         </FormItem>
@@ -91,7 +87,6 @@ function CertificateForm({
     );
 }
 
-
 export default function CertificatesPage() {
     const { setIsNavigating } = useAuth();
     const { toast } = useToast();
@@ -100,7 +95,10 @@ export default function CertificatesPage() {
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const [isModalOpen, setIsModalOpen] = React.useState(false);
     const [docToDelete, setDocToDelete] = React.useState<Certificate | null>(null);
+    const [entryToEdit, setEntryToEdit] = React.useState<Certificate | null>(null);
     const submitButtonRef = React.useRef<HTMLButtonElement>(null);
+
+    const isEditMode = !!entryToEdit;
 
     const fetchCertificates = React.useCallback(async () => {
         setLoading(true);
@@ -118,15 +116,31 @@ export default function CertificatesPage() {
         fetchCertificates();
     }, [fetchCertificates]);
     
+    const handleOpenModal = (cert: Certificate | null) => {
+        setEntryToEdit(cert);
+        setIsModalOpen(true);
+    };
+
     const onSubmit = async (data: CertificateFormValues) => {
+        if (!data.file && !isEditMode) {
+             toast({ title: "Error", description: "A file is required for new entries.", variant: "destructive" });
+             return;
+        }
+
         setIsSubmitting(true);
         try {
-            await uploadCertificate(data.file, data.title, data.expiresAt?.toISOString());
-            toast({ title: "Success", description: "Certificate uploaded." });
+            if (isEditMode && entryToEdit) {
+                await updateCertificate(entryToEdit, data.title, data.expiresAt?.toISOString(), data.file);
+                toast({ title: "Success", description: "Certificate updated." });
+            } else {
+                await uploadCertificate(data.file!, data.title, data.expiresAt?.toISOString());
+                toast({ title: "Success", description: "Certificate uploaded." });
+            }
+            
             setIsModalOpen(false);
             fetchCertificates();
         } catch (error) {
-            toast({ title: "Error", description: `Failed to upload certificate.`, variant: "destructive" });
+            toast({ title: "Error", description: `Failed to save certificate.`, variant: "destructive" });
         } finally {
             setIsSubmitting(false);
         }
@@ -144,6 +158,9 @@ export default function CertificatesPage() {
             setDocToDelete(null);
         }
     };
+    
+    const modalTitle = isEditMode ? 'Edit Certificate' : 'Upload Certificate';
+    const modalDescription = isEditMode ? 'Update the document details.' : 'Enter the document details and upload the file.';
 
     return (
         <MainLayout>
@@ -157,19 +174,23 @@ export default function CertificatesPage() {
              <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Upload Certificate</DialogTitle>
-                        <DialogDescription>Enter the document details and upload the file.</DialogDescription>
+                        <DialogTitle>{modalTitle}</DialogTitle>
+                        <DialogDescription>{modalDescription}</DialogDescription>
                     </DialogHeader>
                     <CertificateForm 
                         onSubmit={onSubmit}
                         isSubmitting={isSubmitting}
                         submitButtonRef={submitButtonRef}
+                        initialData={isEditMode ? {
+                            title: entryToEdit?.title,
+                            expiresAt: entryToEdit?.expiresAt ? parseISO(entryToEdit.expiresAt) : undefined,
+                        } : {}}
                     />
                      <DialogFooter>
                         <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button>
                         <Button type="button" onClick={() => submitButtonRef.current?.click()} disabled={isSubmitting}>
                             {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            Upload
+                            {isEditMode ? 'Update' : 'Upload'}
                         </Button>
                     </DialogFooter>
                 </DialogContent>
@@ -188,7 +209,7 @@ export default function CertificatesPage() {
                                 Back
                             </Link>
                         </Button>
-                        <Button onClick={() => setIsModalOpen(true)}>
+                        <Button onClick={() => handleOpenModal(null)}>
                             <PlusCircle className="mr-2 h-4 w-4" />
                             Upload Document
                         </Button>
@@ -211,7 +232,7 @@ export default function CertificatesPage() {
                                         <TableHead>Title</TableHead>
                                         <TableHead>Uploaded On</TableHead>
                                         <TableHead>Expires On</TableHead>
-                                        <TableHead className="w-24 text-right">Actions</TableHead>
+                                        <TableHead className="w-[120px] text-right">Actions</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -226,6 +247,9 @@ export default function CertificatesPage() {
                                                         <Download className="h-4 w-4" />
                                                     </Button>
                                                 </a>
+                                                <Button variant="ghost" size="icon" onClick={() => handleOpenModal(doc)}>
+                                                    <Pencil className="h-4 w-4" />
+                                                </Button>
                                                 <Button variant="ghost" size="icon" onClick={() => setDocToDelete(doc)}>
                                                     <Trash2 className="h-4 w-4 text-destructive" />
                                                 </Button>

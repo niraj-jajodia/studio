@@ -727,6 +727,42 @@ export async function uploadCertificate(file: File, title: string, expiresAt?: s
     return newCert;
 }
 
+export async function updateCertificate(
+  originalCert: Certificate, 
+  title: string, 
+  expiresAt?: string, 
+  newFile?: File
+): Promise<void> {
+    const certRef = ref(db, `certificates/${originalCert.id}`);
+    
+    const updates: Partial<Certificate> = {
+        title,
+        expiresAt: expiresAt || '',
+        updatedAt: new Date().toISOString()
+    };
+
+    if (newFile) {
+        // Delete old file from storage before uploading new one
+        if(originalCert.url) {
+            try {
+                const oldFileRef = storageRef(storage, originalCert.url);
+                await deleteObject(oldFileRef);
+            } catch(e) {
+                console.warn(`Could not delete old certificate file for ${originalCert.id}, but continuing with upload.`, e);
+            }
+        }
+        
+        const filePath = `certificates/${originalCert.id}/${newFile.name}`;
+        const fileStorageRef = storageRef(storage, filePath);
+        await uploadBytes(fileStorageRef, newFile);
+        const downloadUrl = await getDownloadURL(fileStorageRef);
+        updates.url = downloadUrl;
+        updates.fileName = newFile.name;
+    }
+    
+    return update(certRef, updates);
+}
+
 export async function getCertificates(): Promise<Certificate[]> {
     try {
         const snapshot = await get(certificatesRef);
