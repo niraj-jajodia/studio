@@ -11,7 +11,7 @@ import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { getCertificates } from "@/data/firebase-data";
 import { Certificate } from "@/lib/types";
-import { differenceInDays, isAfter, parseISO, format } from "date-fns";
+import { differenceInDays, isAfter, parseISO, isBefore, startOfToday } from "date-fns";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import Link from "next/link";
 
@@ -97,16 +97,17 @@ export default function ModulesPage() {
         if (isManagerOrAdmin) {
             const checkCertificates = async () => {
                 const certs = await getCertificates();
-                const today = new Date();
+                const today = startOfToday();
                 const thirtyDaysFromNow = new Date();
                 thirtyDaysFromNow.setDate(today.getDate() + 30);
 
-                const expiring = certs.filter(cert => {
+                const expiringOrExpired = certs.filter(cert => {
                     if (!cert.expiresAt) return false;
                     const expiryDate = parseISO(cert.expiresAt);
-                    return isAfter(expiryDate, today) && isAfter(thirtyDaysFromNow, expiryDate);
+                    // Show if it has already expired OR if it will expire within 30 days.
+                    return isBefore(expiryDate, thirtyDaysFromNow);
                 });
-                setExpiringCerts(expiring);
+                setExpiringCerts(expiringOrExpired);
             };
             checkCertificates();
         }
@@ -154,14 +155,14 @@ export default function ModulesPage() {
                     {expiringCerts.length > 0 && (
                         <Alert variant="destructive">
                             <AlertTriangle className="h-4 w-4" />
-                            <AlertTitle>Licenses Expiring Soon</AlertTitle>
+                            <AlertTitle>Licenses Expiring Soon or Expired</AlertTitle>
                             <AlertDescription>
-                                The following documents need to be renewed:
+                                The following documents need attention:
                                 <ul className="list-disc list-inside mt-2">
                                     {expiringCerts.map(cert => (
                                         <li key={cert.id}>
                                            <Link href="/certificates" className="hover:underline">
-                                                <strong>{cert.title}</strong> expires on {format(parseISO(cert.expiresAt!), 'PPP')}
+                                                <strong>{cert.title}</strong> expires/expired on {format(parseISO(cert.expiresAt!), 'PPP')}
                                            </Link>
                                         </li>
                                     ))}
