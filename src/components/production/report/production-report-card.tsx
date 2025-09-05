@@ -60,18 +60,6 @@ const reportSchema = z.object({
 type ReportFormValues = z.infer<typeof reportSchema>;
 
 
-const calculateWeight = (quantity: number, paperSize: string): number => {
-    if (!quantity || !paperSize) return 0;
-    const parts = paperSize.split('x');
-    if (parts.length !== 2) return 0;
-    const length = parseFloat(parts[0]);
-    const width = parseFloat(parts[1]);
-    if (isNaN(length) || isNaN(width)) return 0;
-    const areaPerPiece = length * width;
-    const weightPerSqFt = 0.00625;
-    return Math.round((quantity * areaPerPiece * weightPerSqFt) * 100) / 100;
-};
-
 function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: () => void }) {
     if (!error) return null;
     return (
@@ -139,13 +127,6 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
     });
     
     const { producedQty, paperUsed, paperWastage } = watch();
-    
-    const producedWeight = React.useMemo(() => {
-        if (machine === 'dryer') {
-            return calculateWeight(Number(producedQty) || 0, (item as DryerPlanEntry).paperSize);
-        }
-        return 0;
-    }, [producedQty, item, machine]);
 
     const fetchReport = React.useCallback(async () => {
         setIsLoading(true);
@@ -181,7 +162,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
         if (machine === 'dryer') {
             const dryerItem = item as DryerPlanEntry;
             const stock = await getPaperRollStock();
-            const stockKey = `${dryerItem.design.replace(/[.$#\\[\\]\\/]/g, '_')}-${dryerItem.width}`;
+            const stockKey = `${dryerItem.design.replace(/[.$#\\[\\]/\\/]/g, '_')}-${dryerItem.width}`;
             const paperStock = stock[stockKey];
             if (paperStock) {
                 const gross = (paperStock.totalProcured || 0) - (paperStock.usedWeight || 0) - (paperStock.damagedWeight || 0);
@@ -340,7 +321,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                                                     <Table>
                                                         <TableBody>
                                                             <TableRow><TableCell className="font-medium">Opening Weight</TableCell><TableCell className="text-right">{openingWeight.toFixed(2)} kgs</TableCell></TableRow>
-                                                            <TableRow><TableCell className="font-medium text-blue-600">Approx Required Weight</TableCell><TableCell className="text-right text-blue-600">{producedWeight.toFixed(2)} kgs</TableCell></TableRow>
+                                                            <TableRow><TableCell className="font-medium text-blue-600">Approx Required Weight</TableCell><TableCell className="text-right text-blue-600">{watch('producedQty') ? calculateWeight({ quantity: watch('producedQty'), paperSize: (item as DryerPlanEntry).paperSize }).toFixed(2) : 0} kgs</TableCell></TableRow>
                                                             <TableRow><TableCell className="font-medium">Closing Weight</TableCell><TableCell className="text-right">{closingWeight.toFixed(2)} kgs</TableCell></TableRow>
                                                         </TableBody>
                                                     </Table>
