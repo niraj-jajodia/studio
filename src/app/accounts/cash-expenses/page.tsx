@@ -33,6 +33,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 
 const expenseItemSchema = z.object({
@@ -58,6 +59,7 @@ export default function CashExpensesPage() {
     const [loading, setLoading] = React.useState(true);
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const [isModalOpen, setIsModalOpen] = React.useState(false);
+    const [isBalanceModalOpen, setIsBalanceModalOpen] = React.useState(false);
     const [entryToEdit, setEntryToEdit] = React.useState<DailyCashExpense | null>(null);
     const [entryToDelete, setEntryToDelete] = React.useState<DailyCashExpense | null>(null);
 
@@ -145,6 +147,27 @@ export default function CashExpensesPage() {
     const totalDebit = expenses.reduce((sum, day) => sum + (day.debitItems?.reduce((s, i) => s + i.amount, 0) || 0), 0);
     const balance = totalCredit - totalDebit;
 
+    const walletBalances = React.useMemo(() => {
+        const balances: Record<string, { name: string, balance: number }> = {};
+        wallets.forEach(w => {
+            balances[w.id] = { name: w.name, balance: 0 };
+        });
+
+        expenses.forEach(day => {
+            day.creditItems?.forEach(item => {
+                if (balances[item.walletId]) {
+                    balances[item.walletId].balance += item.amount;
+                }
+            });
+            day.debitItems?.forEach(item => {
+                if (balances[item.walletId]) {
+                    balances[item.walletId].balance -= item.amount;
+                }
+            });
+        });
+        return Object.values(balances);
+    }, [expenses, wallets]);
+
     return (
         <MainLayout>
             <AlertDialog open={!!entryToDelete} onOpenChange={() => setEntryToDelete(null)}>
@@ -153,6 +176,23 @@ export default function CashExpensesPage() {
                     <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction></AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
+            
+            <Dialog open={isBalanceModalOpen} onOpenChange={setIsBalanceModalOpen}>
+                <DialogContent>
+                    <DialogHeader><DialogTitle>Wallet Balances</DialogTitle><DialogDescription>Available cash in hand for each wallet.</DialogDescription></DialogHeader>
+                    <Table>
+                        <TableHeader><TableRow><TableHead>Wallet Name</TableHead><TableHead className="text-right">Balance</TableHead></TableRow></TableHeader>
+                        <TableBody>
+                            {walletBalances.map(wallet => (
+                                <TableRow key={wallet.name}>
+                                    <TableCell className="font-medium">{wallet.name}</TableCell>
+                                    <TableCell className="text-right font-semibold">₹{wallet.balance.toLocaleString()}</TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </DialogContent>
+            </Dialog>
 
             <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
                 <DialogContent className="max-w-3xl">
@@ -186,7 +226,10 @@ export default function CashExpensesPage() {
                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                             <Card><CardHeader><CardTitle className="text-green-600 flex items-center gap-2"><ArrowDown/>Total Credit</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">₹{totalCredit.toLocaleString()}</p></CardContent></Card>
                             <Card><CardHeader><CardTitle className="text-red-600 flex items-center gap-2"><ArrowUp/>Total Debit</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">₹{totalDebit.toLocaleString()}</p></CardContent></Card>
-                            <Card className={cn(balance >= 0 ? "bg-green-50" : "bg-red-50")}><CardHeader><CardTitle className="flex items-center gap-2"><Wallet/>Cash in Hand</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">₹{balance.toLocaleString()}</p></CardContent></Card>
+                            <Card className={cn("cursor-pointer transition-colors hover:border-primary", balance >= 0 ? "bg-green-50" : "bg-red-50")} onClick={() => setIsBalanceModalOpen(true)}>
+                                <CardHeader><CardTitle className="flex items-center gap-2"><Wallet/>Cash in Hand</CardTitle></CardHeader>
+                                <CardContent><p className="text-2xl font-bold">₹{balance.toLocaleString()}</p></CardContent>
+                            </Card>
                         </div>
                          <Card className="mt-4">
                             <CardHeader><CardTitle>Transaction History</CardTitle><CardDescription>List of all daily cash expense records.</CardDescription></CardHeader>
