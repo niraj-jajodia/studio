@@ -124,12 +124,12 @@ export default function SharePage() {
                              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
                                 <Images className="h-6 w-6" />
                             </div>
-                            <CardTitle>Board Photos</CardTitle>
+                            <CardTitle>View Photos</CardTitle>
                         </CardHeader>
                         <CardContent>
                             <Button asChild className="w-full" onClick={() => setIsNavigating(true)}>
                                 <Link href="/share/board-photos">
-                                    <Share2 />
+                                    <Images />
                                     <span>View Photos</span>
                                 </Link>
                             </Button>
@@ -140,12 +140,12 @@ export default function SharePage() {
                              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
                                 <FileSpreadsheet className="h-6 w-6" />
                             </div>
-                            <CardTitle>Order Estimation</CardTitle>
+                            <CardTitle>Create Estimate</CardTitle>
                         </CardHeader>
                         <CardContent>
                             <Button asChild className="w-full" onClick={() => setIsNavigating(true)}>
                                 <Link href="/share/order-estimation">
-                                    <Share2 />
+                                    <FileSpreadsheet />
                                     <span>Create Estimate</span>
                                 </Link>
                             </Button>
