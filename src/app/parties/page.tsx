@@ -1,0 +1,192 @@
+
+"use client";
+
+import * as React from "react";
+import { MainLayout } from "@/components/layout/main-layout";
+import { PageHeader } from "@/components/layout/page-header";
+import { Button } from "@/components/ui/button";
+import { PlusCircle, Loader2, Pencil, Trash2, Eye } from "lucide-react";
+import Link from "next/link";
+import { Card, CardContent } from "@/components/ui/card";
+import { Customer, Order } from "@/lib/types";
+import { getCustomersFirebase, deleteCustomerFirebase, getOrdersByCustomerId } from "@/data/firebase-data";
+import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/context/auth-context";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { OrderDetailsModal } from "@/components/orders/order-details-modal";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { format } from "date-fns";
+import { Badge } from "@/components/ui/badge";
+
+const statusColors: Record<Order['status'], string> = {
+    active: "border-blue-500 text-blue-500",
+    "on-hold": "border-yellow-500 text-yellow-500",
+    completed: "border-green-500 text-green-500",
+    dispatched: "border-purple-500 text-purple-500",
+    cancelled: "border-red-500 text-red-500",
+    draft: "border-gray-500 text-gray-500",
+};
+
+
+export default function ManageCustomersPage() {
+    const { setIsNavigating } = useAuth();
+    const [customers, setCustomers] = React.useState<Customer[]>([]);
+    const [loading, setLoading] = React.useState(true);
+    const { toast } = useToast();
+    const [customerToDelete, setCustomerToDelete] = React.useState<Customer | null>(null);
+    const [customerToViewOrders, setCustomerToViewOrders] = React.useState<Customer | null>(null);
+    const [orders, setOrders] = React.useState<Order[]>([]);
+    const [loadingOrders, setLoadingOrders] = React.useState(false);
+
+    const fetchCustomers = React.useCallback(async () => {
+        try {
+            setLoading(true);
+            const data = await getCustomersFirebase();
+            const sortedData = data.sort((a, b) => a.name.localeCompare(b.name));
+            setCustomers(sortedData);
+        } catch (error) {
+            toast({
+                title: "Error fetching customers",
+                description: "Could not load the customer list. Please try again.",
+                variant: "destructive"
+            });
+        } finally {
+            setLoading(false);
+        }
+    }, [toast]);
+    
+    React.useEffect(() => {
+        fetchCustomers();
+    }, [fetchCustomers]);
+
+    const handleDelete = async () => {
+        if (!customerToDelete) return;
+        try {
+            await deleteCustomerFirebase(customerToDelete.id);
+            toast({ title: "Success", description: "Customer deleted successfully.", variant: "destructive" });
+            fetchCustomers();
+        } catch (error) {
+             toast({ title: "Error", description: "Failed to delete customer.", variant: "destructive" });
+        } finally {
+            setCustomerToDelete(null);
+        }
+    };
+    
+    const handleViewOrders = async (customer: Customer) => {
+        setCustomerToViewOrders(customer);
+        setLoadingOrders(true);
+        try {
+            const customerOrders = await getOrdersByCustomerId(customer.id);
+            setOrders(customerOrders);
+        } catch (error) {
+            toast({ title: "Error", description: "Could not fetch orders for this customer.", variant: "destructive" });
+        } finally {
+            setLoadingOrders(false);
+        }
+    };
+    
+    const OrdersModal = () => (
+        <Dialog open={!!customerToViewOrders} onOpenChange={() => setCustomerToViewOrders(null)}>
+            <DialogContent className="max-w-3xl">
+                <DialogHeader>
+                    <DialogTitle>Orders for {customerToViewOrders?.name}</DialogTitle>
+                </DialogHeader>
+                 <div className="max-h-[60vh] overflow-y-auto pr-2">
+                     {loadingOrders ? (
+                         <div className="flex justify-center p-8"><Loader2 className="h-8 w-8 animate-spin" /></div>
+                    ) : orders.length === 0 ? (
+                        <div className="text-center p-8 text-muted-foreground">No orders found for this customer.</div>
+                    ) : (
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Order ID</TableHead>
+                                    <TableHead>Date</TableHead>
+                                    <TableHead>Status</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {orders.map(order => (
+                                    <TableRow key={order.id}>
+                                        <TableCell><Link className="text-primary hover:underline" href={`/orders/${order.id}/edit`}>{order.id.substring(0,6)}...</Link></TableCell>
+                                        <TableCell>{format(new Date(order.createdAt), "PPP")}</TableCell>
+                                        <TableCell><Badge variant="outline" className={statusColors[order.status]}>{order.status}</Badge></TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    )}
+                </div>
+            </DialogContent>
+        </Dialog>
+    );
+
+    return (
+        <MainLayout>
+            <AlertDialog open={!!customerToDelete} onOpenChange={setCustomerToDelete}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will permanently delete the customer "{customerToDelete?.name}". This action cannot be undone.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+            
+            <OrdersModal />
+
+            <div className="flex flex-col gap-4">
+                 <div className="flex items-center justify-between">
+                    <PageHeader
+                        title="Manage Parties"
+                        description={`You have ${customers.length} customers.`}
+                    />
+                    <Button asChild onClick={() => setIsNavigating(true)}>
+                        <Link href="/parties/new">
+                            <PlusCircle className="mr-2 h-4 w-4" />
+                            New Customer
+                        </Link>
+                    </Button>
+                </div>
+
+                {loading ? (
+                    <div className="flex items-center justify-center p-8">
+                        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                    </div>
+                ) : (
+                    <Card>
+                        <CardContent className="p-0">
+                             {customers.length > 0 ? (
+                                <div className="space-y-2 p-4">
+                                    {customers.map(customer => (
+                                        <div key={customer.id} className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-muted/50">
+                                            <div>
+                                                <p className="font-semibold">{customer.name}</p>
+                                                <p className="text-sm text-muted-foreground">{customer.contactNumber}</p>
+                                            </div>
+                                            <div className="flex items-center gap-2">
+                                                <Button variant="ghost" size="icon" onClick={() => handleViewOrders(customer)}><Eye className="h-4 w-4" /></Button>
+                                                <Button variant="ghost" size="icon" asChild><Link href={`/parties/${customer.id}/edit`} onClick={() => setIsNavigating(true)}><Pencil className="h-4 w-4" /></Link></Button>
+                                                <Button variant="ghost" size="icon" onClick={() => setCustomerToDelete(customer)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                             ) : (
+                                <div className="text-center p-8 text-muted-foreground">
+                                    No customers found. Click "New Customer" to get started.
+                                </div>
+                            )}
+                        </CardContent>
+                    </Card>
+                )}
+            </div>
+        </MainLayout>
+    );
+}

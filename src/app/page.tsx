@@ -4,7 +4,7 @@
 import * as React from "react";
 import { useAuth } from "@/context/auth-context";
 import { useRouter } from "next/navigation";
-import { Loader2, AlertTriangle } from "lucide-react";
+import { Loader2, AlertTriangle, Users as PartiesIcon } from "lucide-react";
 import { ModuleCard } from "@/components/module-card";
 import { Boxes, Factory, Truck, GanttChartSquare, Receipt, Users, FileText, Undo2, FileBadge } from "lucide-react";
 import { Header } from "@/components/layout/header";
@@ -56,6 +56,13 @@ export default function ModulesPage() {
         description: "Track stock and materials.",
         icon: GanttChartSquare,
         link: "/inventory",
+        disabled: false,
+        },
+         {
+        title: "Parties",
+        description: "Manage customer information.",
+        icon: PartiesIcon,
+        link: "/parties",
         disabled: false,
         },
         {

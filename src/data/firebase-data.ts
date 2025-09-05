@@ -1,5 +1,6 @@
 
 
+
 import { db, storage } from "@/lib/firebase";
 import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem, BoardPhoto, StockAllocation, OrderItem, FulfillInventoryMapping, Notification, Certificate } from "@/lib/types";
 import { get, ref, remove, set, update, push, increment, query, orderByChild, equalTo } from "firebase/database";
@@ -301,6 +302,23 @@ export async function getOrderByIdFirebase(orderId: string): Promise<Order | nul
     }
 }
 
+export async function getOrdersByCustomerId(customerId: string): Promise<Order[]> {
+    try {
+        const q = query(ordersRef, orderByChild('customerId'), equalTo(customerId));
+        const snapshot = await get(q);
+        if (snapshot.exists()) {
+            const data = snapshot.val();
+            const orders = Object.entries(data).map(([id, orderData]) => toOrder(id, orderData));
+            return orders.sort((a,b) => b.createdAt.getTime() - a.createdAt.getTime());
+        }
+        return [];
+    } catch (error) {
+        console.error("Firebase read failed for customer orders:", error);
+        return [];
+    }
+}
+
+
 export async function uploadOrderFile(orderId: string, file: File, fileType: 'loadingSlip' | 'invoice'): Promise<string> {
     const filePath = `orders/${orderId}/${fileType}/${file.name}`;
     const fileStorageRef = storageRef(storage, filePath);
@@ -329,6 +347,21 @@ export async function getCustomersFirebase(): Promise<Customer[]> {
     }
 }
 
+export async function getCustomerByIdFirebase(id: string): Promise<Customer | null> {
+    try {
+        const customerRef = ref(db, `customers/${id}`);
+        const snapshot = await get(customerRef);
+        if (snapshot.exists()) {
+            return { id, ...snapshot.val() };
+        }
+        return null;
+    } catch (error) {
+        console.error(`Firebase: Could not fetch customer ${id}`, error);
+        throw error;
+    }
+}
+
+
 export async function addCustomerFirebase(customer: Omit<Customer, 'id'>): Promise<Customer> {
     const newCustomerRef = push(customersRef);
     const newId = newCustomerRef.key;
@@ -349,6 +382,11 @@ export async function addCustomerFirebase(customer: Omit<Customer, 'id'>): Promi
 export async function updateCustomerFirebase(customerId: string, updates: Partial<Omit<Customer, 'id'>>): Promise<void> {
     const customerRef = ref(db, `customers/${customerId}`);
     return update(customerRef, updates);
+}
+
+export async function deleteCustomerFirebase(id: string): Promise<void> {
+    const customerRef = ref(db, `customers/${id}`);
+    return remove(customerRef);
 }
 
 
