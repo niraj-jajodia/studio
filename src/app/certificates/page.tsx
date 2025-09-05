@@ -98,7 +98,7 @@ export default function CertificatesPage() {
         setIsSubmitting(true);
         try {
             if (isEditMode && entryToEdit) {
-                await updateCertificate(entryToEdit, data.title, data.expiresAt?.toISOString(), data.file);
+                await updateCertificate(entryToEdit, data.title, data.expiresAt, data.file);
                 toast({ title: "Success", description: "Certificate updated." });
             } else {
                 await uploadCertificate(data.file!, data.title, data.expiresAt?.toISOString());
@@ -149,7 +149,7 @@ export default function CertificatesPage() {
                     </DialogHeader>
                     <Form {...form}>
                         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                            <FormField control={form.control} name="title" render={({ field }) => (<FormItem><FormLabel>Document Title</FormLabel><FormControl><Input placeholder="e.g. Factory License" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                            <FormField control={form.control} name="title" render={({ field }) => (<FormItem><FormLabel>Document Title</FormLabel><FormControl><Input placeholder="e.g. Factory License" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>)} />
                             <FormField
                                 control={form.control}
                                 name="expiresAt"
@@ -166,7 +166,7 @@ export default function CertificatesPage() {
                                 name="file"
                                 render={({ field: { onChange } }) => (
                                     <FormItem>
-                                        <FormLabel>Document File {initialData?.title ? '(Optional: only if replacing)' : '*'}</FormLabel>
+                                        <FormLabel>Document File {entryToEdit?.title ? '(Optional: only if replacing)' : '*'}</FormLabel>
                                         <FormControl><Input type="file" accept="image/*,.pdf" onChange={(e) => onChange(e.target.files?.[0])} /></FormControl>
                                         <FormMessage />
                                     </FormItem>
