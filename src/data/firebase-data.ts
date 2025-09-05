@@ -6,7 +6,7 @@ import { get, ref, remove, set, update, push, increment, query, orderByChild, eq
 import { uploadBytes, ref as storageRef, getDownloadURL, listAll, deleteObject } from "firebase/storage";
 import { designOptions as defaultDesignOptions } from "./design-options";
 import { updateRawBoardStockForOrderEdit, revertReadyBoardStockQuantity, updateReadyBoardStockForFulfillment } from "./inventory-data";
-import { differenceInDays } from "date-fns";
+import { differenceInDays, isBefore } from "date-fns";
 
 const ordersRef = ref(db, 'orders');
 const customersRef = ref(db, 'customers');
@@ -531,17 +531,20 @@ export async function sendExpiryNotifications() {
         if (daysUntilExpiry <= 30) {
             for (const uid of adminUids) {
                 const userNotificationsRef = ref(db, `notifications/${uid}`);
-                // Check if a notification for this cert already exists to avoid duplicates
                 const q = query(userNotificationsRef, orderByChild('documentId'), equalTo(cert.id));
                 const existingNotifSnapshot = await get(q);
                 
                 if (!existingNotifSnapshot.exists()) {
                     const newNotificationRef = push(userNotificationsRef);
+                    const isExpired = isBefore(expiryDate, today);
+                    
                     const notification: Notification = {
                         id: newNotificationRef.key!,
                         type: 'license_expiry',
-                        title: `License Expiring: ${cert.title}`,
-                        message: `Expires in ${daysUntilExpiry} day(s) on ${expiryDate.toLocaleDateString()}.`,
+                        title: `${isExpired ? 'License Expired' : 'License Expiring'}: ${cert.title}`,
+                        message: isExpired
+                            ? `Expired on ${expiryDate.toLocaleDateString()}.`
+                            : `Expires in ${daysUntilExpiry} day(s) on ${expiryDate.toLocaleDateString()}.`,
                         documentId: cert.id,
                         createdAt: new Date().toISOString(),
                         read: false,
