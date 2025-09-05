@@ -32,6 +32,8 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { ChevronsUpDown, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ScrollArea } from "@/components/ui/scroll-area";
+
 
 type ItemType = DryerPlanEntry | Press1PlanEntry | Press2PlanEntry | PackingPlanEntry | KettlePlanEntry;
 type MachineType = 'dryer' | 'press1' | 'press2' | 'packing' | 'kettle';
@@ -334,58 +336,62 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                         <DialogTitle>Add Production Report</DialogTitle>
                         <DialogDescription asChild>{getModalDescription()}</DialogDescription>
                     </DialogHeader>
-                    {machine === 'dryer' ? (
-                        <div className="space-y-4 py-4">
-                            <Table>
-                                <TableBody>
-                                    <TableRow><TableCell className="font-medium">Opening Weight</TableCell><TableCell className="text-right">{openingWeight.toFixed(2)} kgs</TableCell></TableRow>
-                                    <TableRow><TableCell className="font-medium text-blue-600">Approx Required Weight</TableCell><TableCell className="text-right text-blue-600">{producedWeight.toFixed(2)} kgs</TableCell></TableRow>
-                                    <TableRow><TableCell className="font-medium">Closing Weight</TableCell><TableCell className="text-right">{closingWeight.toFixed(2)} kgs</TableCell></TableRow>
-                                </TableBody>
-                            </Table>
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                <div className="space-y-2"><Label htmlFor="produced-qty">Production (pcs)</Label><Input id="produced-qty" type="number" value={producedQty} onChange={(e) => setProducedQty(e.target.value)} /></div>
-                                <div className="space-y-2"><Label htmlFor="paper-used">Paper Used (kgs)</Label><Input id="paper-used" type="number" value={paperUsed} onChange={(e) => setPaperUsed(e.target.value)} /></div>
-                                <div className="space-y-2"><Label htmlFor="paper-wastage">Paper Wastage (kgs)</Label><Input id="paper-wastage" type="number" value={paperWastage} onChange={(e) => setPaperWastage(e.target.value)} /></div>
-                            </div>
-                            <div className="space-y-2"><Label htmlFor="notes">Notes</Label><Textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
-                        </div>
-                    ) : machine === 'kettle' ? (
-                         <div className="space-y-4 py-4 max-h-[60vh] overflow-y-auto pr-2">
-                             <div className="space-y-2"><Label htmlFor="produced-qty">Production Quantity (MT)</Label><Input id="produced-qty" type="number" value={producedQty} onChange={(e) => setProducedQty(e.target.value)} /></div>
-                             <div className="space-y-2">
-                                <div className="flex items-center justify-between">
-                                    <Label>Chemicals Used</Label>
-                                    <Button type="button" size="sm" variant="outline" onClick={addChemicalRow}><PlusCircle className="mr-2 h-4 w-4" /> Add</Button>
+                    <ScrollArea className="max-h-[60vh] -mx-6 px-6">
+                        <div className="space-y-4 py-4 pr-1">
+                            {machine === 'dryer' ? (
+                                <div className="space-y-4">
+                                    <Table>
+                                        <TableBody>
+                                            <TableRow><TableCell className="font-medium">Opening Weight</TableCell><TableCell className="text-right">{openingWeight.toFixed(2)} kgs</TableCell></TableRow>
+                                            <TableRow><TableCell className="font-medium text-blue-600">Approx Required Weight</TableCell><TableCell className="text-right text-blue-600">{producedWeight.toFixed(2)} kgs</TableCell></TableRow>
+                                            <TableRow><TableCell className="font-medium">Closing Weight</TableCell><TableCell className="text-right">{closingWeight.toFixed(2)} kgs</TableCell></TableRow>
+                                        </TableBody>
+                                    </Table>
+                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                        <div className="space-y-2"><Label htmlFor="produced-qty">Production (pcs)</Label><Input id="produced-qty" type="number" value={producedQty} onChange={(e) => setProducedQty(e.target.value)} /></div>
+                                        <div className="space-y-2"><Label htmlFor="paper-used">Paper Used (kgs)</Label><Input id="paper-used" type="number" value={paperUsed} onChange={(e) => setPaperUsed(e.target.value)} /></div>
+                                        <div className="space-y-2"><Label htmlFor="paper-wastage">Paper Wastage (kgs)</Label><Input id="paper-wastage" type="number" value={paperWastage} onChange={(e) => setPaperWastage(e.target.value)} /></div>
+                                    </div>
+                                    <div className="space-y-2"><Label htmlFor="notes">Notes</Label><Textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
                                 </div>
-                                <div className="space-y-2">
-                                     {chemicalsUsed.map((chem) => (
-                                        <div key={chem.id} className="grid grid-cols-3 gap-2 items-center">
-                                            <div className="col-span-2">
-                                                <Select onValueChange={(val) => handleChemicalChange(chem.id, 'chemicalName', val)} value={chem.chemicalName}>
-                                                    <SelectTrigger><SelectValue placeholder="Select chemical" /></SelectTrigger>
-                                                    <SelectContent>
-                                                        {productConfig?.chemicalNames.map(c => <SelectItem key={c.id} value={c.value}>{c.value}</SelectItem>)}
-                                                    </SelectContent>
-                                                </Select>
-                                            </div>
-                                            <Input type="number" placeholder="Weight" value={chem.weight} onChange={(e) => handleChemicalChange(chem.id, 'weight', e.target.value)} />
-                                            <Button type="button" variant="ghost" size="icon" className="col-start-4" onClick={() => removeChemicalRow(chem.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                            ) : machine === 'kettle' ? (
+                                <div className="space-y-4">
+                                    <div className="space-y-2"><Label htmlFor="produced-qty">Production Quantity (MT)</Label><Input id="produced-qty" type="number" value={producedQty} onChange={(e) => setProducedQty(e.target.value)} /></div>
+                                    <div className="space-y-2">
+                                        <div className="flex items-center justify-between">
+                                            <Label>Chemicals Used</Label>
+                                            <Button type="button" size="sm" variant="outline" onClick={addChemicalRow}><PlusCircle className="mr-2 h-4 w-4" /> Add</Button>
                                         </div>
-                                    ))}
+                                        <div className="space-y-2">
+                                            {chemicalsUsed.map((chem) => (
+                                                <div key={chem.id} className="grid grid-cols-3 gap-2 items-center">
+                                                    <div className="col-span-2">
+                                                        <Select onValueChange={(val) => handleChemicalChange(chem.id, 'chemicalName', val)} value={chem.chemicalName}>
+                                                            <SelectTrigger><SelectValue placeholder="Select chemical" /></SelectTrigger>
+                                                            <SelectContent>
+                                                                {productConfig?.chemicalNames.map(c => <SelectItem key={c.id} value={c.value}>{c.value}</SelectItem>)}
+                                                            </SelectContent>
+                                                        </Select>
+                                                    </div>
+                                                    <Input type="number" placeholder="Weight" value={chem.weight} onChange={(e) => handleChemicalChange(chem.id, 'weight', e.target.value)} />
+                                                    <Button type="button" variant="ghost" size="icon" className="col-start-4" onClick={() => removeChemicalRow(chem.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                    <div className="space-y-2"><Label htmlFor="notes">Notes</Label><Textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
                                 </div>
-                             </div>
-                             <div className="space-y-2"><Label htmlFor="notes">Notes</Label><Textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
-                         </div>
-                    ) : (
-                        <div className="space-y-4 py-4">
-                            <div className="grid grid-cols-2 gap-4">
-                                <div className="space-y-2"><Label htmlFor="produced-qty">Production Quantity (pcs)</Label><Input id="produced-qty" type="number" value={producedQty} onChange={(e) => setProducedQty(e.target.value)} /></div>
-                                <div className="space-y-2"><Label htmlFor="b-grade-qty">B-Grade Quantity (pcs)</Label><Input id="b-grade-qty" type="number" value={bGradeQty} onChange={(e) => setBGradeQty(e.target.value)} /></div>
-                            </div>
-                            <div className="space-y-2"><Label htmlFor="notes">Notes</Label><Textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
+                            ) : (
+                                <div className="space-y-4">
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <div className="space-y-2"><Label htmlFor="produced-qty">Production Quantity (pcs)</Label><Input id="produced-qty" type="number" value={producedQty} onChange={(e) => setProducedQty(e.target.value)} /></div>
+                                        <div className="space-y-2"><Label htmlFor="b-grade-qty">B-Grade Quantity (pcs)</Label><Input id="b-grade-qty" type="number" value={bGradeQty} onChange={(e) => setBGradeQty(e.target.value)} /></div>
+                                    </div>
+                                    <div className="space-y-2"><Label htmlFor="notes">Notes</Label><Textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
+                                </div>
+                            )}
                         </div>
-                    )}
+                    </ScrollArea>
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button>
                         <Button onClick={handleSubmit} disabled={isLoading}>
