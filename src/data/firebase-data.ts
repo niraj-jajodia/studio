@@ -536,14 +536,14 @@ export async function sendExpiryNotifications() {
                 
                 if (!existingNotifSnapshot.exists()) {
                     const newNotificationRef = push(userNotificationsRef);
-                    const isExpired = isBefore(expiryDate, today);
+                    const isExpired = isBefore(expiryDate, new Date());
                     
                     const notification: Notification = {
                         id: newNotificationRef.key!,
                         type: 'license_expiry',
                         title: `${isExpired ? 'License Expired' : 'License Expiring'}: ${cert.title}`,
                         message: isExpired
-                            ? `Expired on ${expiryDate.toLocaleDateString()}.`
+                            ? `Expired on ${expiryDate.toLocaleDateString()}. Please take action.`
                             : `Expires in ${daysUntilExpiry} day(s) on ${expiryDate.toLocaleDateString()}.`,
                         documentId: cert.id,
                         createdAt: new Date().toISOString(),
