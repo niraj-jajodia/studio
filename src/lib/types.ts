@@ -642,8 +642,17 @@ export type CashExpenseItem = {
     amount: number;
 };
 
+export type Wallet = {
+    id: string;
+    name: string;
+};
+
 export type DailyCashExpense = {
-    date: string; // YYYY-MM-DD, will be the key
+    date: string; // YYYY-MM-DD
+    walletId: string;
+    walletName: string; // Denormalized for display
     creditItems?: CashExpenseItem[];
     debitItems?: CashExpenseItem[];
 };
+
+    
