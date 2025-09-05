@@ -4,17 +4,23 @@
 import * as React from "react";
 import { useAuth } from "@/context/auth-context";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { Loader2, AlertTriangle } from "lucide-react";
 import { ModuleCard } from "@/components/module-card";
 import { Boxes, Factory, Truck, GanttChartSquare, Receipt, Users, FileText, Undo2, FileBadge } from "lucide-react";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
+import { getCertificates } from "@/data/firebase-data";
+import { Certificate } from "@/lib/types";
+import { differenceInDays, isAfter, parseISO, format } from "date-fns";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import Link from "next/link";
 
 
 export default function ModulesPage() {
     const { user, userDetails, loading, setIsNavigating } = useAuth();
     const router = useRouter();
     const [loadingModule, setLoadingModule] = React.useState<string | null>(null);
+    const [expiringCerts, setExpiringCerts] = React.useState<Certificate[]>([]);
 
 
     const modules = [
@@ -80,12 +86,31 @@ export default function ModulesPage() {
         disabled: false,
         }
     ]
+    
+    const isManagerOrAdmin = userDetails?.role === 'Manager' || userDetails?.role === 'Admin';
 
     React.useEffect(() => {
         if (!loading && !userDetails) {
              router.replace('/login');
         }
-    }, [userDetails, loading, router]);
+        
+        if (isManagerOrAdmin) {
+            const checkCertificates = async () => {
+                const certs = await getCertificates();
+                const today = new Date();
+                const thirtyDaysFromNow = new Date();
+                thirtyDaysFromNow.setDate(today.getDate() + 30);
+
+                const expiring = certs.filter(cert => {
+                    if (!cert.expiresAt) return false;
+                    const expiryDate = parseISO(cert.expiresAt);
+                    return isAfter(expiryDate, today) && isAfter(thirtyDaysFromNow, expiryDate);
+                });
+                setExpiringCerts(expiring);
+            };
+            checkCertificates();
+        }
+    }, [userDetails, loading, router, isManagerOrAdmin]);
     
     if (loading || !userDetails) {
         return (
@@ -94,8 +119,6 @@ export default function ModulesPage() {
             </div>
         )
     }
-
-    const isManagerOrAdmin = userDetails.role === 'Manager' || userDetails.role === 'Admin';
     
     if (!isManagerOrAdmin) {
         // Non-admin users are redirected from the root page
@@ -128,6 +151,25 @@ export default function ModulesPage() {
             <Header />
             <main className="container flex-1 py-8 bg-background rounded-t-3xl pb-8">
                 <div className="flex flex-col gap-8">
+                    {expiringCerts.length > 0 && (
+                        <Alert variant="destructive">
+                            <AlertTriangle className="h-4 w-4" />
+                            <AlertTitle>Licenses Expiring Soon</AlertTitle>
+                            <AlertDescription>
+                                The following documents need to be renewed:
+                                <ul className="list-disc list-inside mt-2">
+                                    {expiringCerts.map(cert => (
+                                        <li key={cert.id}>
+                                           <Link href="/certificates" className="hover:underline">
+                                                <strong>{cert.title}</strong> expires on {format(parseISO(cert.expiresAt!), 'PPP')}
+                                           </Link>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </AlertDescription>
+                        </Alert>
+                    )}
+
                     <div className="max-w-xs mx-auto rounded-lg overflow-hidden shadow-lg border">
                         <video
                             src={videoUrl}
