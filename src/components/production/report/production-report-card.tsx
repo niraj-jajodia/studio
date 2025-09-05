@@ -331,13 +331,13 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                 </AlertDialogContent>
             </AlertDialog>
             <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-                <DialogContent>
+                <DialogContent className="max-w-2xl">
                     <DialogHeader>
                         <DialogTitle>Add Production Report</DialogTitle>
                         <DialogDescription asChild>{getModalDescription()}</DialogDescription>
                     </DialogHeader>
-                    <ScrollArea className="max-h-[60vh]">
-                         <fieldset className="space-y-4 py-4 pr-1">
+                    <ScrollArea className="max-h-[60vh] -mx-6 px-6">
+                         <fieldset className="space-y-4 py-4">
                             {machine === 'dryer' ? (
                                 <div className="space-y-4">
                                     <Table>
@@ -374,7 +374,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                                                         </Select>
                                                     </div>
                                                     <div className="col-span-4">
-                                                        <Input type="number" placeholder="Weight" value={chem.weight} onChange={(e) => handleChemicalChange(chem.id, 'weight', e.target.value)} />
+                                                        <Input type="number" placeholder="Weight (kgs)" value={chem.weight} onChange={(e) => handleChemicalChange(chem.id, 'weight', e.target.value)} />
                                                     </div>
                                                     <Button type="button" variant="ghost" size="icon" className="col-span-1" onClick={() => removeChemicalRow(chem.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                                                 </div>
@@ -447,10 +447,10 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                         ) : (
                              <>
                                 <Badge variant={isCompleted ? "default" : "secondary"}>
-                                    Plan: {plannedQty}
+                                    Plan: {plannedQty} pcs
                                 </Badge>
                                 <Badge variant="outline">
-                                    Prod: {existingReport?.producedQty || 0}
+                                    Prod: {existingReport?.producedQty || 0} pcs
                                 </Badge>
                              </>
                         )}
