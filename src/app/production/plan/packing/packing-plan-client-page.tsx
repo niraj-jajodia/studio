@@ -38,7 +38,6 @@ const getItemDisplayString = (item: OrderItem) => {
         item.lamination,
         designsString,
         item.laminateFinish,
-        item.pvc,
     ].filter(Boolean).join(' - ');
 };
 
@@ -170,7 +169,7 @@ function PackingItemSelectionCard({ item, pvcTypeOptions, onValueChange, isSelec
     );
 }
 
-export function PackingPlanClientPage() {
+export default function PackingPlanClientPage() {
     const { setIsNavigating } = useAuth();
     const { toast } = useToast();
     const { productConfig } = useOrderFormData();
@@ -201,16 +200,15 @@ export function PackingPlanClientPage() {
             const plannedItemIds = new Set(packingItems.map(p => p.item.id));
             
              const ordersForPacking = allOrders.filter(order => {
-                // An order is eligible if it's active AND has at least one item ready for packing that isn't already planned.
-                if (order.status !== 'active' && order.status !== 'completed') {
+                if (order.status !== 'active') {
                     return false;
                 }
                 if (!Array.isArray(order.items)) {
                     return false;
                 }
                 return order.items.some(item => 
-                    (item.orderItemStatus === 'Pending Packing' || item.orderItemStatus === 'Completed') &&
-                    (item.pvc === 'One Side PVC' || item.pvc === 'Both Side PVC') &&
+                    item.orderItemStatus === 'Pending Packing' &&
+                    (item.remainingqty ?? item.quantity) > 0 &&
                     !plannedItemIds.has(item.id)
                 );
             });
@@ -317,11 +315,12 @@ export function PackingPlanClientPage() {
 
 
     const itemsForSelectedOrder = React.useMemo(() => {
-        if (!selectedOrder || !selectedOrder.items) return [];
+        if (!selectedOrder || !Array.isArray(selectedOrder.items)) return [];
         return selectedOrder.items
             .filter(item =>
-                (item.orderItemStatus === 'Pending Packing' || item.orderItemStatus === 'Completed') &&
-                (item.pvc === 'One Side PVC' || item.pvc === 'Both Side PVC')
+                item.orderItemStatus === 'Pending Packing' &&
+                (item.pvc === 'One Side PVC' || item.pvc === 'Both Side PVC') &&
+                (item.remainingqty ?? item.quantity) > 0
             );
     }, [selectedOrder]);
 
@@ -388,7 +387,7 @@ export function PackingPlanClientPage() {
             <Card>
                 <CardHeader>
                     <CardTitle>Select Items for Packing</CardTitle>
-                    <CardDescription>Only items with status 'Pending Packing' or 'Completed' are shown.</CardDescription>
+                    <CardDescription>Only items with status 'Pending Packing' and requiring PVC are shown.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                     {itemsForSelectedOrder.length > 0 ? (
@@ -404,7 +403,7 @@ export function PackingPlanClientPage() {
                         ))
                     ) : (
                         <div className="text-center text-muted-foreground py-4">
-                            No more items from this order are waiting for packing.
+                            No remaining items from this order are waiting for packing.
                         </div>
                     )}
                 </CardContent>
