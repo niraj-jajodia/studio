@@ -37,7 +37,7 @@ import {
 
 const kettlePlanSchema = z.object({
   productionType: z.enum(["UF", "MF"], { required_error: "Production type is required." }),
-  batchWeight: z.coerce.number().min(1, "Batch weight must be greater than zero."),
+  batchWeight: z.coerce.number().min(0.01, "Batch weight must be greater than zero."),
 });
 
 type KettlePlanFormValues = z.infer<typeof kettlePlanSchema>;
@@ -167,8 +167,8 @@ export default function KettlePlanPage() {
                                 name="batchWeight"
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Batch Weight (kg)</FormLabel>
-                                        <FormControl><Input type="number" placeholder="Enter weight in kgs" {...field} /></FormControl>
+                                        <FormLabel>Batch Weight (MT)</FormLabel>
+                                        <FormControl><Input type="number" placeholder="Enter weight in MT" {...field} /></FormControl>
                                         <FormMessage />
                                     </FormItem>
                                 )}
@@ -209,7 +209,7 @@ export default function KettlePlanPage() {
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>Production Type</TableHead>
-                                        <TableHead className="text-right">Batch Weight (kg)</TableHead>
+                                        <TableHead className="text-right">Batch Weight (MT)</TableHead>
                                         <TableHead className="w-[100px] text-right">Actions</TableHead>
                                     </TableRow>
                                 </TableHeader>
