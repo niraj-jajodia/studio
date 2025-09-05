@@ -63,13 +63,13 @@ async function sendNewOrderNotification(newOrder: Order) {
     
     Object.values(allUsers).forEach(user => {
       if (user.role === 'Manager' || user.role === 'Admin') {
-        const userNotificationsRef = ref(db, `notifications/${'${user.uid}'}`);
+        const userNotificationsRef = ref(db, `notifications/${user.uid}`);
         const newNotificationRef = push(userNotificationsRef);
 
         const notification: Notification = {
           id: newNotificationRef.key!,
           type: 'new_order',
-          title: `New Order: ${'${newOrder.customerName}'}`,
+          title: `New Order: ${newOrder.customerName}`,
           message: `A new order #${newOrder.id.substring(0, 6)} has been created.`,
           orderId: newOrder.id,
           createdAt: new Date().toISOString(),
@@ -97,14 +97,14 @@ async function sendOrderUpdateNotification(order: Order, actionText: string) {
         
         Object.values(allUsers).forEach(user => {
             if (user.role === 'Manager' || user.role === 'Admin') {
-                const userNotificationsRef = ref(db, `notifications/${'${user.uid}'}`);
+                const userNotificationsRef = ref(db, `notifications/${user.uid}`);
                 const newNotificationRef = push(userNotificationsRef);
 
                 const notification: Notification = {
                     id: newNotificationRef.key!,
                     type: 'status_update',
-                    title: `Order ${'${actionText}'}: #${order.id.substring(0, 6)}`,
-                    message: `Order for ${'${order.customerName}'} was ${actionText.toLowerCase()}.`,
+                    title: `Order ${actionText}: #${order.id.substring(0, 6)}`,
+                    message: `Order for ${order.customerName} was ${actionText.toLowerCase()}.`,
                     orderId: order.id,
                     createdAt: new Date().toISOString(),
                     read: false,
@@ -116,7 +116,7 @@ async function sendOrderUpdateNotification(order: Order, actionText: string) {
 
         await Promise.all(notificationPromises);
     } catch (error) {
-        console.error(`Failed to send ${'${actionText}'} notifications:`, error);
+        console.error(`Failed to send ${actionText} notifications:`, error);
     }
 }
 
@@ -173,17 +173,16 @@ export async function addOrderFirebase(order: Omit<Order, 'id'>): Promise<Order>
     return newOrder;
 }
 
-export async function updateOrderFirebase(orderId: string, updates: Partial<Omit<Order, 'id' | 'createdAt'>>): Promise<void> {
-    const originalOrder = await getOrderByIdFirebase(orderId);
-    if (!originalOrder) {
+export async function updateOrderFirebase(orderId: string, updates: Partial<Omit<Order, 'id' | 'createdAt'>>, oldOrder?: Order): Promise<void> {
+    if (!oldOrder) {
         console.error("Old order data is missing, cannot perform accurate inventory updates.");
-        const orderRef = ref(db, `orders/${'${orderId}'}`);
+        const orderRef = ref(db, `orders/${orderId}`);
         await update(orderRef, { ...updates, updatedAt: new Date().toISOString() });
         return;
     }
 
-    const newItems = updates.items || originalOrder.items;
-    const oldItemsMap = new Map((originalOrder.items || []).map(item => [item.id, item]));
+    const newItems = updates.items || oldOrder.items;
+    const oldItemsMap = new Map((oldOrder.items || []).map(item => [item.id, item]));
     const newItemsMap = new Map((newItems || []).map(item => [item.id, item]));
 
     const updatePromises: Promise<void>[] = [];
@@ -209,17 +208,17 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
         const isNewlyFulfilled = newItem.isFulfilledFromStock && (!oldItem || !oldItem.isFulfilledFromStock || newItem.fulfilledFromStockId !== oldItem.fulfilledFromStockId);
 
         if (isNewlyFulfilled) {
-            const updatedOrder = { ...originalOrder, ...updates, items: newItems } as Order;
+            const updatedOrder = { ...oldOrder, ...updates, items: newItems } as Order;
             updatePromises.push(updateReadyBoardStockForFulfillment(newItem, updatedOrder));
         }
     });
     
     // --- Raw Board Stock Logic for Draft Items ---
-    updatePromises.push(updateRawBoardStockForOrderEdit(originalOrder.items, newItems));
+    updatePromises.push(updateRawBoardStockForOrderEdit(oldOrder.items, newItems));
 
 
     // --- Update the order data itself ---
-    const orderRef = ref(db, `orders/${'${orderId}'}`);
+    const orderRef = ref(db, `orders/${orderId}`);
     const savableUpdates: Record<string, any> = { ...updates };
     if (updates.expectedDispatchDate instanceof Date) {
         savableUpdates.expectedDispatchDate = updates.expectedDispatchDate.toISOString();
@@ -229,25 +228,25 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
 
     updatePromises.push(update(orderRef, savableUpdates));
 
-    if (updates.status && updates.status !== originalOrder.status) {
+    if (updates.status && updates.status !== oldOrder.status) {
         let actionText = '';
         if (updates.status === 'on-hold') actionText = 'On Hold';
-        if (updates.status === 'active' && originalOrder.status === 'on-hold') actionText = 'Resumed';
+        if (updates.status === 'active' && oldOrder.status === 'on-hold') actionText = 'Resumed';
         if (updates.status === 'cancelled') actionText = 'Cancelled';
         if (updates.status === 'dispatched') actionText = 'Dispatched';
         // A general "Updated" notification will be sent if the status change is not one of the above special cases
         // or if other fields besides status are changed.
-        if (!actionText && JSON.stringify(updates) !== JSON.stringify(originalOrder)) {
+        if (!actionText && JSON.stringify(updates) !== JSON.stringify(oldOrder)) {
              actionText = 'Updated';
         }
         
         if (actionText) {
-            const updatedOrder = { ...originalOrder, ...savableUpdates } as Order;
+            const updatedOrder = { ...oldOrder, ...savableUpdates } as Order;
             updatePromises.push(sendOrderUpdateNotification(updatedOrder, actionText));
         }
-    } else if (JSON.stringify(updates) !== JSON.stringify(originalOrder)) {
+    } else if (JSON.stringify(updates) !== JSON.stringify(oldOrder)) {
         // Send a general "Updated" notification if status didn't change but other fields did.
-        const updatedOrder = { ...originalOrder, ...savableUpdates } as Order;
+        const updatedOrder = { ...oldOrder, ...savableUpdates } as Order;
         updatePromises.push(sendOrderUpdateNotification(updatedOrder, 'Updated'));
     }
 
@@ -256,10 +255,10 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
 
 
 export async function deleteOrderFirebase(orderId: string): Promise<void> {
-    const orderRef = ref(db, `orders/${'${orderId}'}`);
+    const orderRef = ref(db, `orders/${orderId}`);
     const orderSnapshot = await get(orderRef);
     if (!orderSnapshot.exists()) {
-        console.warn(`Order ${'${orderId}'} not found for deletion.`);
+        console.warn(`Order ${orderId} not found for deletion.`);
         return;
     }
     const orderToDelete = toOrder(orderId, orderSnapshot.val());
@@ -289,7 +288,7 @@ export async function deleteOrderFirebase(orderId: string): Promise<void> {
 
 export async function getOrderByIdFirebase(orderId: string): Promise<Order | null> {
     try {
-        const orderRef = ref(db, `orders/${'${orderId}'}`);
+        const orderRef = ref(db, `orders/${orderId}`);
         const snapshot = await get(orderRef);
         if (snapshot.exists()) {
             return toOrder(orderId, snapshot.val());
@@ -319,7 +318,7 @@ export async function getOrdersByCustomerId(customerId: string): Promise<Order[]
 
 
 export async function uploadOrderFile(orderId: string, file: File, fileType: 'loadingSlip' | 'invoice'): Promise<string> {
-    const filePath = `orders/${'${orderId}'}/${'${fileType}'}/${'${file.name}'}`;
+    const filePath = `orders/${orderId}/${fileType}/${file.name}`;
     const fileStorageRef = storageRef(storage, filePath);
     await uploadBytes(fileStorageRef, file);
     const downloadUrl = await getDownloadURL(fileStorageRef);
@@ -360,20 +359,25 @@ export async function getCustomersFirebase(): Promise<Customer[]> {
 
 export async function getCustomerByIdFirebase(id: string): Promise<Customer | null> {
     try {
-        const customerRef = ref(db, `customers/${'${id}'}`);
+        const customerRef = ref(db, `customers/${id}`);
         const snapshot = await get(customerRef);
         if (snapshot.exists()) {
             return { id, ...snapshot.val() };
         }
         return null;
     } catch (error) {
-        console.error(`Firebase: Could not fetch customer ${'${id}'}`, error);
+        console.error(`Firebase: Could not fetch customer ${id}`, error);
         throw error;
     }
 }
 
 
 export async function addCustomerFirebase(customer: Omit<Customer, 'id'>): Promise<Customer> {
+    const snapshot = await get(query(customersRef, orderByChild('name'), equalTo(customer.name)));
+    if (snapshot.exists()) {
+        throw new Error("Customer name must be unique. A customer with this name already exists.");
+    }
+    
     const newCustomerRef = push(customersRef);
     const newId = newCustomerRef.key;
     if (!newId) throw new Error("Failed to generate a new customer ID.");
@@ -391,12 +395,12 @@ export async function addCustomerFirebase(customer: Omit<Customer, 'id'>): Promi
 }
 
 export async function updateCustomerFirebase(customerId: string, updates: Partial<Omit<Customer, 'id'>>): Promise<void> {
-    const customerRef = ref(db, `customers/${'${customerId}'}`);
+    const customerRef = ref(db, `customers/${customerId}`);
     return update(customerRef, updates);
 }
 
 export async function deleteCustomerFirebase(id: string): Promise<void> {
-    const customerRef = ref(db, `customers/${'${id}'}`);
+    const customerRef = ref(db, `customers/${id}`);
     return remove(customerRef);
 }
 
@@ -405,14 +409,14 @@ export async function deleteCustomerFirebase(id: string): Promise<void> {
 
 export async function uploadSharedDocument(docType: SharedDocument, file: File): Promise<string> {
     const fileExtension = file.name.split('.').pop() || 'pdf';
-    const fileName = `document.${'${fileExtension}'}`;
-    const filePath = `shared/${'${docType}'}/${'${fileName}'}`;
+    const fileName = `document.${fileExtension}`;
+    const filePath = `shared/${docType}/${fileName}`;
     const fileStorageRef = storageRef(storage, filePath);
     await uploadBytes(fileStorageRef, file);
     const downloadUrl = await getDownloadURL(fileStorageRef);
 
     // Save the URL to the database at the correct path
-    const docInfoRef = ref(db, `sharedDocuments/${'${docType}'}`);
+    const docInfoRef = ref(db, `sharedDocuments/${docType}`);
     await set(docInfoRef, { url: downloadUrl, updatedAt: new Date().toISOString(), name: file.name });
     
     return downloadUrl;
@@ -420,14 +424,14 @@ export async function uploadSharedDocument(docType: SharedDocument, file: File):
 
 export async function getDocumentUrl(docType: SharedDocument): Promise<string | null> {
     try {
-        const docRef = ref(db, `sharedDocuments/${'${docType}'}/url`);
+        const docRef = ref(db, `sharedDocuments/${docType}/url`);
         const snapshot = await get(docRef);
         if (snapshot.exists()) {
             return snapshot.val();
         }
         return null;
     } catch (error) {
-        console.error(`Firebase read failed for document URL (${'${docType}'}):`, error);
+        console.error(`Firebase read failed for document URL (${docType}):`, error);
         return null;
     }
 }
@@ -440,7 +444,7 @@ export async function uploadBoardPhoto(designName: string, file: File): Promise<
     const newId = newPhotoRef.key;
     if (!newId) throw new Error("Failed to generate new photo ID.");
 
-    const filePath = `boardPhotos/${'${designName}'}/${'${newId}'}-${'${file.name}'}`;
+    const filePath = `boardPhotos/${designName}/${newId}-${file.name}`;
     const fileStorageRef = storageRef(storage, filePath);
     await uploadBytes(fileStorageRef, file);
     const downloadUrl = await getDownloadURL(fileStorageRef);
@@ -471,7 +475,7 @@ export async function getBoardPhotos(): Promise<BoardPhoto[]> {
 }
 
 export async function deleteBoardPhoto(photo: BoardPhoto): Promise<void> {
-    const photoDbRef = ref(db, `boardPhotos/${'${photo.id}'}`);
+    const photoDbRef = ref(db, `boardPhotos/${photo.id}`);
     const photoStorageRef = storageRef(storage, photo.url);
     try {
         await deleteObject(photoStorageRef);
@@ -489,7 +493,7 @@ export async function deleteBoardPhoto(photo: BoardPhoto): Promise<void> {
 
 export async function getUserDetails(uid: string): Promise<UserDetails | null> {
     try {
-        const userRef = ref(db, `users/${'${uid}'}`);
+        const userRef = ref(db, `users/${uid}`);
         const snapshot = await get(userRef);
         if (snapshot.exists()) {
             return snapshot.val() as UserDetails;
@@ -502,21 +506,21 @@ export async function getUserDetails(uid: string): Promise<UserDetails | null> {
 }
 
 export async function setUserDetails(uid: string, details: Partial<UserDetails>): Promise<void> {
-    const userRef = ref(db, `users/${'${uid}'}`);
+    const userRef = ref(db, `users/${uid}`);
     const existingDetails = await getUserDetails(uid);
     const newDetails = { ...existingDetails, ...details, uid, email: details.email || existingDetails?.email };
     return set(userRef, newDetails);
 }
 
 export async function updateUserDetails(uid: string, updates: Partial<UserDetails>): Promise<void> {
-    const userRef = ref(db, `users/${'${uid}'}`);
+    const userRef = ref(db, `users/${uid}`);
     return update(userRef, updates);
 }
 
 export async function uploadProfilePicture(uid: string, file: File): Promise<string> {
     const fileExtension = file.name.split('.').pop() || 'png';
-    const fileName = `profile.${'${fileExtension}'}`;
-    const filePath = `users/${'${uid}'}/profile/${'${fileName}'}`;
+    const fileName = `profile.${fileExtension}`;
+    const filePath = `users/${uid}/profile/${fileName}`;
     const fileStorageRef = storageRef(storage, filePath);
     await uploadBytes(fileStorageRef, file);
     return getDownloadURL(fileStorageRef);
@@ -526,7 +530,7 @@ export async function uploadProfilePicture(uid: string, file: File): Promise<str
 
 export async function getNotificationsForUser(uid: string): Promise<Notification[]> {
     try {
-        const userNotificationsRef = ref(db, `notifications/${'${uid}'}`);
+        const userNotificationsRef = ref(db, `notifications/${uid}`);
         const snapshot = await get(query(userNotificationsRef, orderByChild('createdAt')));
         if (snapshot.exists()) {
             const notifications = Object.values(snapshot.val()) as Notification[];
@@ -540,17 +544,17 @@ export async function getNotificationsForUser(uid: string): Promise<Notification
 }
 
 export async function markNotificationAsRead(uid: string, notificationId: string): Promise<void> {
-    const notificationRef = ref(db, `notifications/${'${uid}'}/${'${notificationId}'}/read`);
+    const notificationRef = ref(db, `notifications/${uid}/${notificationId}/read`);
     return set(notificationRef, true);
 }
 
 export async function markAllNotificationsAsRead(uid: string): Promise<void> {
-    const userNotificationsRef = ref(db, `notifications/${'${uid}'}`);
+    const userNotificationsRef = ref(db, `notifications/${uid}`);
     const snapshot = await get(query(userNotificationsRef, orderByChild('read'), equalTo(false)));
     if (snapshot.exists()) {
         const updates: Record<string, any> = {};
         snapshot.forEach(childSnapshot => {
-            updates[`${'${childSnapshot.key}'}/read`] = true;
+            updates[`${childSnapshot.key}/read`] = true;
         });
         return update(userNotificationsRef, updates);
     }
@@ -579,7 +583,7 @@ export async function sendExpiryNotifications() {
 
         if (daysUntilExpiry <= 30) {
             for (const uid of adminUids) {
-                const userNotificationsRef = ref(db, `notifications/${'${uid}'}`);
+                const userNotificationsRef = ref(db, `notifications/${uid}`);
                 const q = query(userNotificationsRef, orderByChild('documentId'), equalTo(cert.id));
                 const existingNotifSnapshot = await get(q);
                 
@@ -590,10 +594,10 @@ export async function sendExpiryNotifications() {
                     const notification: Notification = {
                         id: newNotificationRef.key!,
                         type: 'license_expiry',
-                        title: `${'${isExpired ? 'License Expired' : 'License Expiring'}'}: ${'${cert.title}'}`,
+                        title: `${isExpired ? 'License Expired' : 'License Expiring'}: ${cert.title}`,
                         message: isExpired
-                            ? `Expired on ${'${expiryDate.toLocaleDateString()}'}. Please take action.`
-                            : `Expires in ${'${daysUntilExpiry}'} day(s) on ${'${expiryDate.toLocaleDateString()}'}.`,
+                            ? `Expired on ${expiryDate.toLocaleDateString()}. Please take action.`
+                            : `Expires in ${daysUntilExpiry} day(s) on ${expiryDate.toLocaleDateString()}.`,
                         documentId: cert.id,
                         createdAt: new Date().toISOString(),
                         read: false,
@@ -761,7 +765,7 @@ export async function uploadCertificate(file: File, title: string, expiresAt?: s
     const newId = newCertRef.key;
     if (!newId) throw new Error("Failed to generate new certificate ID.");
     
-    const filePath = `certificates/${'${newId}'}/${'${file.name}'}`;
+    const filePath = `certificates/${newId}/${file.name}`;
     const fileStorageRef = storageRef(storage, filePath);
     await uploadBytes(fileStorageRef, file);
     const downloadUrl = await getDownloadURL(fileStorageRef);
@@ -785,7 +789,7 @@ export async function updateCertificate(
   expiresAt: Date | undefined, 
   newFile?: File
 ): Promise<void> {
-    const certRef = ref(db, `certificates/${'${originalCert.id}'}`);
+    const certRef = ref(db, `certificates/${originalCert.id}`);
     
     const updates: Partial<Certificate> = {
         title,
@@ -800,11 +804,11 @@ export async function updateCertificate(
                 const oldFileRef = storageRef(storage, originalCert.url);
                 await deleteObject(oldFileRef);
             } catch(e) {
-                console.warn(`Could not delete old certificate file for ${'${originalCert.id}'}, but continuing with upload.`, e);
+                console.warn(`Could not delete old certificate file for ${originalCert.id}, but continuing with upload.`, e);
             }
         }
         
-        const filePath = `certificates/${'${originalCert.id}'}/${'${newFile.name}'}`;
+        const filePath = `certificates/${originalCert.id}/${newFile.name}`;
         const fileStorageRef = storageRef(storage, filePath);
         await uploadBytes(fileStorageRef, newFile);
         const downloadUrl = await getDownloadURL(fileStorageRef);
@@ -830,7 +834,7 @@ export async function getCertificates(): Promise<Certificate[]> {
 }
 
 export async function deleteCertificate(certificate: Certificate): Promise<void> {
-    const certDbRef = ref(db, `certificates/${'${certificate.id}'}`);
+    const certDbRef = ref(db, `certificates/${certificate.id}`);
     const certStorageRef = storageRef(storage, certificate.url);
 
     try {
@@ -908,7 +912,7 @@ async function deleteFolderContents(path: string) {
         const folderPromises = res.prefixes.map(prefixRef => deleteFolderContents(prefixRef.fullPath));
         await Promise.all(folderPromises);
     } catch (error) {
-        console.error(`Failed to delete folder contents at ${'${path}'}:`, error);
+        console.error(`Failed to delete folder contents at ${path}:`, error);
         // Don't re-throw, allow other deletions to proceed.
     }
 }

@@ -200,7 +200,7 @@ export function OrderForm({ order }: OrderFormProps) {
         defaultValues: getDefaultValues(order),
     });
     
-    const { formState: { isDirty, errors }, watch, getValues, setValue, reset, trigger } = form;
+    const { formState: { isDirty, errors }, watch, getValues, setValue, reset, trigger, setError } = form;
     const { showDialog, UnsavedChangesConfirmationDialog } = useUnsavedChanges(isDirty);
     
     React.useEffect(() => {
@@ -336,6 +336,14 @@ export function OrderForm({ order }: OrderFormProps) {
     try {
         let customerId = data.customerId;
         const existingCustomer = customers.find(c => c.name.toLowerCase() === data.customerName.toLowerCase());
+        
+        if (isEditMode) {
+             if (existingCustomer && existingCustomer.id !== order?.customerId) {
+                setError('customerName', { type: 'manual', message: 'Another customer with this name already exists. Please choose a unique name.'});
+                setIsSubmitting(false);
+                return;
+            }
+        }
 
         if (existingCustomer) {
             customerId = existingCustomer.id;
@@ -343,11 +351,20 @@ export function OrderForm({ order }: OrderFormProps) {
                 await updateCustomerFirebase(existingCustomer.id, { contactNumber: data.contactNumber });
             }
         } else {
-            const newCustomer = await addCustomerFirebase({
-                name: data.customerName,
-                contactNumber: data.contactNumber || ''
-            });
-            customerId = newCustomer.id;
+            try {
+                const newCustomer = await addCustomerFirebase({
+                    name: data.customerName,
+                    contactNumber: data.contactNumber || ''
+                });
+                customerId = newCustomer.id;
+            } catch (error: any) {
+                if (error.message.includes("Customer name must be unique")) {
+                     setError('customerName', { type: 'manual', message: 'This customer name already exists. Please select them from the list.'});
+                     setIsSubmitting(false);
+                     return;
+                }
+                throw error;
+            }
         }
         
         let processedItems = [...data.items];

@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -16,6 +17,7 @@ import { Customer } from "@/lib/types";
 import { Loader2, Save } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
+import { useOrderFormData } from "@/hooks/use-order-form-data";
 
 const formSchema = z.object({
   name: z.string().min(1, "Customer name is required"),
@@ -32,6 +34,7 @@ export function CustomerForm({ customer }: CustomerFormProps) {
     const { toast } = useToast();
     const router = useRouter();
     const { setIsNavigating } = useAuth();
+    const { customers } = useOrderFormData();
     const [isSaving, setIsSaving] = React.useState(false);
 
     const isEditMode = !!customer;
@@ -45,9 +48,20 @@ export function CustomerForm({ customer }: CustomerFormProps) {
         setIsSaving(true);
         try {
             if (isEditMode && customer) {
+                 const isNameChanged = data.name.toLowerCase() !== customer.name.toLowerCase();
+                if (isNameChanged && customers.some(c => c.name.toLowerCase() === data.name.toLowerCase())) {
+                    form.setError("name", { type: "manual", message: "This customer name already exists."});
+                    setIsSaving(false);
+                    return;
+                }
                 await updateCustomerFirebase(customer.id, data);
                 toast({ title: "Success", description: "Customer details updated." });
             } else {
+                 if (customers.some(c => c.name.toLowerCase() === data.name.toLowerCase())) {
+                    form.setError("name", { type: "manual", message: "This customer name already exists."});
+                    setIsSaving(false);
+                    return;
+                }
                 await addCustomerFirebase(data);
                 toast({ title: "Success", description: "New customer added." });
             }
