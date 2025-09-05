@@ -6,7 +6,7 @@ import { format } from "date-fns";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { DryerPlanEntry, PackingPlanEntry, Press1PlanEntry, Press2PlanEntry, ProductionReportEntry, PaperRollStockItem, KettlePlanEntry, ReportChemicalUsage, ProductVariable } from "@/lib/types";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "./ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -427,25 +427,35 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                 </CardHeader>
                 <CardContent className="p-3 pt-0">
                     <div className="flex justify-between items-center text-xs">
-                        <Badge variant={isCompleted ? "default" : "secondary"}>
-                            Plan: {plannedQty}
-                        </Badge>
-                        <Badge variant="outline">
-                            Prod: {existingReport?.producedQty || 0}
-                        </Badge>
+                        {machine === 'kettle' ? (
+                            <>
+                                <Badge variant={isCompleted ? "default" : "secondary"}>
+                                    Planned Batch: {plannedQty} MT
+                                </Badge>
+                                <Badge variant="outline">
+                                    Prod. Batch: {existingReport?.producedQty || 0} MT
+                                </Badge>
+                            </>
+                        ) : (
+                             <>
+                                <Badge variant={isCompleted ? "default" : "secondary"}>
+                                    Plan: {plannedQty}
+                                </Badge>
+                                <Badge variant="outline">
+                                    Prod: {existingReport?.producedQty || 0}
+                                </Badge>
+                             </>
+                        )}
+                        
                         {machine === 'dryer' ? (
                             <Badge variant="outline" className="text-blue-600">
                                 Used: {totalPaperUsed.toFixed(1)}kg
                             </Badge>
-                        ) : machine === 'kettle' ? (
-                            <Badge variant="outline">
-                                Batch: {(item as KettlePlanEntry).batchWeight} MT
-                            </Badge>
-                        ) : (
+                        ) : machine !== 'kettle' ? (
                             <Badge variant="outline" className="text-destructive">
                                 B-Grade: {existingReport?.bGradeQty || 0}
                             </Badge>
-                        )}
+                        ) : null}
                     </div>
                 </CardContent>
             </Card>
