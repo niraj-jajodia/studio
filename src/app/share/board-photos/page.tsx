@@ -36,7 +36,6 @@ export default function BoardPhotosPage() {
     const [filesToUpload, setFilesToUpload] = React.useState<File[]>([]);
     const [isPopoverOpen, setIsPopoverOpen] = React.useState(false);
     const [photoToDelete, setPhotoToDelete] = React.useState<BoardPhoto | null>(null);
-    const [downloading, setDownloading] = React.useState<string | null>(null);
 
     const fetchPhotos = React.useCallback(async () => {
         setLoading(true);
@@ -113,30 +112,14 @@ export default function BoardPhotosPage() {
         }
     };
     
-    const handleDownload = async (photo: BoardPhoto) => {
-        setDownloading(photo.id);
-        try {
-            const response = await fetch(photo.url);
-            if (!response.ok) {
-                throw new Error("Network response was not ok.");
-            }
-            const blob = await response.blob();
-            const objectUrl = window.URL.createObjectURL(blob);
-
-            const link = document.createElement('a');
-            link.href = objectUrl;
-            link.download = photo.fileName || `${photo.designName}.jpg`;
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-
-            window.URL.revokeObjectURL(objectUrl);
-        } catch (error) {
-            console.error("Download failed:", error);
-            toast({ title: "Download Failed", description: "Could not download the photo. Check your connection or console for errors.", variant: "destructive" });
-        } finally {
-            setDownloading(null);
-        }
+    const handleDownload = (photo: BoardPhoto) => {
+        // This opens the image in a new tab. It's a reliable workaround for CORS issues
+        // that block direct downloading from JavaScript. The user can then save from the new tab.
+        window.open(photo.url, '_blank');
+        toast({
+            title: "Image Opened",
+            description: "Your image has opened in a new tab. You can save it from there.",
+        });
     };
 
 
@@ -228,8 +211,8 @@ export default function BoardPhotosPage() {
                                      <div key={photo.id} className="relative group border rounded-lg overflow-hidden">
                                         <img src={photo.url} alt={photo.designName} className="aspect-square w-full object-cover"/>
                                         <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center p-2 gap-2">
-                                            <Button size="sm" className="w-full" onClick={() => handleDownload(photo)} disabled={downloading === photo.id}>
-                                                {downloading === photo.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Download className="mr-2 h-4 w-4"/>}
+                                            <Button size="sm" className="w-full" onClick={() => handleDownload(photo)}>
+                                                <Download className="mr-2 h-4 w-4"/>
                                                 Download
                                             </Button>
                                              <Button variant="destructive" size="sm" className="w-full" onClick={() => setPhotoToDelete(photo)}>
