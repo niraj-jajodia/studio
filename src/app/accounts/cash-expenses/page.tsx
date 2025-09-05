@@ -104,7 +104,7 @@ export default function CashExpensesPage() {
             setEntryToEdit(null);
             form.reset({
                 date: new Date(),
-                creditItems: [{ id: `new-${Date.now()}`, walletId: '', description: '', amount: 0 }],
+                creditItems: [],
                 debitItems: [],
             });
         }
@@ -231,5 +231,3 @@ export default function CashExpensesPage() {
         </MainLayout>
     );
 }
-
-    
