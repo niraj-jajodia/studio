@@ -104,7 +104,6 @@ export default function ModulesPage() {
                     if (!cert.expiresAt) return false;
                     const expiryDate = new Date(cert.expiresAt);
                     const daysUntilExpiry = differenceInDays(expiryDate, today);
-                    // Show if it has already expired (negative or zero difference) OR if it will expire within 30 days.
                     return daysUntilExpiry <= 30;
                 });
 
@@ -155,7 +154,7 @@ export default function ModulesPage() {
             <Header />
             <main className="container flex-1 py-8 bg-background rounded-t-3xl pb-8">
                 <div className="flex flex-col gap-8">
-                    {expiringCerts.length > 0 && (
+                    {isManagerOrAdmin && expiringCerts.length > 0 && (
                         <Alert variant="destructive">
                             <AlertTriangle className="h-4 w-4" />
                             <AlertTitle>Licenses Expiring Soon or Expired</AlertTitle>
