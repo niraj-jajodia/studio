@@ -606,12 +606,15 @@ export type FulfillPaperInventoryMapping = {
 };
 
 
+export type NotificationType = 'new_order' | 'status_update' | 'license_expiry';
+
 export type Notification = {
   id: string;
-  type: 'new_order' | 'status_update';
+  type: NotificationType;
   title: string;
   message: string;
-  orderId: string;
+  orderId?: string;
+  documentId?: string; // For licenses/certificates
   createdAt: string;
   read: boolean;
 };
