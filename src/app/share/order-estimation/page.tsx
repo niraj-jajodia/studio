@@ -167,12 +167,12 @@ export default function OrderEstimationPage() {
             const row = [
                 itemDetails,
                 group.totalQuantity.toLocaleString(),
-                `Rs. ${sellingPrice.toFixed(2)}`,
-                `Rs. ${billingPrice.toFixed(2)}`,
+                `₹ ${sellingPrice.toFixed(2)}`,
+                `₹ ${billingPrice.toFixed(2)}`,
                 `${gstPercent}%`,
-                `Rs. ${totalAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`,
-                `Rs. ${billingAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`,
-                `Rs. ${remainingAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`,
+                `₹ ${totalAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`,
+                `₹ ${billingAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`,
+                `₹ ${remainingAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`,
             ];
             tableRows.push(row);
         });
@@ -181,9 +181,9 @@ export default function OrderEstimationPage() {
              { content: 'Total', colSpan: 1, styles: { halign: 'right', fontStyle: 'bold' } },
              { content: grandTotalQty.toLocaleString(), styles: { fontStyle: 'bold' } },
              { content: '', colSpan: 3},
-             { content: `Rs. ${grandTotalAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`, styles: { fontStyle: 'bold' } },
-             { content: `Rs. ${grandTotalBillingAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`, styles: { fontStyle: 'bold' } },
-             { content: `Rs. ${grandTotalRemaining.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`, styles: { fontStyle: 'bold' } },
+             { content: `₹ ${grandTotalAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`, styles: { fontStyle: 'bold' } },
+             { content: `₹ ${grandTotalBillingAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`, styles: { fontStyle: 'bold' } },
+             { content: `₹ ${grandTotalRemaining.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`, styles: { fontStyle: 'bold' } },
         ];
         
         tableRows.push(footerRow);
