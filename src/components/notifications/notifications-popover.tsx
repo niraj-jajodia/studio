@@ -27,11 +27,24 @@ export function NotificationsPopover() {
     const fetchNotifications = React.useCallback(async () => {
         if (!user) return;
         setLoading(true);
-        const fetchedNotifications = await getNotificationsForUser(user.uid);
-        setNotifications(fetchedNotifications);
-        setLoading(false);
+        try {
+            const fetchedNotifications = await getNotificationsForUser(user.uid);
+            setNotifications(fetchedNotifications);
+        } catch(e) {
+            console.error("Failed to fetch notifications:", e);
+        } finally {
+            setLoading(false);
+        }
     }, [user]);
 
+    // Fetch notifications when the component mounts for the first time with a user
+    React.useEffect(() => {
+        if (user) {
+            fetchNotifications();
+        }
+    }, [user, fetchNotifications]);
+
+    // Also refetch when the popover is opened to get the latest
     React.useEffect(() => {
         if (user && isOpen) {
             fetchNotifications();
@@ -64,14 +77,8 @@ export function NotificationsPopover() {
                 <Tooltip>
                     <TooltipTrigger asChild>
                          <PopoverTrigger asChild>
-                            <Button variant="ghost" size="icon" className="relative text-black dark:text-white">
+                            <Button variant="ghost" size="icon" className={cn("relative text-black dark:text-white", unreadCount > 0 && "bg-destructive/80 hover:bg-destructive/90 text-destructive-foreground animate-pulse")}>
                                 <Bell />
-                                {unreadCount > 0 && (
-                                    <span className="absolute top-0 right-0 flex h-2 w-2">
-                                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                                        <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
-                                    </span>
-                                )}
                             </Button>
                         </PopoverTrigger>
                     </TooltipTrigger>
