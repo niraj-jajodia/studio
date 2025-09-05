@@ -25,7 +25,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
+import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "../ui/tooltip";
 import { Textarea } from "@/components/ui/textarea";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
@@ -47,9 +47,9 @@ const reportSchema = z.object({
     bGradeQty: z.coerce.number().optional(),
     paperUsed: z.coerce.number().optional(),
     paperWastage: z.coerce.number().optional(),
-    phValue: z.coerce.number().min(0, "pH cannot be negative."),
-    waterTolerance: z.coerce.number().min(0, "Water Tolerance cannot be negative."),
-    flowTime: z.coerce.number().min(0, "Flow Time cannot be negative."),
+    phValue: z.coerce.number({ required_error: "pH Value is required." }).min(0, "pH cannot be negative."),
+    waterTolerance: z.coerce.number({ required_error: "Water Tolerance is required." }).min(0, "Water Tolerance cannot be negative."),
+    flowTime: z.coerce.number({ required_error: "Flow Time is required." }).min(0, "Flow Time cannot be negative."),
     notes: z.string().optional(),
     chemicalsUsed: z.array(z.object({
         id: z.string(),
@@ -214,6 +214,8 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
         let reportEntry: Omit<ProductionReportEntry, 'id'>;
         try {
             if(machine === 'dryer') {
+                 const numericProduced = data.producedQty || 0;
+                 const numericPaperUsed = data.paperUsed || 0;
                  if (!existingReport && openingWeight <= 0) {
                     toast({ title: "Stock Unavailable", description: "Paper stock is not available for production.", variant: "destructive"});
                     setIsLoading(false);
@@ -224,8 +226,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                      setIsLoading(false);
                      return;
                  }
-                 const numericProduced = data.producedQty || 0;
-                 const numericPaperUsed = data.paperUsed || 0;
+
                  if (numericProduced <= 0 || numericPaperUsed <= 0) {
                      toast({ title: "Invalid Input", description: "Produced Quantity and Paper Used must be greater than zero.", variant: "destructive"});
                      setIsLoading(false);
@@ -247,6 +248,11 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                      toast({ title: "Invalid Quantity", description: "Please enter a valid production quantity.", variant: "destructive"});
                      setIsLoading(false);
                      return;
+                }
+                if (!data.phValue || !data.waterTolerance || !data.flowTime) {
+                    toast({ title: "Missing Fields", description: "pH, Water Tolerance, and Flow Time are mandatory.", variant: "destructive"});
+                    setIsLoading(false);
+                    return;
                 }
                 reportEntry = {
                     id: item.id,
@@ -367,41 +373,39 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                     </DialogHeader>
                     <Form {...form}>
                         <form onSubmit={handleSubmit(handleFormSubmit)}>
-                            {machine === 'kettle' ? (
-                                 <Card className="border-none shadow-none">
-                                     <CardContent className="p-0">
-                                        <ScrollArea className="max-h-[60vh] -mx-6 px-6">
-                                            <div className="space-y-4 pt-4">
-                                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                                    <FormField control={control} name="producedQty" render={({ field }) => (<FormItem><Label>Production Quantity (MT)</Label><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                                    <FormField control={control} name="phValue" render={({ field }) => (<FormItem><Label>pH Value</Label><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                                    <FormField control={control} name="waterTolerance" render={({ field }) => (<FormItem><Label>Water Tolerance</Label><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                                    <FormField control={control} name="flowTime" render={({ field }) => (<FormItem><Label>Flow Time</Label><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                                 </div>
-                                                <div className="space-y-2">
-                                                    <div className="flex items-center justify-between">
-                                                        <Label>Chemicals Used</Label>
-                                                        <Button type="button" size="sm" variant="outline" onClick={addChemicalRow}><PlusCircle className="mr-2 h-4 w-4" /> Add</Button>
-                                                    </div>
-                                                    <div className="space-y-2">
-                                                        {fields.map((chem: any, index: number) => (
-                                                            <div key={chem.id || index} className="grid grid-cols-12 gap-2 items-center">
-                                                                    <div className="col-span-7">
-                                                                    <FormField control={control} name={`chemicalsUsed.${index}.chemicalName`} render={({ field }) => (<FormItem><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select chemical" /></SelectTrigger></FormControl><SelectContent>{productConfig?.chemicalNames.map(c => <SelectItem key={c.id} value={c.value}>{c.value}</SelectItem>)}</SelectContent></Select><FormMessage /></FormItem>)} />
-                                                                </div>
-                                                                <div className="col-span-4">
-                                                                        <FormField control={control} name={`chemicalsUsed.${index}.weight`} render={({ field }) => (<FormItem><FormControl><Input type="number" placeholder="Weight (kgs)" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                                                </div>
-                                                                <Button type="button" variant="ghost" size="icon" className="col-span-1" onClick={() => remove(index)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
-                                                            </div>
-                                                        ))}
-                                                    </div>
-                                                </div>
-                                                <FormField control={control} name="notes" render={({ field }) => (<FormItem><Label>Notes</Label><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>)} />
+                             {machine === 'kettle' ? (
+                                <ScrollArea className="max-h-[60vh] -mx-6 px-6">
+                                     <Card className="border-none shadow-none">
+                                        <CardContent className="p-0 space-y-4 pt-4">
+                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                                <FormField control={control} name="producedQty" render={({ field }) => (<FormItem><FormLabel>Production Quantity (MT)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                                <FormField control={control} name="phValue" render={({ field }) => (<FormItem><FormLabel>pH Value</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                                <FormField control={control} name="waterTolerance" render={({ field }) => (<FormItem><FormLabel>Water Tolerance</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                                <FormField control={control} name="flowTime" render={({ field }) => (<FormItem><FormLabel>Flow Time</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
                                             </div>
-                                        </ScrollArea>
-                                    </CardContent>
-                                 </Card>
+                                            <div className="space-y-2">
+                                                <div className="flex items-center justify-between">
+                                                    <FormLabel>Chemicals Used</FormLabel>
+                                                    <Button type="button" size="sm" variant="outline" onClick={addChemicalRow}><PlusCircle className="mr-2 h-4 w-4" /> Add</Button>
+                                                </div>
+                                                <div className="space-y-2">
+                                                    {fields.map((chem: any, index: number) => (
+                                                        <div key={chem.id || index} className="grid grid-cols-12 gap-2 items-center">
+                                                            <div className="col-span-7">
+                                                            <FormField control={control} name={`chemicalsUsed.${index}.chemicalName`} render={({ field }) => (<FormItem><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select chemical" /></SelectTrigger></FormControl><SelectContent>{productConfig?.chemicalNames.map(c => <SelectItem key={c.id} value={c.value}>{c.value}</SelectItem>)}</SelectContent></Select><FormMessage /></FormItem>)} />
+                                                        </div>
+                                                        <div className="col-span-4">
+                                                                <FormField control={control} name={`chemicalsUsed.${index}.weight`} render={({ field }) => (<FormItem><FormControl><Input type="number" placeholder="Weight (kgs)" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                                        </div>
+                                                        <Button type="button" variant="ghost" size="icon" className="col-span-1" onClick={() => remove(index)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                                                    </div>
+                                                ))}
+                                                </div>
+                                            </div>
+                                            <FormField control={control} name="notes" render={({ field }) => (<FormItem><FormLabel>Notes</FormLabel><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                        </CardContent>
+                                    </Card>
+                                </ScrollArea>
                             ) : (
                                <div className="space-y-4 py-4">
                                  {machine === 'dryer' && (
