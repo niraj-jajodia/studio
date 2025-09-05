@@ -336,7 +336,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                         <DialogTitle>Add Production Report</DialogTitle>
                         <DialogDescription asChild>{getModalDescription()}</DialogDescription>
                     </DialogHeader>
-                    <ScrollArea className="max-h-[60vh] -mx-6 px-6">
+                    <ScrollArea className="max-h-[60vh]">
                          <fieldset className="space-y-4 py-4 pr-1">
                             {machine === 'dryer' ? (
                                 <div className="space-y-4">
