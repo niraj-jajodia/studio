@@ -14,6 +14,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import { Button } from "../ui/button";
 
 const modules = [
@@ -181,42 +187,53 @@ export function NavMenu({ orientation = 'horizontal', onLinkClick }: NavMenuProp
 
   if (orientation === 'vertical') {
     const navItems = isManagerOrAdmin ? allNavLinks : [employeeNav];
+    const defaultActiveItem = navItems.find(section => pathname.startsWith(section.href) && section.href !== '/')?.title;
+
     return (
       <nav className={navContainerClasses}>
-          {navItems.map(section => (
-            <div key={section.title}>
-                <Link
-                    href={section.href}
-                    onClick={handleLinkClick}
-                    className={cn(
-                        navLinkClasses,
-                        pathname.startsWith(section.href) && section.href !== '/' ? "text-primary bg-muted" : "text-muted-foreground",
-                        pathname === '/' && section.href === '/' ? "text-primary bg-muted" : "",
-                        'w-full font-bold'
-                    )}
-                >
-                    {section.title}
-                </Link>
-                {section.subLinks && section.subLinks.length > 0 && (
-                    <div className="flex flex-col space-y-1 mt-1 mb-2">
-                        {section.subLinks.map(link => (
-                            <Link
-                                key={link.href}
-                                href={link.href}
-                                onClick={handleLinkClick}
-                                className={cn(
-                                    subNavLinkClasses,
-                                    pathname === link.href ? "text-primary" : "text-muted-foreground",
-                                    'w-full flex'
-                                )}
-                            >
-                                {link.label}
-                            </Link>
-                        ))}
-                    </div>
-                )}
-            </div>
-          ))}
+          <Accordion type="single" collapsible className="w-full" defaultValue={defaultActiveItem}>
+              {navItems.map(section => (
+                <div key={section.title}>
+                  {section.subLinks && section.subLinks.length > 0 ? (
+                      <AccordionItem value={section.title} className="border-b-0">
+                          <AccordionTrigger className={cn(navLinkClasses, 'w-full font-bold hover:no-underline')}>
+                            <Link href={section.href} onClick={handleLinkClick}>{section.title}</Link>
+                          </AccordionTrigger>
+                          <AccordionContent>
+                              <div className="flex flex-col space-y-1 mt-1 mb-2">
+                                  {section.subLinks.map(link => (
+                                      <Link
+                                          key={link.href}
+                                          href={link.href}
+                                          onClick={handleLinkClick}
+                                          className={cn(
+                                              subNavLinkClasses,
+                                              pathname === link.href ? "text-primary" : "text-muted-foreground",
+                                              'w-full flex'
+                                          )}
+                                      >
+                                          {link.label}
+                                      </Link>
+                                  ))}
+                              </div>
+                          </AccordionContent>
+                      </AccordionItem>
+                  ) : (
+                      <Link
+                          href={section.href}
+                          onClick={handleLinkClick}
+                          className={cn(
+                              navLinkClasses,
+                              pathname === '/' && section.href === '/' ? "text-primary bg-muted" : "text-muted-foreground",
+                              'w-full font-bold flex'
+                          )}
+                      >
+                          {section.title}
+                      </Link>
+                  )}
+                </div>
+              ))}
+          </Accordion>
       </nav>
     )
   }
