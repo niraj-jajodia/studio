@@ -319,8 +319,8 @@ export default function CashExpensesPage() {
                                                     </CarouselItem>
                                                 ))}
                                             </CarouselContent>
-                                            <CarouselPrevious className="ml-2 sm:-ml-12" />
-                                            <CarouselNext className="mr-2 sm:-mr-12" />
+                                            <CarouselPrevious className="-left-4" />
+                                            <CarouselNext className="-right-4" />
                                         </Carousel>
 
                                         <div className="space-y-2">
