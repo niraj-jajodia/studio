@@ -23,6 +23,8 @@ const SIMPLE_CONFIG_KEYS = {
   chemicalNames: "Chemical Names",
   orderItemStatusOptions: "Order Item Status Options",
   paperSizeOptions: "Paper Size Options (for AC-Room Stock)",
+  incomeCategories: "Income Categories",
+  expenseCategories: "Expense Categories",
 };
 
 export default function ProductSettingsPage() {
