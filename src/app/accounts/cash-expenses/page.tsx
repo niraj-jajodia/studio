@@ -105,6 +105,7 @@ export default function CashExpensesPage() {
             });
         } else {
             setEntryToEdit(null);
+            // When adding, we only want to submit the *new* items.
             form.reset({
                 date: new Date(),
                 creditItems: [],
