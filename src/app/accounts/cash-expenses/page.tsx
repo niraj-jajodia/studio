@@ -9,7 +9,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, PlusCircle, CalendarIcon, Pencil, Trash2, Wallet, ArrowDown, ArrowUp, Settings } from "lucide-react";
+import { ArrowLeft, Loader2, PlusCircle, CalendarIcon, Pencil, Trash2, Wallet, ArrowDown, ArrowUp, Settings, Upload, Eye } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
@@ -51,6 +51,7 @@ const formSchema = z.object({
   date: z.date({ required_error: "Date is required." }),
   creditItems: z.array(expenseItemSchema),
   debitItems: z.array(expenseItemSchema),
+  slipFile: z.instanceof(File).optional(),
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -80,7 +81,7 @@ export default function CashExpensesPage() {
 
     const form = useForm<FormValues>({
         resolver: zodResolver(formSchema),
-        defaultValues: { date: new Date(), creditItems: [], debitItems: [] },
+        defaultValues: { date: new Date(), creditItems: [], debitItems: [], slipFile: undefined },
     });
 
     const { fields: creditFields, append: appendCredit, remove: removeCredit } = useFieldArray({ control: form.control, name: "creditItems" });
@@ -131,6 +132,7 @@ export default function CashExpensesPage() {
                 date: parseISO(entry.date),
                 creditItems: entry.creditItems || [],
                 debitItems: entry.debitItems || [],
+                slipFile: undefined,
             });
         } else {
             setEntryToEdit(null);
@@ -139,6 +141,7 @@ export default function CashExpensesPage() {
                 date: new Date(),
                 creditItems: [],
                 debitItems: [],
+                slipFile: undefined,
             });
         }
         setIsModalOpen(true);
@@ -224,7 +227,7 @@ export default function CashExpensesPage() {
         <MainLayout>
             <AlertDialog open={!!entryToDelete} onOpenChange={() => setEntryToDelete(null)}>
                 <AlertDialogContent>
-                    <AlertDialogHeader><AlertDialogTitle>Are you sure?</AlertDialogTitle><AlertDialogDescription>This will permanently delete the expense record for {entryToDelete ? format(parseISO(entryToDelete.date), 'PPP') : ''}. This action will also update the wallet balances.</AlertDialogDescription></AlertDialogHeader>
+                    <AlertDialogHeader><AlertDialogTitle>Are you sure?</AlertDialogTitle><AlertDialogDescription>This will permanently delete the expense record for {entryToDelete ? format(parseISO(entryToDelete.date), 'PPP') : ''}. This action will also update the wallet balances and delete any attached slip.</AlertDialogDescription></AlertDialogHeader>
                     <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction></AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
@@ -270,6 +273,25 @@ export default function CashExpensesPage() {
                                         <div className="flex justify-end">
                                             <Button type="button" size="sm" variant="ghost" onClick={() => appendDebit({ id: `new-${Date.now()}`, walletId: '', description: '', amount: 0, category: '' })}><PlusCircle className="mr-2 h-4 w-4" /> Add Expense Item</Button>
                                         </div>
+                                    </CardContent>
+                                </Card>
+                                 <Card>
+                                    <CardHeader><CardTitle>Supporting Document</CardTitle></CardHeader>
+                                    <CardContent>
+                                        <FormField control={form.control} name="slipFile" render={({ field: { onChange }}) => (
+                                            <FormItem>
+                                                <FormLabel><div className="flex items-center gap-2"><Upload className="h-4 w-4" /><span>Upload Slip (PDF or Image)</span></div></FormLabel>
+                                                <FormControl><Input type="file" accept="image/*,.pdf" onChange={(e) => onChange(e.target.files?.[0])} /></FormControl>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )} />
+                                        {entryToEdit?.slipUrl && (
+                                            <div className="mt-2 text-sm">
+                                                <a href={entryToEdit.slipUrl} target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                                                    View current slip
+                                                </a>
+                                            </div>
+                                        )}
                                     </CardContent>
                                 </Card>
                             </div>
@@ -337,6 +359,11 @@ export default function CashExpensesPage() {
                                                             <div className="text-red-600 font-medium">Debit: ₹{dailyDebit.toLocaleString()}</div>
                                                         </div>
                                                         <div>
+                                                            {exp.slipUrl && (
+                                                                <a href={exp.slipUrl} target="_blank" rel="noopener noreferrer">
+                                                                    <Button variant="ghost" size="icon"><Eye className="h-4 w-4" /></Button>
+                                                                </a>
+                                                            )}
                                                             <Button variant="ghost" size="icon" onClick={() => handleOpenModal(exp)}><Pencil className="h-4 w-4" /></Button>
                                                             <Button variant="ghost" size="icon" onClick={() => setEntryToDelete(exp)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                                                         </div>

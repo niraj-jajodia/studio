@@ -1,7 +1,9 @@
 
-import { db } from "@/lib/firebase";
+
+import { db, storage } from "@/lib/firebase";
 import { DailyCashExpense, Wallet, CashExpenseItem } from "@/lib/types";
 import { get, ref, remove, set, push, update, increment } from "firebase/database";
+import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
 
 const walletsRef = ref(db, 'wallets');
 const cashExpensesRef = ref(db, 'cashExpenses');
@@ -50,6 +52,14 @@ export async function deleteWallet(id: string): Promise<void> {
 
 // --- Cash Expense Management ---
 
+export async function uploadCashExpenseSlip(date: string, file: File): Promise<{ url: string; fileName: string }> {
+    const filePath = `cashExpenses/${date}/${file.name}`;
+    const fileStorageRef = storageRef(storage, filePath);
+    await uploadBytes(fileStorageRef, file);
+    const downloadUrl = await getDownloadURL(fileStorageRef);
+    return { url: downloadUrl, fileName: file.name };
+}
+
 export async function getDailyCashExpenses(): Promise<DailyCashExpense[]> {
     try {
         const snapshot = await get(cashExpensesRef);
@@ -68,8 +78,8 @@ export async function getDailyCashExpenses(): Promise<DailyCashExpense[]> {
     }
 }
 
-export async function addOrUpdateDailyCashExpense(expense: DailyCashExpense, isEditMode: boolean, oldDate?: string): Promise<void> {
-    const { date, creditItems = [], debitItems = [] } = expense;
+export async function addOrUpdateDailyCashExpense(expense: DailyCashExpense & { slipFile?: File }, isEditMode: boolean, oldDate?: string): Promise<void> {
+    const { date, creditItems = [], debitItems = [], slipFile } = expense;
     const dateToUpdate = oldDate || date;
     const expenseRef = ref(db, `cashExpenses/${dateToUpdate}`);
     const updates: Record<string, any> = {};
@@ -114,10 +124,29 @@ export async function addOrUpdateDailyCashExpense(expense: DailyCashExpense, isE
         }
     });
 
-    updates[`cashExpenses/${date}`] = { 
-        creditItems: finalCreditItems, 
-        debitItems: finalDebitItems 
+    const finalData: Omit<DailyCashExpense, 'date'> = {
+        creditItems: finalCreditItems,
+        debitItems: finalDebitItems,
+        slipUrl: oldExpense.slipUrl,
+        slipFileName: oldExpense.slipFileName,
     };
+    
+    if (slipFile) {
+        if(oldExpense.slipUrl) {
+            try {
+                const oldSlipRef = storageRef(storage, oldExpense.slipUrl);
+                await deleteObject(oldSlipRef);
+            } catch (e) {
+                console.warn(`Could not delete old slip for ${date}, continuing with update.`, e);
+            }
+        }
+        const { url, fileName } = await uploadCashExpenseSlip(date, slipFile);
+        finalData.slipUrl = url;
+        finalData.slipFileName = fileName;
+    }
+
+
+    updates[`cashExpenses/${date}`] = finalData;
 
     return update(ref(db), updates);
 }
@@ -127,7 +156,7 @@ export async function deleteDailyCashExpense(date: string): Promise<void> {
     const snapshot = await get(expenseRef);
     if (!snapshot.exists()) return;
 
-    const expenseToDelete: Omit<DailyCashExpense, 'date'> = snapshot.val();
+    const expenseToDelete: DailyCashExpense = { ...snapshot.val(), date };
     const updates: Record<string, any> = {};
 
     const allWalletIds = new Set([
@@ -149,6 +178,15 @@ export async function deleteDailyCashExpense(date: string): Promise<void> {
             updates[`wallets/${walletId}/balance`] = increment(balanceChange);
         }
     });
+    
+    if (expenseToDelete.slipUrl) {
+        try {
+            const slipStorageRef = storageRef(storage, expenseToDelete.slipUrl);
+            await deleteObject(slipStorageRef);
+        } catch(e) {
+             console.warn(`Could not delete slip from storage for date ${date}, continuing.`, e);
+        }
+    }
 
     // Delete the expense entry
     updates[`cashExpenses/${date}`] = null;

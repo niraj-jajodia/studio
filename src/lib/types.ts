@@ -683,4 +683,6 @@ export type DailyCashExpense = {
     date: string; // YYYY-MM-DD
     creditItems?: CashExpenseItem[];
     debitItems?: CashExpenseItem[];
+    slipUrl?: string;
+    slipFileName?: string;
 };
