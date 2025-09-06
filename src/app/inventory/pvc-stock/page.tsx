@@ -64,41 +64,6 @@ export default function PvcStockPage() {
     React.useEffect(() => {
         fetchInitialData();
     }, [fetchInitialData]);
-
-    const handleQuantityChange = (key: string, value: string) => {
-        const numericValue = value === '' ? 0 : Number(value);
-        if (isNaN(numericValue)) return;
-        
-        setStockData(prev => ({
-            ...prev,
-            [key]: {
-                ...prev[key],
-                quantity: numericValue,
-            }
-        }));
-    };
-    
-    const handleSave = async () => {
-        setSaving(true);
-        try {
-            const updatesToSave = Object.entries(stockData).reduce((acc, [key, data]) => {
-                if (data.quantity || data.quantity === 0) {
-                    acc[key] = { quantity: data.quantity };
-                }
-                return acc;
-            }, {} as Record<string, Partial<PvcStockItem>>);
-
-            await updatePvcStock(updatesToSave);
-            toast({ title: "Success", description: "Stock levels saved." });
-            setIsNavigating(true);
-            router.push('/inventory');
-        } catch(e) {
-            console.error("Failed to save stock", e);
-            toast({ title: "Error", description: "Failed to save stock data.", variant: "destructive" });
-        } finally {
-            setSaving(false);
-        }
-    }
     
     const handleExport = () => {
         if (!productConfig) return;
@@ -265,16 +230,6 @@ export default function PvcStockPage() {
                                     <p>Export</p>
                                 </TooltipContent>
                             </Tooltip>
-                            <Tooltip>
-                                <TooltipTrigger asChild>
-                                     <Button onClick={handleSave} disabled={saving}>
-                                        {saving ? <Loader2 className="animate-spin" /> : <Save />}
-                                    </Button>
-                                </TooltipTrigger>
-                                <TooltipContent>
-                                    <p>Save Changes</p>
-                                </TooltipContent>
-                            </Tooltip>
                         </TooltipProvider>
                     </div>
                 </div>
@@ -283,7 +238,7 @@ export default function PvcStockPage() {
                     <CardHeader>
                         <CardTitle>Stock Levels</CardTitle>
                         <CardDescription>
-                            Current quantity for each PVC type and width. Update values below or via CSV import.
+                            Current quantity for each PVC type and width.
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
@@ -306,7 +261,8 @@ export default function PvcStockPage() {
                                                     type="number"
                                                     placeholder="0"
                                                     value={item.quantity || ''}
-                                                    onChange={(e) => handleQuantityChange(item.key, e.target.value)}
+                                                    readOnly
+                                                    className="border-none focus-visible:ring-0 focus-visible:ring-offset-0 bg-transparent"
                                                 />
                                             </TableCell>
                                         </TableRow>
