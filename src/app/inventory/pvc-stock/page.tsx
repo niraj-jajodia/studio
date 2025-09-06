@@ -165,6 +165,30 @@ export default function PvcStockPage() {
         }
         reader.readAsText(file);
     };
+    
+     const handleSave = async () => {
+        setSaving(true);
+        try {
+            const updatesToSave = Object.entries(stockData).reduce((acc, [key, data]) => {
+                if (data.quantity) {
+                    acc[key] = { 
+                        quantity: data.quantity || 0,
+                    };
+                }
+                return acc;
+            }, {} as Record<string, Partial<PvcStockItem>>);
+
+            await updatePvcStock(updatesToSave);
+            toast({ title: "Success", description: "Stock levels saved." });
+            setIsNavigating(true);
+            router.push('/inventory');
+        } catch(e) {
+            console.error("Failed to save stock", e);
+            toast({ title: "Error", description: "Failed to save stock data.", variant: "destructive" });
+        } finally {
+            setSaving(false);
+        }
+    }
 
     if (loading) {
         return (
@@ -230,6 +254,16 @@ export default function PvcStockPage() {
                                     <p>Export</p>
                                 </TooltipContent>
                             </Tooltip>
+                             <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <Button onClick={handleSave} disabled={saving}>
+                                        {saving ? <Loader2 className="animate-spin" /> : <Save />}
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                    <p>Save Changes</p>
+                                </TooltipContent>
+                            </Tooltip>
                         </TooltipProvider>
                     </div>
                 </div>
@@ -238,7 +272,7 @@ export default function PvcStockPage() {
                     <CardHeader>
                         <CardTitle>Stock Levels</CardTitle>
                         <CardDescription>
-                            Current quantity for each PVC type and width.
+                            Current quantity for each PVC type and width. Update via CSV import.
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
