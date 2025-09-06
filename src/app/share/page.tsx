@@ -5,7 +5,7 @@ import * as React from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { FileText, Share2, Banknote, BookOpen, Loader2, Images, FileSpreadsheet, FileSignature } from "lucide-react";
+import { FileText, Share2, Banknote, BookOpen, Loader2, Images, FileSpreadsheet, FileSignature, ArrowLeft } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { getDocumentUrl, SharedDocument } from "@/data/firebase-data";
 import { MainLayout } from "@/components/layout/main-layout";
@@ -154,7 +154,15 @@ export default function SharePage() {
             </Dialog>
 
             <div className="flex flex-col gap-8">
-                <PageHeader title="Share Documents" description="Easily share documents and photos with your customers via WhatsApp." />
+                <div className="flex items-start justify-between flex-wrap gap-4">
+                    <PageHeader title="Share Documents" description="Easily share documents and photos with your customers via WhatsApp." />
+                    <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
+                        <Link href="/accounts/dashboard">
+                            <ArrowLeft className="mr-2 h-4 w-4" />
+                            Back to Dashboard
+                        </Link>
+                    </Button>
+                </div>
 
                 <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                     {shareableDocs.map(({ type, title, icon: Icon, message }) => (
