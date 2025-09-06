@@ -5,7 +5,7 @@ import * as React from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, Upload, Trash2, Check, ChevronsUpDown, Eye, AlertTriangle, Images } from "lucide-react";
+import { ArrowLeft, Loader2, Upload, Trash2, Check, ChevronsUpDown, Eye, AlertTriangle, Images, Filter } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
@@ -36,6 +36,8 @@ export default function BoardPhotosPage() {
     const [filesToUpload, setFilesToUpload] = React.useState<File[]>([]);
     const [isPopoverOpen, setIsPopoverOpen] = React.useState(false);
     const [photoToDelete, setPhotoToDelete] = React.useState<BoardPhoto | null>(null);
+    const [isFilterVisible, setIsFilterVisible] = React.useState(false);
+    const [designFilter, setDesignFilter] = React.useState("");
 
     const fetchPhotos = React.useCallback(async () => {
         setLoading(true);
@@ -61,6 +63,20 @@ export default function BoardPhotosPage() {
     React.useEffect(() => {
         fetchPhotos();
     }, [fetchPhotos]);
+
+    const filteredPhotos = React.useMemo(() => {
+        if (!designFilter) {
+            return photos;
+        }
+        const lowercasedFilter = designFilter.toLowerCase();
+        return Object.entries(photos).reduce((acc, [designName, photoList]) => {
+            if (designName.toLowerCase().includes(lowercasedFilter)) {
+                acc[designName] = photoList;
+            }
+            return acc;
+        }, {} as Record<string, BoardPhoto[]>);
+    }, [photos, designFilter]);
+
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (!e.target.files) return;
@@ -166,9 +182,7 @@ export default function BoardPhotosPage() {
                                 </Button>
                             </PopoverTrigger>
                             <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                <Command>
-                                    <CommandInput placeholder="Search design..." />
-                                    <CommandList><CommandEmpty>No design found.</CommandEmpty><CommandGroup>
+                                <Command><CommandInput placeholder="Search design..." /><CommandList><CommandEmpty>No design found.</CommandEmpty><CommandGroup>
                                         {productConfig?.designOptions.map(d => (
                                             <CommandItem value={d.value} key={d.id} onSelect={() => { setSelectedDesign(d.value); setIsPopoverOpen(false); }}>
                                                 {d.value}<Check className={cn("mr-2 h-4 w-4", d.value === selectedDesign ? "opacity-100" : "opacity-0")} />
@@ -192,18 +206,42 @@ export default function BoardPhotosPage() {
                     </CardContent>
                 </Card>
 
-                 <div className="space-y-4">
-                     {loading ? (
-                         <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-                     ) : Object.keys(photos).length === 0 ? (
-                          <Card>
-                            <CardContent className="p-8 text-center text-muted-foreground flex flex-col items-center gap-4">
-                                <Images className="h-10 w-10 text-primary" />
-                                <h3 className="font-semibold">No Photos Yet</h3>
-                                <p className="text-sm">Start by uploading photos for a design above.</p>
-                            </CardContent>
-                        </Card>
-                     ) : Object.entries(photos).map(([designName, photoList]) => (
+                <div className="space-y-4">
+                    <Card>
+                        <CardHeader>
+                             <div className="flex justify-between items-center">
+                                <CardTitle>Photo Gallery</CardTitle>
+                                <Button variant="outline" size="icon" onClick={() => setIsFilterVisible(!isFilterVisible)}>
+                                    <Filter className="h-4 w-4" />
+                                </Button>
+                            </div>
+                            {isFilterVisible && (
+                                <div className="flex gap-4 pt-4 items-center">
+                                    <Input
+                                        placeholder="Filter by design name..."
+                                        value={designFilter}
+                                        onChange={(e) => setDesignFilter(e.target.value)}
+                                        className="flex-1"
+                                    />
+                                    <Button variant="ghost" onClick={() => setDesignFilter("")}>
+                                        Reset
+                                    </Button>
+                                </div>
+                            )}
+                        </CardHeader>
+                         <CardContent>
+                             {loading ? (
+                                 <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+                             ) : Object.keys(filteredPhotos).length === 0 ? (
+                                  <div className="p-8 text-center text-muted-foreground flex flex-col items-center gap-4">
+                                     <Images className="h-10 w-10 text-primary" />
+                                     <h3 className="font-semibold">No Photos Found</h3>
+                                     <p className="text-sm">No photos match your filter, or no photos have been uploaded yet.</p>
+                                 </div>
+                             ) : null}
+                         </CardContent>
+                    </Card>
+                     {Object.entries(filteredPhotos).map(([designName, photoList]) => (
                          <Card key={designName}>
                              <CardHeader><CardTitle>{designName}</CardTitle></CardHeader>
                              <CardContent className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
