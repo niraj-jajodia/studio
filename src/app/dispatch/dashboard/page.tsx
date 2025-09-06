@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Calendar } from "@/components/ui/calendar";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Loader2, PlusCircle, Filter } from "lucide-react";
+import { Loader2, PlusCircle, Filter, ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/auth-context";
@@ -99,6 +99,12 @@ export default function DispatchDashboardPage() {
                         description="Create and manage dispatch plans for each day."
                     />
                     <div className="flex items-center gap-2">
+                         <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
+                            <Link href="/">
+                                <ArrowLeft className="mr-2 h-4 w-4" />
+                                Back
+                            </Link>
+                        </Button>
                          <Dialog open={isFilterModalOpen} onOpenChange={setIsFilterModalOpen}>
                             <DialogTrigger asChild>
                                 <Button variant="outline" size="icon">

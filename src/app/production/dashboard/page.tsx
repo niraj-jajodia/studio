@@ -10,7 +10,7 @@ import { DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, ProductionReportEntry
 import { getDryerPlanEntries, getPress1PlanEntries, getPress2PlanEntries, getPackingPlanEntries } from "@/data/production-plan-data";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
-import { Loader2, Flame, Layers, Package } from "lucide-react";
+import { Loader2, Flame, Layers, Package, ArrowLeft } from "lucide-react";
 import { getProductionReports, getProductionReportsForMachine } from "@/data/production-reports-data";
 import { ProductionPlanVsReportChart } from "@/components/production/dashboard/production-plan-vs-report-chart";
 import { ProductionTrendsChart } from "@/components/production/dashboard/production-trends-chart";
@@ -18,6 +18,8 @@ import { useAuth } from "@/context/auth-context";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { Progress } from "@/components/ui/progress";
+import { Button } from "@/components/ui/button";
+import Link from "next/link";
 
 export default function ProductionDashboardPage() {
   const { toast } = useToast();
@@ -127,6 +129,12 @@ export default function ProductionDashboardPage() {
        <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between">
            <PageHeader title="Production Dashboard" description={`Summary for ${format(today, "PPP")}`} />
+           <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
+                <Link href="/">
+                    <ArrowLeft className="mr-2 h-4 w-4" />
+                    Back
+                </Link>
+            </Button>
         </div>
         
         {loading ? (

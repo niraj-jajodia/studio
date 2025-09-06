@@ -1,9 +1,8 @@
 
-
 "use client";
 
 import * as React from "react";
-import { AreaChart, CalendarCheck2, Boxes, TrendingUp, PlusCircle, Loader2, Upload, Download } from "lucide-react";
+import { AreaChart, CalendarCheck2, Boxes, TrendingUp, PlusCircle, Loader2, Upload, Download, ArrowLeft } from "lucide-react";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { BreakdownChart } from "@/components/dashboard/breakdown-chart";
 import { MainLayout } from "@/components/layout/main-layout";
@@ -380,8 +379,16 @@ export default function DashboardPage() {
         </Dialog>
       <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between">
-           <h2 className="text-xl font-bold tracking-tight">Orders Dashboard</h2>
+            <div className="flex-1">
+                <PageHeader title="Orders Dashboard"/>
+            </div>
            <div className="flex items-center gap-2">
+                <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
+                    <Link href="/">
+                        <ArrowLeft className="mr-2 h-4 w-4" />
+                        Back
+                    </Link>
+                </Button>
                  <input
                     type="file"
                     ref={importInputRef}

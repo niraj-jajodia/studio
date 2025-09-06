@@ -5,7 +5,7 @@ import * as React from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { PlusCircle, Loader2, Pencil, Trash2, Eye } from "lucide-react";
+import { PlusCircle, Loader2, Pencil, Trash2, Eye, ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
 import { Customer, Order, OrderStatus } from "@/lib/types";
@@ -165,12 +165,20 @@ export default function ManageCustomersPage() {
                         title="Manage Parties"
                         description={`You have ${customers.length} customers.`}
                     />
-                    <Button asChild onClick={() => setIsNavigating(true)}>
-                        <Link href="/parties/new">
-                            <PlusCircle className="mr-2 h-4 w-4" />
-                            New Customer
-                        </Link>
-                    </Button>
+                    <div className="flex gap-2">
+                        <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
+                            <Link href="/">
+                                <ArrowLeft className="mr-2 h-4 w-4" />
+                                Back
+                            </Link>
+                        </Button>
+                        <Button asChild onClick={() => setIsNavigating(true)}>
+                            <Link href="/parties/new">
+                                <PlusCircle className="mr-2 h-4 w-4" />
+                                New Customer
+                            </Link>
+                        </Button>
+                    </div>
                 </div>
 
                 {loading ? (

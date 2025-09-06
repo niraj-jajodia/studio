@@ -109,20 +109,12 @@ export default function SalarySheetListPage() {
                         title="Salary Sheet"
                         description="Generate salary sheets for active employees."
                     />
-                    <TooltipProvider>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button asChild variant="outline" size="icon">
-                                    <Link href="/accounts/dashboard" aria-label="Back to Dashboard">
-                                        <ArrowLeft />
-                                    </Link>
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                <p>Back to Dashboard</p>
-                            </TooltipContent>
-                        </Tooltip>
-                    </TooltipProvider>
+                    <Button asChild variant="outline">
+                        <Link href="/accounts/dashboard">
+                            <ArrowLeft className="mr-2 h-4 w-4" />
+                            Back
+                        </Link>
+                    </Button>
                 </div>
                 {loading ? (
                     <div className="flex items-center justify-center p-8">

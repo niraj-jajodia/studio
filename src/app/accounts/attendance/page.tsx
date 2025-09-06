@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, Save, PowerOff } from "lucide-react";
+import { Loader2, Save, PowerOff, ArrowLeft } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { getEmployees } from "@/data/employee-data";
 import { getAttendanceForDate, saveAttendanceForDate, setDayAsShutdown } from "@/data/attendance-data";
@@ -20,10 +20,11 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/auth-context";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import Link from "next/link";
 
 export default function AttendancePage() {
     const { toast } = useToast();
-    const { userDetails } = useAuth();
+    const { userDetails, setIsNavigating } = useAuth();
     const [selectedDate, setSelectedDate] = React.useState<Date | undefined>(new Date());
     const [employees, setEmployees] = React.useState<Employee[]>([]);
     const [attendance, setAttendance] = React.useState<Record<string, AttendanceRecord>>({});
@@ -135,10 +136,18 @@ export default function AttendancePage() {
     return (
         <MainLayout>
             <div className="flex flex-col gap-4">
-                <PageHeader
-                    title="Employee Attendance"
-                    description={isManagerOrAdmin ? "Mark daily attendance and overtime for active staff." : "View your daily attendance and overtime."}
-                />
+                 <div className="flex items-center justify-between">
+                    <PageHeader
+                        title="Employee Attendance"
+                        description={isManagerOrAdmin ? "Mark daily attendance and overtime for active staff." : "View your daily attendance and overtime."}
+                    />
+                    <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
+                        <Link href="/accounts/dashboard">
+                            <ArrowLeft className="mr-2 h-4 w-4" />
+                            Back
+                        </Link>
+                    </Button>
+                </div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div className="md:col-span-1">
                         <Card>

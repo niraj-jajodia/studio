@@ -159,7 +159,7 @@ export default function SharePage() {
                     <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
                         <Link href="/accounts/dashboard">
                             <ArrowLeft className="mr-2 h-4 w-4" />
-                            Back to Dashboard
+                            Back
                         </Link>
                     </Button>
                 </div>

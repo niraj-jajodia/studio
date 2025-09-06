@@ -5,7 +5,7 @@ import * as React from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { PlusCircle, Loader2 } from "lucide-react";
+import { PlusCircle, Loader2, ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
 import { Employee, EmployeeStatus } from "@/lib/types";
@@ -59,12 +59,20 @@ export default function StaffListPage() {
                         title="Staff Management"
                         description={`You have ${employees.length} employees.`}
                     />
-                    <Button asChild onClick={() => setIsNavigating(true)}>
-                        <Link href="/accounts/staff/add">
-                            <PlusCircle className="mr-2 h-4 w-4" />
-                            Add Employee
-                        </Link>
-                    </Button>
+                    <div className="flex gap-2">
+                        <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
+                            <Link href="/accounts/dashboard">
+                                <ArrowLeft className="mr-2 h-4 w-4" />
+                                Back
+                            </Link>
+                        </Button>
+                        <Button asChild onClick={() => setIsNavigating(true)}>
+                            <Link href="/accounts/staff/add">
+                                <PlusCircle className="mr-2 h-4 w-4" />
+                                Add Employee
+                            </Link>
+                        </Button>
+                    </div>
                 </div>
                 {loading ? (
                     <div className="flex items-center justify-center p-8">
