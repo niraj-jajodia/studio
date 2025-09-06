@@ -19,6 +19,7 @@ import { revertRawBoardStock } from "@/data/inventory-data";
 import { ImportProgressBar } from "@/components/orders/import-progress-bar";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { PageHeader } from "@/components/layout/page-header";
 
 
 export default function DashboardPage() {
@@ -317,8 +318,20 @@ export default function DashboardPage() {
                         await updateCustomerFirebase(existingCustomer.id, { contactNumber: orderData.contactNumber });
                     }
                 } else {
-                    const newCustomer = await addCustomerFirebase({ name: orderData.customerName, contactNumber: orderData.contactNumber });
-                    customerId = newCustomer.id;
+                     try {
+                        const newCustomer = await addCustomerFirebase({
+                            name: orderData.customerName,
+                            contactNumber: orderData.contactNumber || ''
+                        });
+                        customerId = newCustomer.id;
+                    } catch (error: any) {
+                        if (error.message.includes("Customer name must be unique")) {
+                             setError('customerName', { type: 'manual', message: 'This customer name already exists. Please select them from the list.'});
+                             setIsSubmitting(false);
+                             return;
+                        }
+                        throw error;
+                    }
                 }
 
                 const nonCancelledItems = orderData.items.filter((item: OrderItem) => item.orderItemStatus !== 'Cancelled');
