@@ -123,8 +123,21 @@ export default function CashExpensesPage() {
     const onSubmit = async (data: FormValues) => {
         setIsSubmitting(true);
         try {
-            // If editing and the date has changed, we need to delete the old record first.
+            // If editing and the date has changed, check for conflicts.
             if (isEditMode && entryToEdit && !isSameDay(data.date, parseISO(entryToEdit.date))) {
+                const newDateString = format(data.date, "yyyy-MM-dd");
+                const entryExistsOnNewDate = expenses.some(exp => exp.date === newDateString);
+
+                if (entryExistsOnNewDate) {
+                    toast({
+                        title: "Date Conflict",
+                        description: "An expense record already exists for the selected date. Please choose a different date.",
+                        variant: "destructive",
+                    });
+                    setIsSubmitting(false);
+                    return;
+                }
+                
                 await deleteDailyCashExpense(entryToEdit.date);
             }
             
