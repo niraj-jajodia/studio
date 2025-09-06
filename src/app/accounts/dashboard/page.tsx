@@ -5,7 +5,7 @@ import * as React from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { ModuleCard } from "@/components/module-card";
 import { PageHeader } from "@/components/layout/page-header";
-import { Users, Wallet, ClipboardCheck, HandCoins, ClipboardList, HardHat, ArrowLeft, BadgeIndianRupee } from "lucide-react";
+import { Users, Wallet, ClipboardCheck, HandCoins, ClipboardList, ReceiptText, ArrowLeft, BadgeIndianRupee } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/auth-context";
 import { Button } from "@/components/ui/button";
@@ -49,7 +49,7 @@ export default function AccountsDashboardPage() {
         {
             title: "Contract Vendors",
             description: "Manage contract supplies and jobs.",
-            icon: HardHat,
+            icon: ReceiptText,
             link: "/accounts/contract-vendors",
             disabled: false,
         },
