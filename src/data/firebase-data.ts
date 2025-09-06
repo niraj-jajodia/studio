@@ -854,44 +854,11 @@ export async function deleteCertificate(certificate: Certificate): Promise<void>
 export async function resetAllData(): Promise<void> {
     const dbNodesToDelete: Record<string, null> = {
         '/orders': null,
-        '/customers': null,
-        '/production-reports': null,
-        '/productionPlan': null,
-        '/sharedDocuments': null,
-        '/inventory': null,
-        '/users': null,
-        '/employees': null,
-        '/attendance': null,
-        '/contractVendors': null,
-        '/vendorPayments': null,
-        '/vehicles': null,
-        '/dispatchPlans': null,
-        '/boardPhotos': null,
-        '/incomingStock': null,
-        '/fulfillInventoryMapping': null,
-        '/certificates': null,
     };
-
-    const storageFoldersToDelete = [
-        'orders',
-        'production-plan-attachments',
-        'production-reports',
-        'shared',
-        'users',
-        'employees',
-        'vendorPayments',
-        'dispatch',
-        'boardPhotos',
-        'incomingStock',
-        'certificates',
-    ];
 
     try {
         // Clear specified database nodes, leaving productConfiguration intact
         await update(ref(db), dbNodesToDelete);
-
-        // Clear specified storage folders, leaving resources intact
-        await Promise.all(storageFoldersToDelete.map(folder => deleteFolderContents(folder)));
         
     } catch (error) {
         console.error("Firebase data reset failed:", error);
@@ -917,5 +884,3 @@ async function deleteFolderContents(path: string) {
         // Don't re-throw, allow other deletions to proceed.
     }
 }
-
-

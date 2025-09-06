@@ -69,7 +69,7 @@ export function Header() {
         await resetAllData();
         toast({
             title: "Data Reset Successful",
-            description: "All application data has been cleared.",
+            description: "All order data has been cleared.",
         });
         // Reload the page to reflect the cleared state
         window.location.reload();
@@ -77,7 +77,7 @@ export function Header() {
         console.error("Failed to reset data", error);
         toast({
             title: "Error",
-            description: "Failed to reset application data.",
+            description: "Failed to reset order data.",
             variant: "destructive",
         });
     } finally {
@@ -97,13 +97,13 @@ export function Header() {
           <AlertDialogHeader>
             <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
             <AlertDialogDescription>
-              This action is irreversible. All orders, customers, production plans, and documents will be permanently deleted.
+              This action is irreversible. All order data will be permanently deleted from the database.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={handleResetData} className="bg-destructive hover:bg-destructive/90">
-              Yes, delete all data
+              Yes, delete all order data
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -197,7 +197,7 @@ export function Header() {
                            {isAdmin && (
                             <DropdownMenuItem onClick={() => setIsResetAlertOpen(true)} className="text-destructive focus:bg-destructive/10 focus:text-destructive">
                                 <Trash2 className="mr-2"/>
-                                <span>Reset Data</span>
+                                <span>Reset Order Data</span>
                             </DropdownMenuItem>
                            )}
                           <DropdownMenuItem onClick={logout}>
