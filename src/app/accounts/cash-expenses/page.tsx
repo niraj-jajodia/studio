@@ -19,7 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { format, parseISO } from "date-fns";
+import { format, parseISO, isSameDay } from "date-fns";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { cn } from "@/lib/utils";
@@ -123,10 +123,16 @@ export default function CashExpensesPage() {
     const onSubmit = async (data: FormValues) => {
         setIsSubmitting(true);
         try {
+            // If editing and the date has changed, we need to delete the old record first.
+            if (isEditMode && entryToEdit && !isSameDay(data.date, parseISO(entryToEdit.date))) {
+                await deleteDailyCashExpense(entryToEdit.date);
+            }
+            
             await addOrUpdateDailyCashExpense({
                 ...data,
                 date: format(data.date, "yyyy-MM-dd"),
-            }, isEditMode);
+            }, isEditMode, isEditMode ? entryToEdit?.date : undefined);
+            
             toast({ title: "Success", description: `Expenses for ${format(data.date, 'PPP')} have been saved.` });
             setIsModalOpen(false);
             fetchWalletsAndExpenses();
@@ -185,7 +191,7 @@ export default function CashExpensesPage() {
                     <DialogHeader><DialogTitle>{isEditMode ? 'Edit' : 'Add'} Cash Expenses</DialogTitle><DialogDescription>Record petty cash transactions for a specific day.</DialogDescription></DialogHeader>
                     <Form {...form}>
                         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 max-h-[70vh] overflow-y-auto pr-4">
-                            <FormField control={form.control} name="date" render={({ field }) => (<FormItem className="flex flex-col w-full sm:w-1/3"><FormLabel>Date</FormLabel><Popover><PopoverTrigger asChild><FormControl><Button variant={"outline"} className={cn("pl-3 text-left font-normal",!field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : (<span>Pick a date</span>)}</Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={field.onChange} disabled={(date) => date > new Date() || isEditMode} /></PopoverContent></Popover><FormMessage /></FormItem>)} />
+                            <FormField control={form.control} name="date" render={({ field }) => (<FormItem className="flex flex-col w-full sm:w-1/3"><FormLabel>Date</FormLabel><Popover><PopoverTrigger asChild><FormControl><Button variant={"outline"} className={cn("pl-3 text-left font-normal",!field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : (<span>Pick a date</span>)}</Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={field.onChange} disabled={(date) => date > new Date()} /></PopoverContent></Popover><FormMessage /></FormItem>)} />
                             
                             <div className="space-y-6">
                                 <Card>
