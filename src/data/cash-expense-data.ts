@@ -68,9 +68,10 @@ export async function getDailyCashExpenses(): Promise<DailyCashExpense[]> {
     }
 }
 
-export async function addOrUpdateDailyCashExpense(expense: DailyCashExpense, isEditMode: boolean): Promise<void> {
+export async function addOrUpdateDailyCashExpense(expense: DailyCashExpense, isEditMode: boolean, oldDate?: string): Promise<void> {
     const { date, creditItems = [], debitItems = [] } = expense;
-    const expenseRef = ref(db, `cashExpenses/${date}`);
+    const dateToUpdate = oldDate || date;
+    const expenseRef = ref(db, `cashExpenses/${dateToUpdate}`);
     const updates: Record<string, any> = {};
 
     const oldSnapshot = await get(expenseRef);
@@ -80,11 +81,9 @@ export async function addOrUpdateDailyCashExpense(expense: DailyCashExpense, isE
     let finalDebitItems: CashExpenseItem[];
     
     if (isEditMode) {
-        // In edit mode, the incoming list is the complete, final list for the day.
         finalCreditItems = creditItems.map(i => ({...i, id: i.id.startsWith('new-') ? push(expenseRef).key! : i.id}));
         finalDebitItems = debitItems.map(i => ({...i, id: i.id.startsWith('new-') ? push(expenseRef).key! : i.id}));
     } else {
-        // In add mode, append new items to existing ones.
         const newCreditItems = creditItems.map(i => ({...i, id: push(expenseRef).key! }));
         const newDebitItems = debitItems.map(i => ({...i, id: push(expenseRef).key! }));
         finalCreditItems = [...(oldExpense.creditItems || []), ...newCreditItems];
@@ -115,8 +114,6 @@ export async function addOrUpdateDailyCashExpense(expense: DailyCashExpense, isE
         }
     });
 
-
-    // Set the new, complete expense data for the date.
     updates[`cashExpenses/${date}`] = { 
         creditItems: finalCreditItems, 
         debitItems: finalDebitItems 
@@ -133,14 +130,24 @@ export async function deleteDailyCashExpense(date: string): Promise<void> {
     const expenseToDelete: Omit<DailyCashExpense, 'date'> = snapshot.val();
     const updates: Record<string, any> = {};
 
-    // Revert credit amounts
-    (expenseToDelete.creditItems || []).forEach(item => {
-        updates[`wallets/${item.walletId}/balance`] = increment(-item.amount);
-    });
+    const allWalletIds = new Set([
+        ...(expenseToDelete.creditItems || []).map(i => i.walletId),
+        ...(expenseToDelete.debitItems || []).map(i => i.walletId)
+    ]);
+    
+    allWalletIds.forEach(walletId => {
+        const totalCreditToDelete = (expenseToDelete.creditItems || [])
+            .filter(item => item.walletId === walletId)
+            .reduce((sum, item) => sum + item.amount, 0);
+            
+        const totalDebitToDelete = (expenseToDelete.debitItems || [])
+            .filter(item => item.walletId === walletId)
+            .reduce((sum, item) => sum + item.amount, 0);
 
-    // Revert debit amounts
-    (expenseToDelete.debitItems || []).forEach(item => {
-        updates[`wallets/${item.walletId}/balance`] = increment(item.amount);
+        const balanceChange = totalDebitToDelete - totalCreditToDelete;
+        if (balanceChange !== 0) {
+            updates[`wallets/${walletId}/balance`] = increment(balanceChange);
+        }
     });
 
     // Delete the expense entry
