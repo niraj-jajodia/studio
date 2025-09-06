@@ -116,6 +116,11 @@ export default function CertificatesPage() {
         }
         setIsModalOpen(true);
     };
+    
+    const handleResetFilters = () => {
+        setTitleFilter("");
+        setDateRangeFilter(undefined);
+    }
 
     const onSubmit = async (data: CertificateFormValues) => {
         if (!data.file && !isEditMode) {
@@ -243,11 +248,12 @@ export default function CertificatesPage() {
                             </Button>
                         </div>
                         {isFilterVisible && (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-4">
                                 <Input
                                     placeholder="Filter by title..."
                                     value={titleFilter}
                                     onChange={(e) => setTitleFilter(e.target.value)}
+                                    className="lg:col-span-1"
                                 />
                                  <Popover>
                                     <PopoverTrigger asChild>
@@ -255,7 +261,7 @@ export default function CertificatesPage() {
                                         id="date"
                                         variant={"outline"}
                                         className={cn(
-                                        "w-full justify-start text-left font-normal",
+                                        "w-full justify-start text-left font-normal lg:col-span-1",
                                         !dateRangeFilter && "text-muted-foreground"
                                         )}
                                     >
@@ -285,6 +291,9 @@ export default function CertificatesPage() {
                                     />
                                     </PopoverContent>
                                 </Popover>
+                                <Button variant="ghost" onClick={handleResetFilters} className="lg:col-span-1">
+                                    Reset Filters
+                                </Button>
                             </div>
                         )}
                     </CardHeader>
