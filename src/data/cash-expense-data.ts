@@ -1,12 +1,14 @@
 
 
 import { db, storage } from "@/lib/firebase";
-import { DailyCashExpense, Wallet, CashExpenseItem } from "@/lib/types";
+import { DailyCashExpense, Wallet, CashExpenseItem, CashExpenseTotals } from "@/lib/types";
 import { get, ref, remove, set, push, update, increment } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
 
 const walletsRef = ref(db, 'wallets');
 const cashExpensesRef = ref(db, 'cashExpenses');
+const totalsRef = ref(db, 'cashExpenseTotals');
+
 
 // --- Wallet Management ---
 
@@ -51,6 +53,20 @@ export async function deleteWallet(id: string): Promise<void> {
 
 
 // --- Cash Expense Management ---
+
+export async function getCashExpenseTotals(): Promise<CashExpenseTotals> {
+    try {
+        const snapshot = await get(totalsRef);
+        if (snapshot.exists()) {
+            return snapshot.val();
+        }
+        return { totalCredit: 0, totalDebit: 0 };
+    } catch (error) {
+        console.error("Firebase: Could not fetch cash expense totals", error);
+        throw error;
+    }
+}
+
 
 export async function uploadCashExpenseSlip(date: string, file: File): Promise<{ url: string; fileName: string }> {
     const filePath = `cashExpenses/${date}/${file.name}`;
@@ -124,6 +140,21 @@ export async function addOrUpdateDailyCashExpense(expense: DailyCashExpense & { 
         }
     });
 
+    const oldTotalCredit = (oldExpense.creditItems || []).reduce((s, i) => s + i.amount, 0);
+    const newTotalCredit = finalCreditItems.reduce((s, i) => s + i.amount, 0);
+    const totalCreditDiff = newTotalCredit - oldTotalCredit;
+    if (totalCreditDiff !== 0) {
+        updates['cashExpenseTotals/totalCredit'] = increment(totalCreditDiff);
+    }
+
+    const oldTotalDebit = (oldExpense.debitItems || []).reduce((s, i) => s + i.amount, 0);
+    const newTotalDebit = finalDebitItems.reduce((s, i) => s + i.amount, 0);
+    const totalDebitDiff = newTotalDebit - oldTotalDebit;
+    if (totalDebitDiff !== 0) {
+        updates['cashExpenseTotals/totalDebit'] = increment(totalDebitDiff);
+    }
+
+
     const finalData: Omit<DailyCashExpense, 'date'> = {
         creditItems: finalCreditItems,
         debitItems: finalDebitItems,
@@ -178,6 +209,15 @@ export async function deleteDailyCashExpense(date: string): Promise<void> {
             updates[`wallets/${walletId}/balance`] = increment(balanceChange);
         }
     });
+
+    const totalCreditToDelete = (expenseToDelete.creditItems || []).reduce((s, i) => s + i.amount, 0);
+    const totalDebitToDelete = (expenseToDelete.debitItems || []).reduce((s, i) => s + i.amount, 0);
+    if (totalCreditToDelete !== 0) {
+        updates['cashExpenseTotals/totalCredit'] = increment(-totalCreditToDelete);
+    }
+    if (totalDebitToDelete !== 0) {
+        updates['cashExpenseTotals/totalDebit'] = increment(-totalDebitToDelete);
+    }
     
     if (expenseToDelete.slipUrl) {
         try {

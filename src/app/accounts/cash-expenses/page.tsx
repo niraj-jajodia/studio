@@ -13,8 +13,8 @@ import { ArrowLeft, Loader2, PlusCircle, CalendarIcon, Pencil, Trash2, Wallet, A
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
-import { DailyCashExpense, Wallet as WalletType, ProductConfig } from "@/lib/types";
-import { getDailyCashExpenses, addOrUpdateDailyCashExpense, deleteDailyCashExpense, getWallets } from "@/data/cash-expense-data";
+import { DailyCashExpense, Wallet as WalletType, ProductConfig, CashExpenseTotals } from "@/lib/types";
+import { getDailyCashExpenses, addOrUpdateDailyCashExpense, deleteDailyCashExpense, getWallets, getCashExpenseTotals } from "@/data/cash-expense-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -67,6 +67,7 @@ export default function CashExpensesPage() {
     const { toast } = useToast();
     const [expenses, setExpenses] = React.useState<DailyCashExpense[]>([]);
     const [wallets, setWallets] = React.useState<WalletType[]>([]);
+    const [totals, setTotals] = React.useState<CashExpenseTotals>({ totalCredit: 0, totalDebit: 0 });
     const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
     const [loading, setLoading] = React.useState(true);
     const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -90,14 +91,16 @@ export default function CashExpensesPage() {
     const fetchWalletsAndExpenses = React.useCallback(async () => {
         setLoading(true);
         try {
-            const [walletData, expenseData, pConfig] = await Promise.all([
+            const [walletData, expenseData, pConfig, totalsData] = await Promise.all([
                 getWallets(),
                 getDailyCashExpenses(),
-                getProductConfig()
+                getProductConfig(),
+                getCashExpenseTotals(),
             ]);
             setWallets(walletData);
             setExpenses(expenseData);
             setProductConfig(pConfig);
+            setTotals(totalsData);
         } catch (error) {
             toast({ title: "Error", description: "Failed to load expense data.", variant: "destructive" });
         } finally {
@@ -196,8 +199,7 @@ export default function CashExpensesPage() {
         }
     }
 
-    const totalCredit = expenses.reduce((sum, day) => sum + (day.creditItems?.reduce((s, i) => s + i.amount, 0) || 0), 0);
-    const totalDebit = expenses.reduce((sum, day) => sum + (day.debitItems?.reduce((s, i) => s + i.amount, 0) || 0), 0);
+    const { totalCredit, totalDebit } = totals;
     const balance = wallets.reduce((sum, w) => sum + (w.balance || 0), 0);
 
     const weeklyExpenses = React.useMemo(() => {

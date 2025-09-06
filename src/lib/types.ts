@@ -686,3 +686,8 @@ export type DailyCashExpense = {
     slipUrl?: string;
     slipFileName?: string;
 };
+
+export type CashExpenseTotals = {
+    totalCredit: number;
+    totalDebit: number;
+};
