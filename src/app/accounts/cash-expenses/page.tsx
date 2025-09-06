@@ -9,7 +9,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, PlusCircle, CalendarIcon, Pencil, Trash2, Wallet, MinusCircle, ArrowDown, ArrowUp, Settings } from "lucide-react";
+import { ArrowLeft, Loader2, PlusCircle, CalendarIcon, Pencil, Trash2, Wallet, ArrowDown, ArrowUp, Settings } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
@@ -19,7 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { format, parseISO, isSameDay } from "date-fns";
+import { format, parseISO, isSameDay, startOfWeek, endOfWeek, eachWeekOfInterval, isWithinInterval } from "date-fns";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { cn } from "@/lib/utils";
@@ -36,6 +36,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getProductConfig } from "@/data/firebase-data";
+import { Carousel, CarouselApi, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "@/components/ui/carousel";
 
 
 const expenseItemSchema = z.object({
@@ -54,6 +55,12 @@ const formSchema = z.object({
 
 type FormValues = z.infer<typeof formSchema>;
 
+type WeeklyExpenses = {
+    weekKey: string;
+    label: string;
+    expenses: DailyCashExpense[];
+}
+
 export default function CashExpensesPage() {
     const { setIsNavigating } = useAuth();
     const { toast } = useToast();
@@ -66,6 +73,8 @@ export default function CashExpensesPage() {
     const [isBalanceModalOpen, setIsBalanceModalOpen] = React.useState(false);
     const [entryToEdit, setEntryToEdit] = React.useState<DailyCashExpense | null>(null);
     const [entryToDelete, setEntryToDelete] = React.useState<DailyCashExpense | null>(null);
+    const [carouselApi, setCarouselApi] = React.useState<CarouselApi>();
+    const [currentWeekIndex, setCurrentWeekIndex] = React.useState(0);
 
     const isEditMode = !!entryToEdit;
 
@@ -98,6 +107,21 @@ export default function CashExpensesPage() {
     React.useEffect(() => {
         fetchWalletsAndExpenses();
     }, [fetchWalletsAndExpenses]);
+    
+    React.useEffect(() => {
+        if (!carouselApi) return;
+        
+        const onSelect = (api: CarouselApi) => {
+            setCurrentWeekIndex(api.selectedScrollSnap());
+        };
+
+        onSelect(carouselApi);
+        carouselApi.on("select", onSelect);
+
+        return () => {
+            carouselApi.off("select", onSelect);
+        };
+    }, [carouselApi]);
 
 
     const handleOpenModal = (entry: DailyCashExpense | null) => {
@@ -172,7 +196,30 @@ export default function CashExpensesPage() {
     const totalCredit = expenses.reduce((sum, day) => sum + (day.creditItems?.reduce((s, i) => s + i.amount, 0) || 0), 0);
     const totalDebit = expenses.reduce((sum, day) => sum + (day.debitItems?.reduce((s, i) => s + i.amount, 0) || 0), 0);
     const balance = wallets.reduce((sum, w) => sum + (w.balance || 0), 0);
+
+    const weeklyExpenses = React.useMemo(() => {
+        if (expenses.length === 0) return [];
+
+        const sortedExpenses = [...expenses].sort((a,b) => parseISO(a.date).getTime() - parseISO(b.date).getTime());
+        const firstDate = parseISO(sortedExpenses[0].date);
+        const lastDate = parseISO(sortedExpenses[sortedExpenses.length - 1].date);
+        
+        if (isNaN(firstDate.getTime()) || isNaN(lastDate.getTime())) return [];
+
+        const weeks = eachWeekOfInterval({ start: firstDate, end: lastDate }, { weekStartsOn: 1 });
+
+        return weeks.map(weekStart => {
+            const weekEnd = endOfWeek(weekStart, { weekStartsOn: 1 });
+            const weekKey = format(weekStart, 'yyyy-MM-dd');
+            const label = `${format(weekStart, 'MMM d')} - ${format(weekEnd, 'MMM d, yyyy')}`;
+            const expensesInWeek = sortedExpenses.filter(exp => isWithinInterval(parseISO(exp.date), { start: weekStart, end: weekEnd }));
+            return { weekKey, label, expenses: expensesInWeek.sort((a,b) => parseISO(b.date).getTime() - parseISO(a.date).getTime()) };
+        }).filter(week => week.expenses.length > 0).sort((a,b) => parseISO(b.weekKey).getTime() - parseISO(a.weekKey).getTime());
+
+    }, [expenses]);
     
+    const visibleExpenses = weeklyExpenses[currentWeekIndex]?.expenses || [];
+
     return (
         <MainLayout>
             <AlertDialog open={!!entryToDelete} onOpenChange={() => setEntryToDelete(null)}>
@@ -253,29 +300,48 @@ export default function CashExpensesPage() {
                             </Card>
                         </div>
                          <Card className="mt-4">
-                            <CardHeader><CardTitle>Transaction History</CardTitle><CardDescription>List of all daily cash expense records.</CardDescription></CardHeader>
+                            <CardHeader>
+                                <CardTitle>Transaction History</CardTitle>
+                                <CardDescription>List of all daily cash expense records, grouped by week.</CardDescription>
+                            </CardHeader>
                             <CardContent>
                                 {loading ? <div className="flex justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-                                : expenses.length === 0 ? <div className="text-center p-8 text-muted-foreground">No expense entries found.</div>
+                                : weeklyExpenses.length === 0 ? <div className="text-center p-8 text-muted-foreground">No expense entries found.</div>
                                 : (
-                                    <div className="space-y-2">
-                                        {expenses.map(exp => {
-                                            const dailyCredit = exp.creditItems?.reduce((s, i) => s + i.amount, 0) || 0;
-                                            const dailyDebit = exp.debitItems?.reduce((s, i) => s + i.amount, 0) || 0;
-                                            return (
-                                                <div key={exp.date} className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50">
-                                                    <div className="font-semibold">{format(parseISO(exp.date), "PPP")}</div>
-                                                    <div className="flex items-center gap-6 text-sm">
-                                                        <div className="text-green-600 font-medium">Credit: ₹{dailyCredit.toLocaleString()}</div>
-                                                        <div className="text-red-600 font-medium">Debit: ₹{dailyDebit.toLocaleString()}</div>
+                                    <div className="space-y-4">
+                                        <Carousel setApi={setCarouselApi} className="w-full">
+                                            <CarouselContent>
+                                                {weeklyExpenses.map((week) => (
+                                                    <CarouselItem key={week.weekKey}>
+                                                        <div className="p-1 text-center font-semibold text-primary">
+                                                            {week.label}
+                                                        </div>
+                                                    </CarouselItem>
+                                                ))}
+                                            </CarouselContent>
+                                            <CarouselPrevious className="ml-2 sm:-ml-12" />
+                                            <CarouselNext className="mr-2 sm:-mr-12" />
+                                        </Carousel>
+
+                                        <div className="space-y-2">
+                                            {visibleExpenses.map(exp => {
+                                                const dailyCredit = exp.creditItems?.reduce((s, i) => s + i.amount, 0) || 0;
+                                                const dailyDebit = exp.debitItems?.reduce((s, i) => s + i.amount, 0) || 0;
+                                                return (
+                                                    <div key={exp.date} className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50">
+                                                        <div className="font-semibold">{format(parseISO(exp.date), "PPP")}</div>
+                                                        <div className="flex items-center gap-6 text-sm">
+                                                            <div className="text-green-600 font-medium">Credit: ₹{dailyCredit.toLocaleString()}</div>
+                                                            <div className="text-red-600 font-medium">Debit: ₹{dailyDebit.toLocaleString()}</div>
+                                                        </div>
+                                                        <div>
+                                                            <Button variant="ghost" size="icon" onClick={() => handleOpenModal(exp)}><Pencil className="h-4 w-4" /></Button>
+                                                            <Button variant="ghost" size="icon" onClick={() => setEntryToDelete(exp)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                                                        </div>
                                                     </div>
-                                                    <div>
-                                                        <Button variant="ghost" size="icon" onClick={() => handleOpenModal(exp)}><Pencil className="h-4 w-4" /></Button>
-                                                        <Button variant="ghost" size="icon" onClick={() => setEntryToDelete(exp)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
-                                                    </div>
-                                                </div>
-                                            )
-                                        })}
+                                                )
+                                            })}
+                                        </div>
                                     </div>
                                 )}
                             </CardContent>
