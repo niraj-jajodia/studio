@@ -312,15 +312,17 @@ export default function CashExpensesPage() {
                                         <Carousel setApi={setCarouselApi} className="w-full">
                                             <CarouselContent>
                                                 {weeklyExpenses.map((week) => (
-                                                    <CarouselItem key={week.weekKey}>
-                                                        <div className="p-1 text-center font-semibold text-primary">
-                                                            {week.label}
+                                                    <CarouselItem key={week.weekKey} className="text-center">
+                                                        <div className="inline-flex items-center justify-center p-1 relative">
+                                                            <CarouselPrevious className="static translate-y-0" />
+                                                            <span className="p-1 px-4 text-center font-semibold text-primary">
+                                                                {week.label}
+                                                            </span>
+                                                            <CarouselNext className="static translate-y-0" />
                                                         </div>
                                                     </CarouselItem>
                                                 ))}
                                             </CarouselContent>
-                                            <CarouselPrevious className="-left-4" />
-                                            <CarouselNext className="-right-4" />
                                         </Carousel>
 
                                         <div className="space-y-2">
