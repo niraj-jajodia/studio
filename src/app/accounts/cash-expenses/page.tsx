@@ -316,8 +316,8 @@ export default function CashExpensesPage() {
                 {wallets.length > 0 ? (
                     <>
                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                            <Card><CardHeader><CardTitle className="text-green-600 flex items-center gap-2"><ArrowDown/>Total Credit</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">₹{totalCredit.toLocaleString()}</p></CardContent></Card>
-                            <Card><CardHeader><CardTitle className="text-red-600 flex items-center gap-2"><ArrowUp/>Total Debit</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">₹{totalDebit.toLocaleString()}</p></CardContent></Card>
+                            <Card><CardHeader><CardTitle className="text-green-600 flex items-center gap-2"><ArrowDown/>Total Credit</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">₹{(totalCredit || 0).toLocaleString()}</p></CardContent></Card>
+                            <Card><CardHeader><CardTitle className="text-red-600 flex items-center gap-2"><ArrowUp/>Total Debit</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">₹{(totalDebit || 0).toLocaleString()}</p></CardContent></Card>
                             <Card className={cn("cursor-pointer transition-colors hover:border-primary", balance >= 0 ? "bg-green-50" : "bg-red-50")} onClick={() => setIsBalanceModalOpen(true)}>
                                 <CardHeader><CardTitle className="flex items-center gap-2"><Wallet/>Cash in Hand</CardTitle></CardHeader>
                                 <CardContent><p className="text-2xl font-bold">₹{balance.toLocaleString()}</p></CardContent>
