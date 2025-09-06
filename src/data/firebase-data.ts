@@ -656,6 +656,10 @@ const createDefaultConfig = (): ProductConfig => {
     ].map(toVariable);
 
     const defaultPvcTypeOptions = ["Plain", "ColorStar", "Eastlam"].map(toVariable);
+    
+    const incomeCategories = ["Sales", "Scrap Sale", "Other"].map(toVariable);
+    const expenseCategories = ["Wages", "Freight", "Electricity", "Maintenance", "Other"].map(toVariable);
+
 
     return {
         boardTypes: defaultBoardTypes,
@@ -667,6 +671,8 @@ const createDefaultConfig = (): ProductConfig => {
         paperSizeOptions: paperSizes,
         chemicalNames: defaultChemicalNames,
         pvcTypeOptions: defaultPvcTypeOptions,
+        incomeCategories: incomeCategories,
+        expenseCategories: expenseCategories,
         rawBoardWeightConfig: {},
     };
 };
@@ -732,6 +738,16 @@ export async function getProductConfig(): Promise<ProductConfig> {
                 needsUpdate = true;
             }
 
+            if (!config.incomeCategories) {
+                config.incomeCategories = createDefaultConfig().incomeCategories;
+                needsUpdate = true;
+            }
+            if (!config.expenseCategories) {
+                config.expenseCategories = createDefaultConfig().expenseCategories;
+                needsUpdate = true;
+            }
+
+
             if (needsUpdate) {
                 await set(configRef, config);
             }
@@ -758,97 +774,6 @@ export async function updateProductConfig(config: ProductConfig): Promise<void> 
         throw error;
     }
 }
-
-// --- Certificates ---
-
-export async function uploadCertificate(file: File, title: string, expiresAt?: string): Promise<Certificate> {
-    const newCertRef = push(certificatesRef);
-    const newId = newCertRef.key;
-    if (!newId) throw new Error("Failed to generate new certificate ID.");
-    
-    const filePath = `certificates/${newId}/${file.name}`;
-    const fileStorageRef = storageRef(storage, filePath);
-    await uploadBytes(fileStorageRef, file);
-    const downloadUrl = await getDownloadURL(fileStorageRef);
-    
-    const newCert: Certificate = {
-        id: newId,
-        title,
-        url: downloadUrl,
-        fileName: file.name,
-        uploadedAt: new Date().toISOString(),
-        ...(expiresAt && { expiresAt }),
-    };
-
-    await set(newCertRef, newCert);
-    return newCert;
-}
-
-export async function updateCertificate(
-  originalCert: Certificate, 
-  title: string, 
-  expiresAt: Date | undefined, 
-  newFile?: File
-): Promise<void> {
-    const certRef = ref(db, `certificates/${originalCert.id}`);
-    
-    const updates: Partial<Certificate> = {
-        title,
-        expiresAt: expiresAt ? expiresAt.toISOString() : '',
-        updatedAt: new Date().toISOString()
-    };
-
-    if (newFile) {
-        // Optional: delete old file from storage before uploading new one
-        if(originalCert.url) {
-            try {
-                const oldFileRef = storageRef(storage, originalCert.url);
-                await deleteObject(oldFileRef);
-            } catch(e) {
-                console.warn(`Could not delete old certificate file for ${originalCert.id}, but continuing with upload.`, e);
-            }
-        }
-        
-        const filePath = `certificates/${originalCert.id}/${newFile.name}`;
-        const fileStorageRef = storageRef(storage, filePath);
-        await uploadBytes(fileStorageRef, newFile);
-        const downloadUrl = await getDownloadURL(fileStorageRef);
-        updates.url = downloadUrl;
-        updates.fileName = newFile.name;
-    }
-    
-    return update(certRef, updates);
-}
-
-export async function getCertificates(): Promise<Certificate[]> {
-    try {
-        const snapshot = await get(certificatesRef);
-        if (snapshot.exists()) {
-            const data = snapshot.val() as Record<string, Certificate>;
-            return Object.values(data).sort((a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime());
-        }
-        return [];
-    } catch (error) {
-        console.error("Firebase: Could not fetch certificates", error);
-        return [];
-    }
-}
-
-export async function deleteCertificate(certificate: Certificate): Promise<void> {
-    const certDbRef = ref(db, `certificates/${certificate.id}`);
-    const certStorageRef = storageRef(storage, certificate.url);
-
-    try {
-        await deleteObject(certStorageRef);
-    } catch (error: any) {
-         if (error.code !== 'storage/object-not-found') {
-            console.error("Failed to delete certificate from storage:", error);
-            throw error;
-        }
-    }
-    await remove(certDbRef);
-}
-
 
 // --- Data Reset ---
 export async function resetAllData(): Promise<void> {

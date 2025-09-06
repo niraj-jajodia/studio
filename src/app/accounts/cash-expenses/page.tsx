@@ -13,7 +13,7 @@ import { ArrowLeft, Loader2, PlusCircle, CalendarIcon, Pencil, Trash2, Wallet, M
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
-import { DailyCashExpense, Wallet as WalletType } from "@/lib/types";
+import { DailyCashExpense, Wallet as WalletType, ProductConfig } from "@/lib/types";
 import { getDailyCashExpenses, addOrUpdateDailyCashExpense, deleteDailyCashExpense, getWallets } from "@/data/cash-expense-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { getProductConfig } from "@/data/firebase-data";
 
 
 const expenseItemSchema = z.object({
@@ -42,6 +43,7 @@ const expenseItemSchema = z.object({
   walletId: z.string().min(1, "Wallet is required."),
   description: z.string().min(1, "Description is required."),
   amount: z.coerce.number().min(0.01, "Amount must be greater than zero."),
+  category: z.string().min(1, "Category is required."),
 });
 
 const formSchema = z.object({
@@ -57,6 +59,7 @@ export default function CashExpensesPage() {
     const { toast } = useToast();
     const [expenses, setExpenses] = React.useState<DailyCashExpense[]>([]);
     const [wallets, setWallets] = React.useState<WalletType[]>([]);
+    const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
     const [loading, setLoading] = React.useState(true);
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const [isModalOpen, setIsModalOpen] = React.useState(false);
@@ -77,12 +80,14 @@ export default function CashExpensesPage() {
     const fetchWalletsAndExpenses = React.useCallback(async () => {
         setLoading(true);
         try {
-            const [walletData, expenseData] = await Promise.all([
+            const [walletData, expenseData, pConfig] = await Promise.all([
                 getWallets(),
-                getDailyCashExpenses()
+                getDailyCashExpenses(),
+                getProductConfig()
             ]);
             setWallets(walletData);
             setExpenses(expenseData);
+            setProductConfig(pConfig);
         } catch (error) {
             toast({ title: "Error", description: "Failed to load expense data.", variant: "destructive" });
         } finally {
@@ -121,7 +126,7 @@ export default function CashExpensesPage() {
             await addOrUpdateDailyCashExpense({
                 ...data,
                 date: format(data.date, "yyyy-MM-dd"),
-            });
+            }, isEditMode);
             toast({ title: "Success", description: `Expenses for ${format(data.date, 'PPP')} have been saved.` });
             setIsModalOpen(false);
             fetchWalletsAndExpenses();
@@ -176,15 +181,15 @@ export default function CashExpensesPage() {
             </Dialog>
 
             <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-                <DialogContent className="max-w-3xl">
+                <DialogContent className="max-w-4xl">
                     <DialogHeader><DialogTitle>{isEditMode ? 'Edit' : 'Add'} Cash Expenses</DialogTitle><DialogDescription>Record petty cash transactions for a specific day.</DialogDescription></DialogHeader>
                     <Form {...form}>
                         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 max-h-[70vh] overflow-y-auto pr-4">
                             <FormField control={form.control} name="date" render={({ field }) => (<FormItem className="flex flex-col w-full sm:w-1/3"><FormLabel>Date</FormLabel><Popover><PopoverTrigger asChild><FormControl><Button variant={"outline"} className={cn("pl-3 text-left font-normal",!field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : (<span>Pick a date</span>)}</Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={field.onChange} disabled={(date) => date > new Date() || isEditMode} /></PopoverContent></Popover><FormMessage /></FormItem>)} />
                             
                             <div className="space-y-6">
-                                <Card><CardHeader><CardTitle className="flex items-center justify-between text-green-600">Credit / Income <Button type="button" size="icon" variant="ghost" onClick={() => appendCredit({ id: `new-${Date.now()}`, walletId: '', description: '', amount: 0 })}><PlusCircle className="h-4 w-4" /></Button></CardTitle></CardHeader><CardContent className="space-y-4">{creditFields.map((field, index) => <div key={field.id} className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end"><FormField control={form.control} name={`creditItems.${index}.description`} render={({ field }) => (<FormItem className="sm:col-span-2"><FormLabel className="text-xs">Description</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} /><FormField control={form.control} name={`creditItems.${index}.walletId`} render={({ field }) => (<FormItem><FormLabel className="text-xs">Wallet</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl><SelectContent>{wallets.map(w => <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>)}</SelectContent></Select><FormMessage /></FormItem>)} /><FormField control={form.control} name={`creditItems.${index}.amount`} render={({ field }) => (<FormItem><FormLabel className="text-xs">Amount</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} /><Button type="button" size="icon" variant="ghost" className="sm:col-start-5" onClick={() => removeCredit(index)}><Trash2 className="h-4 w-4 text-destructive" /></Button></div>)}</CardContent></Card>
-                                <Card><CardHeader><CardTitle className="flex items-center justify-between text-red-600">Debit / Expense <Button type="button" size="icon" variant="ghost" onClick={() => appendDebit({ id: `new-${Date.now()}`, walletId: '', description: '', amount: 0 })}><PlusCircle className="h-4 w-4" /></Button></CardTitle></CardHeader><CardContent className="space-y-4">{debitFields.map((field, index) => <div key={field.id} className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end"><FormField control={form.control} name={`debitItems.${index}.description`} render={({ field }) => (<FormItem className="sm:col-span-2"><FormLabel className="text-xs">Description</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} /><FormField control={form.control} name={`debitItems.${index}.walletId`} render={({ field }) => (<FormItem><FormLabel className="text-xs">Wallet</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl><SelectContent>{wallets.map(w => <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>)}</SelectContent></Select><FormMessage /></FormItem>)} /><FormField control={form.control} name={`debitItems.${index}.amount`} render={({ field }) => (<FormItem><FormLabel className="text-xs">Amount</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} /><Button type="button" size="icon" variant="ghost" className="sm:col-start-5" onClick={() => removeDebit(index)}><Trash2 className="h-4 w-4 text-destructive" /></Button></div>)}</CardContent></Card>
+                                <Card><CardHeader><CardTitle className="flex items-center justify-between text-green-600">Credit / Income <Button type="button" size="icon" variant="ghost" onClick={() => appendCredit({ id: `new-${Date.now()}`, walletId: '', description: '', amount: 0, category: '' })}><PlusCircle className="h-4 w-4" /></Button></CardTitle></CardHeader><CardContent className="space-y-4">{creditFields.map((field, index) => <div key={field.id} className="grid grid-cols-1 sm:grid-cols-5 gap-2 items-end"><FormField control={form.control} name={`creditItems.${index}.description`} render={({ field }) => (<FormItem className="sm:col-span-2"><FormLabel className="text-xs">Description</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} /><FormField control={form.control} name={`creditItems.${index}.category`} render={({ field }) => (<FormItem><FormLabel className="text-xs">Category</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl><SelectContent>{productConfig?.incomeCategories?.map(c => <SelectItem key={c.id} value={c.value}>{c.value}</SelectItem>)}</SelectContent></Select><FormMessage /></FormItem>)} /><FormField control={form.control} name={`creditItems.${index}.walletId`} render={({ field }) => (<FormItem><FormLabel className="text-xs">Wallet</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl><SelectContent>{wallets.map(w => <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>)}</SelectContent></Select><FormMessage /></FormItem>)} /><FormField control={form.control} name={`creditItems.${index}.amount`} render={({ field }) => (<FormItem><FormLabel className="text-xs">Amount</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} /><Button type="button" size="icon" variant="ghost" className="sm:col-start-6" onClick={() => removeCredit(index)}><Trash2 className="h-4 w-4 text-destructive" /></Button></div>)}</CardContent></Card>
+                                <Card><CardHeader><CardTitle className="flex items-center justify-between text-red-600">Debit / Expense <Button type="button" size="icon" variant="ghost" onClick={() => appendDebit({ id: `new-${Date.now()}`, walletId: '', description: '', amount: 0, category: '' })}><PlusCircle className="h-4 w-4" /></Button></CardTitle></CardHeader><CardContent className="space-y-4">{debitFields.map((field, index) => <div key={field.id} className="grid grid-cols-1 sm:grid-cols-5 gap-2 items-end"><FormField control={form.control} name={`debitItems.${index}.description`} render={({ field }) => (<FormItem className="sm:col-span-2"><FormLabel className="text-xs">Description</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} /><FormField control={form.control} name={`debitItems.${index}.category`} render={({ field }) => (<FormItem><FormLabel className="text-xs">Category</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl><SelectContent>{productConfig?.expenseCategories?.map(c => <SelectItem key={c.id} value={c.value}>{c.value}</SelectItem>)}</SelectContent></Select><FormMessage /></FormItem>)} /><FormField control={form.control} name={`debitItems.${index}.walletId`} render={({ field }) => (<FormItem><FormLabel className="text-xs">Wallet</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl><SelectContent>{wallets.map(w => <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>)}</SelectContent></Select><FormMessage /></FormItem>)} /><FormField control={form.control} name={`debitItems.${index}.amount`} render={({ field }) => (<FormItem><FormLabel className="text-xs">Amount</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} /><Button type="button" size="icon" variant="ghost" className="sm:col-start-6" onClick={() => removeDebit(index)}><Trash2 className="h-4 w-4 text-destructive" /></Button></div>)}</CardContent></Card>
                             </div>
                             <DialogFooter><Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button><Button type="submit" disabled={isSubmitting}>{isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Save Entry</Button></DialogFooter>
                         </form>

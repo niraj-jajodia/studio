@@ -1,4 +1,5 @@
 
+
 import { db } from "@/lib/firebase";
 import { DailyCashExpense, Wallet, CashExpenseItem } from "@/lib/types";
 import { get, ref, remove, set, push, update, increment } from "firebase/database";
@@ -68,27 +69,18 @@ export async function getDailyCashExpenses(): Promise<DailyCashExpense[]> {
     }
 }
 
-export async function addOrUpdateDailyCashExpense(expense: DailyCashExpense): Promise<void> {
+export async function addOrUpdateDailyCashExpense(expense: DailyCashExpense, isEditMode: boolean): Promise<void> {
     const { date, creditItems = [], debitItems = [] } = expense;
     const expenseRef = ref(db, `cashExpenses/${date}`);
     const updates: Record<string, any> = {};
 
     const oldSnapshot = await get(expenseRef);
     const oldExpense: Omit<DailyCashExpense, 'date'> = oldSnapshot.exists() ? oldSnapshot.val() : { creditItems: [], debitItems: [] };
-
-    // When editing, the incoming items list is the full new list. 
-    // When adding (from the modal), we want to append. 
-    // We can differentiate by checking if any of the new items have an ID that starts with 'new-'.
-    // However, a simpler approach that works for both is to just combine and save.
-    // The page UI sends the full list, so appending new items is handled there.
-    // The key is how the data function here handles the balance updates.
-    
-    const isEdit = creditItems.some(i => !i.id.startsWith('new-')) || debitItems.some(i => !i.id.startsWith('new-'));
     
     let finalCreditItems: CashExpenseItem[];
     let finalDebitItems: CashExpenseItem[];
     
-    if (isEdit) {
+    if (isEditMode) {
         // In edit mode, the incoming list is the complete, final list for the day.
         finalCreditItems = creditItems.map(i => ({...i, id: i.id.startsWith('new-') ? push(expenseRef).key! : i.id}));
         finalDebitItems = debitItems.map(i => ({...i, id: i.id.startsWith('new-') ? push(expenseRef).key! : i.id}));
@@ -101,7 +93,6 @@ export async function addOrUpdateDailyCashExpense(expense: DailyCashExpense): Pr
     }
     
     // Calculate the difference in wallet balances based on the change from old to new.
-    // This logic works because it compares the totals of the old vs final arrays.
     const allWalletIds = new Set([
         ...(oldExpense.creditItems || []).map(i => i.walletId), 
         ...(oldExpense.debitItems || []).map(i => i.walletId),

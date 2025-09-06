@@ -106,6 +106,8 @@ export type ProductConfig = {
   paperSizeOptions: ProductVariable[];
   chemicalNames: ProductVariable[];
   pvcTypeOptions: ProductVariable[];
+  incomeCategories?: ProductVariable[];
+  expenseCategories?: ProductVariable[];
   rawBoardWeightConfig?: RawBoardWeightConfig;
   managerAdvanceApprovalLimit?: number;
 };
@@ -668,6 +670,7 @@ export type CashExpenseItem = {
     walletId: string;
     description: string;
     amount: number;
+    category: string;
 };
 
 export type Wallet = {
