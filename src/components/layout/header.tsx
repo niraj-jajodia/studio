@@ -52,7 +52,7 @@ export function Header() {
 
   const getDisplayName = () => {
     if (userDetails?.firstName && userDetails?.lastName) {
-      return `${'${userDetails.firstName}'} ${'${userDetails.lastName}'}`;
+      return `${userDetails.firstName} ${userDetails.lastName}`;
     }
     return user?.displayName || user?.email;
   }
