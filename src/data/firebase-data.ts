@@ -809,3 +809,94 @@ async function deleteFolderContents(path: string) {
         // Don't re-throw, allow other deletions to proceed.
     }
 }
+
+
+// --- Certificates ---
+
+export async function getCertificates(): Promise<Certificate[]> {
+    try {
+        const snapshot = await get(certificatesRef);
+        if (snapshot.exists()) {
+            const data = snapshot.val();
+            return Object.entries(data).map(([id, value]) => ({ ...(value as Certificate), id }));
+        }
+        return [];
+    } catch (error) {
+        console.error("Firebase: Could not fetch certificates", error);
+        return [];
+    }
+}
+
+export async function uploadCertificate(file: File, title: string, expiresAt?: string): Promise<Certificate> {
+    const newCertRef = push(certificatesRef);
+    const newId = newCertRef.key!;
+    
+    const fileExtension = file.name.split('.').pop() || '';
+    const fileName = `${title.replace(/ /g, '_')}_${newId}.${fileExtension}`;
+    const filePath = `certificates/${fileName}`;
+    const fileStorageRef = storageRef(storage, filePath);
+
+    await uploadBytes(fileStorageRef, file);
+    const downloadUrl = await getDownloadURL(fileStorageRef);
+    
+    const newCert: Certificate = {
+        id: newId,
+        title,
+        url: downloadUrl,
+        fileName,
+        uploadedAt: new Date().toISOString(),
+        ...(expiresAt && { expiresAt }),
+    };
+
+    await set(newCertRef, newCert);
+    return newCert;
+}
+
+export async function updateCertificate(originalCert: Certificate, newTitle: string, newExpiresAt?: Date, newFile?: File): Promise<void> {
+    const certRef = ref(db, `certificates/${originalCert.id}`);
+    
+    const updates: Partial<Certificate> = {
+        title: newTitle,
+        expiresAt: newExpiresAt ? newExpiresAt.toISOString() : undefined,
+        updatedAt: new Date().toISOString(),
+    };
+    
+    if(newFile) {
+        // Delete old file from storage
+        try {
+             const oldFileRef = storageRef(storage, `certificates/${originalCert.fileName}`);
+             await deleteObject(oldFileRef);
+        } catch (e) {
+            console.warn(`Could not delete old certificate file: ${originalCert.fileName}`, e);
+        }
+
+        const newFileExtension = newFile.name.split('.').pop() || '';
+        const newFileName = `${newTitle.replace(/ /g, '_')}_${originalCert.id}.${newFileExtension}`;
+        const newFilePath = `certificates/${newFileName}`;
+        const newFileStorageRef = storageRef(storage, newFilePath);
+        
+        await uploadBytes(newFileStorageRef, newFile);
+        const newDownloadUrl = await getDownloadURL(newFileStorageRef);
+
+        updates.url = newDownloadUrl;
+        updates.fileName = newFileName;
+    }
+
+    return update(certRef, updates);
+}
+
+export async function deleteCertificate(cert: Certificate): Promise<void> {
+    const certDbRef = ref(db, `certificates/${cert.id}`);
+    const certStorageRef = storageRef(storage, `certificates/${cert.fileName}`);
+    
+    try {
+        await deleteObject(certStorageRef);
+    } catch(e: any) {
+        if(e.code !== 'storage/object-not-found') {
+            console.error("Failed to delete certificate from storage:", e);
+            throw e;
+        }
+    }
+    
+    await remove(certDbRef);
+}
