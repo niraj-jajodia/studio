@@ -7,7 +7,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/auth-context";
-import { Boxes, Factory, Truck, GanttChartSquare, Receipt, Users, FileText, ChevronDown, FileBadge } from "lucide-react";
+import { Boxes, Factory, Truck, GanttChartSquare, Receipt, Users, FileText, ChevronDown, FileBadge, Undo2, Users as PartiesIcon } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -37,9 +37,24 @@ const modules = [
         adminOnly: false,
     },
     {
+        title: "Goods Returns",
+        icon: Undo2,
+        href: "/goods-returns",
+        disabled: false,
+        adminOnly: false,
+    },
+    {
         title: "Inventory",
         icon: GanttChartSquare,
         href: "/inventory",
+        disabled: false,
+        adminOnly: false,
+    },
+    {
+        title: "Parties",
+        description: "Manage customer information.",
+        icon: PartiesIcon,
+        href: "/parties",
         disabled: false,
         adminOnly: false,
     },
@@ -66,43 +81,74 @@ const modules = [
     }
 ];
 
-const mainLinks = [
-  // Home link is handled separately now with the dropdown
+const employeeNav = {
+    title: "Employee",
+    icon: Users,
+    href: "/employee/dashboard",
+    subLinks: [
+        { href: "/employee/dashboard", label: "Dashboard" },
+        { href: "/accounts/attendance", label: "View Attendance" },
+        { href: "/accounts/salary-advance", label: "Salary Advance" },
+    ]
+}
+
+const allNavLinks = [
+    {
+        title: "Home",
+        href: "/",
+        subLinks: []
+    },
+    {
+        title: "Orders",
+        href: "/orders/dashboard",
+        subLinks: [
+          { href: "/orders/dashboard", label: "Dashboard" },
+          { href: "/orders", label: "Active Orders" },
+          { href: "/orders/draft", label: "Drafts" },
+          { href: "/orders/past", label: "Dispatched" },
+          { href: "/orders/cancelled", label: "Cancelled" },
+        ]
+    },
+    {
+        title: "Production",
+        href: "/production/dashboard",
+        subLinks: [
+          { href: "/production/dashboard", label: "Dashboard"},
+          { href: "/production/plan", label: "Production Plan" },
+          { href: "/production/report", label: "Production Report" },
+        ]
+    },
+    {
+        title: "Dispatch",
+        href: "/dispatch/dashboard",
+        subLinks: [
+            { href: "/dispatch/dashboard", label: "Dashboard" },
+        ]
+    },
+    {
+        title: "Inventory",
+        href: "/inventory",
+        subLinks: [
+            { href: "/inventory", label: "Dashboard" },
+        ]
+    },
+    {
+        title: "Accounts",
+        href: "/accounts/dashboard",
+        subLinks: [
+            { href: "/accounts/dashboard", label: "Dashboard" },
+            { href: "/accounts/staff", label: "Staff" },
+            { href: "/accounts/attendance", label: "Attendance" },
+            { href: "/accounts/salary-advance", label: "Salary Advance" },
+            { href: "/accounts/salary-sheet", label: "Salary Sheet" },
+            { href: "/accounts/contract-vendors", label: "Contract Vendors" },
+            { href: "/accounts/vehicle-payment", label: "Vehicle Payments" },
+            { href: "/accounts/vendor-payments", label: "Vendor Payments" },
+            { href: "/accounts/cash-expenses", label: "Cash Expenses" },
+        ]
+    }
 ];
 
-const orderLinks = [
-  { href: "/orders/dashboard", label: "Orders Dashboard" },
-  { href: "/orders", label: "Active Orders" },
-  { href: "/orders/draft", label: "Drafts" },
-  { href: "/orders/past", label: "Dispatched" },
-  { href: "/orders/cancelled", label: "Cancelled" },
-]
-
-const productionLinks = [
-  { href: "/production/dashboard", label: "Production Dashboard"},
-  { href: "/production/plan", label: "Production Plan" },
-  { href: "/production/report", label: "Production Report" },
-];
-
-const inventoryLinks = [
-    { href: "/inventory", label: "Inventory Dashboard" },
-];
-
-const accountsLinks = [
-    { href: "/accounts/dashboard", label: "Accounts Dashboard" },
-    { href: "/accounts/staff", label: "Staff" },
-    { href: "/accounts/attendance", label: "Attendance" },
-    { href: "/accounts/salary-advance", label: "Salary Advance" },
-    { href: "/accounts/salary-sheet", label: "Salary Sheet" },
-];
-
-const employeeLinks = [
-    { href: "/employee/dashboard", label: "Employee Dashboard" },
-];
-
-const dispatchLinks = [
-    { href: "/dispatch/dashboard", label: "Dispatch Dashboard" },
-];
 
 interface NavMenuProps {
   orientation?: 'horizontal' | 'vertical';
@@ -116,37 +162,6 @@ export function NavMenu({ orientation = 'horizontal', onLinkClick }: NavMenuProp
   
   const isManagerOrAdmin = userDetails?.role === 'Manager' || userDetails?.role === 'Admin';
   
-  const inOrdersModule = pathname.startsWith('/orders');
-  const inProductionModule = pathname.startsWith('/production');
-  const inInventoryModule = pathname.startsWith('/inventory');
-  const inAccountsModule = pathname.startsWith('/accounts');
-  const inEmployeeModule = pathname.startsWith('/employee');
-  const inDispatchModule = pathname.startsWith('/dispatch');
-
-
-  let navLinks = mainLinks;
-  
-  if (!isManagerOrAdmin) {
-    navLinks = employeeLinks;
-  } else if (inOrdersModule) {
-    navLinks = [...mainLinks, ...orderLinks];
-  } else if (inProductionModule) {
-    navLinks = [...mainLinks, ...productionLinks];
-  } else if (inInventoryModule) {
-    navLinks = [...mainLinks, ...inventoryLinks];
-  } else if (inDispatchModule) {
-    navLinks = [...mainLinks, ...dispatchLinks];
-  } else if (inAccountsModule) {
-    if (pathname === '/accounts/dashboard') {
-        navLinks = [...mainLinks, { href: "/accounts/dashboard", label: "Accounts Dashboard" }];
-    } else {
-        navLinks = [...mainLinks, ...accountsLinks];
-    }
-  } else if (inEmployeeModule) {
-    navLinks = [...mainLinks, ...employeeLinks];
-  }
-
-
   const handleLinkClick = () => {
     setIsNavigating(true);
     if(onLinkClick) {
@@ -161,6 +176,81 @@ export function NavMenu({ orientation = 'horizontal', onLinkClick }: NavMenuProp
   const navLinkClasses = orientation === 'horizontal'
     ? "text-xs font-medium transition-colors hover:text-primary px-3 py-2 rounded-md"
     : "text-sm font-medium transition-colors hover:text-primary p-2 rounded-md justify-start";
+
+  const subNavLinkClasses = "text-sm text-muted-foreground transition-colors hover:text-primary p-2 pl-8 rounded-md justify-start";
+
+  if (orientation === 'vertical') {
+    const navItems = isManagerOrAdmin ? allNavLinks : [employeeNav];
+    return (
+      <nav className={navContainerClasses}>
+          {navItems.map(section => (
+            <div key={section.title}>
+                <Link
+                    href={section.href}
+                    onClick={handleLinkClick}
+                    className={cn(
+                        navLinkClasses,
+                        pathname.startsWith(section.href) && section.href !== '/' ? "text-primary bg-muted" : "text-muted-foreground",
+                        pathname === '/' && section.href === '/' ? "text-primary bg-muted" : "",
+                        'w-full font-bold'
+                    )}
+                >
+                    {section.title}
+                </Link>
+                {section.subLinks && section.subLinks.length > 0 && (
+                    <div className="flex flex-col space-y-1 mt-1 mb-2">
+                        {section.subLinks.map(link => (
+                            <Link
+                                key={link.href}
+                                href={link.href}
+                                onClick={handleLinkClick}
+                                className={cn(
+                                    subNavLinkClasses,
+                                    pathname === link.href ? "text-primary" : "text-muted-foreground",
+                                    'w-full flex'
+                                )}
+                            >
+                                {link.label}
+                            </Link>
+                        ))}
+                    </div>
+                )}
+            </div>
+          ))}
+      </nav>
+    )
+  }
+
+  // Horizontal Menu (existing logic)
+  const inOrdersModule = pathname.startsWith('/orders');
+  const inProductionModule = pathname.startsWith('/production');
+  const inInventoryModule = pathname.startsWith('/inventory');
+  const inAccountsModule = pathname.startsWith('/accounts');
+  const inEmployeeModule = pathname.startsWith('/employee');
+  const inDispatchModule = pathname.startsWith('/dispatch');
+  
+  let navLinks: { href: string; label: string }[] = [];
+
+  if (!isManagerOrAdmin) {
+    navLinks = employeeNav.subLinks;
+  } else if (inOrdersModule) {
+    navLinks = allNavLinks.find(s => s.title === 'Orders')?.subLinks || [];
+  } else if (inProductionModule) {
+    navLinks = allNavLinks.find(s => s.title === 'Production')?.subLinks || [];
+  } else if (inInventoryModule) {
+    navLinks = allNavLinks.find(s => s.title === 'Inventory')?.subLinks || [];
+  } else if (inDispatchModule) {
+    navLinks = allNavLinks.find(s => s.title === 'Dispatch')?.subLinks || [];
+  } else if (inAccountsModule) {
+    if (pathname === '/accounts/dashboard') {
+        navLinks = [{ href: "/accounts/dashboard", label: "Accounts Dashboard" }];
+    } else {
+        navLinks = allNavLinks.find(s => s.title === 'Accounts')?.subLinks || [];
+    }
+  } else if (inEmployeeModule) {
+    navLinks = employeeNav.subLinks;
+  }
+
 
   return (
     <nav className={navContainerClasses}>
