@@ -1,4 +1,3 @@
-
 "use client";
 
 import * as React from "react";
@@ -20,6 +19,7 @@ import { ImportProgressBar } from "@/components/orders/import-progress-bar";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { PageHeader } from "@/components/layout/page-header";
+import { useRouter } from "next/navigation";
 
 
 export default function DashboardPage() {
@@ -326,9 +326,7 @@ export default function DashboardPage() {
                         customerId = newCustomer.id;
                     } catch (error: any) {
                         if (error.message.includes("Customer name must be unique")) {
-                             setError('customerName', { type: 'manual', message: 'This customer name already exists. Please select them from the list.'});
-                             setIsSubmitting(false);
-                             return;
+                             throw new Error(`Duplicate customer name in CSV: "${orderData.customerName}". Customer names must be unique.`);
                         }
                         throw error;
                     }
@@ -367,7 +365,7 @@ export default function DashboardPage() {
             handleOrdersChange();
 
         } catch (error: any) {
-             toast({ title: "Import Failed", description: error.message, variant: "destructive" });
+            toast({ title: "Import Failed", description: error.message, variant: "destructive" });
         } finally {
             setImportProgress(null);
             setIsImporting(false);
