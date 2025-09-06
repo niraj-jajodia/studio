@@ -212,59 +212,52 @@ export default function BoardPhotosPage() {
                 </Card>
 
                 <div className="space-y-4">
-                    <Card>
-                        <CardHeader>
-                             <div className="flex justify-between items-center">
-                                <CardTitle>Photo Gallery</CardTitle>
-                            </div>
-                            {isFilterVisible && (
-                                <div className="flex gap-4 pt-4 items-center">
-                                    <Input
-                                        placeholder="Filter by design name..."
-                                        value={designFilter}
-                                        onChange={(e) => setDesignFilter(e.target.value)}
-                                        className="flex-1"
-                                    />
-                                    <Button variant="ghost" onClick={() => setDesignFilter("")}>
-                                        Reset
-                                    </Button>
-                                </div>
-                            )}
-                        </CardHeader>
-                         <CardContent>
-                             {loading ? (
-                                 <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-                             ) : Object.keys(filteredPhotos).length === 0 ? (
-                                  <div className="p-8 text-center text-muted-foreground flex flex-col items-center gap-4">
-                                     <Images className="h-10 w-10 text-primary" />
-                                     <h3 className="font-semibold">No Photos Found</h3>
-                                     <p className="text-sm">No photos match your filter, or no photos have been uploaded yet.</p>
-                                 </div>
-                             ) : null}
-                         </CardContent>
-                    </Card>
-                     {Object.entries(filteredPhotos).map(([designName, photoList]) => (
-                         <Card key={designName}>
-                             <CardHeader><CardTitle>{designName}</CardTitle></CardHeader>
-                             <CardContent className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                                 {photoList.map(photo => (
-                                     <div key={photo.id} className="relative group border rounded-lg overflow-hidden">
-                                        <img src={photo.url} alt={photo.designName} className="aspect-square w-full object-cover"/>
-                                        <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center p-2 gap-2">
-                                            <Button size="sm" className="w-full" onClick={() => handleView(photo)}>
-                                                <Eye className="mr-2 h-4 w-4"/>
-                                                VIEW
-                                            </Button>
-                                             <Button variant="destructive" size="sm" className="w-full" onClick={() => setPhotoToDelete(photo)}>
-                                                <Trash2 className="mr-2 h-4 w-4"/>
-                                                Delete
-                                            </Button>
-                                        </div>
-                                     </div>
-                                 ))}
-                             </CardContent>
-                         </Card>
-                     ))}
+                     {isFilterVisible && (
+                        <div className="flex gap-4 pt-4 items-center">
+                            <Input
+                                placeholder="Filter by design name..."
+                                value={designFilter}
+                                onChange={(e) => setDesignFilter(e.target.value)}
+                                className="flex-1"
+                            />
+                            <Button variant="ghost" onClick={() => setDesignFilter("")}>
+                                Reset
+                            </Button>
+                        </div>
+                    )}
+                    
+                     {loading ? (
+                         <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+                     ) : Object.keys(filteredPhotos).length === 0 ? (
+                          <div className="p-8 text-center text-muted-foreground flex flex-col items-center gap-4">
+                             <Images className="h-10 w-10 text-primary" />
+                             <h3 className="font-semibold">No Photos Found</h3>
+                             <p className="text-sm">No photos match your filter, or no photos have been uploaded yet.</p>
+                         </div>
+                     ) : (
+                        Object.entries(filteredPhotos).map(([designName, photoList]) => (
+                             <Card key={designName}>
+                                 <CardHeader><CardTitle>{designName}</CardTitle></CardHeader>
+                                 <CardContent className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                                     {photoList.map(photo => (
+                                         <div key={photo.id} className="relative group border rounded-lg overflow-hidden">
+                                            <img src={photo.url} alt={photo.designName} className="aspect-square w-full object-cover"/>
+                                            <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center p-2 gap-2">
+                                                <Button size="sm" className="w-full" onClick={() => handleView(photo)}>
+                                                    <Eye className="mr-2 h-4 w-4"/>
+                                                    VIEW
+                                                </Button>
+                                                 <Button variant="destructive" size="sm" className="w-full" onClick={() => setPhotoToDelete(photo)}>
+                                                    <Trash2 className="mr-2 h-4 w-4"/>
+                                                    Delete
+                                                </Button>
+                                            </div>
+                                         </div>
+                                     ))}
+                                 </CardContent>
+                             </Card>
+                         ))
+                     )}
                  </div>
 
             </div>
