@@ -8,7 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, PlusCircle, CalendarIcon, Trash2, Download, FileIcon, Pencil } from "lucide-react";
+import { ArrowLeft, Loader2, PlusCircle, CalendarIcon, Trash2, Download, FileIcon, Pencil, Filter } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
@@ -18,12 +18,13 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { format, parseISO } from "date-fns";
+import { format, parseISO, isAfter, isBefore } from "date-fns";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { DateRange } from "react-day-picker";
 
 const certificateSchema = z.object({
     title: z.string().min(1, "Document title is required."),
@@ -42,6 +43,11 @@ export default function CertificatesPage() {
     const [isModalOpen, setIsModalOpen] = React.useState(false);
     const [docToDelete, setDocToDelete] = React.useState<Certificate | null>(null);
     const [entryToEdit, setEntryToEdit] = React.useState<Certificate | null>(null);
+
+    // Filter states
+    const [isFilterVisible, setIsFilterVisible] = React.useState(false);
+    const [titleFilter, setTitleFilter] = React.useState("");
+    const [dateRangeFilter, setDateRangeFilter] = React.useState<DateRange | undefined>(undefined);
 
     const isEditMode = !!entryToEdit;
 
@@ -70,6 +76,28 @@ export default function CertificatesPage() {
         fetchCertificates();
     }, [fetchCertificates]);
     
+    const filteredCertificates = React.useMemo(() => {
+        return certificates.filter(cert => {
+            const titleMatch = titleFilter ? cert.title.toLowerCase().includes(titleFilter.toLowerCase()) : true;
+            
+            const dateMatch = dateRangeFilter?.from ? (() => {
+                if (!cert.expiresAt) return false;
+                const expiryDate = parseISO(cert.expiresAt);
+                const from = dateRangeFilter.from;
+                const to = dateRangeFilter.to;
+                if(from && !to) {
+                    return !isBefore(expiryDate, from);
+                }
+                if(from && to) {
+                    return !isBefore(expiryDate, from) && !isAfter(expiryDate, to);
+                }
+                return true;
+            })() : true;
+
+            return titleMatch && dateMatch;
+        });
+    }, [certificates, titleFilter, dateRangeFilter]);
+
     const handleOpenModal = (cert: Certificate | null) => {
         if (cert) {
             setEntryToEdit(cert);
@@ -205,14 +233,66 @@ export default function CertificatesPage() {
                 </div>
                  <Card>
                     <CardHeader>
-                        <CardTitle>Uploaded Documents</CardTitle>
-                        <CardDescription>List of all saved certificates and licenses.</CardDescription>
+                        <div className="flex justify-between items-center">
+                            <div>
+                                <CardTitle>Uploaded Documents</CardTitle>
+                                <CardDescription>List of all saved certificates and licenses.</CardDescription>
+                            </div>
+                            <Button variant="outline" size="icon" onClick={() => setIsFilterVisible(!isFilterVisible)}>
+                                <Filter className="h-4 w-4" />
+                            </Button>
+                        </div>
+                        {isFilterVisible && (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4">
+                                <Input
+                                    placeholder="Filter by title..."
+                                    value={titleFilter}
+                                    onChange={(e) => setTitleFilter(e.target.value)}
+                                />
+                                 <Popover>
+                                    <PopoverTrigger asChild>
+                                    <Button
+                                        id="date"
+                                        variant={"outline"}
+                                        className={cn(
+                                        "w-full justify-start text-left font-normal",
+                                        !dateRangeFilter && "text-muted-foreground"
+                                        )}
+                                    >
+                                        <CalendarIcon className="mr-2 h-4 w-4" />
+                                        {dateRangeFilter?.from ? (
+                                        dateRangeFilter.to ? (
+                                            <>
+                                            {format(dateRangeFilter.from, "LLL dd, y")} -{" "}
+                                            {format(dateRangeFilter.to, "LLL dd, y")}
+                                            </>
+                                        ) : (
+                                            format(dateRangeFilter.from, "LLL dd, y")
+                                        )
+                                        ) : (
+                                        <span>Filter by expiry date</span>
+                                        )}
+                                    </Button>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-auto p-0" align="start">
+                                    <Calendar
+                                        initialFocus
+                                        mode="range"
+                                        defaultMonth={dateRangeFilter?.from}
+                                        selected={dateRangeFilter}
+                                        onSelect={setDateRangeFilter}
+                                        numberOfMonths={2}
+                                    />
+                                    </PopoverContent>
+                                </Popover>
+                            </div>
+                        )}
                     </CardHeader>
                     <CardContent>
                          {loading ? (
                             <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-                        ) : certificates.length === 0 ? (
-                            <div className="text-center p-8 text-muted-foreground">No documents found.</div>
+                        ) : filteredCertificates.length === 0 ? (
+                            <div className="text-center p-8 text-muted-foreground">No documents found for the current filter.</div>
                         ) : (
                             <Table>
                                 <TableHeader>
@@ -224,7 +304,7 @@ export default function CertificatesPage() {
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {certificates.map(doc => (
+                                    {filteredCertificates.map(doc => (
                                         <TableRow key={doc.id}>
                                             <TableCell className="font-medium py-2">
                                                 <div className="flex items-center gap-2">
