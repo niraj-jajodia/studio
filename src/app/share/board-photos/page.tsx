@@ -163,9 +163,14 @@ export default function BoardPhotosPage() {
                         title="Board Photo Album"
                         description="Upload and share photos of board designs."
                     />
-                    <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
-                        <Link href="/share"><ArrowLeft className="mr-2 h-4 w-4" />Back</Link>
-                    </Button>
+                     <div className="flex gap-2">
+                        <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
+                            <Link href="/share"><ArrowLeft className="mr-2 h-4 w-4" />Back</Link>
+                        </Button>
+                        <Button variant="outline" size="icon" onClick={() => setIsFilterVisible(!isFilterVisible)}>
+                            <Filter className="h-4 w-4" />
+                        </Button>
+                    </div>
                 </div>
 
                 <Card>
@@ -211,9 +216,6 @@ export default function BoardPhotosPage() {
                         <CardHeader>
                              <div className="flex justify-between items-center">
                                 <CardTitle>Photo Gallery</CardTitle>
-                                <Button variant="outline" size="icon" onClick={() => setIsFilterVisible(!isFilterVisible)}>
-                                    <Filter className="h-4 w-4" />
-                                </Button>
                             </div>
                             {isFilterVisible && (
                                 <div className="flex gap-4 pt-4 items-center">
