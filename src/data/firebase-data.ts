@@ -410,6 +410,8 @@ export async function deleteCustomerFirebase(id: string): Promise<void> {
 
 // --- Shared Documents ---
 
+export type SharedDocument = 'productCatalogue' | 'priceList' | 'bankDetails';
+
 export async function uploadSharedDocument(docType: SharedDocument, file: File): Promise<string> {
     const fileExtension = file.name.split('.').pop() || 'pdf';
     const fileName = `document.${fileExtension}`;
@@ -586,12 +588,12 @@ export async function sendExpiryNotifications() {
         const daysUntilExpiry = differenceInDays(expiryDate, today);
 
         if (daysUntilExpiry <= 30) {
-            const isExpired = isBefore(expiryDate, today);
-            const message = isExpired
+             const isExpired = isBefore(expiryDate, today);
+             const title = `${isExpired ? 'License Expired' : 'License Expiring'}: ${cert.title}`;
+             const message = isExpired
                 ? `Expired on ${format(expiryDate, 'PPP')}. Please take action.`
                 : `Expires in ${daysUntilExpiry} day(s) on ${format(expiryDate, 'PPP')}.`;
-            const title = `${isExpired ? 'License Expired' : 'License Expiring'}: ${cert.title}`;
-
+            
             for (const uid of adminUids) {
                 const userNotificationsRef = ref(db, `notifications/${uid}`);
                 const q = query(userNotificationsRef, orderByChild('documentId'), equalTo(cert.id));
@@ -608,8 +610,8 @@ export async function sendExpiryNotifications() {
                     const notification: Notification = {
                         id: newNotificationRef.key!,
                         type: 'license_expiry',
-                        title,
-                        message,
+                        title: title,
+                        message: message,
                         documentId: cert.id,
                         createdAt: new Date().toISOString(),
                         read: false,
@@ -923,3 +925,5 @@ export async function deleteCertificate(cert: Certificate): Promise<void> {
     
     await remove(certDbRef);
 }
+
+    
