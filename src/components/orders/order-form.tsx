@@ -547,10 +547,10 @@ export function OrderForm({ order }: OrderFormProps) {
     }
   };
   
-    const calculateWeight = (item: OrderItem): number => {
-        if (!productConfig) return 0;
+    const calculateWeight = (item: OrderItem, config: ProductConfig | null): number => {
+        if (!config) return 0;
         const { boardType, thickness, size, quantity } = item;
-        const weightConfig = productConfig.rawBoardWeightConfig;
+        const weightConfig = config.rawBoardWeightConfig;
 
         if (!weightConfig || !boardType || !thickness || !size || !quantity) {
             return 0;
@@ -675,7 +675,7 @@ export function OrderForm({ order }: OrderFormProps) {
             quantity: fulfilledQuantity,
             weight: 0, // Recalculate weight
         };
-        newItemFromStock.weight = calculateWeight(newItemFromStock);
+        newItemFromStock.weight = calculateWeight(newItemFromStock, productConfig);
         append(newItemFromStock, { shouldFocus: false });
 
         // Update the original item to reflect the remaining quantity
@@ -686,7 +686,7 @@ export function OrderForm({ order }: OrderFormProps) {
             orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || "Draft",
             weight: 0, // Recalculate weight
         };
-        updatedOriginalItem.weight = calculateWeight(updatedOriginalItem);
+        updatedOriginalItem.weight = calculateWeight(updatedOriginalItem, productConfig);
         update(orderItemIndex, updatedOriginalItem);
     } else {
         // Fulfilling the entire item
