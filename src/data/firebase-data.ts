@@ -574,9 +574,9 @@ export async function sendExpiryNotifications() {
 
     if (!allUsersSnapshot.exists()) return;
     const allUsers = allUsersSnapshot.val() as Record<string, UserDetails>;
-    const adminUids = Object.keys(allUsers).filter(uid => allUsers[uid].role === 'Admin' || allUsers[uid].role === 'Manager');
+    const adminManagerUids = Object.keys(allUsers).filter(uid => allUsers[uid].role === 'Admin' || allUsers[uid].role === 'Manager');
 
-    if (adminUids.length === 0) return;
+    if (adminManagerUids.length === 0) return;
 
     const today = startOfToday();
     const notificationPromises: Promise<void>[] = [];
@@ -594,30 +594,19 @@ export async function sendExpiryNotifications() {
                 ? `Expired on ${format(expiryDate, 'PPP')}. Please take action.`
                 : `Expires in ${daysUntilExpiry} day(s) on ${format(expiryDate, 'PPP')}.`;
             
-            for (const uid of adminUids) {
+            for (const uid of adminManagerUids) {
                 const userNotificationsRef = ref(db, `notifications/${uid}`);
-                const q = query(userNotificationsRef, orderByChild('documentId'), equalTo(cert.id));
-                const existingNotifSnapshot = await get(q);
-
-                let hasUnreadNotifForCert = false;
-                if (existingNotifSnapshot.exists()) {
-                    const existingNotifs = Object.values(existingNotifSnapshot.val()) as Notification[];
-                    hasUnreadNotifForCert = existingNotifs.some(n => !n.read);
-                }
-
-                if (!hasUnreadNotifForCert) {
-                    const newNotificationRef = push(userNotificationsRef);
-                    const notification: Notification = {
-                        id: newNotificationRef.key!,
-                        type: 'license_expiry',
-                        title: title,
-                        message: message,
-                        documentId: cert.id,
-                        createdAt: new Date().toISOString(),
-                        read: false,
-                    };
-                    notificationPromises.push(set(newNotificationRef, notification));
-                }
+                const newNotificationRef = push(userNotificationsRef);
+                const notification: Notification = {
+                    id: newNotificationRef.key!,
+                    type: 'license_expiry',
+                    title: title,
+                    message: message,
+                    documentId: cert.id,
+                    createdAt: new Date().toISOString(),
+                    read: false,
+                };
+                notificationPromises.push(set(newNotificationRef, notification));
             }
         }
     }
