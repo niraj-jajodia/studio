@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -40,7 +39,7 @@ export function Attachments({ selectedDate, type }: AttachmentsProps) {
     
     const isReport = type === 'report';
     const MAX_FILES = isReport ? 1 : 5;
-    const MAX_FILE_SIZE_MB = isReport ? 2 : 5;
+    const MAX_FILE_SIZE_MB = 2; // Always 2MB now
     const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
     const ACCEPTED_FILES = isReport ? ".pdf" : "image/*,.pdf";
     const DESCRIPTION_TEXT = isReport 
