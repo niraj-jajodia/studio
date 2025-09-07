@@ -1,13 +1,13 @@
 
 
+
 import { db, storage } from "@/lib/firebase";
 import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem, BoardPhoto, StockAllocation, OrderItem, FulfillInventoryMapping, Notification, Certificate, DailyCashExpense, CashExpenseTotals } from "@/lib/types";
 import { get, ref, remove, set, update, push, increment, query, orderByChild, equalTo } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, listAll, deleteObject } from "firebase/storage";
 import { designOptions as defaultDesignOptions } from "./design-options";
 import { updateRawBoardStockForOrderEdit, revertReadyBoardStockQuantity, updateReadyBoardStockForFulfillment, getDailyCashExpenses } from "./inventory-data";
-import { differenceInDays, isBefore, isAfter, subDays, startOfToday } from "date-fns";
-import { format } from "date-fns";
+import { differenceInDays, isBefore, isAfter, subDays, startOfToday, format } from "date-fns";
 
 const ordersRef = ref(db, 'orders');
 const customersRef = ref(db, 'customers');
@@ -586,8 +586,8 @@ async function sendNotificationForCertificate(cert: Certificate, users: Record<s
         
         let shouldSend = true;
         if (existingNotifSnapshot.exists()) {
-            // If an identical, unread notification already exists, don't send another one.
             const existingNotifs = Object.values(existingNotifSnapshot.val()) as Notification[];
+            // If an identical, unread notification already exists, don't send another one.
             const hasIdenticalUnread = existingNotifs.some(n => n.message === message && !n.read);
             if (hasIdenticalUnread) {
                 shouldSend = false;
