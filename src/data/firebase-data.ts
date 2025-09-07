@@ -1,13 +1,13 @@
 
 
-
 import { db, storage } from "@/lib/firebase";
 import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem, BoardPhoto, StockAllocation, OrderItem, FulfillInventoryMapping, Notification, Certificate, DailyCashExpense, CashExpenseTotals } from "@/lib/types";
 import { get, ref, remove, set, update, push, increment, query, orderByChild, equalTo } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, listAll, deleteObject } from "firebase/storage";
 import { designOptions as defaultDesignOptions } from "./design-options";
 import { updateRawBoardStockForOrderEdit, revertReadyBoardStockQuantity, updateReadyBoardStockForFulfillment, getDailyCashExpenses } from "./inventory-data";
-import { differenceInDays, isBefore } from "date-fns";
+import { differenceInDays, isBefore, isAfter, subDays } from "date-fns";
+import { format } from "date-fns";
 
 const ordersRef = ref(db, 'orders');
 const customersRef = ref(db, 'customers');
@@ -578,6 +578,7 @@ export async function sendExpiryNotifications() {
     if (adminUids.length === 0) return;
 
     const today = new Date();
+    const oneWeekAgo = subDays(today, 7);
     const notificationsToSend: Promise<void>[] = [];
 
     for (const cert of allCerts) {
@@ -591,17 +592,27 @@ export async function sendExpiryNotifications() {
                 const q = query(userNotificationsRef, orderByChild('documentId'), equalTo(cert.id));
                 const existingNotifSnapshot = await get(q);
                 
-                if (!existingNotifSnapshot.exists()) {
+                let shouldSend = true;
+                if (existingNotifSnapshot.exists()) {
+                    const existingNotifs = Object.values(existingNotifSnapshot.val()) as Notification[];
+                    const lastNotifDate = new Date(existingNotifs[0].createdAt);
+                    // If a notification for this cert was sent in the last 7 days, don't send another.
+                    if (isAfter(lastNotifDate, oneWeekAgo)) {
+                        shouldSend = false;
+                    }
+                }
+                
+                if (shouldSend) {
                     const newNotificationRef = push(userNotificationsRef);
-                    const isExpired = isBefore(expiryDate, new Date());
+                    const isExpired = isBefore(expiryDate, today);
                     
                     const notification: Notification = {
                         id: newNotificationRef.key!,
                         type: 'license_expiry',
                         title: `${isExpired ? 'License Expired' : 'License Expiring'}: ${cert.title}`,
                         message: isExpired
-                            ? `Expired on ${expiryDate.toLocaleDateString()}. Please take action.`
-                            : `Expires in ${daysUntilExpiry} day(s) on ${expiryDate.toLocaleDateString()}.`,
+                            ? `Expired on ${format(expiryDate, 'PPP')}. Please take action.`
+                            : `Expires in ${daysUntilExpiry} day(s) on ${format(expiryDate, 'PPP')}.`,
                         documentId: cert.id,
                         createdAt: new Date().toISOString(),
                         read: false,
