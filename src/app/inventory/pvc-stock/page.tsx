@@ -194,7 +194,7 @@ export default function PvcStockPage() {
         return (
             <MainLayout>
                 <div className="flex justify-center items-center h-full">
-                    <Loader2 className="h-8 w-8 animate-spin" />
+                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
                 </div>
             </MainLayout>
         );
@@ -227,22 +227,12 @@ export default function PvcStockPage() {
                     <TooltipProvider>
                         <Tooltip>
                             <TooltipTrigger asChild>
-                                <Button variant="outline" size="icon" onClick={fetchInitialData} disabled={loading}>
-                                    <RefreshCw />
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                <p>Refresh Data</p>
-                            </TooltipContent>
-                        </Tooltip>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
                                 <Button variant="outline" size="icon" onClick={() => importInputRef.current?.click()}>
                                     <Upload />
                                 </Button>
                             </TooltipTrigger>
                             <TooltipContent>
-                                <p>Import</p>
+                                <p>Import CSV</p>
                             </TooltipContent>
                         </Tooltip>
                         <Tooltip>
@@ -252,7 +242,7 @@ export default function PvcStockPage() {
                                 </Button>
                             </TooltipTrigger>
                             <TooltipContent>
-                                <p>Export</p>
+                                <p>Export CSV</p>
                             </TooltipContent>
                         </Tooltip>
                          <Tooltip>
@@ -263,6 +253,16 @@ export default function PvcStockPage() {
                             </TooltipTrigger>
                             <TooltipContent>
                                 <p>Save Changes</p>
+                            </TooltipContent>
+                        </Tooltip>
+                         <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button variant="outline" size="icon" onClick={fetchInitialData} disabled={loading}>
+                                    <RefreshCw />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                                <p>Refresh Data</p>
                             </TooltipContent>
                         </Tooltip>
                     </TooltipProvider>

@@ -132,7 +132,7 @@ export default function ReadyBoardStockPage() {
                 const lines = text.split('\n').filter(line => line.trim() !== '');
                 if (lines.length < 2) throw new Error("CSV file is empty or has no data rows.");
 
-                const headers = lines[0].trim().split(',').map(h => h.replace(/"/g, ''));
+                const headers = lines[0].trim().split(',').map(h => h.replace(/"/g, '').trim());
                 const expectedHeaders = ["Order ID", "Customer Name", "Order Item ID", "Board Type", "Thickness (mm)", "Size (ft)", "Design 1", "Design 2", "Lamination", "Finish", "PVC", "Order Quantity", "Ready Quantity"];
                 if (headers.length !== expectedHeaders.length || !headers.every((h, i) => h === expectedHeaders[i])) {
                     throw new Error("Invalid CSV headers. Expected: " + expectedHeaders.join(', '));
@@ -284,7 +284,7 @@ export default function ReadyBoardStockPage() {
                                 </Button>
                             </TooltipTrigger>
                             <TooltipContent>
-                                <p>Import</p>
+                                <p>Import CSV</p>
                             </TooltipContent>
                         </Tooltip>
                         <Tooltip>
@@ -294,18 +294,27 @@ export default function ReadyBoardStockPage() {
                                 </Button>
                             </TooltipTrigger>
                             <TooltipContent>
-                                <p>Export</p>
+                                <p>Export CSV</p>
                             </TooltipContent>
                         </Tooltip>
                         <Tooltip>
                             <TooltipTrigger asChild>
                                 <Button onClick={handleSave} disabled={saving}>
                                     {saving ? <Loader2 className="animate-spin" /> : <Save />}
-                                    <span>Save Changes</span>
                                 </Button>
                             </TooltipTrigger>
                             <TooltipContent>
                                 <p>Save Changes</p>
+                            </TooltipContent>
+                        </Tooltip>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button variant="outline" size="icon" onClick={fetchInitialData} disabled={loading}>
+                                    <RefreshCw />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                                <p>Refresh Data</p>
                             </TooltipContent>
                         </Tooltip>
                     </TooltipProvider>
@@ -322,16 +331,6 @@ export default function ReadyBoardStockPage() {
                             </div>
                             <div className="flex items-center gap-2">
                                 <TooltipProvider>
-                                    <Tooltip>
-                                        <TooltipTrigger asChild>
-                                            <Button variant="outline" size="icon" onClick={fetchInitialData} disabled={loading}>
-                                                <RefreshCw />
-                                            </Button>
-                                        </TooltipTrigger>
-                                        <TooltipContent>
-                                            <p>Refresh Data</p>
-                                        </TooltipContent>
-                                    </Tooltip>
                                     <Tooltip>
                                         <TooltipTrigger asChild>
                                             <Button variant="outline" size="icon" onClick={handleToggleFilter}>

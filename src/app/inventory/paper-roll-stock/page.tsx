@@ -251,7 +251,7 @@ export default function PaperRollStockPage() {
         return (
             <MainLayout>
                 <div className="flex justify-center items-center h-full">
-                    <Loader2 className="h-8 w-8 animate-spin" />
+                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
                 </div>
             </MainLayout>
         );
@@ -281,7 +281,7 @@ export default function PaperRollStockPage() {
                         accept=".csv"
                         onChange={handleImport}
                     />
-                     <TooltipProvider>
+                    <TooltipProvider>
                         <Tooltip>
                             <TooltipTrigger asChild>
                                 <Button variant="outline" size="icon" onClick={() => importInputRef.current?.click()}>
@@ -289,7 +289,7 @@ export default function PaperRollStockPage() {
                                 </Button>
                             </TooltipTrigger>
                             <TooltipContent>
-                                <p>Import</p>
+                                <p>Import CSV</p>
                             </TooltipContent>
                         </Tooltip>
                         <Tooltip>
@@ -299,10 +299,10 @@ export default function PaperRollStockPage() {
                                 </Button>
                             </TooltipTrigger>
                             <TooltipContent>
-                                <p>Export</p>
+                                <p>Export CSV</p>
                             </TooltipContent>
                         </Tooltip>
-                         <Tooltip>
+                        <Tooltip>
                             <TooltipTrigger asChild>
                                 <Button onClick={handleSave} disabled={saving}>
                                     {saving ? <Loader2 className="animate-spin" /> : <Save />}
@@ -310,6 +310,16 @@ export default function PaperRollStockPage() {
                             </TooltipTrigger>
                             <TooltipContent>
                                 <p>Save Changes</p>
+                            </TooltipContent>
+                        </Tooltip>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button variant="outline" size="icon" onClick={fetchInitialData} disabled={loading}>
+                                    <RefreshCw />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                                <p>Refresh Data</p>
                             </TooltipContent>
                         </Tooltip>
                     </TooltipProvider>
@@ -326,16 +336,6 @@ export default function PaperRollStockPage() {
                             </div>
                              <div className="flex items-center gap-2">
                                 <TooltipProvider>
-                                    <Tooltip>
-                                        <TooltipTrigger asChild>
-                                            <Button variant="outline" size="icon" onClick={fetchInitialData} disabled={loading}>
-                                                <RefreshCw />
-                                            </Button>
-                                        </TooltipTrigger>
-                                        <TooltipContent>
-                                            <p>Refresh Data</p>
-                                        </TooltipContent>
-                                    </Tooltip>
                                     <Tooltip>
                                         <TooltipTrigger asChild>
                                             <Button variant="outline" size="icon" onClick={handleToggleFilter}>
