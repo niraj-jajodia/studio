@@ -1,11 +1,11 @@
 
 
 import { db, storage } from "@/lib/firebase";
-import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem, BoardPhoto, StockAllocation, OrderItem, FulfillInventoryMapping, Notification, Certificate } from "@/lib/types";
+import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem, BoardPhoto, StockAllocation, OrderItem, FulfillInventoryMapping, Notification, Certificate, DailyCashExpense, CashExpenseTotals } from "@/lib/types";
 import { get, ref, remove, set, update, push, increment, query, orderByChild, equalTo } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, listAll, deleteObject } from "firebase/storage";
 import { designOptions as defaultDesignOptions } from "./design-options";
-import { updateRawBoardStockForOrderEdit, revertReadyBoardStockQuantity, updateReadyBoardStockForFulfillment } from "./inventory-data";
+import { updateRawBoardStockForOrderEdit, revertReadyBoardStockQuantity, updateReadyBoardStockForFulfillment, getDailyCashExpenses } from "./inventory-data";
 import { differenceInDays, isBefore } from "date-fns";
 
 const ordersRef = ref(db, 'orders');
@@ -14,6 +14,8 @@ const configRef = ref(db, 'productConfiguration');
 const usersRef = ref(db, 'users');
 const notificationsRef = ref(db, 'notifications');
 const certificatesRef = ref(db, 'certificates');
+const totalsRef = ref(db, 'cashExpenseTotals');
+
 
 
 export type SharedDocument = 'productCatalogue' | 'priceList' | 'bankDetails';
@@ -775,7 +777,7 @@ export async function updateProductConfig(config: ProductConfig): Promise<void> 
     }
 }
 
-// --- Data Reset ---
+// --- Data Reset & Migration ---
 export async function resetAllData(): Promise<void> {
     const dbNodesToDelete: Record<string, null> = {
         '/orders': null,
@@ -808,6 +810,20 @@ async function deleteFolderContents(path: string) {
         console.error(`Failed to delete folder contents at ${path}:`, error);
         // Don't re-throw, allow other deletions to proceed.
     }
+}
+
+export async function recalculateAndSetCashExpenseTotals(): Promise<CashExpenseTotals> {
+    const allExpenses = await getDailyCashExpenses();
+    const totals = allExpenses.reduce((acc, expense) => {
+        const credit = (expense.creditItems || []).reduce((sum, item) => sum + item.amount, 0);
+        const debit = (expense.debitItems || []).reduce((sum, item) => sum + item.amount, 0);
+        acc.totalCredit += credit;
+        acc.totalDebit += debit;
+        return acc;
+    }, { totalCredit: 0, totalDebit: 0 });
+
+    await set(totalsRef, totals);
+    return totals;
 }
 
 
@@ -862,12 +878,14 @@ export async function updateCertificate(originalCert: Certificate, newTitle: str
     };
     
     if(newFile) {
-        // Delete old file from storage
-        try {
-             const oldFileRef = storageRef(storage, `certificates/${originalCert.fileName}`);
-             await deleteObject(oldFileRef);
-        } catch (e) {
-            console.warn(`Could not delete old certificate file: ${originalCert.fileName}`, e);
+        // Optional: delete old file if it exists
+        if (originalCert.slipUrl) {
+            try {
+                 const oldFileRef = storageRef(storage, `certificates/${originalCert.fileName}`);
+                 await deleteObject(oldFileRef);
+            } catch (e) {
+                console.warn(`Could not delete old certificate file: ${originalCert.fileName}`, e);
+            }
         }
 
         const newFileExtension = newFile.name.split('.').pop() || '';

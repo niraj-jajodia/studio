@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ChevronRight, Palette, FileText, User as UserIcon, Wrench, Weight, Landmark } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
+import { DataMigrationCard } from "@/components/settings/data-migration-card";
 
 export default function SettingsPage() {
     const { userDetails, setIsNavigating } = useAuth();
@@ -99,6 +100,8 @@ export default function SettingsPage() {
                         </CardContent>
                     </Card>
                 ))}
+
+                {isAdmin && <DataMigrationCard />}
             </div>
         </MainLayout>
     );

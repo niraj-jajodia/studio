@@ -16,33 +16,21 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { getOrdersFirebase, updateOrderFirebase } from "@/data/firebase-data";
-import { Order } from "@/lib/types";
+import { recalculateAndSetCashExpenseTotals } from "@/data/firebase-data";
 
 export function DataMigrationCard() {
     const { toast } = useToast();
     const [isMigrating, setIsMigrating] = React.useState(false);
     const [isAlertOpen, setIsAlertOpen] = React.useState(false);
-    const [ordersToMigrate, setOrdersToMigrate] = React.useState<Order[]>([]);
 
     const handleRunMigration = async () => {
+        setIsAlertOpen(false);
         setIsMigrating(true);
         try {
-            const allOrders = await getOrdersFirebase();
-            let updatedCount = 0;
-
-            for (const order of allOrders) {
-                 const areAllItemsCancelled = order.items.length > 0 && order.items.every(item => item.orderItemStatus === 'Cancelled');
-
-                if (areAllItemsCancelled && order.status !== 'cancelled') {
-                    await updateOrderFirebase(order.id, { status: 'cancelled' });
-                    updatedCount++;
-                }
-            }
-
+            const { totalCredit, totalDebit } = await recalculateAndSetCashExpenseTotals();
             toast({
-                title: "Migration Complete",
-                description: `${updatedCount} order(s) were updated to 'cancelled' status.`,
+                title: "Calculation Complete",
+                description: `Totals updated. Credit: ₹${totalCredit.toLocaleString()}, Debit: ₹${totalDebit.toLocaleString()}`,
             });
         } catch (error) {
             console.error("Migration failed", error);
@@ -53,7 +41,6 @@ export function DataMigrationCard() {
             });
         } finally {
             setIsMigrating(false);
-            setIsAlertOpen(false);
         }
     };
     
@@ -64,13 +51,13 @@ export function DataMigrationCard() {
                     <AlertDialogHeader>
                         <AlertDialogTitle>Confirm Data Migration</AlertDialogTitle>
                         <AlertDialogDescription>
-                           This will scan all existing orders and update their status if they meet the new criteria (e.g., all items are cancelled). This action cannot be undone.
+                           This will scan all existing cash expenses and recalculate the all-time total credit and debit amounts. This action cannot be undone.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
                         <AlertDialogAction onClick={handleRunMigration}>
-                            Run Migration
+                            Run Calculation
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
@@ -87,13 +74,13 @@ export function DataMigrationCard() {
                         <div className="flex items-center gap-4">
                             <DatabaseZap className="h-6 w-6 text-primary" />
                             <div>
-                                <p className="font-semibold">Update Order Statuses</p>
-                                <p className="text-sm text-muted-foreground">Apply new business logic to all existing orders.</p>
+                                <p className="font-semibold">Recalculate Cash Expense Totals</p>
+                                <p className="text-sm text-muted-foreground">Fix the total credit/debit dashboard amounts.</p>
                             </div>
                         </div>
                          <Button onClick={() => setIsAlertOpen(true)} disabled={isMigrating}>
                             {isMigrating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <DatabaseZap className="mr-2 h-4 w-4" />}
-                            <span>Run Migration</span>
+                            <span>Run Calculation</span>
                         </Button>
                     </div>
                 </CardContent>
@@ -101,5 +88,3 @@ export function DataMigrationCard() {
         </>
     );
 }
-
-
