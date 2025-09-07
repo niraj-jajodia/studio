@@ -255,60 +255,60 @@ export default function ReadyBoardStockPage() {
                 />
             )}
             <div className="flex flex-col gap-4">
-                <PageHeader
-                    title="Ready Board Stock"
-                    description="Inventory of finished goods ready for dispatch."
-                />
-
-                <div className="flex items-center justify-between gap-2">
-                     <Button asChild variant="outline" className="w-fit" onClick={() => setIsNavigating(true)}>
+                 <div className="flex items-center justify-between">
+                    <PageHeader
+                        title="Ready Board Stock"
+                        description="Inventory of finished goods ready for dispatch."
+                    />
+                    <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
                         <Link href="/inventory" aria-label="Back to Inventory">
                             <ArrowLeft className="mr-2" />
                             Back
                         </Link>
                     </Button>
-                    <div className="flex gap-2">
-                         <input
-                            type="file"
-                            ref={importInputRef}
-                            className="hidden"
-                            accept=".csv"
-                            onChange={handleImport}
-                        />
-                        <TooltipProvider>
-                            <Tooltip>
-                                <TooltipTrigger asChild>
-                                    <Button variant="outline" size="icon" onClick={() => importInputRef.current?.click()}>
-                                        <Upload />
-                                    </Button>
-                                </TooltipTrigger>
-                                <TooltipContent>
-                                    <p>Import</p>
-                                </TooltipContent>
-                            </Tooltip>
-                            <Tooltip>
-                                <TooltipTrigger asChild>
-                                    <Button variant="outline" size="icon" onClick={handleExport}>
-                                        <Download />
-                                    </Button>
-                                </TooltipTrigger>
-                                <TooltipContent>
-                                    <p>Export</p>
-                                </TooltipContent>
-                            </Tooltip>
-                            <Tooltip>
-                                <TooltipTrigger asChild>
-                                    <Button onClick={handleSave} disabled={saving}>
-                                        {saving ? <Loader2 className="animate-spin" /> : <Save />}
-                                        <span>Save Changes</span>
-                                    </Button>
-                                </TooltipTrigger>
-                                <TooltipContent>
-                                    <p>Save Changes</p>
-                                </TooltipContent>
-                            </Tooltip>
-                        </TooltipProvider>
-                    </div>
+                </div>
+
+                <div className="flex items-center justify-end gap-2">
+                     <input
+                        type="file"
+                        ref={importInputRef}
+                        className="hidden"
+                        accept=".csv"
+                        onChange={handleImport}
+                    />
+                    <TooltipProvider>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button variant="outline" size="icon" onClick={() => importInputRef.current?.click()}>
+                                    <Upload />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                                <p>Import</p>
+                            </TooltipContent>
+                        </Tooltip>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button variant="outline" size="icon" onClick={handleExport}>
+                                    <Download />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                                <p>Export</p>
+                            </TooltipContent>
+                        </Tooltip>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button onClick={handleSave} disabled={saving}>
+                                    {saving ? <Loader2 className="animate-spin" /> : <Save />}
+                                    <span>Save Changes</span>
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                                <p>Save Changes</p>
+                            </TooltipContent>
+                        </Tooltip>
+                    </TooltipProvider>
                 </div>
 
                 <Card>

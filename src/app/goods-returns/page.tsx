@@ -411,9 +411,7 @@ export default function GoodsReturnsPage() {
                         <TableCell className="text-right">
                              {r.slipUrl && (
                                 <a href={r.slipUrl} target="_blank" rel="noopener noreferrer">
-                                    <Button variant="ghost" size="icon">
-                                        <Eye className="h-4 w-4" />
-                                    </Button>
+                                    <Button variant="ghost" size="icon"><Eye className="h-4 w-4" /></Button>
                                 </a>
                             )}
                             <Button variant="ghost" size="icon" onClick={() => handleOpenModal(r)}>

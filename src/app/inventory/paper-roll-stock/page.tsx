@@ -193,7 +193,7 @@ export default function PaperRollStockPage() {
                 const uniqueKeys = new Set<string>();
 
                 for (let i = 1; i < lines.length; i++) {
-                    const values = lines[i].trim().split(',');
+                    const values = lines[i].trim().split(',').map(v => v.replace(/"/g, '').trim());
                     const [designName, width, totalProcured, usedWeight, damagedWeight, blockedWeight] = values.map(v => v.replace(/"/g, '').trim());
                     
                     if (!validDesignNames.has(designName)) {
@@ -260,59 +260,59 @@ export default function PaperRollStockPage() {
     return (
         <MainLayout>
             <div className="flex flex-col gap-4">
-                <PageHeader
-                    title="Paper Roll Stock"
-                    description="Live inventory of paper rolls by design and width."
-                />
-                
-                <div className="flex items-center justify-between gap-2">
-                    <Button asChild variant="outline" className="w-fit" onClick={() => setIsNavigating(true)}>
+                 <div className="flex items-center justify-between">
+                    <PageHeader
+                        title="Paper Roll Stock"
+                        description="Live inventory of paper rolls by design and width."
+                    />
+                    <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
                         <Link href="/inventory" aria-label="Back">
                             <ArrowLeft className="mr-2" />
                             Back
                         </Link>
                     </Button>
-                    <div className="flex gap-2">
-                        <input
-                            type="file"
-                            ref={importInputRef}
-                            className="hidden"
-                            accept=".csv"
-                            onChange={handleImport}
-                        />
-                         <TooltipProvider>
-                            <Tooltip>
-                                <TooltipTrigger asChild>
-                                    <Button variant="outline" size="icon" onClick={() => importInputRef.current?.click()}>
-                                        <Upload />
-                                    </Button>
-                                </TooltipTrigger>
-                                <TooltipContent>
-                                    <p>Import</p>
-                                </TooltipContent>
-                            </Tooltip>
-                            <Tooltip>
-                                <TooltipTrigger asChild>
-                                    <Button variant="outline" size="icon" onClick={handleExport}>
-                                        <Download />
-                                    </Button>
-                                </TooltipTrigger>
-                                <TooltipContent>
-                                    <p>Export</p>
-                                </TooltipContent>
-                            </Tooltip>
-                             <Tooltip>
-                                <TooltipTrigger asChild>
-                                    <Button onClick={handleSave} disabled={saving}>
-                                        {saving ? <Loader2 className="animate-spin" /> : <Save />}
-                                    </Button>
-                                </TooltipTrigger>
-                                <TooltipContent>
-                                    <p>Save Changes</p>
-                                </TooltipContent>
-                            </Tooltip>
-                        </TooltipProvider>
-                    </div>
+                </div>
+                
+                <div className="flex items-center justify-end gap-2">
+                    <input
+                        type="file"
+                        ref={importInputRef}
+                        className="hidden"
+                        accept=".csv"
+                        onChange={handleImport}
+                    />
+                     <TooltipProvider>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button variant="outline" size="icon" onClick={() => importInputRef.current?.click()}>
+                                    <Upload />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                                <p>Import</p>
+                            </TooltipContent>
+                        </Tooltip>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button variant="outline" size="icon" onClick={handleExport}>
+                                    <Download />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                                <p>Export</p>
+                            </TooltipContent>
+                        </Tooltip>
+                         <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button onClick={handleSave} disabled={saving}>
+                                    {saving ? <Loader2 className="animate-spin" /> : <Save />}
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                                <p>Save Changes</p>
+                            </TooltipContent>
+                        </Tooltip>
+                    </TooltipProvider>
                 </div>
 
                 <Card>

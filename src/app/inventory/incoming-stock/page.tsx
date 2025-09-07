@@ -28,14 +28,12 @@ export default function IncomingStockPage() {
                         title="Incoming Stock"
                         description="Select a category to log new supplies."
                     />
-                    <div className="flex gap-2">
-                        <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
-                            <Link href="/inventory">
-                                <ArrowLeft className="mr-2 h-4 w-4" />
-                                Back to Inventory
-                            </Link>
-                        </Button>
-                    </div>
+                    <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
+                        <Link href="/inventory">
+                            <ArrowLeft className="mr-2 h-4 w-4" />
+                            Back to Inventory
+                        </Link>
+                    </Button>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
