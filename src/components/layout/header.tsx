@@ -34,7 +34,7 @@ import { useAuth } from "@/context/auth-context";
 import { useTheme } from "next-themes";
 import * as React from "react";
 import { useToast } from "@/hooks/use-toast";
-import { resetAllData } from "@/data/firebase-data";
+import { resetAllData, sendExpiryNotifications } from "@/data/firebase-data";
 import { cn } from "@/lib/utils";
 import { NotificationsPopover } from "../notifications/notifications-popover";
 import { useRouter } from "next/navigation";
@@ -48,7 +48,14 @@ export function Header() {
   const [isResetAlertOpen, setIsResetAlertOpen] = React.useState(false);
   const isAdmin = userDetails?.role === 'Admin';
   const isManager = userDetails?.role === 'Manager';
+  const isManagerOrAdmin = isAdmin || isManager;
   const [isSheetOpen, setIsSheetOpen] = React.useState(false);
+
+  React.useEffect(() => {
+    if (isManagerOrAdmin) {
+        sendExpiryNotifications();
+    }
+  }, [isManagerOrAdmin]);
 
   const getDisplayName = () => {
     if (userDetails?.firstName && userDetails?.lastName) {

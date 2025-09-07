@@ -9,7 +9,7 @@ import { ModuleCard } from "@/components/module-card";
 import { Boxes, Factory, Truck, GanttChartSquare, Receipt, Users, FileText, Undo2, FileBadge } from "lucide-react";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
-import { getCertificates, sendExpiryNotifications } from "@/data/firebase-data";
+import { getCertificates } from "@/data/firebase-data";
 import { Certificate } from "@/lib/types";
 import { differenceInDays, isBefore, startOfToday, format } from "date-fns";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -104,11 +104,8 @@ export default function ModulesPage() {
         
         if (isManagerOrAdmin) {
             const checkCertificates = async () => {
-                // This will now generate bell-icon notifications as well.
-                await sendExpiryNotifications();
-
                 const certs = await getCertificates();
-                const today = new Date();
+                const today = startOfToday();
                 
                 const expiringOrExpired = certs.filter(cert => {
                     if (!cert.expiresAt) return false;

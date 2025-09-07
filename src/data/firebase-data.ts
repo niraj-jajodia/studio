@@ -1,5 +1,6 @@
 
 
+
 import { db, storage } from "@/lib/firebase";
 import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem, BoardPhoto, StockAllocation, OrderItem, FulfillInventoryMapping, Notification, Certificate, DailyCashExpense, CashExpenseTotals } from "@/lib/types";
 import { get, ref, remove, set, update, push, increment, query, orderByChild, equalTo } from "firebase/database";
@@ -870,10 +871,7 @@ export async function uploadCertificate(file: File, title: string, expiresAt?: s
     // After successful upload, check if a notification needs to be sent
     if (newCert.expiresAt) {
         try {
-            const usersSnapshot = await get(usersRef);
-            if (usersSnapshot.exists()) {
-                await sendNotificationForCertificate(newCert, usersSnapshot.val());
-            }
+            await sendExpiryNotifications(); // This will handle checking and sending if needed
         } catch (e) {
             console.error("Failed to send notification for new certificate", e);
         }
@@ -931,18 +929,4 @@ export async function deleteCertificate(cert: Certificate): Promise<void> {
     }
     
     await remove(certDbRef);
-}
-
-export async function recalculateAndSetCashExpenseTotals(): Promise<CashExpenseTotals> {
-    const allExpenses = await getDailyCashExpenses();
-    const totals = allExpenses.reduce((acc, expense) => {
-        const credit = (expense.creditItems || []).reduce((sum, item) => sum + item.amount, 0);
-        const debit = (expense.debitItems || []).reduce((sum, item) => sum + item.amount, 0);
-        acc.totalCredit += credit;
-        acc.totalDebit += debit;
-        return acc;
-    }, { totalCredit: 0, totalDebit: 0 });
-
-    await set(totalsRef, totals);
-    return totals;
 }
