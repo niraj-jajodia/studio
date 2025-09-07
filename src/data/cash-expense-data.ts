@@ -231,3 +231,17 @@ export async function deleteDailyCashExpense(date: string): Promise<void> {
 
     return update(ref(db), updates);
 }
+
+export async function recalculateAndSetCashExpenseTotals(): Promise<CashExpenseTotals> {
+    const allExpenses = await getDailyCashExpenses();
+    const totals = allExpenses.reduce((acc, expense) => {
+        const credit = (expense.creditItems || []).reduce((sum, item) => sum + item.amount, 0);
+        const debit = (expense.debitItems || []).reduce((sum, item) => sum + item.amount, 0);
+        acc.totalCredit += credit;
+        acc.totalDebit += debit;
+        return acc;
+    }, { totalCredit: 0, totalDebit: 0 });
+
+    await set(totalsRef, totals);
+    return totals;
+}

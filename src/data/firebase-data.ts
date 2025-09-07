@@ -1,5 +1,6 @@
 
 
+
 import { db, storage } from "@/lib/firebase";
 import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem, BoardPhoto, StockAllocation, OrderItem, FulfillInventoryMapping, Notification, Certificate, DailyCashExpense, CashExpenseTotals } from "@/lib/types";
 import { get, ref, remove, set, update, push, increment, query, orderByChild, equalTo } from "firebase/database";
@@ -812,19 +813,7 @@ async function deleteFolderContents(path: string) {
     }
 }
 
-export async function recalculateAndSetCashExpenseTotals(): Promise<CashExpenseTotals> {
-    const allExpenses = await getDailyCashExpenses();
-    const totals = allExpenses.reduce((acc, expense) => {
-        const credit = (expense.creditItems || []).reduce((sum, item) => sum + item.amount, 0);
-        const debit = (expense.debitItems || []).reduce((sum, item) => sum + item.amount, 0);
-        acc.totalCredit += credit;
-        acc.totalDebit += debit;
-        return acc;
-    }, { totalCredit: 0, totalDebit: 0 });
 
-    await set(totalsRef, totals);
-    return totals;
-}
 
 
 // --- Certificates ---

@@ -16,7 +16,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { recalculateAndSetCashExpenseTotals } from "@/data/firebase-data";
+import { recalculateAndSetCashExpenseTotals } from "@/data/cash-expense-data";
 
 export function DataMigrationCard() {
     const { toast } = useToast();
