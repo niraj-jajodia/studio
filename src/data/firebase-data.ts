@@ -532,6 +532,7 @@ export async function uploadProfilePicture(uid: string, file: File): Promise<str
 }
 
 // --- Notifications ---
+let isNotificationCheckRunning = false;
 
 export async function getNotificationsForUser(uid: string): Promise<Notification[]> {
     try {
@@ -566,6 +567,11 @@ export async function markAllNotificationsAsRead(uid: string): Promise<void> {
 }
 
 export async function sendExpiryNotifications() {
+  if (isNotificationCheckRunning) {
+    return;
+  }
+  isNotificationCheckRunning = true;
+
   try {
     const [allCerts, allUsersSnapshot, allNotificationsSnapshot] = await Promise.all([
       getCertificates(),
@@ -591,10 +597,8 @@ export async function sendExpiryNotifications() {
       if (daysUntilExpiry <= 30) {
         for (const uid of adminManagerUids) {
           const userNotifications = Object.values(allNotifications[uid] || {}) as Notification[];
-          const existingNotification = userNotifications.some(
-            n => n.documentId === cert.id
-          );
-
+          const existingNotification = userNotifications.some(n => n.documentId === cert.id);
+          
           if (!existingNotification) {
             const isExpired = isBefore(expiryDate, today);
             const title = `${isExpired ? 'License Expired' : 'License Expiring'}: ${cert.title}`;
@@ -621,6 +625,8 @@ export async function sendExpiryNotifications() {
     await Promise.all(notificationPromises);
   } catch (error) {
     console.error("Error sending expiry notifications", error);
+  } finally {
+    isNotificationCheckRunning = false;
   }
 }
 
@@ -862,10 +868,15 @@ export async function uploadCertificate(file: File, title: string, expiresAt?: s
     
     // After successful upload, check if a notification needs to be sent
     if (newCert.expiresAt) {
-        try {
-            await sendExpiryNotifications(); // This will handle checking and sending if needed
-        } catch (e) {
-            console.error("Failed to send notification for new certificate", e);
+        const expiryDate = new Date(newCert.expiresAt);
+        const daysUntilExpiry = differenceInDays(expiryDate, startOfToday());
+        if (daysUntilExpiry <= 30) {
+            try {
+                // This function is now safe to call here, as it contains its own singleton check.
+                await sendExpiryNotifications(); 
+            } catch (e) {
+                console.error("Failed to send notification for new certificate", e);
+            }
         }
     }
     
@@ -924,4 +935,5 @@ export async function deleteCertificate(cert: Certificate): Promise<void> {
 }
 
     
+
 
