@@ -1,7 +1,5 @@
 
 
-
-
 import { db, storage } from "@/lib/firebase";
 import { AcRoomPaperStockItem, ChemicalStockItem, OrderItem, PaperRollSupply, PvcStockItem, RawBoardStockItem, RawBoardSupply, ReadyBoardStockItem, ChemicalSupply, PvcSupply, StockAllocation, Order, FulfillInventoryMapping, GoodsReturn } from "@/lib/types";
 import { get, ref, update, push, set, increment, remove, query, orderByChild, equalTo, onValue } from "firebase/database";
@@ -43,9 +41,9 @@ export async function updateRawBoardStock(updates: Record<string, Partial<RawBoa
 export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | null, newItems: OrderItem[]): Promise<void> {
     const updates: Record<string, any> = {};
 
-    // Filter for items that are in 'Draft' status, as only these affect the totalOrder count.
+    // Filter for items that are in 'Draft' or initial status, as only these affect the totalOrder count.
     const oldDraftQtyMap = (oldItems || [])
-        .filter(item => item.orderItemStatus === 'Draft' || !item.orderItemStatus) // Include items with no status as drafts
+        .filter(item => !item.isFulfilledFromStock && (item.orderItemStatus === 'Draft' || !item.orderItemStatus))
         .reduce((acc, item) => {
             const key = `${item.boardType}-${String(item.thickness).replace('.', '_')}-${item.size}`;
             acc[key] = (acc[key] || 0) + item.quantity;
@@ -53,7 +51,7 @@ export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | nu
         }, {} as Record<string, number>);
     
     const newDraftQtyMap = (newItems || [])
-        .filter(item => item.orderItemStatus === 'Draft' || !item.orderItemStatus)
+        .filter(item => !item.isFulfilledFromStock && (item.orderItemStatus === 'Draft' || !item.orderItemStatus))
         .reduce((acc, item) => {
             const key = `${item.boardType}-${String(item.thickness).replace('.', '_')}-${item.size}`;
             acc[key] = (acc[key] || 0) + item.quantity;
