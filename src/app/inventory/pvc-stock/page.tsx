@@ -106,7 +106,7 @@ export default function PvcStockPage() {
                 const lines = text.split('\n').filter(line => line.trim() !== '');
                 if (lines.length < 2) throw new Error("CSV file is empty or has no data rows.");
 
-                const headers = lines[0].trim().split(',').map(h => h.replace(/"/g, ''));
+                const headers = lines[0].trim().split(',').map(h => h.replace(/"/g, '').trim());
                 const expectedHeaders = ["PVC Type", "Width (ft)", "Quantity"];
                 if (headers.length !== expectedHeaders.length || !headers.every((h, i) => h === expectedHeaders[i])) {
                      throw new Error("Invalid CSV headers. Expected: " + expectedHeaders.join(', '));
@@ -202,6 +202,13 @@ export default function PvcStockPage() {
     
     return (
         <MainLayout>
+            <input
+                type="file"
+                ref={importInputRef}
+                className="hidden"
+                accept=".csv"
+                onChange={handleImport}
+            />
             <div className="flex flex-col gap-4">
                 <div className="flex items-center justify-between">
                     <PageHeader
@@ -216,64 +223,60 @@ export default function PvcStockPage() {
                     </Button>
                 </div>
                 
-                <div className="flex items-center justify-end gap-2">
-                    <input
-                        type="file"
-                        ref={importInputRef}
-                        className="hidden"
-                        accept=".csv"
-                        onChange={handleImport}
-                    />
-                    <TooltipProvider>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button variant="outline" size="icon" onClick={() => importInputRef.current?.click()}>
-                                    <Upload />
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                <p>Import CSV</p>
-                            </TooltipContent>
-                        </Tooltip>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button variant="outline" size="icon" onClick={handleExport}>
-                                    <Download />
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                <p>Export CSV</p>
-                            </TooltipContent>
-                        </Tooltip>
-                         <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button onClick={handleSave} disabled={saving}>
-                                    {saving ? <Loader2 className="animate-spin" /> : <Save />}
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                <p>Save Changes</p>
-                            </TooltipContent>
-                        </Tooltip>
-                         <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button variant="outline" size="icon" onClick={fetchInitialData} disabled={loading}>
-                                    <RefreshCw />
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                <p>Refresh Data</p>
-                            </TooltipContent>
-                        </Tooltip>
-                    </TooltipProvider>
-                </div>
-
                 <Card>
                     <CardHeader>
-                        <CardTitle>Stock Levels</CardTitle>
-                        <CardDescription>
-                            Current quantity for each PVC type and width. Update via CSV import.
-                        </CardDescription>
+                        <div className="flex items-center justify-between">
+                            <div>
+                                <CardTitle>Stock Levels</CardTitle>
+                                <CardDescription>
+                                    Current quantity for each PVC type and width. Update via CSV import.
+                                </CardDescription>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <TooltipProvider>
+                                     <Tooltip>
+                                        <TooltipTrigger asChild>
+                                            <Button variant="outline" size="icon" onClick={fetchInitialData} disabled={loading}>
+                                                <RefreshCw />
+                                            </Button>
+                                        </TooltipTrigger>
+                                        <TooltipContent>
+                                            <p>Refresh Data</p>
+                                        </TooltipContent>
+                                    </Tooltip>
+                                    <Tooltip>
+                                        <TooltipTrigger asChild>
+                                            <Button variant="outline" size="icon" onClick={() => importInputRef.current?.click()}>
+                                                <Upload />
+                                            </Button>
+                                        </TooltipTrigger>
+                                        <TooltipContent>
+                                            <p>Import CSV</p>
+                                        </TooltipContent>
+                                    </Tooltip>
+                                    <Tooltip>
+                                        <TooltipTrigger asChild>
+                                            <Button variant="outline" size="icon" onClick={handleExport}>
+                                                <Download />
+                                            </Button>
+                                        </TooltipTrigger>
+                                        <TooltipContent>
+                                            <p>Export CSV</p>
+                                        </TooltipContent>
+                                    </Tooltip>
+                                    <Tooltip>
+                                        <TooltipTrigger asChild>
+                                            <Button onClick={handleSave} disabled={saving}>
+                                                {saving ? <Loader2 className="animate-spin" /> : <Save />}
+                                            </Button>
+                                        </TooltipTrigger>
+                                        <TooltipContent>
+                                            <p>Save Changes</p>
+                                        </TooltipContent>
+                                    </Tooltip>
+                                </TooltipProvider>
+                            </div>
+                        </div>
                     </CardHeader>
                     <CardContent>
                         <div className="max-h-[60vh] overflow-y-auto border rounded-md">

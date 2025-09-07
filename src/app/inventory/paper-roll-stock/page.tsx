@@ -259,6 +259,13 @@ export default function PaperRollStockPage() {
     
     return (
         <MainLayout>
+            <input
+                type="file"
+                ref={importInputRef}
+                className="hidden"
+                accept=".csv"
+                onChange={handleImport}
+            />
             <div className="flex flex-col gap-4">
                  <div className="flex items-center justify-between">
                     <PageHeader
@@ -273,58 +280,6 @@ export default function PaperRollStockPage() {
                     </Button>
                 </div>
                 
-                <div className="flex items-center justify-end gap-2">
-                    <input
-                        type="file"
-                        ref={importInputRef}
-                        className="hidden"
-                        accept=".csv"
-                        onChange={handleImport}
-                    />
-                    <TooltipProvider>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button variant="outline" size="icon" onClick={() => importInputRef.current?.click()}>
-                                    <Upload />
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                <p>Import CSV</p>
-                            </TooltipContent>
-                        </Tooltip>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button variant="outline" size="icon" onClick={handleExport}>
-                                    <Download />
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                <p>Export CSV</p>
-                            </TooltipContent>
-                        </Tooltip>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button onClick={handleSave} disabled={saving}>
-                                    {saving ? <Loader2 className="animate-spin" /> : <Save />}
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                <p>Save Changes</p>
-                            </TooltipContent>
-                        </Tooltip>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button variant="outline" size="icon" onClick={fetchInitialData} disabled={loading}>
-                                    <RefreshCw />
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                <p>Refresh Data</p>
-                            </TooltipContent>
-                        </Tooltip>
-                    </TooltipProvider>
-                </div>
-
                 <Card>
                     <CardHeader>
                         <div className="flex items-center justify-between">
@@ -344,6 +299,46 @@ export default function PaperRollStockPage() {
                                         </TooltipTrigger>
                                         <TooltipContent>
                                             <p>Toggle Filter</p>
+                                        </TooltipContent>
+                                    </Tooltip>
+                                    <Tooltip>
+                                        <TooltipTrigger asChild>
+                                            <Button variant="outline" size="icon" onClick={fetchInitialData} disabled={loading}>
+                                                <RefreshCw />
+                                            </Button>
+                                        </TooltipTrigger>
+                                        <TooltipContent>
+                                            <p>Refresh Data</p>
+                                        </TooltipContent>
+                                    </Tooltip>
+                                    <Tooltip>
+                                        <TooltipTrigger asChild>
+                                            <Button variant="outline" size="icon" onClick={() => importInputRef.current?.click()}>
+                                                <Upload />
+                                            </Button>
+                                        </TooltipTrigger>
+                                        <TooltipContent>
+                                            <p>Import CSV</p>
+                                        </TooltipContent>
+                                    </Tooltip>
+                                    <Tooltip>
+                                        <TooltipTrigger asChild>
+                                            <Button variant="outline" size="icon" onClick={handleExport}>
+                                                <Download />
+                                            </Button>
+                                        </TooltipTrigger>
+                                        <TooltipContent>
+                                            <p>Export CSV</p>
+                                        </TooltipContent>
+                                    </Tooltip>
+                                    <Tooltip>
+                                        <TooltipTrigger asChild>
+                                            <Button onClick={handleSave} disabled={saving}>
+                                                {saving ? <Loader2 className="animate-spin" /> : <Save />}
+                                            </Button>
+                                        </TooltipTrigger>
+                                        <TooltipContent>
+                                            <p>Save Changes</p>
                                         </TooltipContent>
                                     </Tooltip>
                                 </TooltipProvider>
