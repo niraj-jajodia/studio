@@ -1,7 +1,7 @@
 
 
 import { db, storage } from "@/lib/firebase";
-import { get, ref, remove, set, update, increment, query, orderByChild, equalTo } from "firebase/database";
+import { get, ref, remove, set, update, increment, query, orderByChild, equalTo, push } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
 import { format } from "date-fns";
 import type { ProductionReportEntry, DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, ReadyBoardStockItem, Order, OrderItem, FulfillPaperInventoryMapping, KettlePlanEntry, ReportChemicalUsage, PlanAttachment } from "@/lib/types";
@@ -90,11 +90,13 @@ const getReportAttachmentsRefForDate = (date: string) => ref(db, `production-rep
 
 export async function uploadReportAttachment(date: Date, file: File): Promise<PlanAttachment> {
     const dateString = format(date, "yyyy-MM-dd");
-    const newAttachmentRef = push(getReportAttachmentsRefForDate(dateString));
+    const attachmentsRef = getReportAttachmentsRefForDate(dateString);
+    const newAttachmentRef = push(attachmentsRef);
     const newId = newAttachmentRef.key;
     if (!newId) throw new Error("Failed to generate new attachment ID.");
     
-    const filePath = `production-reports/${dateString}/attachments/${newId}/${file.name}`;
+    // Store in a dedicated folder in storage
+    const filePath = `production-report-attachments/${dateString}/${newId}/${file.name}`;
     const fileStorageRef = storageRef(storage, filePath);
     
     await uploadBytes(fileStorageRef, file);
@@ -108,11 +110,11 @@ export async function uploadReportAttachment(date: Date, file: File): Promise<Pl
         uploadedAt: new Date().toISOString(),
     };
     
-    // Instead of set(), use update() to ensure the parent path is created.
+    // Create the DB entry for the attachment.
+    // This also ensures the parent date node exists.
     const updates: Record<string, any> = {};
     updates[`production-reports/${dateString}/attachments/${newId}`] = attachment;
 
-    // Check if the root date entry exists, if not, add some basic info.
     const reportDateRef = ref(db, `production-reports/${dateString}`);
     const snapshot = await get(reportDateRef);
     if (!snapshot.exists()) {
