@@ -1,10 +1,11 @@
 
+
 "use client";
 
 import * as React from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
-import { Bell, Loader2, CheckCheck } from "lucide-react";
+import { Bell, Loader2, CheckCheck, AlertTriangle } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
 import { getNotificationsForUser, markAllNotificationsAsRead, markNotificationAsRead } from "@/data/firebase-data";
 import { Notification } from "@/lib/types";
@@ -55,7 +56,12 @@ export function NotificationsPopover() {
         if (!user) return;
         setIsNavigating(true);
         setIsOpen(false);
-        router.push(`/orders/${notification.orderId}/edit`);
+        if(notification.orderId) {
+            router.push(`/orders/${notification.orderId}/edit`);
+        }
+        if (notification.documentId) {
+            router.push(`/certificates`);
+        }
         
         if (!notification.read) {
             await markNotificationAsRead(user.uid, notification.id);
@@ -124,7 +130,10 @@ export function NotificationsPopover() {
                                         )}
                                         onClick={() => handleNotificationClick(notification)}
                                     >
-                                        <p className="text-sm font-medium">{notification.title}</p>
+                                        <p className="text-sm font-medium flex items-center gap-1.5">
+                                            {notification.isCritical && <AlertTriangle className="h-4 w-4 text-destructive" />}
+                                            {notification.title}
+                                        </p>
                                         <p className="text-xs text-muted-foreground">{notification.message}</p>
                                         <p className="text-xs text-muted-foreground mt-1">
                                             {formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true })}

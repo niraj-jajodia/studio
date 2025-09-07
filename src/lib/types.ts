@@ -641,6 +641,7 @@ export type Notification = {
   documentId?: string; // For licenses/certificates
   createdAt: string;
   read: boolean;
+  isCritical?: boolean;
 };
 
 export type Certificate = {
@@ -692,3 +693,4 @@ export type CashExpenseTotals = {
     totalCredit: number;
     totalDebit: number;
 };
+

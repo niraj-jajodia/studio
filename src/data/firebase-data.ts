@@ -598,31 +598,10 @@ export async function sendExpiryNotifications() {
                 for (const uid of adminManagerUids) {
                     const userNotifications = Object.values(allNotifications[uid] || {}) as Notification[];
                     
-                    const mostRecentNotification = userNotifications
-                        .filter(n => n.documentId === cert.id)
-                        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0];
+                    const existingNotification = userNotifications.find(n => n.documentId === cert.id);
 
-                    let shouldCreateNew = true;
-
-                    if (mostRecentNotification) {
-                        const lastNotifDate = new Date(mostRecentNotification.createdAt);
+                    if (!existingNotification) {
                         const isUrgent = daysUntilExpiry <= 7;
-
-                        if (isUrgent) {
-                            // Daily check for urgent items
-                            if (isSameDay(lastNotifDate, today)) {
-                                shouldCreateNew = false;
-                            }
-                        } else {
-                            // Weekly check for less urgent items
-                            const sevenDaysAgo = subDays(today, 7);
-                            if (isAfter(lastNotifDate, sevenDaysAgo)) {
-                                shouldCreateNew = false;
-                            }
-                        }
-                    }
-
-                    if (shouldCreateNew) {
                         const isExpired = isBefore(expiryDate, today);
                         const title = `${isExpired ? 'License Expired' : 'License Expiring'}: ${cert.title}`;
                         const message = isExpired
@@ -639,6 +618,7 @@ export async function sendExpiryNotifications() {
                           documentId: cert.id,
                           createdAt: new Date().toISOString(),
                           read: false,
+                          isCritical: isUrgent,
                         };
                         notificationPromises.push(set(newNotificationRef, notification));
                     }
@@ -958,6 +938,7 @@ export async function deleteCertificate(cert: Certificate): Promise<void> {
 }
 
     
+
 
 
 
