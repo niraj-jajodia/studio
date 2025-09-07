@@ -184,6 +184,7 @@ export type PaperRollStockItem = {
     usedWeight?: number;
     damagedWeight?: number;
     blockedWeight?: number;
+    inventoryAdjustment?: number;
 };
 
 export type ReadyBoardStockItem = {
@@ -694,5 +695,6 @@ export type CashExpenseTotals = {
     totalCredit: number;
     totalDebit: number;
 };
+
 
 

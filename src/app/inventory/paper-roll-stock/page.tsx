@@ -85,21 +85,25 @@ export default function PaperRollStockPage() {
             const usedWeight = data.usedWeight || 0;
             const damagedWeight = data.damagedWeight || 0;
             const blockedWeight = data.blockedWeight || 0;
+            const inventoryAdjustment = data.inventoryAdjustment || 0;
 
-            const grossWeight = totalProcured - usedWeight - damagedWeight;
-            const netWeight = totalProcured - usedWeight - damagedWeight - blockedWeight;
+            const grossWeight = totalProcured - usedWeight - damagedWeight - inventoryAdjustment;
+            const netWeight = grossWeight - blockedWeight;
 
             return {
                 ...combo,
                 ...data,
                 totalProcured,
                 grossWeight,
-                netWeight
+                netWeight,
+                inventoryAdjustment,
             };
         }).filter(item => {
-            const hasProcuredStock = item.totalProcured && item.totalProcured > 0;
+            const hasStockValue = item.totalProcured || item.usedWeight || item.damagedWeight || item.blockedWeight || item.inventoryAdjustment;
+            if (!hasStockValue) return false;
+            
             const hasFilterMatch = designFilter ? item.designName.toLowerCase().includes(designFilter.toLowerCase()) : true;
-            return hasProcuredStock && hasFilterMatch;
+            return hasFilterMatch;
         });
 
     }, [productConfig, stockData, designFilter]);
@@ -108,12 +112,13 @@ export default function PaperRollStockPage() {
         setSaving(true);
         try {
             const updatesToSave = Object.entries(stockData).reduce((acc, [key, data]) => {
-                if (data.totalProcured || data.usedWeight || data.damagedWeight || data.blockedWeight) {
+                if (data.totalProcured || data.usedWeight || data.damagedWeight || data.blockedWeight || data.inventoryAdjustment) {
                     acc[key] = {
                         totalProcured: data.totalProcured || 0,
                         usedWeight: data.usedWeight || 0,
                         damagedWeight: data.damagedWeight || 0,
-                        blockedWeight: data.blockedWeight || 0
+                        blockedWeight: data.blockedWeight || 0,
+                        inventoryAdjustment: data.inventoryAdjustment || 0,
                     };
                 }
                 return acc;
@@ -133,7 +138,7 @@ export default function PaperRollStockPage() {
     
     const handleExport = () => {
         if (!productConfig) return;
-        const headers = ["Design Name", "Width (ft)", "Total Procured (kg)", "Used Weight (kg)", "Damaged Weight (kg)", "Blocked Weight (kg)"];
+        const headers = ["Design Name", "Width (ft)", "Total Procured (kg)", "Used Weight (kg)", "Damaged Weight (kg)", "Blocked Weight (kg)", "Inventory Adjustment (kg)"];
         
         const allCombinations = productConfig.designOptions.flatMap(design => 
             standardWidths.map(width => ({
@@ -152,6 +157,7 @@ export default function PaperRollStockPage() {
                 currentData.usedWeight || 0,
                 currentData.damagedWeight || 0,
                 currentData.blockedWeight || 0,
+                currentData.inventoryAdjustment || 0,
             ]
         });
 
@@ -180,8 +186,8 @@ export default function PaperRollStockPage() {
                 const lines = text.split('\n').filter(line => line.trim() !== '');
                 if (lines.length < 2) throw new Error("CSV file is empty or has no data rows.");
 
-                const headers = lines[0].trim().split(',').map(h => h.replace(/"/g, ''));
-                const expectedHeaders = ["Design Name", "Width (ft)", "Total Procured (kg)", "Used Weight (kg)", "Damaged Weight (kg)", "Blocked Weight (kg)"];
+                const headers = lines[0].trim().split(',').map(h => h.replace(/"/g, '').trim());
+                const expectedHeaders = ["Design Name", "Width (ft)", "Total Procured (kg)", "Used Weight (kg)", "Damaged Weight (kg)", "Blocked Weight (kg)", "Inventory Adjustment (kg)"];
                 if (headers.length !== expectedHeaders.length || !headers.every((h, i) => h === expectedHeaders[i])) {
                      throw new Error("Invalid CSV headers. Expected: " + expectedHeaders.join(', '));
                 }
@@ -194,7 +200,7 @@ export default function PaperRollStockPage() {
 
                 for (let i = 1; i < lines.length; i++) {
                     const values = lines[i].trim().split(',').map(v => v.replace(/"/g, '').trim());
-                    const [designName, width, totalProcured, usedWeight, damagedWeight, blockedWeight] = values.map(v => v.replace(/"/g, '').trim());
+                    const [designName, width, totalProcured, usedWeight, damagedWeight, blockedWeight, inventoryAdjustment] = values;
                     
                     if (!validDesignNames.has(designName)) {
                          throw new Error(`Invalid Design Name in CSV on row ${i+1}: "${designName}". Please ensure it exists in the product configuration.`);
@@ -218,7 +224,8 @@ export default function PaperRollStockPage() {
                         totalProcured: Number(totalProcured),
                         usedWeight: Number(usedWeight),
                         damagedWeight: Number(damagedWeight),
-                        blockedWeight: Number(blockedWeight)
+                        blockedWeight: Number(blockedWeight),
+                        inventoryAdjustment: Number(inventoryAdjustment),
                     };
                     setImportProgress(prev => prev ? { ...prev, processed: i } : prev);
                 }
@@ -245,6 +252,16 @@ export default function PaperRollStockPage() {
         }
         setIsFilterVisible(newVisibility);
     };
+
+    const handleAdjustmentChange = (key: string, value: string) => {
+        setStockData(prev => ({
+            ...prev,
+            [key]: {
+                ...prev[key],
+                inventoryAdjustment: Number(value),
+            }
+        }));
+    }
 
 
     if (loading) {
@@ -364,6 +381,7 @@ export default function PaperRollStockPage() {
                                         <TableHead>Used (kg)</TableHead>
                                         <TableHead>Damaged (kg)</TableHead>
                                         <TableHead>Blocked (kg)</TableHead>
+                                        <TableHead>Inv. Adj. (kg)</TableHead>
                                         <TableHead>Gross Wt (kg)</TableHead>
                                         <TableHead>Net Wt (kg)</TableHead>
                                     </TableRow>
@@ -377,13 +395,21 @@ export default function PaperRollStockPage() {
                                             <TableCell>{item.usedWeight || 0}</TableCell>
                                             <TableCell>{item.damagedWeight || 0}</TableCell>
                                             <TableCell>{item.blockedWeight || 0}</TableCell>
+                                            <TableCell>
+                                                <Input
+                                                    type="number"
+                                                    value={item.inventoryAdjustment || ""}
+                                                    onChange={(e) => handleAdjustmentChange(item.key, e.target.value)}
+                                                    className="w-24"
+                                                />
+                                            </TableCell>
                                             <TableCell className="font-semibold">{item.grossWeight}</TableCell>
                                             <TableCell className="font-semibold text-primary">{item.netWeight}</TableCell>
                                         </TableRow>
                                     ))}
                                      {displayData.length === 0 && (
                                         <TableRow>
-                                            <TableCell colSpan={8} className="text-center text-muted-foreground h-24">
+                                            <TableCell colSpan={9} className="text-center text-muted-foreground h-24">
                                                  {designFilter ? 'No stock found for this filter.' : 'No stock data available.'}
                                             </TableCell>
                                         </TableRow>
