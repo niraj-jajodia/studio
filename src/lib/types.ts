@@ -173,6 +173,7 @@ export type RawBoardStockItem = {
     totalReady?: number;
     totalBGrade?: number;
     totalDispatched?: number;
+    inventoryAdjustment?: number;
 };
 
 export type PaperRollStockItem = {
@@ -693,4 +694,5 @@ export type CashExpenseTotals = {
     totalCredit: number;
     totalDebit: number;
 };
+
 

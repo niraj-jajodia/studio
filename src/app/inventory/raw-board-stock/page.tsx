@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -83,9 +84,10 @@ export default function RawBoardStockPage() {
             const totalReady = data.totalReady || 0;
             const totalBGrade = data.totalBGrade || 0;
             const totalDispatched = data.totalDispatched || 0;
+            const inventoryAdjustment = data.inventoryAdjustment || 0;
 
-            const grossQuantity = totalProcured - totalReady - totalBGrade - totalDispatched;
-            const netQuantity = totalProcured - totalOrder - totalReady - totalBGrade - totalDispatched;
+            const grossQuantity = totalProcured - totalReady - totalBGrade - totalDispatched - inventoryAdjustment;
+            const netQuantity = totalProcured - totalOrder - totalReady - totalBGrade - totalDispatched - inventoryAdjustment;
 
             return {
                 ...combo,
@@ -94,7 +96,7 @@ export default function RawBoardStockPage() {
                 netQuantity
             };
         }).filter(item => {
-            const hasStockValue = item.totalProcured || item.totalOrder || item.totalReady || item.totalBGrade || item.totalDispatched;
+            const hasStockValue = item.totalProcured || item.totalOrder || item.totalReady || item.totalBGrade || item.totalDispatched || item.inventoryAdjustment;
             if (!hasStockValue) return false;
             
             if (boardTypeFilter) {
@@ -109,13 +111,14 @@ export default function RawBoardStockPage() {
         setSaving(true);
         try {
             const updatesToSave = Object.entries(stockData).reduce((acc, [key, data]) => {
-                if (data.totalProcured || data.totalOrder || data.totalReady || data.totalBGrade || data.totalDispatched) {
+                if (data.totalProcured || data.totalOrder || data.totalReady || data.totalBGrade || data.totalDispatched || data.inventoryAdjustment) {
                     acc[key] = {
                         totalProcured: data.totalProcured || 0,
                         totalOrder: data.totalOrder || 0,
                         totalReady: data.totalReady || 0,
                         totalBGrade: data.totalBGrade || 0,
                         totalDispatched: data.totalDispatched || 0,
+                        inventoryAdjustment: data.inventoryAdjustment || 0,
                     };
                 }
                 return acc;
@@ -147,7 +150,7 @@ export default function RawBoardStockPage() {
             });
         });
         
-        const headers = ["Board Type", "Thickness (mm)", "Size (ft)", "Total Procured", "Total Order", "Total Ready", "Total B-Grade", "Total Dispatched"];
+        const headers = ["Board Type", "Thickness (mm)", "Size (ft)", "Total Procured", "Total Order", "Total Ready", "Total B-Grade", "Total Dispatched", "Inventory Adjustment"];
         const rows = allCombinations.map(item => {
             const currentData = stockData[item.key] || {};
              return [
@@ -159,6 +162,7 @@ export default function RawBoardStockPage() {
                 currentData.totalReady || 0,
                 currentData.totalBGrade || 0,
                 currentData.totalDispatched || 0,
+                currentData.inventoryAdjustment || 0,
             ];
         });
 
@@ -188,7 +192,7 @@ export default function RawBoardStockPage() {
                 if (lines.length < 2) throw new Error("CSV file is empty or has no data rows.");
                 
                 const headers = lines[0].trim().split(',').map(h => h.replace(/"/g, ''));
-                const expectedHeaders = ["Board Type", "Thickness (mm)", "Size (ft)", "Total Procured", "Total Order", "Total Ready", "Total B-Grade", "Total Dispatched"];
+                const expectedHeaders = ["Board Type", "Thickness (mm)", "Size (ft)", "Total Procured", "Total Order", "Total Ready", "Total B-Grade", "Total Dispatched", "Inventory Adjustment"];
                 if (headers.length !== expectedHeaders.length || !headers.every((h, i) => h === expectedHeaders[i])) {
                      throw new Error("Invalid CSV headers. Expected: " + expectedHeaders.join(', '));
                 }
@@ -211,7 +215,7 @@ export default function RawBoardStockPage() {
 
                 for (let i = 1; i < lines.length; i++) {
                     const values = lines[i].trim().split(',').map(v => v.replace(/"/g, ''));
-                    const [boardType, thickness, size, totalProcured, totalOrder, totalReady, totalBGrade, totalDispatched] = values.map(v => v.trim());
+                    const [boardType, thickness, size, totalProcured, totalOrder, totalReady, totalBGrade, totalDispatched, inventoryAdjustment] = values.map(v => v.trim());
                     
                     const thicknessString = String(thickness).replace(/\./g, '_');
                     const key = `${boardType}-${thicknessString}-${size}`;
@@ -235,6 +239,7 @@ export default function RawBoardStockPage() {
                         totalReady: Number(totalReady),
                         totalBGrade: Number(totalBGrade),
                         totalDispatched: Number(totalDispatched),
+                        inventoryAdjustment: Number(inventoryAdjustment),
                     };
                     setImportProgress(prev => prev ? { ...prev, processed: i } : prev);
                 }
@@ -262,6 +267,16 @@ export default function RawBoardStockPage() {
         setIsFilterVisible(newVisibility);
     };
 
+    const handleAdjustmentChange = (key: string, value: string) => {
+        setStockData(prev => ({
+            ...prev,
+            [key]: {
+                ...prev[key],
+                inventoryAdjustment: Number(value),
+            }
+        }));
+    }
+
 
     if (loading) {
         return (
@@ -275,7 +290,7 @@ export default function RawBoardStockPage() {
     
     return (
         <MainLayout>
-            <input
+             <input
                 type="file"
                 ref={importInputRef}
                 className="hidden"
@@ -283,7 +298,7 @@ export default function RawBoardStockPage() {
                 onChange={handleImport}
             />
             <div className="flex flex-col gap-4">
-                <div className="flex items-center justify-between">
+                 <div className="flex items-center justify-between">
                     <PageHeader
                         title="Raw Board Stock"
                         description="Live inventory of raw materials. Update values via CSV import."
@@ -375,13 +390,14 @@ export default function RawBoardStockPage() {
                                 <TableHeader className="sticky top-0 bg-background z-10">
                                     <TableRow>
                                         <TableHead>Board Type</TableHead>
-                                        <TableHead>Thickness (mm)</TableHead>
-                                        <TableHead>Size (ft)</TableHead>
-                                        <TableHead>Total Procured</TableHead>
-                                        <TableHead>Total Order</TableHead>
-                                        <TableHead>Total Ready</TableHead>
-                                        <TableHead>Total B-Grade</TableHead>
-                                        <TableHead>Total Dispatched</TableHead>
+                                        <TableHead>Thickness</TableHead>
+                                        <TableHead>Size</TableHead>
+                                        <TableHead>Procured</TableHead>
+                                        <TableHead>Order</TableHead>
+                                        <TableHead>Ready</TableHead>
+                                        <TableHead>B-Grade</TableHead>
+                                        <TableHead>Dispatched</TableHead>
+                                        <TableHead>Inv. Adj.</TableHead>
                                         <TableHead>Gross Qty</TableHead>
                                         <TableHead>Net Qty</TableHead>
                                     </TableRow>
@@ -390,20 +406,28 @@ export default function RawBoardStockPage() {
                                     {displayData.map(item => (
                                         <TableRow key={item.key}>
                                             <TableCell className="font-medium">{item.boardType}</TableCell>
-                                            <TableCell>{item.thickness}</TableCell>
-                                            <TableCell>{item.size}</TableCell>
+                                            <TableCell>{item.thickness}mm</TableCell>
+                                            <TableCell>{item.size}ft</TableCell>
                                             <TableCell>{item.totalProcured || 0}</TableCell>
                                             <TableCell>{item.totalOrder || 0}</TableCell>
                                             <TableCell>{item.totalReady || 0}</TableCell>
                                             <TableCell>{item.totalBGrade || 0}</TableCell>
                                             <TableCell>{item.totalDispatched || 0}</TableCell>
+                                            <TableCell>
+                                                <Input
+                                                    type="number"
+                                                    value={item.inventoryAdjustment || ""}
+                                                    onChange={(e) => handleAdjustmentChange(item.key, e.target.value)}
+                                                    className="w-20"
+                                                />
+                                            </TableCell>
                                             <TableCell className="font-semibold">{item.grossQuantity}</TableCell>
                                             <TableCell className="font-semibold text-primary">{item.netQuantity}</TableCell>
                                         </TableRow>
                                     ))}
                                     {displayData.length === 0 && (
                                         <TableRow>
-                                            <TableCell colSpan={10} className="text-center text-muted-foreground h-24">
+                                            <TableCell colSpan={11} className="text-center text-muted-foreground h-24">
                                                 {boardTypeFilter ? 'No stock found for this filter.' : 'No stock data available.'}
                                             </TableCell>
                                         </TableRow>
@@ -417,3 +441,4 @@ export default function RawBoardStockPage() {
         </MainLayout>
     );
 }
+
