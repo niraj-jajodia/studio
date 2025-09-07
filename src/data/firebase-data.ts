@@ -1,6 +1,5 @@
 
 
-
 import { db, storage } from "@/lib/firebase";
 import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem, BoardPhoto, StockAllocation, OrderItem, FulfillInventoryMapping, Notification, Certificate, DailyCashExpense, CashExpenseTotals } from "@/lib/types";
 import { get, ref, remove, set, update, push, increment, query, orderByChild, equalTo } from "firebase/database";
@@ -572,10 +571,13 @@ async function sendNotificationForCertificate(cert: Certificate, users: Record<s
     const today = startOfToday();
     const expiryDate = new Date(cert.expiresAt!);
     const daysUntilExpiry = differenceInDays(expiryDate, today);
+    const isExpired = isBefore(expiryDate, today);
 
     if (daysUntilExpiry > 30) return; // Don't notify if not expiring soon
 
-    const oneWeekAgo = subDays(today, 7);
+    const message = isExpired
+        ? `Expired on ${format(expiryDate, 'PPP')}. Please take action.`
+        : `Expires in ${daysUntilExpiry} day(s) on ${format(expiryDate, 'PPP')}.`;
 
     for (const uid of adminUids) {
         const userNotificationsRef = ref(db, `notifications/${uid}`);
@@ -584,25 +586,21 @@ async function sendNotificationForCertificate(cert: Certificate, users: Record<s
         
         let shouldSend = true;
         if (existingNotifSnapshot.exists()) {
+            // If an identical, unread notification already exists, don't send another one.
             const existingNotifs = Object.values(existingNotifSnapshot.val()) as Notification[];
-            // If any recent notification exists for this cert, don't send a new one
-            const hasRecentNotif = existingNotifs.some(n => isAfter(new Date(n.createdAt), oneWeekAgo));
-            if (hasRecentNotif) {
+            const hasIdenticalUnread = existingNotifs.some(n => n.message === message && !n.read);
+            if (hasIdenticalUnread) {
                 shouldSend = false;
             }
         }
         
         if (shouldSend) {
             const newNotificationRef = push(userNotificationsRef);
-            const isExpired = isBefore(expiryDate, today);
-            
             const notification: Notification = {
                 id: newNotificationRef.key!,
                 type: 'license_expiry',
                 title: `${isExpired ? 'License Expired' : 'License Expiring'}: ${cert.title}`,
-                message: isExpired
-                    ? `Expired on ${format(expiryDate, 'PPP')}. Please take action.`
-                    : `Expires in ${daysUntilExpiry} day(s) on ${format(expiryDate, 'PPP')}.`,
+                message,
                 documentId: cert.id,
                 createdAt: new Date().toISOString(),
                 read: false,
