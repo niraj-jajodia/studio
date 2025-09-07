@@ -25,10 +25,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 
-const MAX_FILES = 5;
-const MAX_FILE_SIZE_MB = 5;
-const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
-
 interface AttachmentsProps {
     selectedDate: Date;
     type: 'plan' | 'report';
@@ -42,6 +38,15 @@ export function Attachments({ selectedDate, type }: AttachmentsProps) {
     const [loadingAttachments, setLoadingAttachments] = React.useState(true);
     const [attachmentToDelete, setAttachmentToDelete] = React.useState<PlanAttachment | null>(null);
     
+    const isReport = type === 'report';
+    const MAX_FILES = isReport ? 1 : 5;
+    const MAX_FILE_SIZE_MB = isReport ? 2 : 5;
+    const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
+    const ACCEPTED_FILES = isReport ? ".pdf" : "image/*,.pdf";
+    const DESCRIPTION_TEXT = isReport 
+        ? `Max 1 file. Max ${MAX_FILE_SIZE_MB}MB. PDF only.`
+        : `Max ${MAX_FILES} files. Max ${MAX_FILE_SIZE_MB}MB each. PDF and images accepted.`;
+
     const fetchAttachments = React.useCallback(async (date: Date) => {
         setLoadingAttachments(true);
         try {
@@ -69,7 +74,7 @@ export function Attachments({ selectedDate, type }: AttachmentsProps) {
         const totalFiles = attachments.length + filesToUpload.length + newFiles.length;
 
         if (totalFiles > MAX_FILES) {
-            toast({ title: "Upload Limit Exceeded", description: `You can only upload a maximum of ${MAX_FILES} files.`, variant: "destructive" });
+            toast({ title: "Upload Limit Exceeded", description: `You can only upload a maximum of ${MAX_FILES} file(s).`, variant: "destructive" });
             return;
         }
 
@@ -79,7 +84,7 @@ export function Attachments({ selectedDate, type }: AttachmentsProps) {
             return;
         }
 
-        setFilesToUpload(prev => [...prev, ...newFiles]);
+        setFilesToUpload(isReport ? newFiles.slice(0,1) : prev => [...prev, ...newFiles]);
     };
 
     const handleUpload = async () => {
@@ -153,13 +158,13 @@ export function Attachments({ selectedDate, type }: AttachmentsProps) {
                         <Input 
                             id={`attachments-upload-${type}`}
                             type="file" 
-                            multiple 
-                            accept="image/*,.pdf" 
+                            multiple={!isReport}
+                            accept={ACCEPTED_FILES}
                             onChange={handleFileChange}
                             disabled={loading || attachments.length >= MAX_FILES}
                         />
                         <p className="text-xs text-muted-foreground">
-                            Max {MAX_FILES} files. Max {MAX_FILE_SIZE_MB}MB each. PDF and images accepted.
+                            {DESCRIPTION_TEXT}
                         </p>
                     </div>
 
