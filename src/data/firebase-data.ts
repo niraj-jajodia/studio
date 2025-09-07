@@ -567,51 +567,59 @@ export async function markAllNotificationsAsRead(uid: string): Promise<void> {
 
 export async function sendExpiryNotifications() {
   try {
-    const [allCerts, allUsersSnapshot] = await Promise.all([
-        getCertificates(),
-        get(usersRef)
+    const [allCerts, allUsersSnapshot, allNotificationsSnapshot] = await Promise.all([
+      getCertificates(),
+      get(usersRef),
+      get(notificationsRef),
     ]);
 
     if (!allUsersSnapshot.exists()) return;
     const allUsers = allUsersSnapshot.val() as Record<string, UserDetails>;
-    const adminManagerUids = Object.keys(allUsers).filter(uid => allUsers[uid].role === 'Admin' || allUsers[uid].role === 'Manager');
+    const allNotifications = allNotificationsSnapshot.val() || {};
 
+    const adminManagerUids = Object.keys(allUsers).filter(uid => allUsers[uid].role === 'Admin' || allUsers[uid].role === 'Manager');
     if (adminManagerUids.length === 0) return;
 
     const today = startOfToday();
     const notificationPromises: Promise<void>[] = [];
 
     for (const cert of allCerts) {
-        if (!cert.expiresAt) continue;
+      if (!cert.expiresAt) continue;
+      const expiryDate = new Date(cert.expiresAt);
+      const daysUntilExpiry = differenceInDays(expiryDate, today);
 
-        const expiryDate = new Date(cert.expiresAt);
-        const daysUntilExpiry = differenceInDays(expiryDate, today);
+      if (daysUntilExpiry <= 30) {
+        for (const uid of adminManagerUids) {
+          const userNotifications = Object.values(allNotifications[uid] || {}) as Notification[];
+          const existingNotification = userNotifications.some(
+            n => n.documentId === cert.id
+          );
 
-        if (daysUntilExpiry <= 30) {
-             const isExpired = isBefore(expiryDate, today);
-             const title = `${isExpired ? 'License Expired' : 'License Expiring'}: ${cert.title}`;
-             const message = isExpired
-                ? `Expired on ${format(expiryDate, 'PPP')}. Please take action.`
-                : `Expires in ${daysUntilExpiry} day(s) on ${format(expiryDate, 'PPP')}.`;
+          if (!existingNotification) {
+            const isExpired = isBefore(expiryDate, today);
+            const title = `${isExpired ? 'License Expired' : 'License Expiring'}: ${cert.title}`;
+            const message = isExpired
+              ? `Expired on ${format(expiryDate, 'PPP')}. Please take action.`
+              : `Expires in ${daysUntilExpiry} day(s) on ${format(expiryDate, 'PPP')}.`;
             
-            for (const uid of adminManagerUids) {
-                const userNotificationsRef = ref(db, `notifications/${uid}`);
-                const newNotificationRef = push(userNotificationsRef);
-                const notification: Notification = {
-                    id: newNotificationRef.key!,
-                    type: 'license_expiry',
-                    title: title,
-                    message: message,
-                    documentId: cert.id,
-                    createdAt: new Date().toISOString(),
-                    read: false,
-                };
-                notificationPromises.push(set(newNotificationRef, notification));
-            }
+            const userNotificationsRef = ref(db, `notifications/${uid}`);
+            const newNotificationRef = push(userNotificationsRef);
+            const notification: Notification = {
+              id: newNotificationRef.key!,
+              type: 'license_expiry',
+              title: title,
+              message: message,
+              documentId: cert.id,
+              createdAt: new Date().toISOString(),
+              read: false,
+            };
+            notificationPromises.push(set(newNotificationRef, notification));
+          }
         }
+      }
     }
     await Promise.all(notificationPromises);
-  } catch(error) {
+  } catch (error) {
     console.error("Error sending expiry notifications", error);
   }
 }
@@ -916,3 +924,4 @@ export async function deleteCertificate(cert: Certificate): Promise<void> {
 }
 
     
+
