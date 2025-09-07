@@ -90,18 +90,10 @@ const getReportAttachmentsRefForDate = (date: string) => ref(db, `production-rep
 
 export async function uploadReportAttachment(date: Date, file: File): Promise<PlanAttachment> {
     const dateString = format(date, "yyyy-MM-dd");
-    const attachmentsForDateRef = getReportAttachmentsRefForDate(dateString);
-    const newAttachmentRef = push(attachmentsForDateRef);
+    const newAttachmentRef = push(getReportAttachmentsRefForDate(dateString));
     const newId = newAttachmentRef.key;
     if (!newId) throw new Error("Failed to generate new attachment ID.");
-
-    // Ensure the parent report node for the date exists
-    const reportDateRef = ref(db, `production-reports/${dateString}`);
-    const snapshot = await get(reportDateRef);
-    if (!snapshot.exists()) {
-        await set(reportDateRef, { date: dateString, uploadedAt: new Date().toISOString() });
-    }
-
+    
     const filePath = `production-reports/${dateString}/attachments/${newId}/${file.name}`;
     const fileStorageRef = storageRef(storage, filePath);
     
@@ -115,8 +107,20 @@ export async function uploadReportAttachment(date: Date, file: File): Promise<Pl
         type: file.type,
         uploadedAt: new Date().toISOString(),
     };
+    
+    // Instead of set(), use update() to ensure the parent path is created.
+    const updates: Record<string, any> = {};
+    updates[`production-reports/${dateString}/attachments/${newId}`] = attachment;
 
-    await set(newAttachmentRef, attachment);
+    // Check if the root date entry exists, if not, add some basic info.
+    const reportDateRef = ref(db, `production-reports/${dateString}`);
+    const snapshot = await get(reportDateRef);
+    if (!snapshot.exists()) {
+        updates[`production-reports/${dateString}/date`] = dateString;
+        updates[`production-reports/${dateString}/uploadedAt`] = new Date().toISOString();
+    }
+    
+    await update(ref(db), updates);
     return attachment;
 }
 
