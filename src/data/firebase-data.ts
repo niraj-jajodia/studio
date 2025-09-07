@@ -6,7 +6,7 @@ import { get, ref, remove, set, update, push, increment, query, orderByChild, eq
 import { uploadBytes, ref as storageRef, getDownloadURL, listAll, deleteObject } from "firebase/storage";
 import { designOptions as defaultDesignOptions } from "./design-options";
 import { updateRawBoardStockForOrderEdit, revertReadyBoardStockQuantity, updateReadyBoardStockForFulfillment, getDailyCashExpenses } from "./inventory-data";
-import { differenceInDays, isBefore, isAfter, subDays } from "date-fns";
+import { differenceInDays, isBefore, isAfter, subDays, startOfToday } from "date-fns";
 import { format } from "date-fns";
 
 const ordersRef = ref(db, 'orders');
@@ -931,4 +931,18 @@ export async function deleteCertificate(cert: Certificate): Promise<void> {
     }
     
     await remove(certDbRef);
+}
+
+export async function recalculateAndSetCashExpenseTotals(): Promise<CashExpenseTotals> {
+    const allExpenses = await getDailyCashExpenses();
+    const totals = allExpenses.reduce((acc, expense) => {
+        const credit = (expense.creditItems || []).reduce((sum, item) => sum + item.amount, 0);
+        const debit = (expense.debitItems || []).reduce((sum, item) => sum + item.amount, 0);
+        acc.totalCredit += credit;
+        acc.totalDebit += debit;
+        return acc;
+    }, { totalCredit: 0, totalDebit: 0 });
+
+    await set(totalsRef, totals);
+    return totals;
 }
