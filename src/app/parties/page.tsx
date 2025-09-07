@@ -13,7 +13,7 @@ import { getCustomersFirebase, deleteCustomerFirebase, getOrdersByCustomerId } f
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/auth-context";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
@@ -33,9 +33,10 @@ interface OrdersModalProps {
     customer: Customer | null;
     orders: Order[];
     loading: boolean;
+    onViewOrder: (order: Order) => void;
 }
 
-function OrdersModal({ isOpen, onClose, customer, orders, loading }: OrdersModalProps) {
+function OrdersModal({ isOpen, onClose, customer, orders, loading, onViewOrder }: OrdersModalProps) {
     return (
         <Dialog open={isOpen} onOpenChange={onClose}>
             <DialogContent className="max-w-3xl">
@@ -59,7 +60,11 @@ function OrdersModal({ isOpen, onClose, customer, orders, loading }: OrdersModal
                             <TableBody>
                                 {orders.map(order => (
                                     <TableRow key={order.id}>
-                                        <TableCell><Link className="text-primary hover:underline" href={`/orders/${order.id}/edit`}>{order.id.substring(0,6)}...</Link></TableCell>
+                                        <TableCell>
+                                            <Button variant="link" className="p-0 h-auto" onClick={() => onViewOrder(order)}>
+                                                {order.id.substring(0,6)}...
+                                            </Button>
+                                        </TableCell>
                                         <TableCell>{format(new Date(order.createdAt), "PPP")}</TableCell>
                                         <TableCell><Badge variant="outline" className={statusColors[order.status]}>{order.status}</Badge></TableCell>
                                     </TableRow>
@@ -76,6 +81,53 @@ function OrdersModal({ isOpen, onClose, customer, orders, loading }: OrdersModal
     );
 }
 
+function CustomerOrderDetailsModal({ order, onClose }: { order: Order | null, onClose: () => void }) {
+    if (!order) return null;
+
+    return (
+        <Dialog open={!!order} onOpenChange={onClose}>
+            <DialogContent className="max-w-4xl">
+                 <DialogHeader>
+                    <DialogTitle>Order Details #{order.id.substring(0,6)}...</DialogTitle>
+                    <DialogDescription>For {order.customerName} on {format(new Date(order.createdAt), "PPP")}</DialogDescription>
+                </DialogHeader>
+                 <div className="max-h-[60vh] overflow-y-auto pr-4">
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Item Details</TableHead>
+                                <TableHead>Qty</TableHead>
+                                <TableHead>Status</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {order.items.map((item, index) => (
+                                <TableRow key={item.id || index}>
+                                    <TableCell>
+                                        <div className="font-medium">{item.boardType} {item.thickness}mm {item.size}ft</div>
+                                        <div className="text-sm text-muted-foreground">
+                                            {item.lamination} {item.laminateFinish && `- ${item.laminateFinish}`}
+                                        </div>
+                                         <div className="text-xs text-muted-foreground">
+                                            {item.side1Design}{item.side2Design && ` / ${item.side2Design}`}
+                                        </div>
+                                    </TableCell>
+                                    <TableCell>{item.quantity}</TableCell>
+                                    <TableCell><Badge variant="secondary">{item.orderItemStatus || "N/A"}</Badge></TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                 </div>
+                 <DialogFooter>
+                    <Button variant="outline" onClick={onClose}>Close</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+
 export default function ManageCustomersPage() {
     const { setIsNavigating } = useAuth();
     const [customers, setCustomers] = React.useState<Customer[]>([]);
@@ -85,6 +137,7 @@ export default function ManageCustomersPage() {
     const [customerToViewOrders, setCustomerToViewOrders] = React.useState<Customer | null>(null);
     const [orders, setOrders] = React.useState<Order[]>([]);
     const [loadingOrders, setLoadingOrders] = React.useState(false);
+    const [selectedOrderDetails, setSelectedOrderDetails] = React.useState<Order | null>(null);
 
     const fetchCustomers = React.useCallback(async () => {
         try {
@@ -133,6 +186,9 @@ export default function ManageCustomersPage() {
         }
     };
     
+    const handleViewOrderDetails = (order: Order) => {
+        setSelectedOrderDetails(order);
+    };
 
     return (
         <MainLayout>
@@ -157,6 +213,12 @@ export default function ManageCustomersPage() {
                 customer={customerToViewOrders}
                 orders={orders}
                 loading={loadingOrders}
+                onViewOrder={handleViewOrderDetails}
+            />
+
+            <CustomerOrderDetailsModal 
+                order={selectedOrderDetails}
+                onClose={() => setSelectedOrderDetails(null)}
             />
 
             <div className="flex flex-col gap-4">
