@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -9,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { uploadPlanAttachment, getPlanAttachments, deletePlanAttachment } from "@/data/production-attachments-data";
+import { getReportAttachments, uploadReportAttachment, deleteReportAttachment } from "@/data/production-reports-data";
 import { PlanAttachment } from "@/lib/types";
 import { Loader2, Upload, FileText, Image as ImageIcon, Download, Trash2, Link as LinkIcon } from "lucide-react";
 import {
@@ -27,25 +29,32 @@ const MAX_FILES = 5;
 const MAX_FILE_SIZE_MB = 5;
 const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
 
-export function Attachments({ selectedDate }: { selectedDate: Date }) {
+interface AttachmentsProps {
+    selectedDate: Date;
+    type: 'plan' | 'report';
+}
+
+export function Attachments({ selectedDate, type }: AttachmentsProps) {
     const { toast } = useToast();
     const [attachments, setAttachments] = React.useState<PlanAttachment[]>([]);
     const [filesToUpload, setFilesToUpload] = React.useState<File[]>([]);
     const [loading, setLoading] = React.useState(false);
     const [loadingAttachments, setLoadingAttachments] = React.useState(true);
     const [attachmentToDelete, setAttachmentToDelete] = React.useState<PlanAttachment | null>(null);
-
+    
     const fetchAttachments = React.useCallback(async (date: Date) => {
         setLoadingAttachments(true);
         try {
-            const fetchedAttachments = await getPlanAttachments(date);
+            const fetchedAttachments = type === 'plan' 
+                ? await getPlanAttachments(date)
+                : await getReportAttachments(date);
             setAttachments(fetchedAttachments);
         } catch (error) {
-            toast({ title: "Error", description: "Could not load attachments.", variant: "destructive" });
+            toast({ title: "Error", description: `Could not load ${type} attachments.`, variant: "destructive" });
         } finally {
             setLoadingAttachments(false);
         }
-    }, [toast]);
+    }, [toast, type]);
     
     React.useEffect(() => {
         if(selectedDate) {
@@ -77,8 +86,10 @@ export function Attachments({ selectedDate }: { selectedDate: Date }) {
         if (filesToUpload.length === 0) return;
         setLoading(true);
 
+        const uploadFn = type === 'plan' ? uploadPlanAttachment : uploadReportAttachment;
+
         try {
-            await Promise.all(filesToUpload.map(file => uploadPlanAttachment(selectedDate, file)));
+            await Promise.all(filesToUpload.map(file => uploadFn(selectedDate, file)));
             toast({ title: "Success", description: `${filesToUpload.length} file(s) uploaded successfully.` });
             setFilesToUpload([]);
             fetchAttachments(selectedDate); // Refresh attachments list
@@ -92,8 +103,11 @@ export function Attachments({ selectedDate }: { selectedDate: Date }) {
     const handleDelete = async () => {
         if (!attachmentToDelete) return;
         setLoading(true);
+
+        const deleteFn = type === 'plan' ? deletePlanAttachment : deleteReportAttachment;
+
         try {
-            await deletePlanAttachment(selectedDate, attachmentToDelete);
+            await deleteFn(selectedDate, attachmentToDelete);
             toast({ title: "Attachment Deleted", description: `"${attachmentToDelete.name}" has been deleted.` });
             fetchAttachments(selectedDate);
         } catch (error) {
@@ -131,13 +145,13 @@ export function Attachments({ selectedDate }: { selectedDate: Date }) {
             <Card>
                 <CardHeader>
                     <CardTitle>Attachments</CardTitle>
-                    <CardDescription>Upload relevant documents or images for this day's plan.</CardDescription>
+                    <CardDescription>Upload relevant documents or images for this day's {type}.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <div className="grid w-full items-center gap-1.5">
-                        <Label htmlFor="attachments-upload">Upload Files</Label>
+                        <Label htmlFor={`attachments-upload-${type}`}>Upload Files</Label>
                         <Input 
-                            id="attachments-upload" 
+                            id={`attachments-upload-${type}`}
                             type="file" 
                             multiple 
                             accept="image/*,.pdf" 

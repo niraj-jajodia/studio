@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -257,7 +258,7 @@ export default function ProductionPlanPage() {
                                             id="shutdown-switch"
                                             checked={isShutdown}
                                             onCheckedChange={handleShutdownToggle}
-                                            disabled={!selectedDate || loading || (reportForSelectedDate?.url && !isShutdown) as boolean}
+                                            disabled={!selectedDate || loading || (reportForSelectedDate?.attachments && !isShutdown) as boolean}
                                         />
                                     </div>
                                 </div>
@@ -305,7 +306,7 @@ export default function ProductionPlanPage() {
                                         ))}
                                     </CardContent>
                                 </Card>
-                                {selectedDate && <Attachments selectedDate={selectedDate} />}
+                                {selectedDate && <Attachments selectedDate={selectedDate} type="plan" />}
                             </div>
                         )}
                     </div>

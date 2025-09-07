@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -143,7 +144,7 @@ export default function ProductionReportPage() {
 
   const datesWithReports = React.useMemo(() => {
       return Object.entries(reports)
-        .filter(([, info]) => !!info.url)
+        .filter(([, info]) => !!info.url || Object.values(info).some(machine => typeof machine === 'object' && machine !== null && Object.keys(machine).length > 0))
         .map(([dateStr]) => new Date(new Date(dateStr).setHours(0,0,0,0)));
   }, [reports]);
 
@@ -263,7 +264,7 @@ export default function ProductionReportPage() {
                                 ))}
                             </CardContent>
                         </Card>
-                        {selectedDate && <Attachments selectedDate={selectedDate} />}
+                        {selectedDate && <Attachments selectedDate={selectedDate} type="report" />}
                     </div>
                 )}
             </div>

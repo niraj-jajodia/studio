@@ -4,7 +4,7 @@ import { db, storage } from "@/lib/firebase";
 import { get, ref, remove, set, update, increment, query, orderByChild, equalTo } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
 import { format } from "date-fns";
-import type { ProductionReportEntry, DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, ReadyBoardStockItem, Order, OrderItem, FulfillPaperInventoryMapping, KettlePlanEntry, ReportChemicalUsage } from "@/lib/types";
+import type { ProductionReportEntry, DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, ReadyBoardStockItem, Order, OrderItem, FulfillPaperInventoryMapping, KettlePlanEntry, ReportChemicalUsage, PlanAttachment } from "@/lib/types";
 import { addReadyBoardStock, updateReadyBoardStockQuantity, deleteReadyBoardStock, findOrCreateGenericReadyStock, incrementReadyBoardStockQuantity } from "./inventory-data";
 import { getPaperRollStock } from "./inventory-data";
 import { getDryerPlanEntry, getPress1PlanEntry, getPress2PlanEntry, getPackingPlanEntry, getKettlePlanEntries, findMappingByPlanId } from "./production-plan-data";
@@ -28,35 +28,8 @@ export type ReportInfo = {
   press2?: Record<string, ProductionReportEntry>;
   packing?: Record<string, ProductionReportEntry>;
   kettle?: Record<string, ProductionReportEntry>;
+  attachments?: Record<string, PlanAttachment>;
 };
-
-/**
- * Uploads a production report for a specific date.
- * @param date The date of the report.
- * @param file The PDF file to upload.
- * @returns The download URL of the uploaded file.
- */
-export async function uploadProductionReport(date: Date, file: File): Promise<string> {
-    const dateString = format(date, "yyyy-MM-dd");
-    const filePath = `production-reports/${dateString}/report.pdf`;
-    const fileStorageRef = storageRef(storage, filePath);
-
-    await uploadBytes(fileStorageRef, file);
-    const downloadUrl = await getDownloadURL(fileStorageRef);
-
-    const reportInfo: ReportInfo = {
-        date: dateString,
-        url: downloadUrl,
-        name: file.name,
-        uploadedAt: new Date().toISOString(),
-    };
-
-    // This will overwrite any existing data (e.g. shutdown status) for the day
-    const reportDbRef = ref(db, `production-reports/${dateString}`);
-    await set(reportDbRef, reportInfo);
-    
-    return downloadUrl;
-}
 
 /**
  * Retrieves a map of all production reports, with the date string as the key.
@@ -101,10 +74,10 @@ export async function setProductionShutdownStatus(date: Date, isShutdown: boolea
         await set(reportDbRef, shutdownInfo);
     } else {
         // If un-checking shutdown, and there's no report URL, just delete the entry.
-        if (existingData && !existingData.url) {
+        if (existingData && !existingData.url && !existingData.attachments) {
             await remove(reportDbRef);
         } else if (existingData?.status === 'shutdown') {
-            // If we are un-marking shutdown, but there is a report, just remove the status field.
+            // If we are un-marking shutdown, but there is a report or attachment, just remove the status field.
             const { status, shutdownReason, ...rest } = existingData;
             await set(reportDbRef, rest);
         }
@@ -112,25 +85,66 @@ export async function setProductionShutdownStatus(date: Date, isShutdown: boolea
 }
 
 
-/**
- * Gets the URL of a production report for a specific date.
- * @param date The date to get the report for.
- * @returns The URL string, or null if no report exists.
- */
-export async function getProductionReportUrl(date: Date): Promise<string | null> {
+// --- Report Attachments ---
+const getReportAttachmentsRefForDate = (date: string) => ref(db, `production-reports/${date}/attachments`);
+
+export async function uploadReportAttachment(date: Date, file: File): Promise<PlanAttachment> {
     const dateString = format(date, "yyyy-MM-dd");
+    const newAttachmentRef = push(getReportAttachmentsRefForDate(dateString));
+    const newId = newAttachmentRef.key;
+    if (!newId) throw new Error("Failed to generate new attachment ID.");
+
+    const filePath = `production-reports/${dateString}/attachments/${newId}/${file.name}`;
+    const fileStorageRef = storageRef(storage, filePath);
+    
+    await uploadBytes(fileStorageRef, file);
+    const downloadUrl = await getDownloadURL(fileStorageRef);
+
+    const attachment: PlanAttachment = {
+        id: newId,
+        name: file.name,
+        url: downloadUrl,
+        type: file.type,
+        uploadedAt: new Date().toISOString(),
+    };
+
+    await set(newAttachmentRef, attachment);
+    return attachment;
+}
+
+export async function getReportAttachments(date: Date): Promise<PlanAttachment[]> {
+    const dateString = format(date, "yyyy-MM-dd");
+    const attachmentsRef = getReportAttachmentsRefForDate(dateString);
     try {
-        const reportDbRef = ref(db, `production-reports/${dateString}/url`);
-        const snapshot = await get(reportDbRef);
+        const snapshot = await get(attachmentsRef);
         if (snapshot.exists()) {
-            return snapshot.val();
+            const data = snapshot.val();
+            const attachments = Object.values(data) as PlanAttachment[];
+            return attachments.sort((a,b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime());
         }
-        return null;
+        return [];
     } catch (error) {
-        console.error("Firebase read failed for production report URL:", error);
-        return null;
+        console.error(`Firebase read failed for report attachments on ${dateString}:`, error);
+        return [];
     }
 }
+
+export async function deleteReportAttachment(date: Date, attachment: PlanAttachment): Promise<void> {
+    const dateString = format(date, "yyyy-MM-dd");
+    const fileDbRef = ref(db, `production-reports/${dateString}/attachments/${attachment.id}`);
+    
+    try {
+        const fileStorageRef = storageRef(storage, attachment.url);
+        await deleteObject(fileStorageRef);
+    } catch (error: any) {
+        if (error.code !== 'storage/object-not-found') {
+            console.error("Failed to delete attachment from Storage:", error);
+            throw error;
+        }
+    }
+    await remove(fileDbRef);
+}
+
 
 
 // --- Machine-specific Production Report Entries ---
@@ -139,11 +153,10 @@ export async function addProductionReportEntry(
   machine: 'dryer' | 'press1' | 'press2' | 'packing' | 'kettle',
   planId: string,
   entry: Omit<ProductionReportEntry, 'id'>,
+  existingReport: ProductionReportEntry | null,
   planItem: ItemType
 ): Promise<void> {
   const reportEntryRef = ref(db, `production-reports/${date}/${machine}/${planId}`);
-  const existingReportSnap = await get(reportEntryRef);
-  const existingReport: ProductionReportEntry | null = existingReportSnap.val();
 
   const reportEntryData: ProductionReportEntry = {
     id: planItem.id,
@@ -323,7 +336,7 @@ export async function addProductionReportEntry(
           updates[`orders/${order.id}/items/${itemIndex}/remainingqty`] = Math.max(0, newRemaining);
           
           if (newRemaining <= 0) {
-              const newStatus = (currentItem.pvc === 'No PVC') ? 'Completed' : 'Pending Packing';
+              const newStatus = (currentItem.pvc === 'No PVC' || !currentItem.pvc) ? 'Completed' : 'Pending Packing';
               updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = newStatus;
           } else {
                 updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = 'In Production';
@@ -475,7 +488,7 @@ export async function deleteProductionReportEntry(
                 updates[`orders/${order.id}/items/${itemIndex}/remainingqty`] = newRemainingQty;
 
                 if (newRemainingQty <= 0) {
-                    const newStatus = (currentItem.pvc === 'No PVC') ? 'Completed' : 'Pending Packing';
+                    const newStatus = (currentItem.pvc === 'No PVC' || !currentItem.pvc) ? 'Completed' : 'Pending Packing';
                     updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = newStatus;
                 } else {
                     updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = 'In Production';
