@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -162,7 +163,7 @@ export default function DashboardPage() {
     };
 
 
-    const parseAndCreateOrders = async (csvText: string, productConfig: ProductConfig, customers: Customer[]) => {
+    const parseAndCreateOrders = async (csvText: string, productConfig: ProductConfig, initialCustomers: Customer[]) => {
         try {
             const lines = csvText.split('\n').filter(line => line.trim() !== '');
             if (lines.length < 2) throw new Error("CSV file is empty or has no data rows.");
@@ -173,7 +174,8 @@ export default function DashboardPage() {
                 throw new Error("CSV headers do not match the expected format.");
             }
             
-            // Build sets for quick validation lookups
+            const localCustomers = new Map(initialCustomers.map(c => [c.name.toLowerCase(), c]));
+            
             const allProductOptions = {
                 boardTypes: new Set((productConfig.boardTypes || []).map(o => o.value)),
                 laminationOptions: new Set((productConfig.laminationOptions || []).map(o => o.value)),
@@ -311,11 +313,15 @@ export default function DashboardPage() {
             for (const orderData of ordersToCreate) {
                 
                 let customerId = '';
-                const existingCustomer = customers.find(c => c.name.toLowerCase() === orderData.customerName.toLowerCase());
+                const customerNameKey = orderData.customerName.toLowerCase();
+                let existingCustomer = localCustomers.get(customerNameKey);
+
                 if(existingCustomer) {
                     customerId = existingCustomer.id;
                     if (orderData.contactNumber && orderData.contactNumber !== existingCustomer.contactNumber) {
                         await updateCustomerFirebase(existingCustomer.id, { contactNumber: orderData.contactNumber });
+                        // Update local map as well
+                        localCustomers.set(customerNameKey, { ...existingCustomer, contactNumber: orderData.contactNumber });
                     }
                 } else {
                      try {
@@ -324,6 +330,7 @@ export default function DashboardPage() {
                             contactNumber: orderData.contactNumber || ''
                         });
                         customerId = newCustomer.id;
+                        localCustomers.set(customerNameKey, newCustomer); // Add new customer to local map
                     } catch (error: any) {
                         if (error.message.includes("Customer name must be unique")) {
                              throw new Error(`Duplicate customer name in CSV: "${orderData.customerName}". Customer names must be unique.`);
