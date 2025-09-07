@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { PlusCircle, ChevronsUpDown, Check, Weight, Share2, Loader2, Pencil } from "lucide-react";
+import { PlusCircle, ChevronsUpDown, Check, Weight, Share2, Loader2, Pencil, AlertTriangle } from "lucide-react";
 import { Textarea } from "../ui/textarea";
 import {
   Popover,
@@ -127,6 +127,32 @@ type FailingItemInfo = {
     netQuantity: number;
 }
 
+function ErrorDetailModal({ error, onClose }: { error: string | null; onClose: () => void }) {
+    if (!error) return null;
+    return (
+        <AlertDialog open={!!error} onOpenChange={onClose}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle className="flex items-center gap-2">
+                        <AlertTriangle className="text-destructive" />
+                        An Error Occurred
+                    </AlertDialogTitle>
+                    <AlertDialogDescription>
+                        There was a problem saving the order. Please review the details below.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm overflow-y-auto max-h-60">
+                    <p className="font-bold text-foreground">Error Details:</p>
+                    <p>{error}</p>
+                </div>
+                <AlertDialogFooter>
+                    <Button variant="outline" onClick={onClose}>Close</Button>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+    );
+}
+
 
 export function OrderForm({ order }: OrderFormProps) {
     const { toast } = useToast();
@@ -149,6 +175,7 @@ export function OrderForm({ order }: OrderFormProps) {
     const [itemToDuplicate, setItemToDuplicate] = React.useState<OrderItem | null>(null);
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const [oldOrder, setOldOrder] = React.useState<Order | null>(null);
+    const [submissionError, setSubmissionError] = React.useState<string | null>(null);
 
     React.useEffect(() => {
         setReadyStock(initialReadyStock);
@@ -212,9 +239,25 @@ export function OrderForm({ order }: OrderFormProps) {
 
     const watchedItems = watch('items');
 
+    const calculateWeight = (item: OrderItem, config: ProductConfig | null): number => {
+        if (!config) return 0;
+        const { boardType, thickness, size, quantity } = item;
+        const weightConfig = config.rawBoardWeightConfig;
+
+        if (!weightConfig || !boardType || !thickness || !size || !quantity) {
+            return 0;
+        }
+
+        const thicknessString = String(thickness).replace('.', '_');
+        const weightKey = `${boardType}-${thicknessString}-${size}`;
+        const weightPerBoard = weightConfig[weightKey] || 0;
+
+        return weightPerBoard * quantity;
+    };
+    
     const totalOrderWeight = React.useMemo(() => {
-        return watchedItems.reduce((acc, item) => acc + (item.weight || 0), 0);
-    }, [watchedItems]);
+        return watchedItems.reduce((acc, item) => acc + (calculateWeight(item, productConfig) || 0), 0);
+    }, [watchedItems, productConfig]);
     
     useBeforeUnload(isDirty);
 
@@ -400,7 +443,7 @@ export function OrderForm({ order }: OrderFormProps) {
             }
         });
         
-        const finalTotalWeight = itemsWithId.reduce((acc, item) => acc + (item.weight || 0), 0);
+        const finalTotalWeight = itemsWithId.reduce((acc, item) => acc + (calculateWeight(item, productConfig) || 0), 0);
         
         const orderData = { 
             ...data,
@@ -462,13 +505,9 @@ export function OrderForm({ order }: OrderFormProps) {
         form.reset({}, { keepValues: false });
         setIsNavigating(true);
         router.push(status === 'draft' ? '/orders/draft' : '/orders');
-    } catch (error) {
+    } catch (error: any) {
         console.error("Failed to save order", error);
-        toast({
-            title: "Error Saving Order",
-            description: "There was a problem saving the order.",
-            variant: "destructive"
-        });
+        setSubmissionError(error.message || "An unknown error occurred while saving.");
     } finally {
         setIsSubmitting(false);
     }
@@ -547,21 +586,7 @@ export function OrderForm({ order }: OrderFormProps) {
     }
   };
   
-    const calculateWeight = (item: OrderItem, config: ProductConfig | null): number => {
-        if (!config) return 0;
-        const { boardType, thickness, size, quantity } = item;
-        const weightConfig = config.rawBoardWeightConfig;
-
-        if (!weightConfig || !boardType || !thickness || !size || !quantity) {
-            return 0;
-        }
-
-        const thicknessString = String(thickness).replace('.', '_');
-        const weightKey = `${boardType}-${thicknessString}-${size}`;
-        const weightPerBoard = weightConfig[weightKey] || 0;
-
-        return weightPerBoard * quantity;
-    };
+  
   
   const runSuggestionMatching = (currentData: OrderFormValues, currentReadyStock: ReadyBoardStockItem[]): SuggestedMatch[] => {
       const allMatches: SuggestedMatch[] = [];
@@ -728,7 +753,7 @@ export function OrderForm({ order }: OrderFormProps) {
         const existingItem = currentItems[existingItemIndex];
         const newQuantity = existingItem.quantity + itemData.quantity;
         const newRemaining = (existingItem.remainingqty ?? existingItem.quantity) + itemData.quantity;
-        const newWeight = (existingItem.weight ?? 0) + (itemData.weight ?? 0);
+        const newWeight = (existingItem.weight ?? 0) + (calculateWeight(itemData, productConfig) ?? 0);
         update(existingItemIndex, { ...existingItem, quantity: newQuantity, remainingqty: newRemaining, weight: newWeight });
         toast({ title: "Item Merged", description: "An identical item already existed. The quantities have been combined." });
     } else {
@@ -736,6 +761,7 @@ export function OrderForm({ order }: OrderFormProps) {
             ...itemData, 
             id: `new-${Date.now()}`,
             remainingqty: itemData.quantity,
+            weight: calculateWeight(itemData, productConfig),
         };
         append(newItem);
     }
@@ -766,14 +792,14 @@ export function OrderForm({ order }: OrderFormProps) {
         const existingItem = currentItems[existingItemIndex];
         const newQuantity = existingItem.quantity + itemData.quantity;
         const newRemaining = (existingItem.remainingqty ?? existingItem.quantity) + itemData.quantity;
-        const newWeight = (existingItem.weight ?? 0) + (itemData.weight ?? 0);
+        const newWeight = (existingItem.weight ?? 0) + (calculateWeight(itemData, productConfig) ?? 0);
         update(existingItemIndex, { ...existingItem, quantity: newQuantity, remainingqty: newRemaining, weight: newWeight });
         // Remove the item that was being edited
         remove(editingItemIndex);
         toast({ title: "Item Merged", description: "The updated item matched another item and their quantities were combined." });
     } else {
         // No match found, just update the item in place
-        update(editingItemIndex, { ...itemData, remainingqty: itemData.quantity });
+        update(editingItemIndex, { ...itemData, remainingqty: itemData.quantity, weight: calculateWeight(itemData, productConfig) });
     }
     
     setEditingItemIndex(null);
@@ -872,7 +898,7 @@ export function OrderForm({ order }: OrderFormProps) {
             </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
+      <ErrorDetailModal error={submissionError} onClose={() => setSubmissionError(null)} />
       <AlertDialog open={isStockAlertOpen} onOpenChange={setIsStockAlertOpen}>
         <AlertDialogContent>
             <AlertDialogHeader>
