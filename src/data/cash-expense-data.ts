@@ -103,19 +103,19 @@ export async function addOrUpdateDailyCashExpense(expense: DailyCashExpense & { 
     const oldSnapshot = await get(expenseRef);
     const oldExpense: Omit<DailyCashExpense, 'date'> = oldSnapshot.exists() ? oldSnapshot.val() : { creditItems: [], debitItems: [] };
     
-    let finalCreditItems: CashExpenseItem[];
-    let finalDebitItems: CashExpenseItem[];
+    // When adding new items, they are the only ones to consider for the transaction's diff calculation.
+    // When editing, the full passed `creditItems` and `debitItems` represent the new state.
+    const newCreditForDiff = isEditMode ? creditItems : creditItems.filter(i => i.id.startsWith('new-'));
+    const newDebitForDiff = isEditMode ? debitItems : debitItems.filter(i => i.id.startsWith('new-'));
     
-    if (isEditMode) {
-        finalCreditItems = creditItems.map(i => ({...i, id: i.id.startsWith('new-') ? push(expenseRef).key! : i.id}));
-        finalDebitItems = debitItems.map(i => ({...i, id: i.id.startsWith('new-') ? push(expenseRef).key! : i.id}));
-    } else {
-        const newCreditItems = creditItems.map(i => ({...i, id: push(expenseRef).key! }));
-        const newDebitItems = debitItems.map(i => ({...i, id: push(expenseRef).key! }));
-        finalCreditItems = [...(oldExpense.creditItems || []), ...newCreditItems];
-        finalDebitItems = [...(oldExpense.debitItems || []), ...newDebitItems];
-    }
-    
+    // If not in edit mode, we are appending items, not replacing the whole day's entry.
+    const finalCreditItems = isEditMode ? creditItems : [...(oldExpense.creditItems || []), ...creditItems];
+    const finalDebitItems = isEditMode ? debitItems : [...(oldExpense.debitItems || []), ...debitItems];
+
+    // Ensure all items have a real ID
+    finalCreditItems.forEach(i => i.id = i.id.startsWith('new-') ? push(expenseRef).key! : i.id);
+    finalDebitItems.forEach(i => i.id = i.id.startsWith('new-') ? push(expenseRef).key! : i.id);
+
     // Calculate the difference in wallet balances based on the change from old to new.
     const allWalletIds = new Set([
         ...(oldExpense.creditItems || []).map(i => i.walletId), 
@@ -123,11 +123,28 @@ export async function addOrUpdateDailyCashExpense(expense: DailyCashExpense & { 
         ...finalCreditItems.map(i => i.walletId),
         ...finalDebitItems.map(i => i.walletId),
     ]);
+    
+    const oldCreditTotalForDiff = isEditMode ? (oldExpense.creditItems || []).reduce((sum, i) => sum + i.amount, 0) : 0;
+    const newCreditTotalForDiff = newCreditForDiff.reduce((sum, i) => sum + i.amount, 0);
+    const totalCreditDiff = newCreditTotalForDiff - oldCreditTotalForDiff;
 
+    const oldDebitTotalForDiff = isEditMode ? (oldExpense.debitItems || []).reduce((sum, i) => sum + i.amount, 0) : 0;
+    const newDebitTotalForDiff = newDebitForDiff.reduce((sum, i) => sum + i.amount, 0);
+    const totalDebitDiff = newDebitTotalForDiff - oldDebitTotalForDiff;
+
+    if (totalCreditDiff !== 0) {
+        updates['cashExpenseTotals/totalCredit'] = increment(totalCreditDiff);
+    }
+    if (totalDebitDiff !== 0) {
+        updates['cashExpenseTotals/totalDebit'] = increment(totalDebitDiff);
+    }
+
+    // Wallet balance updates
     allWalletIds.forEach(walletId => {
-        const oldCredit = (oldExpense.creditItems || []).filter(i => i.walletId === walletId).reduce((sum, i) => sum + i.amount, 0);
+        const oldCredit = isEditMode ? (oldExpense.creditItems || []).filter(i => i.walletId === walletId).reduce((sum, i) => sum + i.amount, 0) : 0;
         const newCredit = finalCreditItems.filter(i => i.walletId === walletId).reduce((sum, i) => sum + i.amount, 0);
-        const oldDebit = (oldExpense.debitItems || []).filter(i => i.walletId === walletId).reduce((sum, i) => sum + i.amount, 0);
+        
+        const oldDebit = isEditMode ? (oldExpense.debitItems || []).filter(i => i.walletId === walletId).reduce((sum, i) => sum + i.amount, 0) : 0;
         const newDebit = finalDebitItems.filter(i => i.walletId === walletId).reduce((sum, i) => sum + i.amount, 0);
         
         const creditDiff = newCredit - oldCredit;
@@ -139,21 +156,6 @@ export async function addOrUpdateDailyCashExpense(expense: DailyCashExpense & { 
             updates[`wallets/${walletId}/balance`] = increment(balanceChange);
         }
     });
-
-    const oldTotalCredit = (oldExpense.creditItems || []).reduce((s, i) => s + i.amount, 0);
-    const newTotalCredit = finalCreditItems.reduce((s, i) => s + i.amount, 0);
-    const totalCreditDiff = newTotalCredit - oldTotalCredit;
-    if (totalCreditDiff !== 0) {
-        updates['cashExpenseTotals/totalCredit'] = increment(totalCreditDiff);
-    }
-
-    const oldTotalDebit = (oldExpense.debitItems || []).reduce((s, i) => s + i.amount, 0);
-    const newTotalDebit = finalDebitItems.reduce((s, i) => s + i.amount, 0);
-    const totalDebitDiff = newTotalDebit - oldTotalDebit;
-    if (totalDebitDiff !== 0) {
-        updates['cashExpenseTotals/totalDebit'] = increment(totalDebitDiff);
-    }
-
 
     const finalData: Omit<DailyCashExpense, 'date'> = {
         creditItems: finalCreditItems,
