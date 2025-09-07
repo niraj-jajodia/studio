@@ -187,7 +187,7 @@ export function NavMenu({ orientation = 'horizontal', onLinkClick }: NavMenuProp
 
   if (orientation === 'vertical') {
     const navItems = isManagerOrAdmin ? allNavLinks : [employeeNav];
-    const defaultActiveItem = navItems.find(section => pathname.startsWith(section.href) && section.href !== '/')?.title;
+    const defaultActiveItem = navItems.find(section => pathname?.startsWith(section.href) && section.href !== '/')?.title;
 
     return (
       <nav className={navContainerClasses}>
@@ -239,12 +239,12 @@ export function NavMenu({ orientation = 'horizontal', onLinkClick }: NavMenuProp
   }
 
   // Horizontal Menu (existing logic)
-  const inOrdersModule = pathname.startsWith('/orders');
-  const inProductionModule = pathname.startsWith('/production');
-  const inInventoryModule = pathname.startsWith('/inventory');
-  const inAccountsModule = pathname.startsWith('/accounts');
-  const inEmployeeModule = pathname.startsWith('/employee');
-  const inDispatchModule = pathname.startsWith('/dispatch');
+  const inOrdersModule = pathname?.startsWith('/orders');
+  const inProductionModule = pathname?.startsWith('/production');
+  const inInventoryModule = pathname?.startsWith('/inventory');
+  const inAccountsModule = pathname?.startsWith('/accounts');
+  const inEmployeeModule = pathname?.startsWith('/employee');
+  const inDispatchModule = pathname?.startsWith('/dispatch');
   
   let navLinks: { href: string; label: string }[] = [];
 
@@ -302,11 +302,13 @@ export function NavMenu({ orientation = 'horizontal', onLinkClick }: NavMenuProp
             }
         }
 
-        if ((pathname.startsWith('/orders/new') || pathname.includes('/orders/[id]/edit')) && href === '/orders') {
-            isActive = true;
+        if (pathname?.startsWith('/orders/new') || pathname?.includes('/orders/[id]/edit')) {
+            if(href === '/orders') {
+                isActive = true;
+            }
         }
         
-        if (pathname.startsWith('/dispatch/new') && href === '/dispatch/dashboard') {
+        if (pathname?.startsWith('/dispatch/new') && href === '/dispatch/dashboard') {
             isActive = true;
         }
 
