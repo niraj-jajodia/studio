@@ -495,7 +495,9 @@ export function OrderForm({ order }: OrderFormProps) {
         const totalReady = stockItem?.totalReady || 0;
         const totalBGrade = stockItem?.totalBGrade || 0;
         const totalDispatched = stockItem?.totalDispatched || 0;
-        const netQuantity = totalProcured - totalOrder - totalReady - totalBGrade - totalDispatched;
+        const inventoryAdjustment = stockItem?.inventoryAdjustment || 0;
+
+        const netQuantity = totalProcured - totalOrder - totalReady - totalBGrade - totalDispatched - inventoryAdjustment;
         
         if (item.quantity > netQuantity) {
             itemsFailingStockCheck.push({
