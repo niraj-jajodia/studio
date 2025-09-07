@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -294,6 +293,7 @@ export default function RawBoardSupplyPage() {
                                     </CardHeader>
                                     <CardContent className="space-y-4">
                                         {fields.map((field, index) => {
+                                            if (!productConfig) return null;
                                             const watchedBoardType = watch(`items.${index}.boardType`);
                                             const watchedThickness = watch(`items.${index}.thickness`);
                                             const availableThicknesses = productConfig?.boardTypes.find(bt => bt.value === watchedBoardType)?.thicknesses || [];
@@ -408,7 +408,7 @@ export default function RawBoardSupplyPage() {
                                                                     </Button>
                                                                 </>
                                                             )}
-                                                            {isAdmin && !supply.isApproved && (
+                                                             {isAdmin && !supply.isApproved && (
                                                                  <Button variant="ghost" size="icon" onClick={() => handleApprove(supply.id)}>
                                                                     <CheckCircle className="h-4 w-4 text-green-600"/>
                                                                 </Button>
