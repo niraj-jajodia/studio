@@ -304,14 +304,9 @@ export async function getOrderByIdFirebase(orderId: string): Promise<Order | nul
 
 export async function getOrdersByCustomerId(customerId: string): Promise<Order[]> {
     try {
-        const q = query(ordersRef, orderByChild('customerId'), equalTo(customerId));
-        const snapshot = await get(q);
-        if (snapshot.exists()) {
-            const data = snapshot.val();
-            const orders = Object.entries(data).map(([id, orderData]) => toOrder(id, orderData));
-            return orders.sort((a,b) => b.createdAt.getTime() - a.createdAt.getTime());
-        }
-        return [];
+        const allOrders = await getOrdersFirebase();
+        const customerOrders = allOrders.filter(order => order.customerId === customerId);
+        return customerOrders.sort((a,b) => b.createdAt.getTime() - a.createdAt.getTime());
     } catch (error) {
         console.error("Firebase read failed for customer orders:", error);
         return [];
@@ -938,6 +933,7 @@ export async function deleteCertificate(cert: Certificate): Promise<void> {
 }
 
     
+
 
 
 
