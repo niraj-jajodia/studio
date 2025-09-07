@@ -320,7 +320,6 @@ export default function DashboardPage() {
                     customerId = existingCustomer.id;
                     if (orderData.contactNumber && orderData.contactNumber !== existingCustomer.contactNumber) {
                         await updateCustomerFirebase(existingCustomer.id, { contactNumber: orderData.contactNumber });
-                        // Update local map as well
                         localCustomers.set(customerNameKey, { ...existingCustomer, contactNumber: orderData.contactNumber });
                     }
                 } else {
@@ -330,7 +329,7 @@ export default function DashboardPage() {
                             contactNumber: orderData.contactNumber || ''
                         });
                         customerId = newCustomer.id;
-                        localCustomers.set(customerNameKey, newCustomer); // Add new customer to local map
+                        localCustomers.set(customerNameKey, newCustomer);
                     } catch (error: any) {
                         if (error.message.includes("Customer name must be unique")) {
                              throw new Error(`Duplicate customer name in CSV: "${orderData.customerName}". Customer names must be unique.`);
