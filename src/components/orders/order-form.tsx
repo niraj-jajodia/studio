@@ -773,6 +773,7 @@ export function OrderForm({ order }: OrderFormProps) {
     const existingItems = getValues('items');
     const matchIndex = existingItems.findIndex(item => 
         item.id !== data.id &&
+        item.orderItemStatus !== 'Fulfilled from Ready Stock' &&
         item.boardType === data.boardType &&
         item.thickness === data.thickness &&
         item.size === data.size &&
@@ -803,13 +804,17 @@ export function OrderForm({ order }: OrderFormProps) {
     setItemToDuplicate(null);
   };
   
-  const handleUpdateItem = (data: z.infer<typeof orderItemSchema>) => {
+  const handleUpdateItem = async (data: z.infer<typeof orderItemSchema>) => {
     if (editingItemIndex === null) return;
     
+    const originalItem = fields[editingItemIndex];
+    if (!originalItem) return;
+
     // Check if updating this item makes it a duplicate of another existing item
     const existingItems = getValues('items');
     const matchIndex = existingItems.findIndex((item, index) => 
         index !== editingItemIndex &&
+        item.orderItemStatus !== 'Fulfilled from Ready Stock' &&
         item.boardType === data.boardType &&
         item.thickness === data.thickness &&
         item.size === data.size &&
@@ -835,8 +840,8 @@ export function OrderForm({ order }: OrderFormProps) {
         toast({ title: "Items Merged", description: "Your edit matched another item, so the quantities have been merged." });
     } else {
         // No match found, just update the item in place
-        if (originalItem.isFulfilledFromStock && originalItem.fulfilledFromStockId) {
-            revertReadyBoardStockQuantity(order?.id!, originalItem.id!);
+        if (originalItem.isFulfilledFromStock && originalItem.fulfilledFromStockId && originalItem.orderId) {
+            await revertReadyBoardStockQuantity(originalItem.orderId, originalItem.id!);
             setReadyStock(prevStock => prevStock.map(rs => 
                 rs.id === originalItem.fulfilledFromStockId 
                     ? { ...rs, readyQuantity: (rs.readyQuantity || 0) + originalItem.quantity } 
@@ -852,7 +857,6 @@ export function OrderForm({ order }: OrderFormProps) {
     setShowNewItemForm(false);
   };
 
-  
   const handleEditItem = (index: number) => {
     setShowNewItemForm(true);
     setEditingItemIndex(index);
