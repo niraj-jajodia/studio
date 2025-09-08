@@ -1,5 +1,6 @@
 
 
+
 import { db, storage } from "@/lib/firebase";
 import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem, BoardPhoto, StockAllocation, OrderItem, FulfillInventoryMapping, Notification, Certificate, DailyCashExpense, CashExpenseTotals } from "@/lib/types";
 import { get, ref, remove, set, update, push, increment, query, orderByChild, equalTo } from "firebase/database";
@@ -179,21 +180,24 @@ export async function addOrderFirebase(order: Omit<Order, 'id'>): Promise<Order>
 
 export async function updateOrderFirebase(orderId: string, updates: Partial<Omit<Order, 'id' | 'createdAt'>>, oldOrder?: Order): Promise<void> {
     const orderRef = ref(db, `orders/${orderId}`);
-    
+
     const updatesWithTimestamp = {
         ...updates,
-        expectedDispatchDate: updates.expectedDispatchDate ? updates.expectedDispatchDate.toISOString() : undefined,
+        expectedDispatchDate: updates.expectedDispatchDate ? new Date(updates.expectedDispatchDate).toISOString() : undefined,
         updatedAt: new Date().toISOString(),
     };
+    
+    const oldOrderSafe = oldOrder ? {
+        ...oldOrder,
+        createdAt: typeof oldOrder.createdAt === 'string' ? oldOrder.createdAt : oldOrder.createdAt.toISOString(),
+        expectedDispatchDate: typeof oldOrder.expectedDispatchDate === 'string' ? oldOrder.expectedDispatchDate : oldOrder.expectedDispatchDate.toISOString(),
+        updatedAt: typeof oldOrder.updatedAt === 'string' ? oldOrder.updatedAt : oldOrder.updatedAt.toISOString(),
+    } : {};
+
 
     const inventoryUpdates: Record<string, any> = {};
     inventoryUpdates[`orders/${orderId}`] = {
-        ...(oldOrder ? {
-            ...oldOrder,
-             createdAt: typeof oldOrder.createdAt === 'string' ? oldOrder.createdAt : oldOrder.createdAt.toISOString(),
-            expectedDispatchDate: typeof oldOrder.expectedDispatchDate === 'string' ? oldOrder.expectedDispatchDate : oldOrder.expectedDispatchDate.toISOString(),
-            updatedAt: typeof oldOrder.updatedAt === 'string' ? oldOrder.updatedAt : oldOrder.updatedAt.toISOString()
-        } : {}),
+        ...oldOrderSafe,
         ...updatesWithTimestamp
     };
     
