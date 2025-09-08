@@ -143,6 +143,7 @@ export async function addOrderFirebase(order: Omit<Order, 'id'>): Promise<Order>
         expectedDispatchDate: newOrder.expectedDispatchDate.toISOString(),
         createdAt: newOrder.createdAt.toISOString(),
         updatedAt: newOrder.updatedAt.toISOString(),
+        customerId: newOrder.customerId || '',
     };
     
     const inventoryUpdatePromises: Promise<any>[] = [];
@@ -195,12 +196,12 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
         const newItem = newItemsMap.get(oldItem.id);
         const wasFulfilled = oldItem.isFulfilledFromStock && oldItem.fulfilledFromStockId;
 
-        if (wasFulfilled) {
-            // Revert if: item was fulfilled but is now deleted, OR its status changed to not-fulfilled, OR it's fulfilled from a different stock item.
-            const needsReversion = !newItem || !newItem.isFulfilledFromStock || newItem.fulfilledFromStockId !== oldItem.fulfilledFromStockId;
-            if (needsReversion) {
-                updatePromises.push(revertReadyBoardStockQuantity(orderId, oldItem.id));
-            }
+        // An item needs reversion if it was fulfilled but now it's either deleted, not fulfilled,
+        // or fulfilled from a *different* stock item.
+        const needsReversion = wasFulfilled && (!newItem || !newItem.isFulfilledFromStock || newItem.fulfilledFromStockId !== oldItem.fulfilledFromStockId);
+        
+        if (needsReversion) {
+            updatePromises.push(revertReadyBoardStockQuantity(orderId, oldItem.id));
         }
     });
     
@@ -304,8 +305,14 @@ export async function getOrderByIdFirebase(orderId: string): Promise<Order | nul
 
 export async function getOrdersByCustomerId(customerId: string): Promise<Order[]> {
     try {
-        const allOrders = await getOrdersFirebase();
-        const customerOrders = allOrders.filter(order => order.customerId === customerId);
+        const snapshot = await get(ordersRef);
+        if(!snapshot.exists()) return [];
+
+        const allOrders = snapshot.val();
+        const customerOrders = Object.entries(allOrders)
+            .map(([id, orderData]) => toOrder(id, orderData))
+            .filter(order => order.customerId === customerId);
+
         return customerOrders.sort((a,b) => b.createdAt.getTime() - a.createdAt.getTime());
     } catch (error) {
         console.error("Firebase read failed for customer orders:", error);
@@ -371,9 +378,11 @@ export async function getCustomerByIdFirebase(id: string): Promise<Customer | nu
 
 
 export async function addCustomerFirebase(customer: Omit<Customer, 'id'>): Promise<Customer> {
-    const snapshot = await get(query(customersRef, orderByChild('name'), equalTo(customer.name)));
-    if (snapshot.exists()) {
-        throw new Error("Customer name must be unique. A customer with this name already exists.");
+    // Check for uniqueness case-insensitively before adding.
+    const allCustomers = await getCustomersFirebase();
+    const existingCustomer = allCustomers.find(c => c.name.toLowerCase() === customer.name.toLowerCase());
+    if (existingCustomer) {
+         throw new Error("Customer name must be unique. A customer with this name already exists.");
     }
     
     const newCustomerRef = push(customersRef);
@@ -938,3 +947,6 @@ export async function deleteCertificate(cert: Certificate): Promise<void> {
 
 
 
+
+
+    

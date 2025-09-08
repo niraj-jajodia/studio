@@ -251,16 +251,19 @@ export async function revertReadyBoardStockQuantity(orderId: string, orderItemId
         return;
     }
 
-    const mappingSnapshot = await get(fulfillInventoryMappingRef);
-    if (!mappingSnapshot.exists()) return;
+    const mappingQuery = query(fulfillInventoryMappingRef, orderByChild('orderItemId'), equalTo(orderItemId));
+    const mappingSnapshot = await get(mappingQuery);
+
+    if (!mappingSnapshot.exists()) {
+        console.warn(`No fulfillment mapping found for orderItemId: ${orderItemId}. Stock may have been reverted already.`);
+        return;
+    }
 
     const allMappings = mappingSnapshot.val() as Record<string, FulfillInventoryMapping>;
-    const fulfillmentKey = Object.keys(allMappings).find(key => 
-        allMappings[key].orderId === orderId && allMappings[key].orderItemId === orderItemId
-    );
-    
+    const fulfillmentKey = Object.keys(allMappings).find(key => allMappings[key].orderId === orderId);
+
     if (!fulfillmentKey) {
-        console.warn(`No fulfillment mapping found for orderId: ${orderId}, orderItemId: ${orderItemId}. Stock may have been reverted already.`);
+        console.warn(`No specific fulfillment mapping found for orderId: ${orderId} and orderItemId: ${orderItemId}.`);
         return;
     }
 
@@ -269,7 +272,7 @@ export async function revertReadyBoardStockQuantity(orderId: string, orderItemId
 
     if (!sourceStockItem?.id || !fulfilledRecord?.id || !fulfilledQuantity) {
         console.error("Incomplete fulfillment mapping record:", mapping);
-        return;
+        throw new Error("Cannot revert stock due to incomplete mapping data.");
     }
 
     const updates: Record<string, any> = {};
@@ -1109,3 +1112,6 @@ export async function deleteGoodsReturn(returnToDelete: GoodsReturn): Promise<vo
     await update(ref(db), updates);
 }
 
+
+
+    
