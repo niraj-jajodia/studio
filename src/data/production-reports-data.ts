@@ -187,12 +187,14 @@ export async function addProductionReportEntry(
     const numericPaperWastage = entry.paperWastage || 0;
     const openingWeight = entry.openingWeight || 0;
     const closingWeight = entry.closingWeight || 0;
+    
+    const paperUsedChange = numericPaperUsed - (existingReport?.paperUsed || 0);
+    const paperWastageChange = numericPaperWastage - (existingReport?.paperWastage || 0);
 
-    if (!existingReport && openingWeight <= 0) {
-        throw new Error("Paper stock is not available for production.");
-    }
-    if (!existingReport && closingWeight < 0) {
-        throw new Error("Paper stock not enough for production.");
+    const availablePaperStock = openingWeight - (existingReport?.paperUsed || 0) - (existingReport?.paperWastage || 0);
+
+    if (paperUsedChange + paperWastageChange > availablePaperStock + 0.1) { // Add a small buffer for floating point issues
+        throw new Error("Paper stock is not enough for production. Available: " + availablePaperStock.toFixed(2) + " kgs");
     }
 
     if (numericProduced <= 0 || numericPaperUsed <= 0) {
