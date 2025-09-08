@@ -256,7 +256,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
             );
         }
         // For Dryer
-        return getTitle();
+        return (item as DryerPlanEntry).design;
     };
 
     const plannedQty = 'plannedQuantity' in item ? item.plannedQuantity : ('quantity' in item ? item.quantity : (item as KettlePlanEntry).batchWeight);
