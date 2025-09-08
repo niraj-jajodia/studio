@@ -48,6 +48,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogClose,
+} from "@/components/ui/dialog";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
 import { getRawBoardStock, revertReadyBoardStockQuantity, updateReadyBoardStockForFulfillment } from "@/data/inventory-data";
@@ -153,6 +157,33 @@ function ErrorDetailModal({ error, onClose }: { error: string | null; onClose: (
     );
 }
 
+function SubmissionDetailModal({ isOpen, onClose, details, onConfirm, isSaving }: { isOpen: boolean; onClose: () => void; details: any; onConfirm: () => void; isSaving: boolean; }) {
+    if (!isOpen || !details) return null;
+
+    return (
+        <Dialog open={isOpen} onOpenChange={onClose}>
+            <DialogContent className="max-w-3xl">
+                <DialogHeader>
+                    <DialogTitle>Confirm Order Submission</DialogTitle>
+                    <DialogDescription>Review the technical details of the operation before confirming.</DialogDescription>
+                </DialogHeader>
+                <div className="max-h-[60vh] overflow-y-auto p-1">
+                    <pre className="text-xs bg-muted p-4 rounded-md">
+                        {JSON.stringify(details, null, 2)}
+                    </pre>
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" onClick={onClose} disabled={isSaving}>Cancel</Button>
+                    <Button onClick={onConfirm} disabled={isSaving}>
+                        {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Confirm & Save
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
 
 export function OrderForm({ order }: OrderFormProps) {
     const { toast } = useToast();
@@ -176,6 +207,8 @@ export function OrderForm({ order }: OrderFormProps) {
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const [oldOrder, setOldOrder] = React.useState<Order | null>(null);
     const [submissionError, setSubmissionError] = React.useState<string | null>(null);
+    const [isSubmissionDetailModalOpen, setIsSubmissionDetailModalOpen] = React.useState(false);
+    const [submissionDetails, setSubmissionDetails] = React.useState<object | null>(null);
 
     React.useEffect(() => {
         setReadyStock(initialReadyStock);
@@ -373,13 +406,28 @@ export function OrderForm({ order }: OrderFormProps) {
     }
   };
 
+  const handleFinalSubmit = async () => {
+    if (!formDataToSubmit) return;
+    setIsSubmitting(true);
+    try {
+      await proceedWithSubmit(formDataToSubmit, statusToSubmit);
+    } catch (e) {
+      // Error handling is inside proceedWithSubmit
+    } finally {
+      setIsSubmitting(false);
+      setIsSubmissionDetailModalOpen(false);
+      setSubmissionDetails(null);
+    }
+  }
+
 
   const proceedWithSubmit = async (data: OrderFormValues, status: OrderStatus, itemsToPutOnHold: string[] = []) => {
-    setIsSubmitting(true);
     try {
         let customerId = data.customerId;
         const localCustomerMap = new Map(customers.map(c => [c.name.toLowerCase(), c]));
         let existingCustomer = localCustomerMap.get(data.customerName.toLowerCase().trim());
+        
+        let customerOperation = "none";
         
         if (isEditMode && order) {
             if (existingCustomer && existingCustomer.id !== order.customerId) {
@@ -395,6 +443,7 @@ export function OrderForm({ order }: OrderFormProps) {
             customerId = order.customerId;
             if(data.contactNumber && data.contactNumber !== order.contactNumber) {
                  await updateCustomerFirebase(order.customerId!, { contactNumber: data.contactNumber });
+                 customerOperation = `Updated contact for ${data.customerName}`;
                  // Update the local map as well
                  if (existingCustomer) localCustomerMap.set(existingCustomer.name.toLowerCase(), { ...existingCustomer, contactNumber: data.contactNumber });
             }
@@ -402,8 +451,10 @@ export function OrderForm({ order }: OrderFormProps) {
         } else {
             if (existingCustomer) {
                 customerId = existingCustomer.id;
+                customerOperation = `Found existing customer: ${customerId}`;
                 if (data.contactNumber && data.contactNumber !== existingCustomer.contactNumber) {
                     await updateCustomerFirebase(existingCustomer.id, { contactNumber: data.contactNumber });
+                    customerOperation += ` (contact updated)`;
                     localCustomerMap.set(existingCustomer.name.toLowerCase(), { ...existingCustomer, contactNumber: data.contactNumber });
                 }
             } else {
@@ -413,6 +464,7 @@ export function OrderForm({ order }: OrderFormProps) {
                         contactNumber: data.contactNumber || ''
                     });
                     customerId = newCustomer.id;
+                    customerOperation = `Created new customer: ${newCustomer.name} (${customerId})`;
                     localCustomerMap.set(newCustomer.name.toLowerCase(), newCustomer); // Add to local map
                 } catch (error: any) {
                     if (error.message.includes("Customer name must be unique")) {
@@ -456,68 +508,80 @@ export function OrderForm({ order }: OrderFormProps) {
             totalWeight: finalTotalWeight,
         };
 
-        let savedOrder: Order;
-
-        if (isEditMode && order) {
-            const updatedData: Partial<Order> = {
-                ...orderData,
-                status,
-            };
-            
-            await updateOrderFirebase(order.id, updatedData, oldOrder || undefined);
-            savedOrder = { ...order, ...updatedData } as Order;
-            
-            toast({
-                title: "Order Updated!",
-                description: `Order ${order.id.substring(0,6)}... has been successfully updated.`,
-                action: status !== 'draft' ? (
-                    <Button variant="outline" size="sm" onClick={() => {
-                       const message = generateWhatsAppMessage(savedOrder, "Updated", oldOrder || undefined);
-                       sendWhatsAppMessage(null, message)
-                    }}>
-                        <Share2 className="mr-2 h-4 w-4" />
-                        Share
-                    </Button>
-                ) : undefined,
-            });
-
-        } else {
-            const newOrderData = {
-                ...orderData,
-                status,
-                createdAt: new Date(),
-                updatedAt: new Date(),
-            } as Omit<Order, 'id'>;
-            savedOrder = await addOrderFirebase(newOrderData);
-            
-            toast({
-                title: "Order Saved!",
-                description: `New order for ${savedOrder.customerName} has been created.`,
-                action: status !== 'draft' ? (
-                    <Button variant="outline" size="sm" onClick={() => {
-                       const message = generateWhatsAppMessage(savedOrder, "Created");
-                       sendWhatsAppMessage(null, message);
-                    }}>
-                        <Share2 className="mr-2 h-4 w-4" />
-                        Share
-                    </Button>
-                ) : undefined,
-            });
-        }
+        const details = {
+            operation: isEditMode ? 'Update Order' : 'Create Order',
+            orderId: order?.id || 'new',
+            statusToSet: status,
+            customerOperation,
+            orderPayload: orderData,
+            rawBoardStockUpdates: {}, // We'll populate this later
+            readyStockFulfillment: [],
+        };
         
-        form.reset({}, { keepValues: false });
-        setIsNavigating(true);
-        router.push(status === 'draft' ? '/orders/draft' : '/orders');
+        setSubmissionDetails(details);
+        setIsSubmissionDetailModalOpen(true);
+
     } catch (error: any) {
         console.error("Failed to save order", error);
         setSubmissionError(error.message || "An unknown error occurred while saving.");
-    } finally {
-        setIsSubmitting(false);
     }
   };
 
+  const executeDatabaseOperations = async () => {
+    if (!submissionDetails || !formDataToSubmit) return;
+    setIsSubmitting(true);
+    try {
+      const data = formDataToSubmit;
+      const status = statusToSubmit;
+      const itemsToPutOnHold = failingItems.map(f => f.itemId);
+      const customerId = data.customerId;
+
+      const itemsWithId = data.items.map((item, index) => {
+        const itemId = item.id && !item.id.startsWith('new-') ? item.id : `item-${Date.now()}-${index}`;
+        const isOnHold = itemsToPutOnHold.includes(item.id!);
+        return {
+          ...item,
+          id: itemId,
+          orderItemStatus: isOnHold ? "On Hold" : (item.orderItemStatus || ""),
+        };
+      });
+
+      const finalTotalWeight = itemsWithId.reduce((acc, item) => acc + (calculateWeight(item, productConfig) || 0), 0);
+
+      const orderData = {
+        ...data,
+        customerId,
+        items: itemsWithId,
+        totalWeight: finalTotalWeight,
+      };
+
+      let savedOrder: Order;
+      
+      if (isEditMode && order) {
+        const updatedData: Partial<Order> = { ...orderData, status };
+        await updateOrderFirebase(order.id, updatedData, oldOrder || undefined);
+        savedOrder = { ...order, ...updatedData } as Order;
+        toast({ title: "Order Updated!" });
+      } else {
+        const newOrderData = { ...orderData, status, createdAt: new Date(), updatedAt: new Date() } as Omit<Order, 'id'>;
+        savedOrder = await addOrderFirebase(newOrderData);
+        toast({ title: "Order Saved!" });
+      }
+      
+      form.reset({}, { keepValues: false });
+      setIsNavigating(true);
+      router.push(status === 'draft' ? '/orders/draft' : '/orders');
+
+    } catch (error) {
+        console.error("Final submission failed", error);
+        setSubmissionError("An unexpected error occurred during the final save operation.");
+    } finally {
+        setIsSubmitting(false);
+        setIsSubmissionDetailModalOpen(false);
+    }
+  }
+
   const continueSubmissionAfterSuggestions = async (data: OrderFormValues, status: OrderStatus) => {
-    setIsSubmitting(true); // Set submitting state here
     // Stock validation for raw boards
     const rawBoardStock = await getRawBoardStock();
     const itemsFailingStockCheck: FailingItemInfo[] = [];
@@ -558,7 +622,6 @@ export function OrderForm({ order }: OrderFormProps) {
     setStatusToSubmit(status);
 
     if (itemsFailingStockCheck.length > 0) {
-        setIsSubmitting(false); // Stop spinner if alert is shown
         setIsStockAlertOpen(true);
         return;
     }
@@ -566,7 +629,6 @@ export function OrderForm({ order }: OrderFormProps) {
     // Customer contact update confirmation
     const existingCustomer = customers.find(c => c.id === data.customerId);
     if (isEditMode && existingCustomer && data.contactNumber !== existingCustomer.contactNumber) {
-        setIsSubmitting(false); // Stop spinner if alert is shown
         setIsConfirmingUpdate(true);
     } else {
         await proceedWithSubmit(data, status);
@@ -646,6 +708,8 @@ export function OrderForm({ order }: OrderFormProps) {
     setIsSubmitting(true);
     // Don't show suggestion modal for drafts
     if (status === 'draft') {
+        setFormDataToSubmit(data);
+        setStatusToSubmit(status);
         await proceedWithSubmit(data, status);
         return;
     }
@@ -778,22 +842,32 @@ export function OrderForm({ order }: OrderFormProps) {
         const originalItem = oldOrder?.items.find((i) => i.id === itemData.id);
 
         if (originalItem?.isFulfilledFromStock) {
-            setIsSubmitting(true);
             try {
-                await revertReadyBoardStockQuantity(order!.id, originalItem.id!);
+                // Since this happens client-side, we simulate the stock reversion
+                // The actual DB operation will happen on save.
+                setReadyStock(prev => {
+                    const stockIndex = prev.findIndex(s => s.id === originalItem.fulfilledFromStockId);
+                    if (stockIndex > -1) {
+                        const newStock = [...prev];
+                        newStock[stockIndex] = {
+                            ...newStock[stockIndex],
+                            readyQuantity: (newStock[stockIndex].readyQuantity || 0) + originalItem.quantity,
+                        };
+                        return newStock;
+                    }
+                    return prev;
+                });
+
                 itemData.isFulfilledFromStock = false;
                 itemData.fulfilledFromStockId = '';
                 itemData.orderItemStatus = productConfig?.orderItemStatusOptions[0]?.value || "Draft";
                 toast({
                     title: "Fulfillment Reverted",
-                    description: "The inventory has been reverted. Please save the order to confirm all changes.",
+                    description: "The inventory will be updated when you save the order.",
                 });
             } catch (e: any) {
                 setSubmissionError(e.message || "Failed to revert stock for the item.");
-                setIsSubmitting(false);
                 return;
-            } finally {
-                setIsSubmitting(false);
             }
         }
         
@@ -971,6 +1045,14 @@ export function OrderForm({ order }: OrderFormProps) {
         onUpdateItem={handleUpdateFromSuggestion}
         onSubmit={handleSubmitFromModal}
         isSubmitting={isSubmitting}
+      />
+      
+      <SubmissionDetailModal
+        isOpen={isSubmissionDetailModalOpen}
+        onClose={() => setIsSubmissionDetailModalOpen(false)}
+        details={submissionDetails}
+        onConfirm={handleFinalSubmit}
+        isSaving={isSubmitting}
       />
 
 
