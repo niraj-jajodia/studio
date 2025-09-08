@@ -163,34 +163,6 @@ function ErrorDetailModal({ error, onClose }: { error: string | null; onClose: (
     );
 }
 
-function SubmissionDetailModal({ isOpen, onClose, details, onConfirm, isSaving }: { isOpen: boolean; onClose: () => void; details: any; onConfirm: () => void; isSaving: boolean; }) {
-    if (!isOpen || !details) return null;
-
-    return (
-        <Dialog open={isOpen} onOpenChange={onClose}>
-            <DialogContent className="max-w-3xl">
-                <DialogHeader>
-                    <DialogTitle>Confirm Order Submission</DialogTitle>
-                    <DialogDescription>Review the technical details of the operation before confirming.</DialogDescription>
-                </DialogHeader>
-                <div className="max-h-[60vh] overflow-y-auto p-1">
-                    <pre className="text-xs bg-muted p-4 rounded-md">
-                        {JSON.stringify(details, null, 2)}
-                    </pre>
-                </div>
-                <DialogFooter>
-                    <Button variant="outline" onClick={onClose} disabled={isSaving}>Cancel</Button>
-                    <Button onClick={onConfirm} disabled={isSaving}>
-                        {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        Confirm & Save
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
-    );
-}
-
-
 export function OrderForm({ order }: OrderFormProps) {
     const { toast } = useToast();
     const router = useRouter();
@@ -213,8 +185,6 @@ export function OrderForm({ order }: OrderFormProps) {
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const [oldOrder, setOldOrder] = React.useState<Order | null>(null);
     const [submissionError, setSubmissionError] = React.useState<string | null>(null);
-    const [isSubmissionDetailModalOpen, setIsSubmissionDetailModalOpen] = React.useState(false);
-    const [submissionDetails, setSubmissionDetails] = React.useState<object | null>(null);
 
     React.useEffect(() => {
         setReadyStock(initialReadyStock);
@@ -415,7 +385,6 @@ export function OrderForm({ order }: OrderFormProps) {
   };
 
   const handleFinalSubmit = async () => {
-    if (!formDataToSubmit) return;
     setIsSubmitting(true);
     try {
       await executeDatabaseOperations();
@@ -423,68 +392,29 @@ export function OrderForm({ order }: OrderFormProps) {
       // Error handling is inside proceedWithSubmit
     } finally {
       setIsSubmitting(false);
-      setIsSubmissionDetailModalOpen(false);
-      setSubmissionDetails(null);
     }
   }
 
 
   const proceedWithSubmit = async (data: OrderFormValues, status: OrderStatus, itemsToPutOnHold: string[] = []) => {
-    try {
-        let customerId = data.customerId;
-        
-        if (!isEditMode) {
-            const localCustomerMap = new Map(customers.map(c => [c.name.toLowerCase(), c]));
-            let existingCustomer = localCustomerMap.get(data.customerName.toLowerCase().trim());
-             if (existingCustomer) {
-                setError("This customer name already exists. Please select them from the list or use a different name.");
-                setIsSubmitting(false);
-                return;
-            }
-        }
-
-        const itemsWithId = data.items.map((item, index) => {
-             const itemId = item.id && !item.id.startsWith('new-') ? item.id : `item-${Date.now()}-${index}`;
-             const isOnHold = itemsToPutOnHold.includes(item.id!);
-             return {
-                ...item,
-                id: itemId,
-                orderItemStatus: isOnHold ? "On Hold" : (item.orderItemStatus || ""),
-            }
-        });
-        
-        const finalTotalWeight = itemsWithId.reduce((acc, item) => acc + (calculateWeight(item, productConfig) || 0), 0);
-        
-        const orderData = { 
-            ...data,
-            customerId,
-            items: itemsWithId,
-            totalWeight: finalTotalWeight,
-        };
-
-        const details = {
-            operation: isEditMode ? 'Update Order' : 'Create Order',
-            orderId: order?.id || 'new',
-            statusToSet: status,
-            customerData: {
-                customerId: data.customerId,
-                customerName: data.customerName,
-                contactNumber: data.contactNumber,
-            },
-            orderPayload: orderData,
-        };
-        
-        setSubmissionDetails(details);
-        setIsSubmissionDetailModalOpen(true);
-
-    } catch (error: any) {
-        console.error("Failed to save order", error);
-        setSubmissionError(error.message || "An unknown error occurred while saving.");
-    }
+      setFormDataToSubmit(data);
+      setStatusToSubmit(status);
+      setFailingItems(itemsToPutOnHold.map(itemId => {
+          const item = data.items.find(i => i.id === itemId)!;
+          return {
+              itemId,
+              boardType: item.boardType,
+              thickness: item.thickness,
+              size: item.size,
+              orderQuantity: item.quantity,
+              netQuantity: failingItems.find(f => f.itemId === itemId)?.netQuantity ?? 0,
+          }
+      }));
+      await executeDatabaseOperations();
   };
 
   const executeDatabaseOperations = async () => {
-    if (!submissionDetails || !formDataToSubmit) return;
+    if (!formDataToSubmit) return;
     setIsSubmitting(true);
     try {
       const data = formDataToSubmit;
@@ -554,7 +484,6 @@ export function OrderForm({ order }: OrderFormProps) {
         setSubmissionError(error.message || "An unknown error occurred during the final save operation.");
     } finally {
         setIsSubmitting(false);
-        setIsSubmissionDetailModalOpen(false);
     }
   }
 
@@ -1000,15 +929,6 @@ export function OrderForm({ order }: OrderFormProps) {
         isSubmitting={isSubmitting}
       />
       
-      <SubmissionDetailModal
-        isOpen={isSubmissionDetailModalOpen}
-        onClose={() => setIsSubmissionDetailModalOpen(false)}
-        details={submissionDetails}
-        onConfirm={handleFinalSubmit}
-        isSaving={isSubmitting}
-      />
-
-
       <Form {...form}>
         <form className="space-y-4">
           <Card>
