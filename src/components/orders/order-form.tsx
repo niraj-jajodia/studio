@@ -437,7 +437,7 @@ export function OrderForm({ order }: OrderFormProps) {
             const localCustomerMap = new Map(customers.map(c => [c.name.toLowerCase(), c]));
             let existingCustomer = localCustomerMap.get(data.customerName.toLowerCase().trim());
              if (existingCustomer) {
-                form.setError("customerName", { type: "manual", message: "This customer name already exists. Please select them from the list." });
+                setError("This customer name already exists. Please select them from the list or use a different name.");
                 setIsSubmitting(false);
                 return;
             }
@@ -622,8 +622,6 @@ export function OrderForm({ order }: OrderFormProps) {
     }
   };
   
-  
-  
   const runSuggestionMatching = (currentData: OrderFormValues, currentReadyStock: ReadyBoardStockItem[]): SuggestedMatch[] => {
       const allMatches: SuggestedMatch[] = [];
       const orderForMatching = { ...currentData, id: order?.id || 'new-order' };
@@ -772,31 +770,84 @@ export function OrderForm({ order }: OrderFormProps) {
   };
 
   const handleAddNewItem = (data: z.infer<typeof orderItemSchema>) => {
-    append(data);
+    const existingItems = getValues('items');
+    const matchIndex = existingItems.findIndex(item => 
+        item.id !== data.id &&
+        item.boardType === data.boardType &&
+        item.thickness === data.thickness &&
+        item.size === data.size &&
+        item.lamination === data.lamination &&
+        item.laminateFinish === data.laminateFinish &&
+        item.pvc === data.pvc &&
+        item.side1Design === data.side1Design &&
+        item.side2Design === data.side2Design &&
+        item.orderItemStatus === data.orderItemStatus
+    );
+
+    if (matchIndex !== -1) {
+        const matchedItem = existingItems[matchIndex];
+        const newQuantity = matchedItem.quantity + data.quantity;
+        const newItem = {
+            ...matchedItem,
+            quantity: newQuantity,
+            remainingqty: newQuantity,
+            weight: calculateWeight({ ...matchedItem, quantity: newQuantity }, productConfig)
+        };
+        update(matchIndex, newItem);
+        toast({ title: "Item Merged", description: "An identical item was found and the quantities have been merged." });
+    } else {
+        append(data);
+    }
+
     setShowNewItemForm(false);
+    setItemToDuplicate(null);
   };
   
   const handleUpdateItem = (data: z.infer<typeof orderItemSchema>) => {
     if (editingItemIndex === null) return;
     
-    const originalItem = fields[editingItemIndex];
-    if (originalItem.isFulfilledFromStock && originalItem.fulfilledFromStockId) {
-        revertReadyBoardStockQuantity(order?.id!, originalItem.id!);
-        // Optimistically update local state too
-        setReadyStock(prevStock => prevStock.map(rs => 
-            rs.id === originalItem.fulfilledFromStockId 
-                ? { ...rs, readyQuantity: (rs.readyQuantity || 0) + originalItem.quantity } 
-                : rs
-        ));
-    }
-    
-    // When updating, if quantity changes, remainingqty should also change
-    const updatedData = {
-        ...data,
-        remainingqty: data.quantity
-    };
+    // Check if updating this item makes it a duplicate of another existing item
+    const existingItems = getValues('items');
+    const matchIndex = existingItems.findIndex((item, index) => 
+        index !== editingItemIndex &&
+        item.boardType === data.boardType &&
+        item.thickness === data.thickness &&
+        item.size === data.size &&
+        item.lamination === data.lamination &&
+        item.laminateFinish === data.laminateFinish &&
+        item.pvc === data.pvc &&
+        item.side1Design === data.side1Design &&
+        item.side2Design === data.side2Design &&
+        item.orderItemStatus === data.orderItemStatus
+    );
 
-    update(editingItemIndex, updatedData);
+    if (matchIndex !== -1) {
+        const matchedItem = existingItems[matchIndex];
+        const newQuantity = matchedItem.quantity + data.quantity;
+        const mergedItem = {
+            ...matchedItem,
+            quantity: newQuantity,
+            remainingqty: newQuantity,
+            weight: calculateWeight({ ...matchedItem, quantity: newQuantity }, productConfig)
+        };
+        update(matchIndex, mergedItem);
+        remove(editingItemIndex); // Remove the item that was being edited
+        toast({ title: "Items Merged", description: "Your edit matched another item, so the quantities have been merged." });
+    } else {
+        // No match found, just update the item in place
+        if (originalItem.isFulfilledFromStock && originalItem.fulfilledFromStockId) {
+            revertReadyBoardStockQuantity(order?.id!, originalItem.id!);
+            setReadyStock(prevStock => prevStock.map(rs => 
+                rs.id === originalItem.fulfilledFromStockId 
+                    ? { ...rs, readyQuantity: (rs.readyQuantity || 0) + originalItem.quantity } 
+                    : rs
+            ));
+        }
+        
+        const updatedData = { ...data, remainingqty: data.quantity };
+        update(editingItemIndex, updatedData);
+    }
+
     setEditingItemIndex(null);
     setShowNewItemForm(false);
   };
