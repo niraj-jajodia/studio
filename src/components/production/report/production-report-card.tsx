@@ -42,21 +42,38 @@ import { useForm, useFieldArray } from "react-hook-form";
 type ItemType = DryerPlanEntry | Press1PlanEntry | Press2PlanEntry | PackingPlanEntry | KettlePlanEntry;
 type MachineType = 'dryer' | 'press1' | 'press2' | 'packing' | 'kettle';
 
-const reportSchema = z.object({
-    producedQty: z.coerce.number().optional(),
+const baseReportSchema = z.object({
+    machine: z.enum(['dryer', 'press1', 'press2', 'packing', 'kettle']),
+    notes: z.string().optional(),
+});
+
+const nonKettleReportSchema = baseReportSchema.extend({
+    producedQty: z.coerce.number().min(1, "Production quantity must be greater than 0."),
     bGradeQty: z.coerce.number().optional(),
     paperUsed: z.coerce.number().optional(),
     paperWastage: z.coerce.number().optional(),
+});
+
+const kettleReportSchema = baseReportSchema.extend({
+    producedQty: z.coerce.number({ required_error: "Production quantity is required." }).min(0.01, "Production must be greater than zero."),
     phValue: z.coerce.number({ required_error: "pH Value is required." }).min(0, "pH cannot be negative."),
     waterTolerance: z.coerce.number({ required_error: "Water Tolerance is required." }).min(0, "Water Tolerance cannot be negative."),
     flowTime: z.coerce.number({ required_error: "Flow Time is required." }).min(0, "Flow Time cannot be negative."),
-    notes: z.string().optional(),
     chemicalsUsed: z.array(z.object({
         id: z.string(),
         chemicalName: z.string().min(1, "Required"),
         weight: z.coerce.number().min(0.01, "Required"),
     })).optional()
 });
+
+const reportSchema = z.discriminatedUnion("machine", [
+  nonKettleReportSchema.extend({ machine: z.literal("dryer") }),
+  nonKettleReportSchema.extend({ machine: z.literal("press1") }),
+  nonKettleReportSchema.extend({ machine: z.literal("press2") }),
+  nonKettleReportSchema.extend({ machine: z.literal("packing") }),
+  kettleReportSchema.extend({ machine: z.literal("kettle") }),
+]);
+
 
 type ReportFormValues = z.infer<typeof reportSchema>;
 
@@ -110,6 +127,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
      const form = useForm<ReportFormValues>({
         resolver: zodResolver(reportSchema),
         defaultValues: {
+            machine: machine,
             producedQty: undefined,
             bGradeQty: undefined,
             paperUsed: undefined,
@@ -122,7 +140,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
         },
     });
 
-    const { control, reset, handleSubmit, watch } = form;
+    const { control, reset, handleSubmit, watch, trigger } = form;
     const { fields, append, remove } = useFieldArray({
         control, name: "chemicalsUsed"
     });
@@ -135,6 +153,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
         if (report) {
             setExistingReport(report);
             reset({
+                machine: machine,
                 producedQty: report.producedQty || undefined,
                 bGradeQty: report.bGradeQty || undefined,
                 paperUsed: report.paperUsed || undefined,
@@ -147,7 +166,8 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
             });
         } else {
             setExistingReport(null);
-            reset({
+            reset({ // Reset to default state for the specific machine
+                machine: machine,
                 producedQty: undefined,
                 bGradeQty: undefined,
                 paperUsed: undefined,
@@ -168,6 +188,8 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
             if (paperStock) {
                 const gross = (paperStock.totalProcured || 0) - (paperStock.usedWeight || 0) - (paperStock.damagedWeight || 0) - (paperStock.inventoryAdjustment || 0);
                 setOpeningWeight(gross + (report?.paperUsed || 0) + (report?.paperWastage || 0)); 
+            } else {
+                 setOpeningWeight(0);
             }
         }
         setIsLoading(false);
@@ -227,7 +249,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
     
     const getTitle = () => {
         if (machine === 'kettle') return `Production: ${(item as KettlePlanEntry).productionType}`;
-        if ('design' in item) return `${(item as DryerPlanEntry).design} - ${(item as DryerPlanEntry).paperSize}`;
+        if ('design' in item && item.design) return `${(item as DryerPlanEntry).design} - ${(item as DryerPlanEntry).paperSize}`;
         if ('item' in item) return `${item.item.boardType} - ${item.item.thickness}mm - ${item.item.size}ft`;
         return 'Unknown Item';
     }
