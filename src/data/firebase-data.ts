@@ -146,27 +146,28 @@ export async function addOrderFirebase(order: Omit<Order, 'id'>): Promise<Order>
         customerId: newOrder.customerId || '',
     };
     
-    const inventoryUpdatePromises: Promise<any>[] = [];
+    // Inventory updates are now handled in the same transaction
+    const updates: Record<string, any> = {};
+    updates[`orders/${newId}`] = savableOrder;
 
     // Update raw board stock for draft items
     const draftItems = savableOrder.items.filter(item => item.orderItemStatus === 'Draft' || !item.orderItemStatus);
     if(draftItems.length > 0) {
-        inventoryUpdatePromises.push(updateRawBoardStockForOrderEdit(null, draftItems));
-    }
-    
-    // Process fulfilled items
-    const fulfilledItems = newOrder.items.filter(i => i.isFulfilledFromStock && i.fulfilledFromStockId);
-    if(fulfilledItems.length > 0) {
-        for(const item of fulfilledItems) {
-            inventoryUpdatePromises.push(updateReadyBoardStockForFulfillment(item, newOrder));
+        for (const item of draftItems) {
+            const key = `${item.boardType}-${String(item.thickness).replace('.', '_')}-${item.size}`;
+            updates[`inventory/rawBoardStock/${key}/totalOrder`] = increment(item.quantity);
         }
     }
 
+    await update(ref(db), updates);
 
-    await Promise.all([
-        set(newOrderRef, savableOrder),
-        ...inventoryUpdatePromises
-    ]);
+    // Process fulfilled items *after* the order is saved to ensure orderId is available.
+    const fulfilledItems = newOrder.items.filter(i => i.isFulfilledFromStock && i.fulfilledFromStockId);
+    if(fulfilledItems.length > 0) {
+        for(const item of fulfilledItems) {
+            await updateReadyBoardStockForFulfillment(item, newOrder);
+        }
+    }
 
     // Send notifications if the order is not a draft
     if (newOrder.status !== 'draft') {
@@ -177,199 +178,158 @@ export async function addOrderFirebase(order: Omit<Order, 'id'>): Promise<Order>
 }
 
 export async function updateOrderFirebase(orderId: string, updates: Partial<Omit<Order, 'id' | 'createdAt'>>, oldOrder?: Order): Promise<void> {
-    if (!oldOrder) {
-        console.error("Old order data is missing, cannot perform accurate inventory updates.");
-        const orderRef = ref(db, `orders/${orderId}`);
-        await update(orderRef, { ...updates, updatedAt: new Date().toISOString() });
-        return;
-    }
-    
-    const newItems = updates.items || oldOrder.items;
-    
-    const updatePromises: Promise<void>[] = [];
-
-    // --- Raw Board Stock Logic for Draft Items ---
-    updatePromises.push(updateRawBoardStockForOrderEdit(oldOrder.items, newItems));
-
-
-    // --- Update the order data itself ---
     const orderRef = ref(db, `orders/${orderId}`);
-    const savableUpdates: Record<string, any> = { ...updates };
-    if (updates.expectedDispatchDate instanceof Date) {
-        savableUpdates.expectedDispatchDate = updates.expectedDispatchDate.toISOString();
+    
+    const updatesWithTimestamp = {
+        ...updates,
+        expectedDispatchDate: updates.expectedDispatchDate ? updates.expectedDispatchDate.toISOString() : undefined,
+        updatedAt: new Date().toISOString(),
+    };
+
+    const inventoryUpdates: Record<string, any> = {};
+    inventoryUpdates[`orders/${orderId}`] = {
+        ...(oldOrder ? {
+            ...oldOrder,
+            createdAt: oldOrder.createdAt.toISOString(),
+            expectedDispatchDate: oldOrder.expectedDispatchDate.toISOString(),
+            updatedAt: oldOrder.updatedAt.toISOString()
+        } : {}),
+        ...updatesWithTimestamp
+    };
+    
+    // Update raw board stock only if items have changed
+    if (updates.items && oldOrder) {
+        await updateRawBoardStockForOrderEdit(oldOrder.items, updates.items, inventoryUpdates);
     }
-    savableUpdates.updatedAt = new Date().toISOString();
-    delete savableUpdates.id;
+    
+    await update(ref(db), inventoryUpdates);
 
-    updatePromises.push(update(orderRef, savableUpdates));
-
-    if (updates.status && updates.status !== oldOrder.status) {
-        let actionText = '';
-        if (updates.status === 'on-hold') actionText = 'On Hold';
-        if (updates.status === 'active' && oldOrder.status === 'on-hold') actionText = 'Resumed';
-        if (updates.status === 'cancelled') actionText = 'Cancelled';
-        if (updates.status === 'dispatched') actionText = 'Dispatched';
-        // A general "Updated" notification will be sent if the status change is not one of the above special cases
-        // or if other fields besides status are changed.
-        if (!actionText && JSON.stringify(updates) !== JSON.stringify(oldOrder)) {
-             actionText = 'Updated';
-        }
+    // Process fulfilled items after the order is saved
+    if (updates.items) {
+        const oldFulfilledIds = new Set(oldOrder?.items.filter(i => i.isFulfilledFromStock).map(i => i.id));
+        const newFulfilledItems = updates.items.filter(i => i.isFulfilledFromStock && i.fulfilledFromStockId && !oldFulfilledIds.has(i.id));
         
-        if (actionText) {
-            const updatedOrder = { ...oldOrder, ...savableUpdates } as Order;
-            updatePromises.push(sendOrderUpdateNotification(updatedOrder, actionText));
+        if (newFulfilledItems.length > 0) {
+            const updatedOrder = await getOrderByIdFirebase(orderId);
+            if (updatedOrder) {
+                for (const item of newFulfilledItems) {
+                    await updateReadyBoardStockForFulfillment(item, updatedOrder);
+                }
+            }
         }
-    } else if (JSON.stringify(updates) !== JSON.stringify(oldOrder)) {
-        // Send a general "Updated" notification if status didn't change but other fields did.
-        const updatedOrder = { ...oldOrder, ...savableUpdates } as Order;
-        updatePromises.push(sendOrderUpdateNotification(updatedOrder, 'Updated'));
     }
 
-    await Promise.all(updatePromises);
+    // Send update notification if status changed and it's not a draft
+    if (updates.status && updates.status !== oldOrder?.status && updates.status !== 'draft') {
+        const fullOrder = await getOrderByIdFirebase(orderId);
+        if (fullOrder) {
+            const actionText = `Status changed to ${updates.status.replace('-', ' ')}`;
+            await sendOrderUpdateNotification(fullOrder, actionText);
+        }
+    }
 }
 
 
 export async function deleteOrderFirebase(orderId: string): Promise<void> {
     const orderRef = ref(db, `orders/${orderId}`);
-    const orderSnapshot = await get(orderRef);
-    if (!orderSnapshot.exists()) {
-        console.warn(`Order ${orderId} not found for deletion.`);
-        return;
-    }
-    const orderToDelete = toOrder(orderId, orderSnapshot.val());
+    const snapshot = await get(orderRef);
 
-    // Create promises for all stock reversions
-    const inventoryUpdatePromises: Promise<void>[] = [];
-    
-    // Revert draft items from raw board stock
-    const draftItems = orderToDelete.items.filter(item => item.orderItemStatus === 'Draft' || !item.orderItemStatus);
-    if (draftItems.length > 0) {
-        inventoryUpdatePromises.push(updateRawBoardStockForOrderEdit(draftItems, []));
+    if (snapshot.exists()) {
+        const orderData: Order = snapshot.val();
+        
+        // Revert inventory before deleting
+        await updateRawBoardStockForOrderEdit(orderData.items, []);
+        
+        for (const item of orderData.items) {
+            if (item.isFulfilledFromStock) {
+                await revertReadyBoardStockQuantity(orderData.id, item.id);
+            }
+        }
     }
     
-    // Revert fulfilled items from ready stock
-    const fulfilledItems = orderToDelete.items.filter(item => item.isFulfilledFromStock);
-    for (const item of fulfilledItems) {
-        inventoryUpdatePromises.push(revertReadyBoardStockQuantity(orderToDelete.id, item.id));
-    }
-
-    // Wait for all inventory updates to complete before deleting the order
-    await Promise.all(inventoryUpdatePromises);
-    
-    // Finally, delete the order
     return remove(orderRef);
 }
-
-
-export async function getOrderByIdFirebase(orderId: string): Promise<Order | null> {
-    try {
-        const orderRef = ref(db, `orders/${orderId}`);
-        const snapshot = await get(orderRef);
-        if (snapshot.exists()) {
-            return toOrder(orderId, snapshot.val());
-        }
-        return null;
-    } catch (error) {
-        console.error("Firebase read failed for single order:", error);
-        return null;
-    }
-}
-
-export async function getOrdersByCustomerId(customerId: string): Promise<Order[]> {
-    try {
-        const snapshot = await get(ordersRef);
-        if(!snapshot.exists()) return [];
-
-        const allOrders = snapshot.val();
-        const customerOrders = Object.entries(allOrders)
-            .map(([id, orderData]) => toOrder(id, orderData))
-            .filter(order => order.customerId === customerId);
-
-        return customerOrders.sort((a,b) => b.createdAt.getTime() - a.createdAt.getTime());
-    } catch (error) {
-        console.error("Firebase read failed for customer orders:", error);
-        return [];
-    }
-}
-
 
 export async function uploadOrderFile(orderId: string, file: File, fileType: 'loadingSlip' | 'invoice'): Promise<string> {
     const filePath = `orders/${orderId}/${fileType}/${file.name}`;
     const fileStorageRef = storageRef(storage, filePath);
+
     await uploadBytes(fileStorageRef, file);
     const downloadUrl = await getDownloadURL(fileStorageRef);
+    
+    const updates = { [`${fileType}Url`]: downloadUrl };
+    await update(ref(db, `orders/${orderId}`), updates);
+    
     return downloadUrl;
 }
 
+
+export async function getOrderByIdFirebase(orderId: string): Promise<Order | null> {
+  const orderRef = ref(db, `orders/${orderId}`);
+  try {
+    const snapshot = await get(orderRef);
+    if (snapshot.exists()) {
+      return toOrder(orderId, snapshot.val());
+    }
+    return null;
+  } catch (error) {
+    console.error("Firebase read failed for order:", error);
+    return null;
+  }
+}
+
 // --- Customers ---
+
 export async function getCustomersFirebase(): Promise<Customer[]> {
     try {
         const snapshot = await get(customersRef);
-        if (!snapshot.exists()) {
-            return [];
+        if(snapshot.exists()) {
+            const data = snapshot.val();
+            return Object.entries(data).map(([id, customerData]) => ({ id, ...(customerData as Omit<Customer, 'id'>) }));
         }
-        
-        const data = snapshot.val();
-        const customersArray = Object.entries(data).map(([id, customerData]: [string, any]) => ({
-            id,
-            name: customerData.name,
-            contactNumber: customerData.contactNumber,
-        }));
-        
-        // Deduplicate customers by name, keeping the one with the contact number if possible.
-        const uniqueCustomers: Record<string, Customer> = {};
-        for(const customer of customersArray) {
-            if (!customer.name) continue;
-            const nameKey = customer.name.toLowerCase().trim();
-            if (!uniqueCustomers[nameKey] || (customer.contactNumber && !uniqueCustomers[nameKey].contactNumber)) {
-                uniqueCustomers[nameKey] = customer;
-            }
-        }
-        
-        return Object.values(uniqueCustomers);
-
-    } catch (error) {
-        console.error("Firebase customer read failed:", error);
+        return [];
+    } catch(e) {
+        console.error("Error fetching customers", e);
         return [];
     }
 }
 
-export async function getCustomerByIdFirebase(id: string): Promise<Customer | null> {
+export async function getCustomerByIdFirebase(customerId: string): Promise<Customer | null> {
+  const customerRef = ref(db, `customers/${customerId}`);
+  try {
+    const snapshot = await get(customerRef);
+    if (snapshot.exists()) {
+      return { id: customerId, ...snapshot.val() };
+    }
+    return null;
+  } catch (error) {
+    console.error("Firebase read failed for customer:", error);
+    return null;
+  }
+}
+
+export async function getOrdersByCustomerId(customerId: string): Promise<Order[]> {
     try {
-        const customerRef = ref(db, `customers/${id}`);
-        const snapshot = await get(customerRef);
-        if (snapshot.exists()) {
-            return { id, ...snapshot.val() };
-        }
-        return null;
+        const allOrders = await getOrdersFirebase();
+        return allOrders.filter(order => order.customerId === customerId);
     } catch (error) {
-        console.error(`Firebase: Could not fetch customer ${id}`, error);
-        throw error;
+        console.error(`Error fetching orders for customer ${customerId}`, error);
+        return [];
     }
 }
 
 
 export async function addCustomerFirebase(customer: Omit<Customer, 'id'>): Promise<Customer> {
-    // Check for uniqueness case-insensitively before adding.
-    const allCustomers = await getCustomersFirebase();
-    const existingCustomer = allCustomers.find(c => c.name.toLowerCase() === customer.name.toLowerCase());
-    if (existingCustomer) {
-         throw new Error("Customer name must be unique. A customer with this name already exists.");
+    const snapshot = await get(query(customersRef, orderByChild('name'), equalTo(customer.name)));
+    if (snapshot.exists()) {
+        throw new Error("Customer name must be unique.");
     }
-    
     const newCustomerRef = push(customersRef);
     const newId = newCustomerRef.key;
-    if (!newId) throw new Error("Failed to generate a new customer ID.");
+    if(!newId) throw new Error("Could not generate customer ID");
 
-    const newCustomer: Customer = {
-        ...customer,
-        id: newId,
-    };
-    
-    await set(newCustomerRef, {
-        name: newCustomer.name,
-        contactNumber: newCustomer.contactNumber
-    });
+    const newCustomer = { ...customer, id: newId };
+    await set(newCustomerRef, customer);
     return newCustomer;
 }
 
@@ -378,119 +338,44 @@ export async function updateCustomerFirebase(customerId: string, updates: Partia
     return update(customerRef, updates);
 }
 
-export async function deleteCustomerFirebase(id: string): Promise<void> {
-    const customerRef = ref(db, `customers/${id}`);
+export async function deleteCustomerFirebase(customerId: string): Promise<void> {
+    const customerRef = ref(db, `customers/${customerId}`);
     return remove(customerRef);
 }
 
 
-// --- Shared Documents ---
-
-export type SharedDocument = 'productCatalogue' | 'priceList' | 'bankDetails';
-
-export async function uploadSharedDocument(docType: SharedDocument, file: File): Promise<string> {
-    const fileExtension = file.name.split('.').pop() || 'pdf';
-    const fileName = `document.${fileExtension}`;
-    const filePath = `shared/${docType}/${fileName}`;
-    const fileStorageRef = storageRef(storage, filePath);
-    await uploadBytes(fileStorageRef, file);
-    const downloadUrl = await getDownloadURL(fileStorageRef);
-
-    // Save the URL to the database at the correct path
-    const docInfoRef = ref(db, `sharedDocuments/${docType}`);
-    await set(docInfoRef, { url: downloadUrl, updatedAt: new Date().toISOString(), name: file.name });
-    
-    return downloadUrl;
-}
-
-export async function getDocumentUrl(docType: SharedDocument): Promise<string | null> {
+// --- Product Config ---
+export async function getProductConfig(): Promise<ProductConfig> {
     try {
-        const docRef = ref(db, `sharedDocuments/${docType}/url`);
-        const snapshot = await get(docRef);
+        const snapshot = await get(configRef);
         if (snapshot.exists()) {
             return snapshot.val();
         }
-        return null;
+        // Fallback to default if nothing in DB
+        return { designOptions: defaultDesignOptions.map((d, i) => ({id: String(i), value: d})), boardTypes: [], laminationOptions: [], finishOptions: [], pvcOptions: [], orderItemStatusOptions: [], paperSizeOptions: [], chemicalNames: [], pvcTypeOptions: [], incomeCategories: [], expenseCategories: [] };
     } catch (error) {
-        console.error(`Firebase read failed for document URL (${docType}):`, error);
-        return null;
+        console.error("Firebase read failed for product config:", error);
+        throw error;
     }
 }
 
-// --- Board Photos ---
-const boardPhotosRef = ref(db, 'boardPhotos');
-
-export async function uploadBoardPhoto(designName: string, file: File): Promise<BoardPhoto> {
-    const newPhotoRef = push(boardPhotosRef);
-    const newId = newPhotoRef.key;
-    if (!newId) throw new Error("Failed to generate new photo ID.");
-
-    const filePath = `boardPhotos/${designName}/${newId}-${file.name}`;
-    const fileStorageRef = storageRef(storage, filePath);
-    await uploadBytes(fileStorageRef, file);
-    const downloadUrl = await getDownloadURL(fileStorageRef);
-
-    const newPhoto: BoardPhoto = {
-        id: newId,
-        designName,
-        url: downloadUrl,
-        fileName: file.name,
-        uploadedAt: new Date().toISOString(),
-    };
-
-    await set(newPhotoRef, newPhoto);
-    return newPhoto;
+export async function updateProductConfig(newConfig: ProductConfig): Promise<void> {
+    return set(configRef, newConfig);
 }
-
-export async function getBoardPhotos(): Promise<BoardPhoto[]> {
-    try {
-        const snapshot = await get(boardPhotosRef);
-        if (snapshot.exists()) {
-            return Object.values(snapshot.val() as Record<string, BoardPhoto>);
-        }
-        return [];
-    } catch (error) {
-        console.error("Firebase: Could not fetch board photos", error);
-        return [];
-    }
-}
-
-export async function deleteBoardPhoto(photo: BoardPhoto): Promise<void> {
-    const photoDbRef = ref(db, `boardPhotos/${photo.id}`);
-    const photoStorageRef = storageRef(storage, photo.url);
-    try {
-        await deleteObject(photoStorageRef);
-    } catch (error: any) {
-        if (error.code !== 'storage/object-not-found') {
-            console.error("Failed to delete photo from storage:", error);
-            throw error;
-        }
-    }
-    await remove(photoDbRef);
-}
-
 
 // --- User Details ---
-
 export async function getUserDetails(uid: string): Promise<UserDetails | null> {
-    try {
-        const userRef = ref(db, `users/${uid}`);
-        const snapshot = await get(userRef);
-        if (snapshot.exists()) {
-            return snapshot.val() as UserDetails;
-        }
-        return null;
-    } catch (error) {
-        console.error("Firebase read failed for user details:", error);
-        return null;
+    const userRef = ref(db, `users/${uid}`);
+    const snapshot = await get(userRef);
+    if(snapshot.exists()) {
+        return snapshot.val() as UserDetails;
     }
+    return null;
 }
 
-export async function setUserDetails(uid: string, details: Partial<UserDetails>): Promise<void> {
+export async function setUserDetails(uid: string, details: UserDetails): Promise<void> {
     const userRef = ref(db, `users/${uid}`);
-    const existingDetails = await getUserDetails(uid);
-    const newDetails = { ...existingDetails, ...details, uid, email: details.email || existingDetails?.email };
-    return set(userRef, newDetails);
+    return set(userRef, details);
 }
 
 export async function updateUserDetails(uid: string, updates: Partial<UserDetails>): Promise<void> {
@@ -499,28 +384,27 @@ export async function updateUserDetails(uid: string, updates: Partial<UserDetail
 }
 
 export async function uploadProfilePicture(uid: string, file: File): Promise<string> {
-    const fileExtension = file.name.split('.').pop() || 'png';
-    const fileName = `profile.${fileExtension}`;
-    const filePath = `users/${uid}/profile/${fileName}`;
-    const fileStorageRef = storageRef(storage, filePath);
-    await uploadBytes(fileStorageRef, file);
-    return getDownloadURL(fileStorageRef);
+  const filePath = `profile-pictures/${uid}/${file.name}`;
+  const fileRef = storageRef(storage, filePath);
+  await uploadBytes(fileRef, file);
+  return getDownloadURL(fileRef);
 }
 
-// --- Notifications ---
-let isNotificationCheckRunning = false;
 
+// --- Notifications ---
 export async function getNotificationsForUser(uid: string): Promise<Notification[]> {
+    const userNotificationsRef = query(ref(db, `notifications/${uid}`), orderByChild('createdAt'));
     try {
-        const userNotificationsRef = ref(db, `notifications/${uid}`);
-        const snapshot = await get(query(userNotificationsRef, orderByChild('createdAt')));
+        const snapshot = await get(userNotificationsRef);
         if (snapshot.exists()) {
-            const notifications = Object.values(snapshot.val()) as Notification[];
-            return notifications.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+            const data = snapshot.val();
+            const notifications = Object.values(data) as Notification[];
+            // Sort descending by date (newest first)
+            return notifications.sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
         }
         return [];
     } catch (error) {
-        console.error("Error fetching notifications:", error);
+        console.error("Firebase: Could not fetch notifications", error);
         return [];
     }
 }
@@ -532,279 +416,114 @@ export async function markNotificationAsRead(uid: string, notificationId: string
 
 export async function markAllNotificationsAsRead(uid: string): Promise<void> {
     const userNotificationsRef = ref(db, `notifications/${uid}`);
-    const snapshot = await get(query(userNotificationsRef, orderByChild('read'), equalTo(false)));
+    const snapshot = await get(userNotificationsRef);
     if (snapshot.exists()) {
-        const updates: Record<string, any> = {};
+        const updates: Record<string, boolean> = {};
         snapshot.forEach(childSnapshot => {
             updates[`${childSnapshot.key}/read`] = true;
         });
-        return update(userNotificationsRef, updates);
+        await update(userNotificationsRef, updates);
     }
 }
+
 
 export async function sendExpiryNotifications() {
-    if (isNotificationCheckRunning) {
-        return;
-    }
-    isNotificationCheckRunning = true;
+    const today = startOfToday();
+    const thirtyDaysFromNow = new Date(today);
+    thirtyDaysFromNow.setDate(today.getDate() + 30);
+    const yesterday = subDays(today, 1);
 
-    try {
-        const [allCerts, allUsersSnapshot, allNotificationsSnapshot] = await Promise.all([
-            getCertificates(),
-            get(usersRef),
-            get(notificationsRef),
-        ]);
+    const certs = await getCertificates();
+    const expiringCerts = certs.filter(cert => 
+        cert.expiresAt && isAfter(new Date(cert.expiresAt), yesterday) && isBefore(new Date(cert.expiresAt), thirtyDaysFromNow)
+    );
 
-        if (!allUsersSnapshot.exists()) return;
-        const allUsers = allUsersSnapshot.val() as Record<string, UserDetails>;
-        const allNotifications = allNotificationsSnapshot.val() || {};
+    if (expiringCerts.length === 0) return;
 
-        const adminManagerUids = Object.keys(allUsers).filter(uid => allUsers[uid].role === 'Admin' || allUsers[uid].role === 'Manager');
-        if (adminManagerUids.length === 0) return;
+    const usersSnapshot = await get(usersRef);
+    if (!usersSnapshot.exists()) return;
+    const allUsers = usersSnapshot.val() as Record<string, UserDetails>;
+    const adminsAndManagers = Object.values(allUsers).filter(u => u.role === 'Admin' || u.role === 'Manager');
 
-        const today = startOfToday();
-        const notificationPromises: Promise<void>[] = [];
+    const notificationPromises: Promise<void>[] = [];
 
-        for (const cert of allCerts) {
-            if (!cert.expiresAt) continue;
-            const expiryDate = new Date(cert.expiresAt);
-            const daysUntilExpiry = differenceInDays(expiryDate, today);
+    for (const cert of expiringCerts) {
+        const expiryDate = new Date(cert.expiresAt!);
+        const daysRemaining = differenceInDays(expiryDate, today);
+        const isExpired = isBefore(expiryDate, today);
 
-            if (daysUntilExpiry <= 30) {
-                for (const uid of adminManagerUids) {
-                    const userNotifications = Object.values(allNotifications[uid] || {}) as Notification[];
-                    
-                    const existingNotification = userNotifications.find(n => n.documentId === cert.id);
-
-                    if (!existingNotification) {
-                        const isUrgent = daysUntilExpiry <= 7;
-                        const isExpired = isBefore(expiryDate, today);
-                        const title = `${isExpired ? 'License Expired' : 'License Expiring'}: ${cert.title}`;
-                        const message = isExpired
-                          ? `Expired on ${format(expiryDate, 'PPP')}. Please take action.`
-                          : `Expires in ${daysUntilExpiry} day(s) on ${format(expiryDate, 'PPP')}.`;
-                        
-                        const userNotificationsRef = ref(db, `notifications/${uid}`);
-                        const newNotificationRef = push(userNotificationsRef);
-                        const notification: Notification = {
-                          id: newNotificationRef.key!,
-                          type: 'license_expiry',
-                          title: title,
-                          message: message,
-                          documentId: cert.id,
-                          createdAt: new Date().toISOString(),
-                          read: false,
-                          isCritical: isUrgent,
-                        };
-                        notificationPromises.push(set(newNotificationRef, notification));
-                    }
-                }
-            }
-        }
-        await Promise.all(notificationPromises);
-    } catch (error) {
-        console.error("Error sending expiry notifications", error);
-    } finally {
-        isNotificationCheckRunning = false;
-    }
-}
-
-
-// --- Product Configuration ---
-
-const createDefaultConfig = (): ProductConfig => {
-    const toVariable = (value: string): ProductVariable => ({ id: value.toLowerCase().replace(/ /g, '-'), value });
-    const defaultSizes = ["8x4", "8x3", "7x4", "7x3", "6x4", "6x3", "5x3"].map(toVariable);
-    const paperSizes = ["8x4", "8x3", "6x4", "6x3", "5x4", "5x3"].map(toVariable);
-    
-    const toThickness = (value: number): ThicknessOption => ({ 
-        id: String(value), 
-        value,
-        sizes: defaultSizes, // Assign default sizes to all thicknesses
-    });
-
-    const defaultBoardTypes: BoardType[] = [
-        { id: 'bagasse', value: 'Bagasse', thicknesses: [11, 17, 18, 25].map(toThickness) },
-        { id: 'pb', value: 'PB', thicknesses: [9.75, 16.75].map(toThickness) },
-        { id: 'mdf', value: 'MDF', thicknesses: [1.9, 3, 4, 5.5, 7, 7.5, 8, 11, 16, 17, 18, 25].map(toThickness) },
-        { id: 'hdf', value: 'HDF', thicknesses: [1.9, 3, 4, 5.5, 7, 7.5, 8, 11, 16, 17, 18, 25].map(toThickness) },
-        { id: 'hdmr', value: 'HDMR', thicknesses: [1.9, 3, 4, 5.5, 7, 7.5, 8, 11, 16, 17, 18, 25].map(toThickness) }
-    ];
-
-    const defaultOrderItemStatusOptions = [
-        'Draft',
-        'Paper Ready (Pending Press)',
-        'OSR (Pending BSL)',
-        'OSL (Pending Packing)',
-        'BSL (Pending Packing)',
-        'Completed',
-        'Dispatched',
-        'Cancelled',
-        'On Hold',
-        'Fulfilled from Ready Stock',
-    ].map(toVariable);
-
-    const defaultChemicalNames = [
-        "MEG", "Acitic Acid", "Technical Urea", "Melamine", "Formaline", "Caustic Sode"
-    ].map(toVariable);
-
-    const defaultPvcTypeOptions = ["Plain", "ColorStar", "Eastlam"].map(toVariable);
-    
-    const incomeCategories = ["Sales", "Scrap Sale", "Other"].map(toVariable);
-    const expenseCategories = ["Wages", "Freight", "Electricity", "Maintenance", "Other"].map(toVariable);
-
-
-    return {
-        boardTypes: defaultBoardTypes,
-        laminationOptions: ["BSL", "OSL", "OSR", "Plain"].map(toVariable),
-        finishOptions: ['Matte', 'Glossy', 'Matt-Glossy', '3D', 'Textured - Naagin', 'Textured - Bricks'].map(toVariable),
-        pvcOptions: ['Both Side PVC', 'One Side PVC', 'No PVC'].map(toVariable),
-        designOptions: defaultDesignOptions.map(toVariable),
-        orderItemStatusOptions: defaultOrderItemStatusOptions,
-        paperSizeOptions: paperSizes,
-        chemicalNames: defaultChemicalNames,
-        pvcTypeOptions: defaultPvcTypeOptions,
-        incomeCategories: incomeCategories,
-        expenseCategories: expenseCategories,
-        rawBoardWeightConfig: {},
-    };
-};
-
-export async function getProductConfig(): Promise<ProductConfig> {
-    try {
-        const snapshot = await get(configRef);
-        if (snapshot.exists()) {
-            const config = snapshot.val();
-            let needsUpdate = false;
-
-            // Migration for old structure
-            if (config.boardTypes && config.boardTypes[0].thicknesses && !config.boardTypes[0].thicknesses[0].sizes) {
-                console.log("Migrating product config to new structure with sizes...");
-                const defaultSizes = config.sizeOptions || ["8x4", "8x3", "7x4", "7x3", "6x4", "6x3", "5x3"].map((v: string) => ({ id: v.toLowerCase().replace(/ /g, '-'), value: v }));
-                
-                config.boardTypes = config.boardTypes.map((bt: BoardType) => ({
-                    ...bt,
-                    thicknesses: bt.thicknesses.map((t: Omit<ThicknessOption, 'sizes'>) => ({
-                        ...t,
-                        sizes: defaultSizes
-                    }))
-                }));
-
-                delete config.thicknessOptions;
-                delete config.sizeOptions;
-                needsUpdate = true;
-            }
-
-            // Add orderItemStatusOptions if it doesn't exist
-            if (!config.orderItemStatusOptions) {
-                config.orderItemStatusOptions = createDefaultConfig().orderItemStatusOptions;
-                needsUpdate = true;
-            } else {
-                // Ensure 'Fulfilled from Ready Stock' exists
-                const hasFulfilled = config.orderItemStatusOptions.some((o: ProductVariable) => o.value === 'Fulfilled from Ready Stock');
-                if (!hasFulfilled) {
-                    config.orderItemStatusOptions.push({ id: 'fulfilled-from-ready-stock', value: 'Fulfilled from Ready Stock' });
-                    needsUpdate = true;
-                }
-                const hasDraft = config.orderItemStatusOptions.some((o: ProductVariable) => o.value === 'Draft');
-                if (!hasDraft) {
-                    config.orderItemStatusOptions.unshift({ id: 'draft', value: 'Draft'});
-                    needsUpdate = true;
-                }
-            }
-
-
-            // Add paperSizeOptions if it doesn't exist
-             if (!config.paperSizeOptions) {
-                config.paperSizeOptions = createDefaultConfig().paperSizeOptions;
-                needsUpdate = true;
-            }
-
-            // Add chemicalNames if it doesn't exist
-            if (!config.chemicalNames) {
-                config.chemicalNames = createDefaultConfig().chemicalNames;
-                needsUpdate = true;
-            }
+        const title = isExpired ? `EXPIRED: ${cert.title}` : `Expiry Alert: ${cert.title}`;
+        const message = isExpired 
+            ? `This document expired ${format(expiryDate, 'PPP')}.`
+            : `This document will expire in ${daysRemaining} day(s) on ${format(expiryDate, 'PPP')}.`;
             
-            if (!config.pvcTypeOptions) {
-                config.pvcTypeOptions = createDefaultConfig().pvcTypeOptions;
-                needsUpdate = true;
+        // Check if a similar notification was already sent today
+        const notificationCheckPromises = adminsAndManagers.map(async (user) => {
+            const userNotificationsRef = ref(db, `notifications/${user.uid}`);
+            const snapshot = await get(userNotificationsRef);
+            if (snapshot.exists()) {
+                const existingNotifs = Object.values(snapshot.val()) as Notification[];
+                const alreadySent = existingNotifs.some(n => 
+                    n.documentId === cert.id &&
+                    isSameDay(new Date(n.createdAt), today) &&
+                    n.title === title
+                );
+                return { user, alreadySent };
             }
+            return { user, alreadySent: false };
+        });
 
-            if (!config.incomeCategories) {
-                config.incomeCategories = createDefaultConfig().incomeCategories;
-                needsUpdate = true;
-            }
-            if (!config.expenseCategories) {
-                config.expenseCategories = createDefaultConfig().expenseCategories;
-                needsUpdate = true;
-            }
-
-
-            if (needsUpdate) {
-                await set(configRef, config);
-            }
-            
-            return config;
-        } else {
-            // If no config exists, create and return the default one
-            const defaultConfig = createDefaultConfig();
-            await set(configRef, defaultConfig);
-            return defaultConfig;
-        }
-    } catch (error) {
-        console.error("Firebase product config read failed:", error);
-        // Fallback to a memory-only default config on error
-        return createDefaultConfig();
-    }
-}
-
-export async function updateProductConfig(config: ProductConfig): Promise<void> {
-    try {
-        return await set(configRef, config);
-    } catch (error) {
-        console.error("Firebase product config update failed:", error);
-        throw error;
-    }
-}
-
-// --- Data Reset & Migration ---
-export async function resetAllData(): Promise<void> {
-    const dbNodesToDelete: Record<string, null> = {
-        '/orders': null,
-    };
-
-    try {
-        // Clear specified database nodes, leaving productConfiguration intact
-        await update(ref(db), dbNodesToDelete);
+        const results = await Promise.all(notificationCheckPromises);
         
-    } catch (error) {
-        console.error("Firebase data reset failed:", error);
-        throw error;
+        results.forEach(({ user, alreadySent }) => {
+            if (!alreadySent) {
+                const newNotificationRef = push(ref(db, `notifications/${user.uid}`));
+                const notification: Notification = {
+                    id: newNotificationRef.key!,
+                    type: 'license_expiry',
+                    title,
+                    message,
+                    documentId: cert.id,
+                    createdAt: new Date().toISOString(),
+                    read: false,
+                    isCritical: true
+                };
+                notificationPromises.push(set(newNotificationRef, notification));
+            }
+        });
     }
+    
+    await Promise.all(notificationPromises);
 }
 
-async function deleteFolderContents(path: string) {
-    if (path === 'resources') {
-        console.log("Skipping deletion of resources folder.");
-        return;
-    }
-    const folderRef = storageRef(storage, path);
-    try {
-        const res = await listAll(folderRef);
-        const deletePromises = res.items.map((itemRef) => deleteObject(itemRef));
-        await Promise.all(deletePromises);
-        // Also delete subfolders
-        const folderPromises = res.prefixes.map(prefixRef => deleteFolderContents(prefixRef.fullPath));
-        await Promise.all(folderPromises);
-    } catch (error) {
-        console.error(`Failed to delete folder contents at ${path}:`, error);
-        // Don't re-throw, allow other deletions to proceed.
-    }
+// --- Shared Documents ---
+export async function uploadSharedDocument(docType: SharedDocument, file: File): Promise<string> {
+    const filePath = `documents/${docType}/${file.name}`;
+    const fileRef = storageRef(storage, filePath);
+    
+    // List and delete previous files in the directory
+    const folderRef = storageRef(storage, `documents/${docType}`);
+    const existingFiles = await listAll(folderRef);
+    await Promise.all(existingFiles.items.map(itemRef => deleteObject(itemRef)));
+
+    await uploadBytes(fileRef, file);
+    return getDownloadURL(fileRef);
 }
 
-
-
+export async function getDocumentUrl(docType: SharedDocument): Promise<string | null> {
+     const folderRef = storageRef(storage, `documents/${docType}`);
+     try {
+        const fileList = await listAll(folderRef);
+        if (fileList.items.length > 0) {
+            // Assuming there's only one file per type
+            return getDownloadURL(fileList.items[0]);
+        }
+        return null;
+     } catch (error) {
+        console.error(`Failed to get URL for ${docType}`, error);
+        return null;
+     }
+}
 
 // --- Certificates ---
 
@@ -813,11 +532,12 @@ export async function getCertificates(): Promise<Certificate[]> {
         const snapshot = await get(certificatesRef);
         if (snapshot.exists()) {
             const data = snapshot.val();
-            return Object.entries(data).map(([id, value]) => ({ ...(value as Certificate), id }));
+            const certs = Object.values(data) as Certificate[];
+            return certs.sort((a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime());
         }
         return [];
-    } catch (error) {
-        console.error("Firebase: Could not fetch certificates", error);
+    } catch(e) {
+        console.error("Failed to fetch certificates", e);
         return [];
     }
 }
@@ -826,11 +546,8 @@ export async function uploadCertificate(file: File, title: string, expiresAt?: s
     const newCertRef = push(certificatesRef);
     const newId = newCertRef.key!;
     
-    const fileExtension = file.name.split('.').pop() || '';
-    const fileName = `${title.replace(/ /g, '_')}_${newId}.${fileExtension}`;
-    const filePath = `certificates/${fileName}`;
+    const filePath = `certificates/${newId}/${file.name}`;
     const fileStorageRef = storageRef(storage, filePath);
-
     await uploadBytes(fileStorageRef, file);
     const downloadUrl = await getDownloadURL(fileStorageRef);
     
@@ -838,87 +555,84 @@ export async function uploadCertificate(file: File, title: string, expiresAt?: s
         id: newId,
         title,
         url: downloadUrl,
-        fileName,
+        fileName: file.name,
         uploadedAt: new Date().toISOString(),
-        ...(expiresAt && { expiresAt }),
+        expiresAt,
     };
-
+    
     await set(newCertRef, newCert);
-    
-    // After successful upload, check if a notification needs to be sent
-    if (newCert.expiresAt) {
-        const expiryDate = new Date(newCert.expiresAt);
-        const daysUntilExpiry = differenceInDays(expiryDate, startOfToday());
-        if (daysUntilExpiry <= 30) {
-            try {
-                // This function is now safe to call here, as it contains its own singleton check.
-                await sendExpiryNotifications(); 
-            } catch (e) {
-                console.error("Failed to send notification for new certificate", e);
-            }
-        }
-    }
-    
     return newCert;
 }
 
-export async function updateCertificate(originalCert: Certificate, newTitle: string, newExpiresAt?: Date, newFile?: File): Promise<void> {
+export async function updateCertificate(
+    originalCert: Certificate, 
+    newTitle: string, 
+    newExpiresAt?: Date, 
+    newFile?: File
+): Promise<void> {
     const certRef = ref(db, `certificates/${originalCert.id}`);
     
     const updates: Partial<Certificate> = {
         title: newTitle,
-        expiresAt: newExpiresAt ? newExpiresAt.toISOString() : undefined,
+        expiresAt: newExpiresAt?.toISOString(),
         updatedAt: new Date().toISOString(),
     };
     
-    if(newFile) {
-        // Optional: delete old file if it exists
-        if (originalCert.slipUrl) {
+    if (newFile) {
+        // Delete old file if it exists and name is different
+        if (originalCert.url && originalCert.fileName !== newFile.name) {
             try {
-                 const oldFileRef = storageRef(storage, `certificates/${originalCert.fileName}`);
-                 await deleteObject(oldFileRef);
+                const oldFileRef = storageRef(storage, originalCert.url);
+                await deleteObject(oldFileRef);
             } catch (e) {
-                console.warn(`Could not delete old certificate file: ${originalCert.fileName}`, e);
+                console.warn(`Could not delete old certificate file ${originalCert.fileName}`, e);
             }
         }
-
-        const newFileExtension = newFile.name.split('.').pop() || '';
-        const newFileName = `${newTitle.replace(/ /g, '_')}_${originalCert.id}.${newFileExtension}`;
-        const newFilePath = `certificates/${newFileName}`;
-        const newFileStorageRef = storageRef(storage, newFilePath);
         
-        await uploadBytes(newFileStorageRef, newFile);
-        const newDownloadUrl = await getDownloadURL(newFileStorageRef);
-
-        updates.url = newDownloadUrl;
-        updates.fileName = newFileName;
+        // Upload new file
+        const filePath = `certificates/${originalCert.id}/${newFile.name}`;
+        const fileStorageRef = storageRef(storage, filePath);
+        await uploadBytes(fileStorageRef, newFile);
+        const downloadUrl = await getDownloadURL(fileStorageRef);
+        updates.url = downloadUrl;
+        updates.fileName = newFile.name;
     }
-
+    
     return update(certRef, updates);
 }
 
-export async function deleteCertificate(cert: Certificate): Promise<void> {
-    const certDbRef = ref(db, `certificates/${cert.id}`);
-    const certStorageRef = storageRef(storage, `certificates/${cert.fileName}`);
+export async function deleteCertificate(certificate: Certificate): Promise<void> {
+    const certRef = ref(db, `certificates/${certificate.id}`);
     
     try {
-        await deleteObject(certStorageRef);
-    } catch(e: any) {
-        if(e.code !== 'storage/object-not-found') {
-            console.error("Failed to delete certificate from storage:", e);
-            throw e;
-        }
+        const fileRef = storageRef(storage, certificate.url);
+        await deleteObject(fileRef);
+    } catch(e) {
+        console.warn(`Could not delete file ${certificate.fileName} from storage.`, e);
     }
     
-    await remove(certDbRef);
+    return remove(certRef);
 }
 
+
+
+// --- DANGEROUS -- 
+export async function resetAllData(): Promise<void> {
+    // This is a highly destructive operation and should be used with extreme caution.
+    // In a real production app, this would be behind much stricter controls.
+    const ordersPath = ref(db, 'orders');
+    const customersPath = ref(db, 'customers');
+    const productionPlanPath = ref(db, 'productionPlan');
+    const productionReportsPath = ref(db, 'production-reports');
+    const inventoryPath = ref(db, 'inventory');
     
-
-
-
-
-
-
-
+    const promises = [
+        remove(ordersPath),
+        remove(customersPath),
+        remove(productionPlanPath),
+        remove(productionReportsPath),
+        remove(inventoryPath),
+    ];
     
+    await Promise.all(promises);
+}
