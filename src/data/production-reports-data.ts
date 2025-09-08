@@ -190,8 +190,8 @@ export async function addProductionReportEntry(
     
     const paperUsedChange = numericPaperUsed - (existingReport?.paperUsed || 0);
     const paperWastageChange = numericPaperWastage - (existingReport?.paperWastage || 0);
-
-    const availablePaperStock = openingWeight - (existingReport?.paperUsed || 0) - (existingReport?.paperWastage || 0);
+    
+    const availablePaperStock = openingWeight;
 
     if (paperUsedChange + paperWastageChange > availablePaperStock + 0.1) { // Add a small buffer for floating point issues
         throw new Error("Paper stock is not enough for production. Available: " + availablePaperStock.toFixed(2) + " kgs");
