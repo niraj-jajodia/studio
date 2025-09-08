@@ -146,24 +146,20 @@ export async function addOrderFirebase(order: Omit<Order, 'id'>): Promise<Order>
         customerId: newOrder.customerId || '',
     };
     
-    // Inventory updates are now handled in the same transaction
     const updates: Record<string, any> = {};
-    updates[`orders/${newId}`] = savableOrder;
+    updates[`orders/${newId}`] = savableObject(savableOrder);
 
     // Update raw board stock for draft items
     const draftItems = savableOrder.items.filter(item => item.orderItemStatus === 'Draft' || !item.orderItemStatus);
     if(draftItems.length > 0) {
-        for (const item of draftItems) {
-            const key = `${item.boardType}-${String(item.thickness).replace('.', '_')}-${item.size}`;
-            updates[`inventory/rawBoardStock/${key}/totalOrder`] = increment(item.quantity);
-        }
+        const stockUpdates = await updateRawBoardStockForOrderEdit([], draftItems);
+        Object.assign(updates, stockUpdates);
     }
 
     // Process fulfilled items now that we have the order ID.
     const fulfilledItems = newOrder.items.filter(i => i.isFulfilledFromStock && i.fulfilledFromStockId);
     if (fulfilledItems.length > 0) {
         for (const item of fulfilledItems) {
-            // This function returns updates to be merged, so we merge them.
             const fulfillmentUpdates = await updateReadyBoardStockForFulfillment(item, newOrder);
             Object.assign(updates, fulfillmentUpdates);
         }
@@ -188,41 +184,42 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
         expectedDispatchDate: updates.expectedDispatchDate ? new Date(updates.expectedDispatchDate).toISOString() : undefined,
         updatedAt: new Date().toISOString(),
     };
-
+    
     const oldOrderSafe = oldOrder ? {
         ...oldOrder,
-        createdAt: typeof oldOrder.createdAt === 'string' ? new Date(oldOrder.createdAt).toISOString() : oldOrder.createdAt.toISOString(),
-        expectedDispatchDate: typeof oldOrder.expectedDispatchDate === 'string' ? new Date(oldOrder.expectedDispatchDate).toISOString() : oldOrder.expectedDispatchDate.toISOString(),
-        updatedAt: typeof oldOrder.updatedAt === 'string' ? new Date(oldOrder.updatedAt).toISOString() : oldOrder.updatedAt.toISOString(),
-    } : {};
-
+        createdAt: typeof oldOrder.createdAt === 'string' ? new Date(oldOrder.createdAt) : oldOrder.createdAt,
+        expectedDispatchDate: typeof oldOrder.expectedDispatchDate === 'string' ? new Date(oldOrder.expectedDispatchDate) : oldOrder.expectedDispatchDate,
+        updatedAt: typeof oldOrder.updatedAt === 'string' ? new Date(oldOrder.updatedAt) : oldOrder.updatedAt,
+    } : null;
 
     const inventoryUpdates: Record<string, any> = {};
-    inventoryUpdates[`orders/${orderId}`] = {
-        ...oldOrderSafe,
-        ...updatesWithTimestamp
-    };
     
     // Update raw board stock only if items have changed
-    if (updates.items && oldOrder) {
-        await updateRawBoardStockForOrderEdit(oldOrder.items, updates.items, inventoryUpdates);
+    if (updates.items && oldOrderSafe) {
+        const stockUpdates = await updateRawBoardStockForOrderEdit(oldOrderSafe.items, updates.items);
+        Object.assign(inventoryUpdates, stockUpdates);
     }
 
     // Process newly fulfilled items
-    if (updates.items && oldOrder) {
-        const oldFulfilledIds = new Set(oldOrder.items.filter(i => i.isFulfilledFromStock).map(i => i.id));
+    if (updates.items && oldOrderSafe) {
+        const oldFulfilledIds = new Set(oldOrderSafe.items.filter(i => i.isFulfilledFromStock).map(i => i.id));
         const newFulfilledItems = updates.items.filter(i => i.isFulfilledFromStock && i.fulfilledFromStockId && !oldFulfilledIds.has(i.id));
-
+        const updatedOrderForFulfillment = { ...oldOrderSafe, ...updates } as Order;
+        
         if (newFulfilledItems.length > 0) {
-            const updatedOrder = { ...oldOrder, ...updates } as Order; // Create a temporary merged order
             for (const item of newFulfilledItems) {
-                const fulfillmentUpdates = await updateReadyBoardStockForFulfillment(item, updatedOrder);
+                const fulfillmentUpdates = await updateReadyBoardStockForFulfillment(item, updatedOrderForFulfillment);
                 Object.assign(inventoryUpdates, fulfillmentUpdates);
             }
         }
     }
     
-    await update(ref(db), inventoryUpdates);
+    const finalUpdates = {
+        ...inventoryUpdates,
+        [`orders/${orderId}`]: savableObject(updatesWithTimestamp)
+    }
+
+    await update(ref(db), finalUpdates);
 
     // Send update notification if status changed and it's not a draft
     if (updates.status && updates.status !== oldOrder?.status && updates.status !== 'draft') {
@@ -234,25 +231,31 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
     }
 }
 
+// Helper to remove undefined values from objects before saving to Firebase
+const savableObject = (obj: any) => JSON.parse(JSON.stringify(obj));
+
 
 export async function deleteOrderFirebase(orderId: string): Promise<void> {
     const orderRef = ref(db, `orders/${orderId}`);
     const snapshot = await get(orderRef);
+    const updates: Record<string, any> = {};
 
     if (snapshot.exists()) {
-        const orderData: Order = snapshot.val();
+        const orderData: Order = toOrder(orderId, snapshot.val());
         
         // Revert inventory before deleting
-        await updateRawBoardStockForOrderEdit(orderData.items, []);
+        const stockUpdates = await updateRawBoardStockForOrderEdit(orderData.items, []);
+        Object.assign(updates, stockUpdates);
         
         for (const item of orderData.items) {
             if (item.isFulfilledFromStock) {
-                await revertReadyBoardStockQuantity(orderData.id, item.id);
+                await revertReadyBoardStockQuantity(orderData.id, item.id!);
             }
         }
     }
     
-    return remove(orderRef);
+    updates[`orders/${orderId}`] = null;
+    return update(ref(db), updates);
 }
 
 export async function uploadOrderFile(orderId: string, file: File, fileType: 'loadingSlip' | 'invoice'): Promise<string> {
@@ -590,7 +593,7 @@ export async function updateCertificate(
     };
     
     if (newFile) {
-        // Delete old file if it exists and name is different
+        // Optional: delete old file if it exists and name is different
         if (originalCert.url && originalCert.fileName !== newFile.name) {
             try {
                 const oldFileRef = storageRef(storage, originalCert.url);

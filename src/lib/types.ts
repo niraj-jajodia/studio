@@ -10,7 +10,7 @@ export type Customer = {
 };
 
 export type OrderItem = {
-  id:string;
+  id?:string;
   orderId: string;
   boardType: string;
   thickness: number;

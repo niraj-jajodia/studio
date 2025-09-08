@@ -59,7 +59,7 @@ import {
 } from "@/components/ui/dialog";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
-import { getRawBoardStock, revertReadyBoardStockQuantity, updateReadyBoardStockForFulfillment } from "@/data/inventory-data";
+import { getRawBoardStock, revertReadyBoardStockQuantity } from "@/data/inventory-data";
 import { ReadyStockSuggestionModal, SuggestedMatch } from "./ready-stock-suggestion-modal";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "../ui/table";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
@@ -82,7 +82,7 @@ export const orderItemSchema = z.object({
   weight: z.number().optional(),
   remainingqty: z.number().optional(),
   isFulfilledFromStock: z.boolean().optional(),
-  fulfilledFromStockId: z.string().optional(), // ID of the generic stock item it was fulfilled from
+  fulfilledFromStockId: z.string().optional(),
 });
 
 export const orderFormSchema = z.object({
@@ -843,6 +843,7 @@ export function OrderForm({ order }: OrderFormProps) {
     if (editingItemIndex === null) return;
     
     const originalItem = oldOrder?.items.find((i) => i.id === itemData.id);
+    const copyOfItemData = { ...itemData }; // Make a mutable copy
 
     // If the item *was* fulfilled, but is now being changed, it needs to be reverted.
     if (originalItem?.isFulfilledFromStock) {
@@ -864,10 +865,10 @@ export function OrderForm({ order }: OrderFormProps) {
             });
             
             // Now, reset the item's state to be a normal, unfulfilled item.
-            itemData.isFulfilledFromStock = false;
-            itemData.fulfilledFromStockId = '';
-            itemData.orderItemStatus = productConfig?.orderItemStatusOptions[0]?.value || "Draft";
-            itemData.remainingqty = itemData.quantity; // Restore remaining quantity
+            copyOfItemData.isFulfilledFromStock = false;
+            copyOfItemData.fulfilledFromStockId = '';
+            copyOfItemData.orderItemStatus = productConfig?.orderItemStatusOptions[0]?.value || "Draft";
+            copyOfItemData.remainingqty = copyOfItemData.quantity; // Restore remaining quantity
 
             toast({
                 title: "Fulfillment Reverted",
@@ -883,23 +884,23 @@ export function OrderForm({ order }: OrderFormProps) {
     const existingItemIndex = currentItems.findIndex((item, index) =>
         index !== editingItemIndex &&
         !item.isFulfilledFromStock &&
-        item.boardType === itemData.boardType &&
-        item.thickness === itemData.thickness &&
-        item.size === itemData.size &&
-        item.lamination === itemData.lamination &&
-        item.laminateFinish === itemData.laminateFinish &&
-        item.pvc === itemData.pvc &&
-        item.side1Design === itemData.side1Design &&
-        item.side2Design === itemData.side2Design &&
-        item.orderItemStatus === itemData.orderItemStatus
+        item.boardType === copyOfItemData.boardType &&
+        item.thickness === copyOfItemData.thickness &&
+        item.size === copyOfItemData.size &&
+        item.lamination === copyOfItemData.lamination &&
+        item.laminateFinish === copyOfItemData.laminateFinish &&
+        item.pvc === copyOfItemData.pvc &&
+        item.side1Design === copyOfItemData.side1Design &&
+        item.side2Design === copyOfItemData.side2Design &&
+        item.orderItemStatus === copyOfItemData.orderItemStatus
     );
     
-    const updatedDataWithWeight = { ...itemData, remainingqty: itemData.quantity, weight: calculateWeight(itemData, productConfig) };
+    const updatedDataWithWeight = { ...copyOfItemData, remainingqty: copyOfItemData.quantity, weight: calculateWeight(copyOfItemData, productConfig) };
     
     if (existingItemIndex !== -1) {
         const existingItem = currentItems[existingItemIndex];
-        const newQuantity = existingItem.quantity + itemData.quantity;
-        const newRemaining = (existingItem.remainingqty ?? existingItem.quantity) + itemData.quantity;
+        const newQuantity = existingItem.quantity + copyOfItemData.quantity;
+        const newRemaining = (existingItem.remainingqty ?? existingItem.quantity) + copyOfItemData.quantity;
         const newWeight = (existingItem.weight ?? 0) + (updatedDataWithWeight.weight ?? 0);
         update(existingItemIndex, { ...existingItem, quantity: newQuantity, remainingqty: newRemaining, weight: newWeight });
         remove(editingItemIndex);
@@ -984,7 +985,7 @@ export function OrderForm({ order }: OrderFormProps) {
   return (
     <>
       {UnsavedChangesConfirmationDialog}
-       <AlertDialog open={isConfirmingUpdate} onOpenChange={setIsConfirmingUpdate}>
+      <AlertDialog open={isConfirmingUpdate} onOpenChange={setIsConfirmingUpdate}>
         <AlertDialogContent>
             <AlertDialogHeader>
                 <AlertDialogTitle>Customer details changed</AlertDialogTitle>

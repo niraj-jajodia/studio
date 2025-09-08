@@ -38,8 +38,8 @@ export async function updateRawBoardStock(updates: Record<string, Partial<RawBoa
     return update(rawBoardStockRef, updates);
 }
 
-export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | null, newItems: OrderItem[]): Promise<void> {
-    const updates: Record<string, any> = {};
+export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | null, newItems: OrderItem[], existingUpdates: Record<string, any> = {}): Promise<Record<string, any>> {
+    const updates = { ...existingUpdates };
 
     // Filter for items that are in 'Draft' or initial status, as only these affect the totalOrder count.
     const oldDraftQtyMap = (oldItems || [])
@@ -66,13 +66,11 @@ export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | nu
         const diff = newQty - oldQty;
         
         if (diff !== 0) {
-            updates[`${key}/totalOrder`] = increment(diff);
+            updates[`inventory/rawBoardStock/${key}/totalOrder`] = increment(diff);
         }
     });
 
-    if (Object.keys(updates).length > 0) {
-        return update(rawBoardStockRef, updates);
-    }
+    return updates;
 }
 
 
@@ -189,9 +187,9 @@ export async function findOrCreateGenericReadyStock(itemSpec: Omit<ReadyBoardSto
 export async function updateReadyBoardStockForFulfillment(
     orderItem: OrderItem, 
     order: Order,
-): Promise<void> {
+): Promise<Record<string, any>> {
     const { fulfilledFromStockId, quantity } = orderItem;
-    if (!fulfilledFromStockId || !quantity) return;
+    if (!fulfilledFromStockId || !quantity) return {};
     
     const sourceStockRef = ref(db, `inventory/readyBoardStock/${fulfilledFromStockId}`);
     const sourceStockSnap = await get(sourceStockRef);
@@ -238,10 +236,7 @@ export async function updateReadyBoardStockForFulfillment(
     };
     updates[`fulfillInventoryMapping/${fulfillmentId}`] = mappingRecord;
 
-
-    if (Object.keys(updates).length > 0) {
-        return update(ref(db), updates);
-    }
+    return updates;
 }
 
 
@@ -1096,3 +1091,4 @@ export async function deleteGoodsReturn(returnToDelete: GoodsReturn): Promise<vo
 
 
     
+
