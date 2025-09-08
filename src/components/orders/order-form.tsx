@@ -432,68 +432,18 @@ export function OrderForm({ order }: OrderFormProps) {
   const proceedWithSubmit = async (data: OrderFormValues, status: OrderStatus, itemsToPutOnHold: string[] = []) => {
     try {
         let customerId = data.customerId;
-        const localCustomerMap = new Map(customers.map(c => [c.name.toLowerCase(), c]));
-        let existingCustomer = localCustomerMap.get(data.customerName.toLowerCase().trim());
         
-        let customerOperation = "none";
-        
-        if (isEditMode && order) {
-            customerId = order.customerId;
-            if(!customerId) {
-                 if (existingCustomer) {
-                    customerId = existingCustomer.id;
-                 } else {
-                    throw new Error("Could not find an ID for the existing customer. Please check customer records.");
-                 }
-            }
-            if(data.contactNumber && data.contactNumber !== order.contactNumber) {
-                 await updateCustomerFirebase(customerId, { contactNumber: data.contactNumber });
-                 customerOperation = `Updated contact for ${data.customerName}`;
-                 if (existingCustomer) localCustomerMap.set(existingCustomer.name.toLowerCase(), { ...existingCustomer, contactNumber: data.contactNumber });
-            }
-
-        } else {
-            if (existingCustomer) {
-                customerId = existingCustomer.id;
-                customerOperation = `Found existing customer: ${customerId}`;
-                if (data.contactNumber && data.contactNumber !== existingCustomer.contactNumber) {
-                    await updateCustomerFirebase(existingCustomer.id, { contactNumber: data.contactNumber });
-                    customerOperation += ` (contact updated)`;
-                    localCustomerMap.set(existingCustomer.name.toLowerCase(), { ...existingCustomer, contactNumber: data.contactNumber });
-                }
-            } else {
-                 try {
-                    const newCustomer = await addCustomerFirebase({
-                        name: data.customerName,
-                        contactNumber: data.contactNumber || ''
-                    });
-                    customerId = newCustomer.id;
-                    customerOperation = `Created new customer: ${newCustomer.name} (${customerId})`;
-                    localCustomerMap.set(newCustomer.name.toLowerCase(), newCustomer); // Add to local map
-                } catch (error: any) {
-                    if (error.message.includes("Customer name must be unique")) {
-                         setError('customerName', { type: 'manual', message: 'This customer name already exists. Please select them from the list.'});
-                         setIsSubmitting(false);
-                         return;
-                    }
-                    throw error;
-                }
+        if (!isEditMode) {
+            const localCustomerMap = new Map(customers.map(c => [c.name.toLowerCase(), c]));
+            let existingCustomer = localCustomerMap.get(data.customerName.toLowerCase().trim());
+             if (existingCustomer) {
+                form.setError("customerName", { type: "manual", message: "This customer name already exists. Please select them from the list." });
+                setIsSubmitting(false);
+                return;
             }
         }
-        
-        let processedItems = [...data.items];
 
-        if (status === 'draft') {
-            processedItems = processedItems.map(item => ({
-                ...item,
-                orderItemStatus: 'Draft',
-                isFulfilledFromStock: false,
-                fulfilledFromStockId: '',
-            }));
-        }
-
-
-        const itemsWithId = processedItems.map((item, index) => {
+        const itemsWithId = data.items.map((item, index) => {
              const itemId = item.id && !item.id.startsWith('new-') ? item.id : `item-${Date.now()}-${index}`;
              const isOnHold = itemsToPutOnHold.includes(item.id!);
              return {
@@ -516,7 +466,11 @@ export function OrderForm({ order }: OrderFormProps) {
             operation: isEditMode ? 'Update Order' : 'Create Order',
             orderId: order?.id || 'new',
             statusToSet: status,
-            customerOperation,
+            customerData: {
+                customerId: data.customerId,
+                customerName: data.customerName,
+                contactNumber: data.contactNumber,
+            },
             orderPayload: orderData,
         };
         
@@ -536,7 +490,28 @@ export function OrderForm({ order }: OrderFormProps) {
       const data = formDataToSubmit;
       const status = statusToSubmit;
       const itemsToPutOnHold = failingItems.map(f => f.itemId);
-      const customerId = data.customerId;
+      
+      let customerId = data.customerId;
+        const localCustomerMap = new Map(customers.map(c => [c.name.toLowerCase(), c]));
+        let existingCustomer = localCustomerMap.get(data.customerName.toLowerCase().trim());
+        
+        if (isEditMode && order) {
+            customerId = order.customerId;
+        } else {
+             if (existingCustomer) {
+                customerId = existingCustomer.id;
+                if (data.contactNumber && data.contactNumber !== existingCustomer.contactNumber) {
+                    await updateCustomerFirebase(existingCustomer.id, { contactNumber: data.contactNumber });
+                }
+            } else {
+                 const newCustomer = await addCustomerFirebase({
+                    name: data.customerName,
+                    contactNumber: data.contactNumber || ''
+                });
+                customerId = newCustomer.id;
+            }
+        }
+
 
       const itemsWithId = data.items.map((item, index) => {
         const itemId = item.id && !item.id.startsWith('new-') ? item.id : `item-${Date.now()}-${index}`;
@@ -628,13 +603,7 @@ export function OrderForm({ order }: OrderFormProps) {
         return;
     }
     
-    // Customer contact update confirmation
-    const existingCustomer = customers.find(c => c.id === data.customerId);
-    if (isEditMode && order && existingCustomer && data.contactNumber !== order.contactNumber) {
-        setIsConfirmingUpdate(true);
-    } else {
-        await proceedWithSubmit(data, status);
-    }
+    await proceedWithSubmit(data, status);
   };
 
   const handleSubmitFromModal = async () => {
@@ -806,11 +775,10 @@ export function OrderForm({ order }: OrderFormProps) {
     append(data);
     setShowNewItemForm(false);
   };
-
+  
   const handleUpdateItem = (data: z.infer<typeof orderItemSchema>) => {
     if (editingItemIndex === null) return;
     
-    // If the original item was fulfilled from stock, we need to revert the stock first
     const originalItem = fields[editingItemIndex];
     if (originalItem.isFulfilledFromStock && originalItem.fulfilledFromStockId) {
         revertReadyBoardStockQuantity(order?.id!, originalItem.id!);
@@ -822,10 +790,17 @@ export function OrderForm({ order }: OrderFormProps) {
         ));
     }
     
-    update(editingItemIndex, data);
+    // When updating, if quantity changes, remainingqty should also change
+    const updatedData = {
+        ...data,
+        remainingqty: data.quantity
+    };
+
+    update(editingItemIndex, updatedData);
     setEditingItemIndex(null);
     setShowNewItemForm(false);
   };
+
   
   const handleEditItem = (index: number) => {
     setShowNewItemForm(true);
