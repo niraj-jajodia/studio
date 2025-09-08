@@ -3,7 +3,7 @@
 
 import * as React from "react";
 import { format } from "date-fns";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { DryerPlanEntry, PackingPlanEntry, Press1PlanEntry, Press2PlanEntry, ProductionReportEntry, PaperRollStockItem, KettlePlanEntry, ReportChemicalUsage, ProductVariable } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
@@ -25,7 +25,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "../ui/tooltip";
+import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { Textarea } from "@/components/ui/textarea";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
@@ -227,7 +227,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
     
     const getTitle = () => {
         if (machine === 'kettle') return `Production: ${(item as KettlePlanEntry).productionType}`;
-        if ('design' in item) return `${item.design} - ${item.paperSize}`; // For DryerPlanEntry
+        if ('design' in item) return `${(item as DryerPlanEntry).design} - ${(item as DryerPlanEntry).paperSize}`;
         if ('item' in item) return `${item.item.boardType} - ${item.item.thickness}mm - ${item.item.size}ft`;
         return 'Unknown Item';
     }
@@ -328,7 +328,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
                                                 <Table>
                                                     <TableBody>
                                                         <TableRow><TableCell className="font-medium">Opening Weight</TableCell><TableCell className="text-right">{openingWeight.toFixed(2)} kgs</TableCell></TableRow>
-                                                        <TableRow><TableCell className="font-medium text-blue-600">Approx Required Weight</TableCell><TableCell className="text-right text-blue-600">{watch('producedQty') ? watch('producedQty') * 0.00625 * Number((item as DryerPlanEntry).paperSize.split('x')[0]) * Number((item as DryerPlanEntry).paperSize.split('x')[1]).toFixed(2) : 0} kgs</TableCell></TableRow>
+                                                        <TableRow><TableCell className="font-medium text-blue-600">Approx Required Weight</TableCell><TableCell className="text-right text-blue-600">{watch('producedQty') ? (watch('producedQty') || 0) * 0.00625 * Number((item as DryerPlanEntry).paperSize.split('x')[0]) * Number((item as DryerPlanEntry).paperSize.split('x')[1]).toFixed(2) : 0} kgs</TableCell></TableRow>
                                                         <TableRow><TableCell className="font-medium">Closing Weight</TableCell><TableCell className="text-right">{closingWeight.toFixed(2)} kgs</TableCell></TableRow>
                                                     </TableBody>
                                                 </Table>
@@ -428,5 +428,3 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
         </>
     );
 }
-
-    
