@@ -1,6 +1,5 @@
 
 
-
 import { db, storage } from "@/lib/firebase";
 import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem, BoardPhoto, StockAllocation, OrderItem, FulfillInventoryMapping, Notification, Certificate, DailyCashExpense, CashExpenseTotals } from "@/lib/types";
 import { get, ref, remove, set, update, push, increment, query, orderByChild, equalTo } from "firebase/database";
@@ -160,15 +159,18 @@ export async function addOrderFirebase(order: Omit<Order, 'id'>): Promise<Order>
         }
     }
 
-    await update(ref(db), updates);
-
-    // Process fulfilled items *after* the order is saved to ensure orderId is available.
+    // Process fulfilled items now that we have the order ID.
     const fulfilledItems = newOrder.items.filter(i => i.isFulfilledFromStock && i.fulfilledFromStockId);
-    if(fulfilledItems.length > 0) {
-        for(const item of fulfilledItems) {
-            await updateReadyBoardStockForFulfillment(item, newOrder);
+    if (fulfilledItems.length > 0) {
+        for (const item of fulfilledItems) {
+            // This function returns updates to be merged, so we merge them.
+            const fulfillmentUpdates = await updateReadyBoardStockForFulfillment(item, newOrder);
+            Object.assign(updates, fulfillmentUpdates);
         }
     }
+
+
+    await update(ref(db), updates);
 
     // Send notifications if the order is not a draft
     if (newOrder.status !== 'draft') {
@@ -186,12 +188,12 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
         expectedDispatchDate: updates.expectedDispatchDate ? new Date(updates.expectedDispatchDate).toISOString() : undefined,
         updatedAt: new Date().toISOString(),
     };
-    
+
     const oldOrderSafe = oldOrder ? {
         ...oldOrder,
-        createdAt: typeof oldOrder.createdAt === 'string' ? oldOrder.createdAt : oldOrder.createdAt.toISOString(),
-        expectedDispatchDate: typeof oldOrder.expectedDispatchDate === 'string' ? oldOrder.expectedDispatchDate : oldOrder.expectedDispatchDate.toISOString(),
-        updatedAt: typeof oldOrder.updatedAt === 'string' ? oldOrder.updatedAt : oldOrder.updatedAt.toISOString(),
+        createdAt: typeof oldOrder.createdAt === 'string' ? new Date(oldOrder.createdAt).toISOString() : oldOrder.createdAt.toISOString(),
+        expectedDispatchDate: typeof oldOrder.expectedDispatchDate === 'string' ? new Date(oldOrder.expectedDispatchDate).toISOString() : oldOrder.expectedDispatchDate.toISOString(),
+        updatedAt: typeof oldOrder.updatedAt === 'string' ? new Date(oldOrder.updatedAt).toISOString() : oldOrder.updatedAt.toISOString(),
     } : {};
 
 
@@ -205,23 +207,22 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
     if (updates.items && oldOrder) {
         await updateRawBoardStockForOrderEdit(oldOrder.items, updates.items, inventoryUpdates);
     }
-    
-    await update(ref(db), inventoryUpdates);
 
-    // Process fulfilled items after the order is saved
-    if (updates.items) {
-        const oldFulfilledIds = new Set(oldOrder?.items.filter(i => i.isFulfilledFromStock).map(i => i.id));
+    // Process newly fulfilled items
+    if (updates.items && oldOrder) {
+        const oldFulfilledIds = new Set(oldOrder.items.filter(i => i.isFulfilledFromStock).map(i => i.id));
         const newFulfilledItems = updates.items.filter(i => i.isFulfilledFromStock && i.fulfilledFromStockId && !oldFulfilledIds.has(i.id));
-        
+
         if (newFulfilledItems.length > 0) {
-            const updatedOrder = await getOrderByIdFirebase(orderId);
-            if (updatedOrder) {
-                for (const item of newFulfilledItems) {
-                    await updateReadyBoardStockForFulfillment(item, updatedOrder);
-                }
+            const updatedOrder = { ...oldOrder, ...updates } as Order; // Create a temporary merged order
+            for (const item of newFulfilledItems) {
+                const fulfillmentUpdates = await updateReadyBoardStockForFulfillment(item, updatedOrder);
+                Object.assign(inventoryUpdates, fulfillmentUpdates);
             }
         }
     }
+    
+    await update(ref(db), inventoryUpdates);
 
     // Send update notification if status changed and it's not a draft
     if (updates.status && updates.status !== oldOrder?.status && updates.status !== 'draft') {
@@ -314,8 +315,13 @@ export async function getCustomerByIdFirebase(customerId: string): Promise<Custo
 
 export async function getOrdersByCustomerId(customerId: string): Promise<Order[]> {
     try {
-        const allOrders = await getOrdersFirebase();
-        return allOrders.filter(order => order.customerId === customerId);
+        const snapshot = await get(query(ordersRef, orderByChild('customerId'), equalTo(customerId)));
+        if (snapshot.exists()) {
+            const data = snapshot.val();
+            return Object.entries(data).map(([id, orderData]) => toOrder(id, orderData))
+                .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        }
+        return [];
     } catch (error) {
         console.error(`Error fetching orders for customer ${customerId}`, error);
         return [];
@@ -324,7 +330,8 @@ export async function getOrdersByCustomerId(customerId: string): Promise<Order[]
 
 
 export async function addCustomerFirebase(customer: Omit<Customer, 'id'>): Promise<Customer> {
-    const snapshot = await get(query(customersRef, orderByChild('name'), equalTo(customer.name)));
+    const q = query(customersRef, orderByChild('name'), equalTo(customer.name));
+    const snapshot = await get(q);
     if (snapshot.exists()) {
         throw new Error("Customer name must be unique.");
     }

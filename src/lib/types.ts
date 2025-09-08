@@ -25,7 +25,7 @@ export type OrderItem = {
   weight?: number;
   remainingqty?: number;
   isFulfilledFromStock?: boolean;
-  fulfilledFromStockId?: string; // ID of the generic stock item it was fulfilled from
+  fulfilledFromStockId?: string;
   plannedQuantity?: number;
   side1Pvc?: string;
   side2Pvc?: string;
@@ -695,7 +695,3 @@ export type CashExpenseTotals = {
     totalCredit: number;
     totalDebit: number;
 };
-
-
-
-
