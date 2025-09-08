@@ -577,7 +577,7 @@ export function OrderForm({ order }: OrderFormProps) {
 
     } catch (error: any) {
         console.error("Final submission failed", error);
-        setSubmissionError(error.message || "An unexpected error occurred during the final save operation.");
+        setSubmissionError(error.message || "An unknown error occurred during the final save operation.");
     } finally {
         setIsSubmitting(false);
         setIsSubmissionDetailModalOpen(false);
@@ -840,72 +840,83 @@ export function OrderForm({ order }: OrderFormProps) {
   };
   
   const handleUpdateItem = async (itemData: z.infer<typeof orderItemSchema>) => {
-        if (editingItemIndex === null) return;
-        
-        const originalItem = oldOrder?.items.find((i) => i.id === itemData.id);
+    if (editingItemIndex === null) return;
+    
+    const originalItem = oldOrder?.items.find((i) => i.id === itemData.id);
 
-        if (originalItem?.isFulfilledFromStock) {
-            try {
-                // Since this happens client-side, we simulate the stock reversion
-                // The actual DB operation will happen on save.
-                setReadyStock(prev => {
-                    const stockIndex = prev.findIndex(s => s.id === originalItem.fulfilledFromStockId);
-                    if (stockIndex > -1) {
-                        const newStock = [...prev];
-                        newStock[stockIndex] = {
-                            ...newStock[stockIndex],
-                            readyQuantity: (newStock[stockIndex].readyQuantity || 0) + originalItem.quantity,
-                        };
-                        return newStock;
-                    }
-                    return prev;
-                });
-                
-                itemData.isFulfilledFromStock = false;
-                itemData.fulfilledFromStockId = '';
-                itemData.orderItemStatus = productConfig?.orderItemStatusOptions[0]?.value || "Draft";
+    // If the item *was* fulfilled, but is now being changed, it needs to be reverted.
+    if (originalItem?.isFulfilledFromStock) {
+        try {
+            await revertReadyBoardStockQuantity(originalItem.orderId!, originalItem.id!);
+            
+            // This is a client-side simulation to keep the UI reactive.
+            setReadyStock(prev => {
+                const stockIndex = prev.findIndex(s => s.id === originalItem.fulfilledFromStockId);
+                if (stockIndex > -1) {
+                    const newStock = [...prev];
+                    newStock[stockIndex] = {
+                        ...newStock[stockIndex],
+                        readyQuantity: (newStock[stockIndex].readyQuantity || 0) + originalItem.quantity,
+                    };
+                    return newStock;
+                }
+                return prev;
+            });
+            
+            // Now, reset the item's state to be a normal, unfulfilled item.
+            itemData.isFulfilledFromStock = false;
+            itemData.fulfilledFromStockId = '';
+            itemData.orderItemStatus = productConfig?.orderItemStatusOptions[0]?.value || "Draft";
+            itemData.remainingqty = itemData.quantity; // Restore remaining quantity
 
-                toast({
-                    title: "Fulfillment Reverted",
-                    description: "The inventory will be updated when you save the order.",
-                });
-            } catch (e: any) {
-                setSubmissionError(e.message || "Failed to revert stock for the item.");
-                return;
-            }
+            toast({
+                title: "Fulfillment Reverted",
+                description: "The inventory will be updated when you save the order.",
+            });
+        } catch (e: any) {
+            setSubmissionError(e.message || "Failed to revert stock for the item.");
+            return; // Stop the update process if reversion fails
         }
-        
-        const currentItems = getValues('items');
-        const existingItemIndex = currentItems.findIndex((item, index) =>
-            index !== editingItemIndex &&
-            !item.isFulfilledFromStock &&
-            item.boardType === itemData.boardType &&
-            item.thickness === itemData.thickness &&
-            item.size === itemData.size &&
-            item.lamination === itemData.lamination &&
-            item.laminateFinish === itemData.laminateFinish &&
-            item.pvc === itemData.pvc &&
-            item.side1Design === itemData.side1Design &&
-            item.side2Design === itemData.side2Design &&
-            item.orderItemStatus === itemData.orderItemStatus
-        );
-        
-        if (existingItemIndex !== -1) {
-            const existingItem = currentItems[existingItemIndex];
-            const newQuantity = existingItem.quantity + itemData.quantity;
-            const newRemaining = (existingItem.remainingqty ?? existingItem.quantity) + itemData.quantity;
-            const newWeight = (existingItem.weight ?? 0) + (calculateWeight(itemData, productConfig) ?? 0);
-            update(existingItemIndex, { ...existingItem, quantity: newQuantity, remainingqty: newRemaining, weight: newWeight });
-            remove(editingItemIndex);
-            toast({ title: "Item Merged", description: "The updated item matched another item and their quantities were combined." });
-        } else {
-            const updatedData = { ...itemData, remainingqty: itemData.quantity, weight: calculateWeight(itemData, productConfig) };
-            update(editingItemIndex, updatedData);
-        }
-        
-        setEditingItemIndex(null);
-        setShowNewItemForm(false);
-    };
+    }
+    
+    const currentItems = getValues('items');
+    const existingItemIndex = currentItems.findIndex((item, index) =>
+        index !== editingItemIndex &&
+        !item.isFulfilledFromStock &&
+        item.boardType === itemData.boardType &&
+        item.thickness === itemData.thickness &&
+        item.size === itemData.size &&
+        item.lamination === itemData.lamination &&
+        item.laminateFinish === itemData.laminateFinish &&
+        item.pvc === itemData.pvc &&
+        item.side1Design === itemData.side1Design &&
+        item.side2Design === itemData.side2Design &&
+        item.orderItemStatus === itemData.orderItemStatus
+    );
+    
+    const updatedDataWithWeight = { ...itemData, remainingqty: itemData.quantity, weight: calculateWeight(itemData, productConfig) };
+    
+    if (existingItemIndex !== -1) {
+        const existingItem = currentItems[existingItemIndex];
+        const newQuantity = existingItem.quantity + itemData.quantity;
+        const newRemaining = (existingItem.remainingqty ?? existingItem.quantity) + itemData.quantity;
+        const newWeight = (existingItem.weight ?? 0) + (updatedDataWithWeight.weight ?? 0);
+        update(existingItemIndex, { ...existingItem, quantity: newQuantity, remainingqty: newRemaining, weight: newWeight });
+        remove(editingItemIndex);
+        toast({ title: "Item Merged", description: "The updated item matched another item and their quantities were combined." });
+    } else {
+        update(editingItemIndex, updatedDataWithWeight);
+    }
+    
+    setEditingItemIndex(null);
+    setShowNewItemForm(false);
+};
+
+  const handleEditItem = (index: number) => {
+    setShowNewItemForm(true);
+    setEditingItemIndex(index);
+    setItemToDuplicate(null);
+  };
 
 
   const handleDeleteItem = async (index: number) => {
