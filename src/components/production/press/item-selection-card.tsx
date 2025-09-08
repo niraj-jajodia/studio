@@ -70,11 +70,10 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
 
         const designsToProcure = new Map<string, number>();
         const qty = productionQuantity || 0;
-
-        if (item.side1Design) {
-            designsToProcure.set(item.side1Design, (designsToProcure.get(item.side1Design) || 0) + qty);
-        }
         
+        if (item.side1Design) {
+             designsToProcure.set(item.side1Design, (designsToProcure.get(item.side1Design) || 0) + qty);
+        }
         if (item.side2Design && plannedLamination === 'BSL') {
              designsToProcure.set(item.side2Design, (designsToProcure.get(item.side2Design) || 0) + qty);
         }
@@ -231,7 +230,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                                 </div>
                             )
                         })}
-                         {designRequirements.every(req => req.availableStock.length === 0) && (
+                         {designRequirements.length > 0 && designRequirements.every(req => req.availableStock.length === 0) && (
                             <p className="text-center text-xs text-destructive">No usable stock found in AC Room.</p>
                          )}
                     </div>
