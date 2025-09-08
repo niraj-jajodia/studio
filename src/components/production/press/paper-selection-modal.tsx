@@ -37,13 +37,17 @@ export function PaperSelectionModal({ isOpen, onClose, requirement, onConfirm, i
 
     React.useEffect(() => {
         const initialState: Record<string, { selected: boolean; qty: number }> = {};
-        requirement.availableStock.forEach(stock => {
-            const safeKey = stock.key.replace(/[.$#\[\]\/]/g, '_');
-            initialState[safeKey] = {
-                selected: initialSelections[safeKey] !== undefined,
-                qty: initialSelections[safeKey] || 0
-            };
-        });
+        if (requirement?.availableStock) {
+            requirement.availableStock.forEach(stock => {
+                if (stock && stock.key) {
+                    const safeKey = stock.key.replace(/[.$#\[\]\/]/g, '_');
+                    initialState[safeKey] = {
+                        selected: initialSelections[safeKey] !== undefined,
+                        qty: initialSelections[safeKey] || 0
+                    };
+                }
+            });
+        }
         setSelectedStocks(initialState);
     }, [isOpen, requirement, initialSelections]);
 
@@ -59,7 +63,8 @@ export function PaperSelectionModal({ isOpen, onClose, requirement, onConfirm, i
 
             if (isNowSelected) {
                 const remainingRequired = requirement.requiredQty - totalSelected;
-                const availableInStock = requirement.availableStock.find(s=>s.key.replace(/[.$#\[\]\/]/g, '_') === key)?.quantity || 0;
+                const stockItem = requirement.availableStock.find(s => s.key && s.key.replace(/[.$#\[\]\/]/g, '_') === key);
+                const availableInStock = (stockItem?.quantity || 0) - (stockItem?.blocked || 0);
                 newQty = Math.min(remainingRequired, availableInStock);
             }
 
@@ -72,7 +77,7 @@ export function PaperSelectionModal({ isOpen, onClose, requirement, onConfirm, i
     
     const handleQuantityChange = (key: string, value: string) => {
         const qty = value === '' ? 0 : Number(value);
-        const stockItem = requirement.availableStock.find(s => s.key.replace(/[.$#\[\]\/]/g, '_') === key);
+        const stockItem = requirement.availableStock.find(s => s.key && s.key.replace(/[.$#\[\]\/]/g, '_') === key);
         const maxQty = (stockItem?.quantity || 0) - (stockItem?.blocked || 0);
         
         if (qty > maxQty) {
@@ -97,7 +102,7 @@ export function PaperSelectionModal({ isOpen, onClose, requirement, onConfirm, i
         onConfirm(requirement.designName.replace(/[.$#\[\]\/]/g, '_'), confirmedQuantities);
     }
     
-    if (!isOpen) return null;
+    if (!isOpen || !requirement) return null;
 
     return (
         <Dialog open={isOpen} onOpenChange={onClose}>
@@ -124,6 +129,7 @@ export function PaperSelectionModal({ isOpen, onClose, requirement, onConfirm, i
                         </TableHeader>
                         <TableBody>
                             {requirement.availableStock.map(stock => {
+                                if (!stock || !stock.key) return null;
                                 const safeKey = stock.key.replace(/[.$#\[\]\/]/g, '_');
                                 const availableQty = (stock.quantity || 0) - (stock.blocked || 0);
                                 return (
