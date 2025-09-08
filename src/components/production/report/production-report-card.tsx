@@ -166,7 +166,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
             const stockKey = `${dryerItem.design.replace(/[.$#\[\]\/]/g, '_')}-${dryerItem.width}`;
             const paperStock = stock[stockKey];
             if (paperStock) {
-                const gross = (paperStock.totalProcured || 0) - (paperStock.usedWeight || 0) - (paperStock.damagedWeight || 0);
+                const gross = (paperStock.totalProcured || 0) - (paperStock.usedWeight || 0) - (paperStock.damagedWeight || 0) - (paperStock.inventoryAdjustment || 0);
                 setOpeningWeight(gross + (report?.paperUsed || 0) + (report?.paperWastage || 0)); 
             }
         }
