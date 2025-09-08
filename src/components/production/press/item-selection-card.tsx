@@ -69,14 +69,15 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
         }
 
         const designsToProcure = new Map<string, number>();
+        const qty = productionQuantity || 0;
 
         if (item.side1Design) {
-            designsToProcure.set(item.side1Design, (designsToProcure.get(item.side1Design) || 0) + productionQuantity);
+            designsToProcure.set(item.side1Design, (designsToProcure.get(item.side1Design) || 0) + qty);
         }
+        
+        // BSL uses paper for side 2. OSR does not.
         if (item.side2Design && plannedLamination === 'BSL') {
-            designsToProcure.set(item.side2Design, (designsToProcure.get(item.side2Design) || 0) + productionQuantity);
-        } else if (item.side2Design && plannedLamination !== 'Plain' && plannedLamination !== 'OSR') {
-             designsToProcure.set(item.side2Design, (designsToProcure.get(item.side2Design) || 0) + productionQuantity);
+            designsToProcure.set(item.side2Design, (designsToProcure.get(item.side2Design) || 0) + qty);
         }
         
         const stock = await getAcRoomPaperStock();
