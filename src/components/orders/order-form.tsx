@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -439,8 +438,6 @@ export function OrderForm({ order }: OrderFormProps) {
         let customerOperation = "none";
         
         if (isEditMode && order) {
-            // Customer name cannot be changed in edit mode, so no check needed.
-            // But we must ensure the customerId is present for the data payload.
             customerId = order.customerId;
             if(!customerId) {
                  if (existingCustomer) {
@@ -633,7 +630,7 @@ export function OrderForm({ order }: OrderFormProps) {
     
     // Customer contact update confirmation
     const existingCustomer = customers.find(c => c.id === data.customerId);
-    if (isEditMode && existingCustomer && data.contactNumber !== existingCustomer.contactNumber) {
+    if (isEditMode && order && existingCustomer && data.contactNumber !== order.contactNumber) {
         setIsConfirmingUpdate(true);
     } else {
         await proceedWithSubmit(data, status);
@@ -805,6 +802,31 @@ export function OrderForm({ order }: OrderFormProps) {
     trigger('items');
   };
 
+  const handleAddNewItem = (data: z.infer<typeof orderItemSchema>) => {
+    append(data);
+    setShowNewItemForm(false);
+  };
+
+  const handleUpdateItem = (data: z.infer<typeof orderItemSchema>) => {
+    if (editingItemIndex === null) return;
+    
+    // If the original item was fulfilled from stock, we need to revert the stock first
+    const originalItem = fields[editingItemIndex];
+    if (originalItem.isFulfilledFromStock && originalItem.fulfilledFromStockId) {
+        revertReadyBoardStockQuantity(order?.id!, originalItem.id!);
+        // Optimistically update local state too
+        setReadyStock(prevStock => prevStock.map(rs => 
+            rs.id === originalItem.fulfilledFromStockId 
+                ? { ...rs, readyQuantity: (rs.readyQuantity || 0) + originalItem.quantity } 
+                : rs
+        ));
+    }
+    
+    update(editingItemIndex, data);
+    setEditingItemIndex(null);
+    setShowNewItemForm(false);
+  };
+  
   const handleEditItem = (index: number) => {
     setShowNewItemForm(true);
     setEditingItemIndex(index);
@@ -877,7 +899,7 @@ export function OrderForm({ order }: OrderFormProps) {
   return (
     <>
       {UnsavedChangesConfirmationDialog}
-      <AlertDialog open={isConfirmingUpdate} onOpenChange={setIsConfirmingUpdate}>
+       <AlertDialog open={isConfirmingUpdate} onOpenChange={setIsConfirmingUpdate}>
         <AlertDialogContent>
             <AlertDialogHeader>
                 <AlertDialogTitle>Customer details changed</AlertDialogTitle>
@@ -974,7 +996,7 @@ export function OrderForm({ order }: OrderFormProps) {
                           <Popover open={isCustomerPopoverOpen} onOpenChange={setIsCustomerPopoverOpen}>
                               <PopoverTrigger asChild>
                                   <FormControl>
-                                      <Button variant="outline" role="combobox" className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>
+                                      <Button variant="outline" role="combobox" className={cn("w-full justify-between", !field.value && "text-muted-foreground")} disabled={isEditMode}>
                                           {field.value || "Select or type a customer name"}
                                           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                       </Button>
@@ -1207,4 +1229,3 @@ export function OrderForm({ order }: OrderFormProps) {
     </>
   );
 }
-
