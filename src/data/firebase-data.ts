@@ -190,9 +190,9 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
     inventoryUpdates[`orders/${orderId}`] = {
         ...(oldOrder ? {
             ...oldOrder,
-            createdAt: oldOrder.createdAt.toISOString(),
-            expectedDispatchDate: oldOrder.expectedDispatchDate.toISOString(),
-            updatedAt: oldOrder.updatedAt.toISOString()
+             createdAt: typeof oldOrder.createdAt === 'string' ? oldOrder.createdAt : oldOrder.createdAt.toISOString(),
+            expectedDispatchDate: typeof oldOrder.expectedDispatchDate === 'string' ? oldOrder.expectedDispatchDate : oldOrder.expectedDispatchDate.toISOString(),
+            updatedAt: typeof oldOrder.updatedAt === 'string' ? oldOrder.updatedAt : oldOrder.updatedAt.toISOString()
         } : {}),
         ...updatesWithTimestamp
     };
