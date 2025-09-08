@@ -171,13 +171,7 @@ export async function addProductionReportEntry(
   planItem: ItemType
 ): Promise<void> {
   const reportEntryRef = ref(db, `production-reports/${date}/${machine}/${planId}`);
-
-  const reportEntryData: ProductionReportEntry = {
-    id: planItem.id,
-    ...entry,
-    planId: planItem.id
-  };
-
+  let reportEntryData: ProductionReportEntry;
   const updates: Record<string, any> = {};
   
   if (machine === 'dryer') {
@@ -230,16 +224,21 @@ export async function addProductionReportEntry(
 
     if (!existingReport) { // This is a new report, so un-block the weight
         const blockedWeight = calculateWeight(dryerItem);
-        updates[`inventory/paperRollStock/${paperRollStockKey}/blockedWeight`] = increment(-blockedWeight);
+        if(blockedWeight > 0) {
+            updates[`inventory/paperRollStock/${paperRollStockKey}/blockedWeight`] = increment(-blockedWeight);
+        }
     }
 
-
-    reportEntryData.producedQty = numericProduced;
-    reportEntryData.paperUsed = numericPaperUsed;
-    reportEntryData.paperWastage = numericPaperWastage;
-    reportEntryData.openingWeight = openingWeight;
-    reportEntryData.closingWeight = closingWeight;
-    reportEntryData.notes = entry.notes || "";
+    reportEntryData = {
+        id: planItem.id,
+        planId: planItem.id,
+        producedQty: numericProduced,
+        paperUsed: numericPaperUsed,
+        paperWastage: numericPaperWastage,
+        openingWeight: openingWeight,
+        closingWeight: closingWeight,
+        notes: entry.notes || "",
+    };
 
   } else if (machine === 'kettle') {
       const numericProduced = entry.producedQty || 0;
@@ -264,13 +263,17 @@ export async function addProductionReportEntry(
           }
       });
       
-      reportEntryData.producedQty = numericProduced;
-      reportEntryData.batchWeight = (planItem as KettlePlanEntry).batchWeight;
-      reportEntryData.chemicalsUsed = entry.chemicalsUsed?.map(c => ({...c, weight: Number(c.weight)})).filter(c => c.chemicalName && c.weight > 0);
-      reportEntryData.notes = entry.notes || "";
-      reportEntryData.phValue = entry.phValue;
-      reportEntryData.waterTolerance = entry.waterTolerance;
-      reportEntryData.flowTime = entry.flowTime;
+      reportEntryData = {
+          id: planItem.id,
+          planId: planItem.id,
+          producedQty: numericProduced,
+          batchWeight: (planItem as KettlePlanEntry).batchWeight,
+          chemicalsUsed: entry.chemicalsUsed?.map(c => ({...c, weight: Number(c.weight)})).filter(c => c.chemicalName && c.weight > 0),
+          notes: entry.notes || "",
+          phValue: entry.phValue,
+          waterTolerance: entry.waterTolerance,
+          flowTime: entry.flowTime,
+      };
       
   } else { 
     const pressOrPackingItem = planItem as Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
@@ -293,16 +296,20 @@ export async function addProductionReportEntry(
     const producedForOrder = Math.min(newProducedQty, orderQty);
     const excessQuantity = Math.max(0, newProducedQty - orderQty);
     
-    reportEntryData.excessQuantity = excessQuantity;
-    reportEntryData.bGradeQty = newBGradeQty;
-    reportEntryData.boardType = pressOrPackingItem.item.boardType;
-    reportEntryData.thickness = pressOrPackingItem.item.thickness;
-    reportEntryData.size = pressOrPackingItem.item.size;
-    delete reportEntryData.excessStockId;
+    const baseReportData: Omit<ProductionReportEntry, 'id'> = {
+        ...entry,
+        planId: planItem.id,
+        excessQuantity: excessQuantity,
+        bGradeQty: newBGradeQty,
+        boardType: pressOrPackingItem.item.boardType,
+        thickness: pressOrPackingItem.item.thickness,
+        size: pressOrPackingItem.item.size,
+    };
+    delete baseReportData.excessStockId;
 
     if (existingReport && existingReport.readyBoardStockId) {
         updates[`inventory/readyBoardStock/${existingReport.readyBoardStockId}/readyQuantity`] = producedForOrder;
-        reportEntryData.readyBoardStockId = existingReport.readyBoardStockId;
+        baseReportData.readyBoardStockId = existingReport.readyBoardStockId;
     } else if (producedForOrder > 0) {
         const newStockItem = await addReadyBoardStock({
             orderId: pressOrPackingItem.orderId,
@@ -319,7 +326,7 @@ export async function addProductionReportEntry(
             readyQuantity: producedForOrder,
             orderQuantity: pressOrPackingItem.item.quantity
         });
-        reportEntryData.readyBoardStockId = newStockItem.id;
+        baseReportData.readyBoardStockId = newStockItem.id;
     }
     
     if (excessQuantity > 0) {
@@ -335,8 +342,10 @@ export async function addProductionReportEntry(
       };
       const genericStockId = await findOrCreateGenericReadyStock(itemSpec);
       updates[`inventory/readyBoardStock/${genericStockId}/readyQuantity`] = increment(excessQuantity);
-      reportEntryData.excessStockId = genericStockId;
+      baseReportData.excessStockId = genericStockId;
     }
+    
+    reportEntryData = { id: planItem.id, ...baseReportData };
 
     // Update order item status and remaining quantity
     const order = await getOrderByIdFirebase(pressOrPackingItem.orderId);
@@ -555,4 +564,5 @@ const calculateWeight = (entry: { quantity?: number; paperSize?: string }): numb
 
 
 
+    
     
