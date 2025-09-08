@@ -50,7 +50,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
-import { getRawBoardStock, revertReadyBoardStockQuantity, updateReadyBoardStockForFulfillment } from "@/data/inventory-data";
+import { getRawBoardStock, revertReadyBoardStockQuantity, updateReadyBoardStockForFulfillment, updateRawBoardStockForOrderEdit } from "@/data/inventory-data";
 import { ReadyStockSuggestionModal, SuggestedMatch } from "./ready-stock-suggestion-modal";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "../ui/table";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
@@ -239,7 +239,7 @@ export function OrderForm({ order }: OrderFormProps) {
 
     const watchedItems = watch('items');
 
-    const calculateWeight = (item: OrderItem, config: ProductConfig | null): number => {
+    const calculateWeight = React.useCallback((item: OrderItem, config: ProductConfig | null): number => {
         if (!config) return 0;
         const { boardType, thickness, size, quantity } = item;
         const weightConfig = config.rawBoardWeightConfig;
@@ -253,11 +253,11 @@ export function OrderForm({ order }: OrderFormProps) {
         const weightPerBoard = weightConfig[weightKey] || 0;
 
         return weightPerBoard * quantity;
-    };
+    }, []);
     
     const totalOrderWeight = React.useMemo(() => {
         return watchedItems.reduce((acc, item) => acc + (calculateWeight(item, productConfig) || 0), 0);
-    }, [watchedItems, productConfig]);
+    }, [watchedItems, productConfig, calculateWeight]);
     
     useBeforeUnload(isDirty);
 
@@ -378,15 +378,20 @@ export function OrderForm({ order }: OrderFormProps) {
     setIsSubmitting(true);
     try {
         let customerId = data.customerId;
-        const existingCustomer = customers.find(c => c.name.toLowerCase() === data.customerName.toLowerCase());
+        let existingCustomer = customers.find(c => c.name.toLowerCase() === data.customerName.toLowerCase().trim());
         
-        if (isEditMode && order) { // EDIT MODE LOGIC
+        // Use local customer map first
+        const localCustomerMap = new Map(customers.map(c => [c.name.toLowerCase(), c]));
+        if (!existingCustomer) {
+            existingCustomer = localCustomerMap.get(data.customerName.toLowerCase().trim());
+        }
+
+        if (isEditMode && order) {
             if (existingCustomer && existingCustomer.id !== order.customerId) {
                 setError('customerName', { type: 'manual', message: 'Another customer with this name already exists.'});
                 setIsSubmitting(false);
                 return;
             }
-             // If name is changed, it implies new customer creation logic should NOT run
             if (data.customerName.toLowerCase() !== order.customerName.toLowerCase()) {
                 setError('customerName', {type: 'manual', message: 'To change customer, please create a new order.'});
                 setIsSubmitting(false);
@@ -397,7 +402,7 @@ export function OrderForm({ order }: OrderFormProps) {
                  await updateCustomerFirebase(order.customerId!, { contactNumber: data.contactNumber });
             }
 
-        } else { // ADD MODE LOGIC
+        } else {
             if (existingCustomer) {
                 customerId = existingCustomer.id;
                 if (data.contactNumber && data.contactNumber !== existingCustomer.contactNumber) {
@@ -410,6 +415,7 @@ export function OrderForm({ order }: OrderFormProps) {
                         contactNumber: data.contactNumber || ''
                     });
                     customerId = newCustomer.id;
+                    localCustomerMap.set(newCustomer.name.toLowerCase(), newCustomer); // Add to local map
                 } catch (error: any) {
                     if (error.message.includes("Customer name must be unique")) {
                          setError('customerName', { type: 'manual', message: 'This customer name already exists. Please select them from the list.'});
@@ -462,6 +468,11 @@ export function OrderForm({ order }: OrderFormProps) {
             
             await updateOrderFirebase(order.id, updatedData, oldOrder || undefined);
             savedOrder = { ...order, ...updatedData } as Order;
+            
+            const fulfilledItems = savedOrder.items.filter(i => i.isFulfilledFromStock && i.fulfilledFromStockId);
+            for(const item of fulfilledItems) {
+                await updateReadyBoardStockForFulfillment(item, savedOrder);
+            }
 
             toast({
                 title: "Order Updated!",
@@ -485,6 +496,11 @@ export function OrderForm({ order }: OrderFormProps) {
                 updatedAt: new Date(),
             } as Omit<Order, 'id'>;
             savedOrder = await addOrderFirebase(newOrderData);
+            
+            const fulfilledItems = savedOrder.items.filter(i => i.isFulfilledFromStock && i.fulfilledFromStockId);
+            for(const item of fulfilledItems) {
+                await updateReadyBoardStockForFulfillment(item, savedOrder);
+            }
             
             toast({
                 title: "Order Saved!",
@@ -768,58 +784,58 @@ export function OrderForm({ order }: OrderFormProps) {
     setEditingItemIndex(null);
   };
   
-    const handleUpdateItem = async (itemData: z.infer<typeof orderItemSchema>) => {
-        if (editingItemIndex === null) return;
-        const originalItem = oldOrder?.items.find(i => i.id === itemData.id);
-
-        let dataToSave = { ...itemData };
-        
-        if(originalItem?.isFulfilledFromStock) {
-            setIsSubmitting(true);
-            try {
-                await revertReadyBoardStockQuantity(order!.id, originalItem.id!);
-                dataToSave.isFulfilledFromStock = false;
-                dataToSave.fulfilledFromStockId = '';
-                dataToSave.orderItemStatus = productConfig?.orderItemStatusOptions[0]?.value || "Draft";
-                toast({ title: "Fulfillment Reverted", description: "The inventory has been reverted. Please save the order to confirm all changes."});
-            } catch (e: any) {
-                 setSubmissionError(e.message || "Failed to revert stock for the item.");
-            } finally {
-                setIsSubmitting(false);
-            }
-        }
-
-        const currentItems = getValues('items');
-        const existingItemIndex = currentItems.findIndex((item, index) =>
-            index !== editingItemIndex &&
-            !item.isFulfilledFromStock &&
-            item.boardType === dataToSave.boardType &&
-            item.thickness === dataToSave.thickness &&
-            item.size === dataToSave.size &&
-            item.lamination === dataToSave.lamination &&
-            item.laminateFinish === dataToSave.laminateFinish &&
-            item.pvc === dataToSave.pvc &&
-            item.side1Design === dataToSave.side1Design &&
-            item.side2Design === dataToSave.side2Design &&
-            item.orderItemStatus === dataToSave.orderItemStatus
-        );
-
-        if (existingItemIndex !== -1) {
-            const existingItem = currentItems[existingItemIndex];
-            const newQuantity = existingItem.quantity + dataToSave.quantity;
-            const newRemaining = (existingItem.remainingqty ?? existingItem.quantity) + dataToSave.quantity;
-            const newWeight = (existingItem.weight ?? 0) + (calculateWeight(dataToSave, productConfig) ?? 0);
-            update(existingItemIndex, { ...existingItem, quantity: newQuantity, remainingqty: newRemaining, weight: newWeight });
-            remove(editingItemIndex);
-            toast({ title: "Item Merged", description: "The updated item matched another item and their quantities were combined." });
-        } else {
-            const updatedData = { ...dataToSave, remainingqty: dataToSave.quantity, weight: calculateWeight(dataToSave, productConfig) };
-            update(editingItemIndex, updatedData);
-        }
-        
-        setEditingItemIndex(null);
-        setShowNewItemForm(false);
-    };
+  const handleUpdateItem = async (itemData: z.infer<typeof orderItemSchema>) => {
+    if (editingItemIndex === null) return;
+    
+    const originalItem = oldOrder?.items.find(i => i.id === itemData.id);
+    let dataToSave = { ...itemData };
+    
+    if (originalItem?.isFulfilledFromStock) {
+      setIsSubmitting(true);
+      try {
+        await revertReadyBoardStockQuantity(order!.id, originalItem.id!);
+        dataToSave.isFulfilledFromStock = false;
+        dataToSave.fulfilledFromStockId = '';
+        dataToSave.orderItemStatus = productConfig?.orderItemStatusOptions[0]?.value || "Draft";
+        toast({ title: "Fulfillment Reverted", description: "The inventory has been reverted. Please save the order to confirm all changes."});
+      } catch (e: any) {
+        setSubmissionError(e.message || "Failed to revert stock for the item.");
+      } finally {
+        setIsSubmitting(false);
+      }
+    }
+    
+    const currentItems = getValues('items');
+    const existingItemIndex = currentItems.findIndex((item, index) =>
+        index !== editingItemIndex &&
+        !item.isFulfilledFromStock &&
+        item.boardType === dataToSave.boardType &&
+        item.thickness === dataToSave.thickness &&
+        item.size === dataToSave.size &&
+        item.lamination === dataToSave.lamination &&
+        item.laminateFinish === dataToSave.laminateFinish &&
+        item.pvc === dataToSave.pvc &&
+        item.side1Design === dataToSave.side1Design &&
+        item.side2Design === dataToSave.side2Design &&
+        item.orderItemStatus === dataToSave.orderItemStatus
+    );
+    
+    if (existingItemIndex !== -1) {
+        const existingItem = currentItems[existingItemIndex];
+        const newQuantity = existingItem.quantity + dataToSave.quantity;
+        const newRemaining = (existingItem.remainingqty ?? existingItem.quantity) + dataToSave.quantity;
+        const newWeight = (existingItem.weight ?? 0) + (calculateWeight(dataToSave, productConfig) ?? 0);
+        update(existingItemIndex, { ...existingItem, quantity: newQuantity, remainingqty: newRemaining, weight: newWeight });
+        remove(editingItemIndex);
+        toast({ title: "Item Merged", description: "The updated item matched another item and their quantities were combined." });
+    } else {
+        const updatedData = { ...dataToSave, remainingqty: dataToSave.quantity, weight: calculateWeight(dataToSave, productConfig) };
+        update(editingItemIndex, updatedData);
+    }
+    
+    setEditingItemIndex(null);
+    setShowNewItemForm(false);
+};
 
 
   const handleEditItem = (index: number) => {

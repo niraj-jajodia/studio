@@ -306,26 +306,7 @@ export async function getAcRoomPaperStock(): Promise<Record<string, AcRoomPaperS
     try {
         const snapshot = await get(acRoomPaperStockRef);
         if (snapshot.exists()) {
-            const data = snapshot.val();
-            const processedData: Record<string, AcRoomPaperStockItem> = {};
-
-            for (const key in data) {
-                const lastHyphenIndex = key.lastIndexOf('-');
-                if (lastHyphenIndex === -1) continue;
-
-                const designNameWithUnderscores = key.substring(0, lastHyphenIndex);
-                const designName = designNameWithUnderscores.replace(/_/g, '.');
-                const size = key.substring(lastHyphenIndex + 1);
-                
-                processedData[key] = {
-                    key: key,
-                    designName: designName,
-                    size: size,
-                    quantity: data[key].quantity || 0,
-                    blocked: data[key].blocked || 0,
-                };
-            }
-            return processedData;
+            return snapshot.val();
         }
         return {};
     } catch (error) {
