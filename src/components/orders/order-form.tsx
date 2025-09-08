@@ -51,6 +51,11 @@ import {
 import {
   Dialog,
   DialogClose,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
 } from "@/components/ui/dialog";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
@@ -410,7 +415,7 @@ export function OrderForm({ order }: OrderFormProps) {
     if (!formDataToSubmit) return;
     setIsSubmitting(true);
     try {
-      await proceedWithSubmit(formDataToSubmit, statusToSubmit);
+      await executeDatabaseOperations();
     } catch (e) {
       // Error handling is inside proceedWithSubmit
     } finally {
@@ -514,8 +519,6 @@ export function OrderForm({ order }: OrderFormProps) {
             statusToSet: status,
             customerOperation,
             orderPayload: orderData,
-            rawBoardStockUpdates: {}, // We'll populate this later
-            readyStockFulfillment: [],
         };
         
         setSubmissionDetails(details);
@@ -572,9 +575,9 @@ export function OrderForm({ order }: OrderFormProps) {
       setIsNavigating(true);
       router.push(status === 'draft' ? '/orders/draft' : '/orders');
 
-    } catch (error) {
+    } catch (error: any) {
         console.error("Final submission failed", error);
-        setSubmissionError("An unexpected error occurred during the final save operation.");
+        setSubmissionError(error.message || "An unexpected error occurred during the final save operation.");
     } finally {
         setIsSubmitting(false);
         setIsSubmissionDetailModalOpen(false);
@@ -838,7 +841,7 @@ export function OrderForm({ order }: OrderFormProps) {
   
   const handleUpdateItem = async (itemData: z.infer<typeof orderItemSchema>) => {
         if (editingItemIndex === null) return;
-
+        
         const originalItem = oldOrder?.items.find((i) => i.id === itemData.id);
 
         if (originalItem?.isFulfilledFromStock) {
@@ -857,10 +860,11 @@ export function OrderForm({ order }: OrderFormProps) {
                     }
                     return prev;
                 });
-
+                
                 itemData.isFulfilledFromStock = false;
                 itemData.fulfilledFromStockId = '';
                 itemData.orderItemStatus = productConfig?.orderItemStatusOptions[0]?.value || "Draft";
+
                 toast({
                     title: "Fulfillment Reverted",
                     description: "The inventory will be updated when you save the order.",
@@ -902,13 +906,6 @@ export function OrderForm({ order }: OrderFormProps) {
         setEditingItemIndex(null);
         setShowNewItemForm(false);
     };
-
-
-  const handleEditItem = (index: number) => {
-    setEditingItemIndex(index);
-    setShowNewItemForm(true);
-    setItemToDuplicate(null);
-  };
 
 
   const handleDeleteItem = async (index: number) => {
