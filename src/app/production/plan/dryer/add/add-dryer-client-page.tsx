@@ -223,6 +223,11 @@ export function AddDryerDesignClientPage() {
         }
     };
 
+    const handleCancel = () => {
+        setIsNavigating(true);
+        router.push(`/production/plan/dryer?date=${dateParam}`);
+    }
+
     return (
         <MainLayout>
              <AlertDialog open={isWarningAlertOpen} onOpenChange={setIsWarningAlertOpen}>
@@ -376,7 +381,8 @@ export function AddDryerDesignClientPage() {
                                     </>
                                 )}
                             </CardContent>
-                            <CardFooter className="flex justify-end">
+                            <CardFooter className="flex justify-end gap-2">
+                                <Button type="button" variant="outline" onClick={handleCancel}>Cancel</Button>
                                 <Button type="submit" disabled={loadingConfig || isSubmitting}>
                                     {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                                     Save Plan
