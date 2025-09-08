@@ -294,6 +294,7 @@ export async function addProductionReportEntry(
     const excessQuantity = Math.max(0, newProducedQty - orderQty);
     
     reportEntryData.excessQuantity = excessQuantity;
+    reportEntryData.bGradeQty = newBGradeQty;
     reportEntryData.boardType = pressOrPackingItem.item.boardType;
     reportEntryData.thickness = pressOrPackingItem.item.thickness;
     reportEntryData.size = pressOrPackingItem.item.size;
