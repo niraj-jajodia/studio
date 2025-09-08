@@ -75,9 +75,9 @@ export function AddDryerDesignClientPage() {
         resolver: zodResolver(dryerPlanSchema),
         defaultValues: {
             design: "",
-            width: undefined,
+            width: undefined as any,
             paperSize: "",
-            quantity: undefined,
+            quantity: undefined as any,
         },
     });
     
@@ -143,7 +143,7 @@ export function AddDryerDesignClientPage() {
         const stock = paperRollStock[key];
         
         if (stock) {
-            const gross = (stock.totalProcured || 0) - (stock.usedWeight || 0) - (stock.damagedWeight || 0);
+            const gross = (stock.totalProcured || 0) - (stock.usedWeight || 0) - (stock.damagedWeight || 0) - (stock.inventoryAdjustment || 0);
             const net = gross - (stock.blockedWeight || 0);
             return { netWeight: net, grossWeight: gross };
         }
