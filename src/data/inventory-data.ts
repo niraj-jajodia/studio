@@ -17,7 +17,7 @@ const rawBoardSupplyRef = ref(db, 'incomingStock/rawBoardSupply');
 const paperRollSupplyRef = ref(db, 'incomingStock/paperRollSupply');
 const chemicalSupplyRef = ref(db, 'incomingStock/chemicalSupply');
 const pvcSupplyRef = ref(db, 'incomingStock/pvcSupply');
-const fulfillInventoryMappingRef = ref(db, 'fulfillInventoryMapping');
+const fulfillInventoryMappingRef = ref(db, 'fulfillPaperInventoryMapping');
 const goodsReturnsRef = ref(db, 'goodsReturns');
 
 
@@ -301,7 +301,12 @@ export async function getAcRoomPaperStock(): Promise<Record<string, AcRoomPaperS
     try {
         const snapshot = await get(acRoomPaperStockRef);
         if (snapshot.exists()) {
-            return snapshot.val();
+            const data = snapshot.val();
+            // The key is the design-size combination, so we need to add it to the object
+            return Object.entries(data).reduce((acc, [key, value]) => {
+                acc[key] = { ...(value as Omit<AcRoomPaperStockItem, 'key'>), key };
+                return acc;
+            }, {} as Record<string, AcRoomPaperStockItem>);
         }
         return {};
     } catch (error) {
@@ -1091,4 +1096,5 @@ export async function deleteGoodsReturn(returnToDelete: GoodsReturn): Promise<vo
 
 
     
+
 

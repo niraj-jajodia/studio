@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -39,7 +40,7 @@ export function PaperSelectionModal({ isOpen, onClose, requirement, onConfirm, i
         const initialState: Record<string, { selected: boolean; qty: number }> = {};
         if (requirement?.availableStock) {
             requirement.availableStock.forEach(stock => {
-                if (stock && stock.key) {
+                if (stock && stock.key) { // Safeguard against missing key
                     const safeKey = stock.key.replace(/[.$#\[\]\/]/g, '_');
                     initialState[safeKey] = {
                         selected: initialSelections[safeKey] !== undefined,
@@ -129,7 +130,7 @@ export function PaperSelectionModal({ isOpen, onClose, requirement, onConfirm, i
                         </TableHeader>
                         <TableBody>
                             {requirement.availableStock.map(stock => {
-                                if (!stock || !stock.key) return null;
+                                if (!stock || !stock.key) return null; // Safeguard against missing key
                                 const safeKey = stock.key.replace(/[.$#\[\]\/]/g, '_');
                                 const availableQty = (stock.quantity || 0) - (stock.blocked || 0);
                                 return (
