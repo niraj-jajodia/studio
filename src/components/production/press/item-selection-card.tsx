@@ -75,9 +75,8 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
             designsToProcure.set(item.side1Design, (designsToProcure.get(item.side1Design) || 0) + qty);
         }
         
-        // BSL uses paper for side 2. OSR does not.
         if (item.side2Design && plannedLamination === 'BSL') {
-            designsToProcure.set(item.side2Design, (designsToProcure.get(item.side2Design) || 0) + qty);
+             designsToProcure.set(item.side2Design, (designsToProcure.get(item.side2Design) || 0) + qty);
         }
         
         const stock = await getAcRoomPaperStock();
