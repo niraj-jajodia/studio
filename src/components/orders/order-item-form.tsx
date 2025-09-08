@@ -635,13 +635,13 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
                                     <FormItem>
                                         <FormLabel className="text-xs">Quantity</FormLabel>
                                         <FormControl>
-                                            <Input 
-                                                type="number" 
-                                                placeholder="0" 
-                                                {...field} 
+                                            <Input
+                                                type="number"
+                                                placeholder="0"
+                                                {...field}
                                                 value={field.value ?? ''}
-                                                disabled={!watchedValues.size} 
-                                                onChange={e => field.onChange(e.target.value === '' ? undefined : Number(e.target.value))}
+                                                disabled={!watchedValues.size}
+                                                onChange={e => field.onChange(e.target.value === '' ? '' : Number(e.target.value))}
                                             />
                                         </FormControl>
                                         <FormMessage />
