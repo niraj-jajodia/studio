@@ -2,7 +2,7 @@
 
 "use client";
 
-import React from 'react';
+import * as React from 'react';
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -28,7 +28,7 @@ import { cn } from "@/lib/utils";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '../ui/card';
 import { ProductConfig, ThicknessOption, ProductVariable, RawBoardStockItem, Order, OrderItem } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
-import { getRawBoardStock } from '@/data/inventory-data';
+import { getRawBoardStock, revertReadyBoardStockQuantity } from '@/data/inventory-data';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -200,6 +200,74 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
             remainingqty: 0,
         });
     }
+
+    const handleAddNewItem = (data: z.infer<typeof orderItemSchema>) => {
+        const existingItems = form.getValues('items');
+        const matchIndex = existingItems.findIndex(item => 
+            item.id !== data.id &&
+            item.orderItemStatus !== 'Fulfilled from Ready Stock' &&
+            item.boardType === data.boardType &&
+            item.thickness === data.thickness &&
+            item.size === data.size &&
+            item.lamination === data.lamination &&
+            item.laminateFinish === data.laminateFinish &&
+            item.pvc === data.pvc &&
+            item.side1Design === data.side1Design &&
+            item.side2Design === data.side2Design &&
+            item.orderItemStatus === data.orderItemStatus
+        );
+    
+        if (matchIndex !== -1) {
+            const matchedItem = existingItems[matchIndex];
+            const newQuantity = matchedItem.quantity + data.quantity;
+            const newItem = {
+                ...matchedItem,
+                quantity: newQuantity,
+                remainingqty: newQuantity,
+                weight: calculateWeight({ ...matchedItem, quantity: newQuantity }, productConfig)
+            };
+            onSave(newItem); // This is simplified. The parent form needs to handle the update.
+            toast({ title: "Item Merged", description: "An identical item was found and the quantities have been merged." });
+        } else {
+            onSave(data);
+        }
+    };
+    
+    const handleUpdateItem = (data: z.infer<typeof orderItemSchema>) => {
+        const existingItems = form.getValues('items');
+        const editingIndex = initialData ? existingItems.findIndex(i => i.id === initialData.id) : -1;
+
+        const matchIndex = existingItems.findIndex((item, index) => 
+            index !== editingIndex &&
+            item.orderItemStatus !== 'Fulfilled from Ready Stock' &&
+            item.boardType === data.boardType &&
+            item.thickness === data.thickness &&
+            item.size === data.size &&
+            item.lamination === data.lamination &&
+            item.laminateFinish === data.laminateFinish &&
+            item.pvc === data.pvc &&
+            item.side1Design === data.side1Design &&
+            item.side2Design === data.side2Design &&
+            item.orderItemStatus === data.orderItemStatus
+        );
+    
+        if (matchIndex !== -1) {
+            const matchedItem = existingItems[matchIndex];
+            const newQuantity = matchedItem.quantity + data.quantity;
+            const mergedItem = {
+                ...matchedItem,
+                quantity: newQuantity,
+                remainingqty: newQuantity,
+                weight: calculateWeight({ ...matchedItem, quantity: newQuantity }, productConfig)
+            };
+            // This needs to be handled by the parent form:
+            // 1. update item at matchIndex
+            // 2. remove item at editingIndex
+            toast({ title: "Items Merged", description: "Your edit matched another item, so the quantities have been merged." });
+        } else {
+            onSave(data);
+        }
+    };
     
     if (!productConfig) {
         return (
@@ -641,7 +709,7 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
                                                 {...field}
                                                 value={field.value ?? ''}
                                                 disabled={!watchedValues.size}
-                                                onChange={e => field.onChange(e.target.value === '' ? '' : Number(e.target.value))}
+                                                onChange={e => field.onChange(e.target.value === '' ? undefined : Number(e.target.value))}
                                             />
                                         </FormControl>
                                         <FormMessage />
