@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -26,7 +25,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
+import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "../ui/tooltip";
 import { Textarea } from "@/components/ui/textarea";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
@@ -228,7 +227,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
     
     const getTitle = () => {
         if (machine === 'kettle') return `Production: ${(item as KettlePlanEntry).productionType}`;
-        if ('designName' in item) return `${item.designName} - ${item.paperSize}`; // For DryerPlanEntry
+        if ('design' in item) return `${item.design} - ${item.paperSize}`; // For DryerPlanEntry
         if ('item' in item) return `${item.item.boardType} - ${item.item.thickness}mm - ${item.item.size}ft`;
         return 'Unknown Item';
     }
