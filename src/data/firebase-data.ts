@@ -183,39 +183,11 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
         await update(orderRef, { ...updates, updatedAt: new Date().toISOString() });
         return;
     }
-
+    
     const newItems = updates.items || oldOrder.items;
-    const oldItemsMap = new Map((oldOrder.items || []).map(item => [item.id, item]));
-    const newItemsMap = new Map((newItems || []).map(item => [item.id, item]));
-
+    
     const updatePromises: Promise<void>[] = [];
 
-    // --- Inventory Reversion & Fulfillment Logic for Ready Stock ---
-    // Iterate over old items to see if they were fulfilled and now need reversion
-    oldItemsMap.forEach(oldItem => {
-        const newItem = newItemsMap.get(oldItem.id);
-        const wasFulfilled = oldItem.isFulfilledFromStock && oldItem.fulfilledFromStockId;
-
-        // An item needs reversion if it was fulfilled but now it's either deleted, not fulfilled,
-        // or fulfilled from a *different* stock item.
-        const needsReversion = wasFulfilled && (!newItem || !newItem.isFulfilledFromStock || newItem.fulfilledFromStockId !== oldItem.fulfilledFromStockId);
-        
-        if (needsReversion) {
-            updatePromises.push(revertReadyBoardStockQuantity(orderId, oldItem.id));
-        }
-    });
-    
-    // Iterate over new items to see what needs to be newly fulfilled
-    newItemsMap.forEach(newItem => {
-        const oldItem = oldItemsMap.get(newItem.id);
-        const isNewlyFulfilled = newItem.isFulfilledFromStock && (!oldItem || !oldItem.isFulfilledFromStock || newItem.fulfilledFromStockId !== oldItem.fulfilledFromStockId);
-
-        if (isNewlyFulfilled) {
-            const updatedOrder = { ...oldOrder, ...updates, items: newItems } as Order;
-            updatePromises.push(updateReadyBoardStockForFulfillment(newItem, updatedOrder));
-        }
-    });
-    
     // --- Raw Board Stock Logic for Draft Items ---
     updatePromises.push(updateRawBoardStockForOrderEdit(oldOrder.items, newItems));
 

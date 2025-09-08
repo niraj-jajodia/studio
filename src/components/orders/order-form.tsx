@@ -770,19 +770,16 @@ export function OrderForm({ order }: OrderFormProps) {
   
   const handleUpdateItem = async (itemData: z.infer<typeof orderItemSchema>) => {
     if (editingItemIndex === null) return;
-
-    // Check if the item being edited was previously fulfilled
+    
     const originalItem = oldOrder?.items.find(i => i.id === itemData.id);
     if(originalItem?.isFulfilledFromStock && originalItem.fulfilledFromStockId) {
-        // Since it's being edited, we must revert the stock.
-        // The final save will handle re-deducting if it's still fulfilled.
         await revertReadyBoardStockQuantity(order!.id, originalItem.id);
-        // And reset the fulfillment status on the form data
         itemData.isFulfilledFromStock = false;
         itemData.fulfilledFromStockId = '';
         itemData.orderItemStatus = productConfig?.orderItemStatusOptions[0]?.value || "Draft";
-        toast({ title: "Fulfillment Reverted", description: "The item was fulfilled from ready stock. Editing it has reverted the stock allocation. Please save the order to re-validate."});
+        toast({ title: "Fulfillment Reverted", description: "This item was fulfilled from stock. The inventory has been reverted. Please save to re-validate."});
     }
+
 
     const currentItems = getValues('items');
     const existingItemIndex = currentItems.findIndex((item, index) =>
@@ -819,16 +816,6 @@ export function OrderForm({ order }: OrderFormProps) {
 };
 
   const handleEditItem = (index: number) => {
-    const item = { ...watchedItems[index] };
-    if (item.isFulfilledFromStock || item.orderItemStatus === 'Fulfilled from Ready Stock') {
-        item.orderItemStatus = productConfig?.orderItemStatusOptions[0]?.value || "Draft";
-        item.isFulfilledFromStock = false;
-        item.fulfilledFromStockId = '';
-        item.remainingqty = item.quantity;
-        update(index, item);
-        toast({title: "Fulfillment Status Reset", description: "This item's status has been reset to Draft for editing."})
-    }
-
     setEditingItemIndex(index);
     setShowNewItemForm(true);
     setItemToDuplicate(null);
