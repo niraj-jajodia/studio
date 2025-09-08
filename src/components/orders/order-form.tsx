@@ -772,14 +772,13 @@ export function OrderForm({ order }: OrderFormProps) {
     if (editingItemIndex === null) return;
     
     const originalItem = oldOrder?.items.find(i => i.id === itemData.id);
-    if(originalItem?.isFulfilledFromStock && originalItem.fulfilledFromStockId) {
+    if(originalItem?.isFulfilledFromStock) {
         await revertReadyBoardStockQuantity(order!.id, originalItem.id);
         itemData.isFulfilledFromStock = false;
         itemData.fulfilledFromStockId = '';
         itemData.orderItemStatus = productConfig?.orderItemStatusOptions[0]?.value || "Draft";
         toast({ title: "Fulfillment Reverted", description: "This item was fulfilled from stock. The inventory has been reverted. Please save to re-validate."});
     }
-
 
     const currentItems = getValues('items');
     const existingItemIndex = currentItems.findIndex((item, index) =>
@@ -808,7 +807,8 @@ export function OrderForm({ order }: OrderFormProps) {
         toast({ title: "Item Merged", description: "The updated item matched another item and their quantities were combined." });
     } else {
         // No match found, just update the item in place
-        update(editingItemIndex, { ...itemData, remainingqty: itemData.quantity, weight: calculateWeight(itemData, productConfig) });
+        const updatedData = { ...itemData, remainingqty: itemData.quantity, weight: calculateWeight(itemData, productConfig) };
+        update(editingItemIndex, updatedData);
     }
     
     setEditingItemIndex(null);
