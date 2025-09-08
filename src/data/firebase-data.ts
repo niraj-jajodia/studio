@@ -178,13 +178,15 @@ export async function addOrderFirebase(order: Omit<Order, 'id'>): Promise<Order>
 
 export async function updateOrderFirebase(orderId: string, updates: Partial<Omit<Order, 'id' | 'createdAt'>>, oldOrder?: Order): Promise<void> {
     const orderRef = ref(db, `orders/${orderId}`);
-
-    const updatesWithTimestamp = {
-        ...updates,
-        expectedDispatchDate: updates.expectedDispatchDate ? new Date(updates.expectedDispatchDate).toISOString() : undefined,
-        updatedAt: new Date().toISOString(),
-    };
     
+    const updatesWithTimestamp: Record<string, any> = { ...updates };
+
+    if (updates.expectedDispatchDate) {
+        updatesWithTimestamp.expectedDispatchDate = new Date(updates.expectedDispatchDate).toISOString();
+    }
+    updatesWithTimestamp.updatedAt = new Date().toISOString();
+
+
     const oldOrderSafe = oldOrder ? {
         ...oldOrder,
         createdAt: typeof oldOrder.createdAt === 'string' ? new Date(oldOrder.createdAt) : oldOrder.createdAt,
@@ -204,7 +206,17 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
     if (updates.items && oldOrderSafe) {
         const oldFulfilledIds = new Set(oldOrderSafe.items.filter(i => i.isFulfilledFromStock).map(i => i.id));
         const newFulfilledItems = updates.items.filter(i => i.isFulfilledFromStock && i.fulfilledFromStockId && !oldFulfilledIds.has(i.id));
-        const updatedOrderForFulfillment = { ...oldOrderSafe, ...updates } as Order;
+        
+        const updatedOrderForFulfillment: Order = {
+            id: orderId,
+            customerName: updates.customerName || oldOrderSafe.customerName,
+            contactNumber: updates.contactNumber || oldOrderSafe.contactNumber,
+            expectedDispatchDate: updates.expectedDispatchDate ? new Date(updates.expectedDispatchDate) : oldOrderSafe.expectedDispatchDate,
+            items: updates.items,
+            status: updates.status || oldOrderSafe.status,
+            createdAt: oldOrderSafe.createdAt,
+            updatedAt: new Date(updatesWithTimestamp.updatedAt)
+        };
         
         if (newFulfilledItems.length > 0) {
             for (const item of newFulfilledItems) {
@@ -214,10 +226,9 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
         }
     }
     
-    const finalUpdates = {
-        ...inventoryUpdates,
-        [`orders/${orderId}`]: savableObject(updatesWithTimestamp)
-    }
+    const finalUpdates: Record<string, any> = { ...inventoryUpdates };
+    finalUpdates[`orders/${orderId}`] = savableObject(updatesWithTimestamp);
+
 
     await update(ref(db), finalUpdates);
 

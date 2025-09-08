@@ -1,7 +1,7 @@
 
 
 import { db, storage } from "@/lib/firebase";
-import { DispatchPlan, Vehicle, Attachment, Order, PendingPayment } from "@/lib/types";
+import { DispatchPlan, Vehicle, Attachment, Order, PendingPayment, OrderItem } from "@/lib/types";
 import { get, ref, push, set, remove, update, serverTimestamp } from "firebase/database";
 import { format } from "date-fns";
 import { addOrUpdateVehicle, addPendingPaymentToVehicle } from "./vehicle-data";
@@ -137,38 +137,46 @@ export async function updateDispatchPlanAttachments(plan: DispatchPlan, updates:
     // Then, update the status of all items in the plan and their parent orders
     const orderUpdatePromises: Promise<void>[] = [];
     const ordersToRecheck: Record<string, Order> = {};
+    const dispatchedItemIds = new Set(plan.items.map(i => i.item.id));
 
-    for (const dispatchItem of plan.items) {
-        const orderId = dispatchItem.orderId;
-        
-        let order = ordersToRecheck[orderId];
-        if (!order) {
-            const fetchedOrder = await getOrderByIdFirebase(orderId);
-            if (!fetchedOrder) continue;
-            order = fetchedOrder;
-            ordersToRecheck[orderId] = order;
+    // Group items by order to process one order at a time
+    const orderToItemMap = plan.items.reduce((acc, dispatchItem) => {
+        if (!acc[dispatchItem.orderId]) {
+            acc[dispatchItem.orderId] = [];
         }
-        
-        const itemIndex = order.items.findIndex(i => i.id === dispatchItem.item.id);
-        if (itemIndex > -1) {
-            order.items[itemIndex].orderItemStatus = 'Dispatched';
-        }
-    }
+        acc[dispatchItem.orderId].push(dispatchItem.item.id);
+        return acc;
+    }, {} as Record<string, string[]>);
 
     // Now, check the status of each affected order and update if necessary
-    for (const orderId in ordersToRecheck) {
-        const order = ordersToRecheck[orderId];
-        const allItemsTerminal = order.items.every(
+    for (const orderId in orderToItemMap) {
+        const order = await getOrderByIdFirebase(orderId);
+        if (!order) continue;
+        
+        // Create a deep copy to avoid modifying the original fetched order
+        const updatedOrder: Order = JSON.parse(JSON.stringify(order));
+        
+        let orderStatusChanged = false;
+        
+        // Update status of dispatched items within this order
+        updatedOrder.items = updatedOrder.items.map(item => {
+            if (dispatchedItemIds.has(item.id)) {
+                return { ...item, orderItemStatus: 'Dispatched' };
+            }
+            return item;
+        });
+
+        // Check if all items are now in a terminal state
+        const allItemsTerminal = updatedOrder.items.every(
             item => item.orderItemStatus === 'Dispatched' || item.orderItemStatus === 'Cancelled'
         );
 
-        const orderUpdates: Partial<Order> = { items: order.items };
         if (allItemsTerminal) {
-            orderUpdates.status = 'dispatched';
+            updatedOrder.status = 'dispatched';
+            orderStatusChanged = true;
         }
 
-        orderUpdatePromises.push(updateOrderFirebase(orderId, orderUpdates));
+        // Only save if there's a change
+        await updateOrderFirebase(orderId, { items: updatedOrder.items, status: updatedOrder.status }, order);
     }
-
-    await Promise.all(orderUpdatePromises);
 }
