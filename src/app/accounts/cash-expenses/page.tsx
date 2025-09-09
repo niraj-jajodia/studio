@@ -304,6 +304,9 @@ export default function CashExpensesPage() {
                             mode="range"
                             selected={csvDateRange}
                             onSelect={setCsvDateRange}
+                            captionLayout="dropdown-nav"
+                            fromYear={2010}
+                            toYear={new Date().getFullYear() + 1}
                         />
                      </div>
                      <DialogFooter>
