@@ -193,7 +193,7 @@ export default function ProductionReportPage() {
                       loading={loadingReports}
                       modifiers={{ hasReport: datesWithReports, hasShutdown: datesWithShutdown }}
                       modifiersClassNames={{ hasReport: 'has-report', hasShutdown: 'has-shutdown' }}
-                      captionLayout="dropdown-nav"
+                      captionLayout="dropdown"
                       fromYear={2010}
                       toYear={new Date().getFullYear() + 1}
                   />

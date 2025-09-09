@@ -142,7 +142,7 @@ export default function DispatchDashboardPage() {
                                     selected={selectedDate}
                                     onSelect={handleDateSelect}
                                     disabled={(date) => isAfter(date, startOfTomorrow())}
-                                    captionLayout="dropdown-nav"
+                                    captionLayout="dropdown"
                                     fromYear={2010}
                                     toYear={new Date().getFullYear() + 1}
                                 />
