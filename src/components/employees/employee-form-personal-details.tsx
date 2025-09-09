@@ -164,7 +164,16 @@ export function EmployeeFormPersonalDetails({
                                 <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
                             </Button>
                         </FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start">
-                            <Calendar mode="single" selected={field.value} onSelect={(date) => { field.onChange(date); setIsDobPickerOpen(false); }} disabled={(date) => date > new Date() || date < new Date("1900-01-01")} initialFocus captionLayout="dropdown-nav" fromYear={1950} toYear={new Date().getFullYear()} />
+                            <Calendar
+                                mode="single"
+                                selected={field.value}
+                                onSelect={(date) => { field.onChange(date); setIsDobPickerOpen(false); }}
+                                disabled={(date) => date > new Date() || date < new Date("1900-01-01")}
+                                initialFocus
+                                captionLayout="dropdown-nav"
+                                fromYear={1950}
+                                toYear={new Date().getFullYear()}
+                            />
                         </PopoverContent></Popover><FormMessage />
                         </FormItem>
                     )} />
