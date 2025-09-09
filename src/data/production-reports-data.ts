@@ -151,6 +151,7 @@ export async function deleteReportAttachment(date: Date, attachment: PlanAttachm
         const fileStorageRef = storageRef(storage, attachment.url);
         await deleteObject(fileStorageRef);
     } catch (error: any) {
+        // If file doesn't exist in storage, we can still delete the DB record.
         if (error.code !== 'storage/object-not-found') {
             console.error("Failed to delete attachment from Storage:", error);
             throw error;
@@ -297,15 +298,15 @@ export async function addProductionReportEntry(
     const excessQuantity = Math.max(0, newProducedQty - orderQty);
     
     const baseReportData: Omit<ProductionReportEntry, 'id'> = {
-        ...entry,
         planId: planItem.id,
+        producedQty: entry.producedQty,
+        notes: entry.notes || "",
         excessQuantity: excessQuantity,
         bGradeQty: newBGradeQty,
         boardType: pressOrPackingItem.item.boardType,
         thickness: pressOrPackingItem.item.thickness,
         size: pressOrPackingItem.item.size,
     };
-    delete baseReportData.excessStockId;
 
     if (existingReport && existingReport.readyBoardStockId) {
         updates[`inventory/readyBoardStock/${existingReport.readyBoardStockId}/readyQuantity`] = producedForOrder;
