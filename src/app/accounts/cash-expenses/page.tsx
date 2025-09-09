@@ -9,7 +9,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, PlusCircle, CalendarIcon, Pencil, Trash2, Wallet, ArrowDown, ArrowUp, Settings, Upload, Eye } from "lucide-react";
+import { ArrowLeft, Loader2, PlusCircle, CalendarIcon, Pencil, Trash2, Wallet, ArrowDown, ArrowUp, Settings, Upload, Eye, Download } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
@@ -37,6 +37,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getProductConfig } from "@/data/firebase-data";
 import { Carousel, CarouselApi, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "@/components/ui/carousel";
+import { DateRange } from "react-day-picker";
 
 
 const expenseItemSchema = z.object({
@@ -73,6 +74,8 @@ export default function CashExpensesPage() {
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const [isModalOpen, setIsModalOpen] = React.useState(false);
     const [isBalanceModalOpen, setIsBalanceModalOpen] = React.useState(false);
+    const [isCsvModalOpen, setIsCsvModalOpen] = React.useState(false);
+    const [csvDateRange, setCsvDateRange] = React.useState<DateRange | undefined>(undefined);
     const [entryToEdit, setEntryToEdit] = React.useState<DailyCashExpense | null>(null);
     const [entryToDelete, setEntryToDelete] = React.useState<DailyCashExpense | null>(null);
     const [carouselApi, setCarouselApi] = React.useState<CarouselApi>();
@@ -198,6 +201,48 @@ export default function CashExpensesPage() {
             setEntryToDelete(null);
         }
     }
+    
+     const handleGenerateCsv = () => {
+        if (!csvDateRange?.from) {
+            toast({ title: "Date Range Required", description: "Please select a start and end date.", variant: "destructive" });
+            return;
+        }
+
+        const headers = ["Date", "Type", "Category", "Description", "Amount"];
+        
+        const filteredExpenses = expenses.filter(exp => 
+            isWithinInterval(parseISO(exp.date), { start: csvDateRange.from!, end: csvDateRange.to || csvDateRange.from! })
+        );
+
+        const rows = filteredExpenses.flatMap(exp => {
+            const creditRows = (exp.creditItems || []).map(item => [
+                exp.date,
+                "Income",
+                `"${item.category}"`,
+                `"${item.description.replace(/"/g, '""')}"`,
+                item.amount
+            ].join(','));
+            const debitRows = (exp.debitItems || []).map(item => [
+                 exp.date,
+                "Expense",
+                `"${item.category}"`,
+                `"${item.description.replace(/"/g, '""')}"`,
+                item.amount
+            ].join(','));
+            return [...creditRows, ...debitRows];
+        });
+
+        const csvContent = "data:text/csv;charset=utf-8," + [headers.join(','), ...rows].join('\n');
+        const encodedUri = encodeURI(csvContent);
+        const link = document.createElement("a");
+        link.setAttribute("href", encodedUri);
+        link.setAttribute("download", `cash_expenses_${format(csvDateRange.from, "yyyy-MM-dd")}_to_${format(csvDateRange.to || csvDateRange.from, "yyyy-MM-dd")}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        
+        setIsCsvModalOpen(false);
+    };
 
     const { totalCredit, totalDebit } = totals;
     const balance = wallets.reduce((sum, w) => sum + (w.balance || 0), 0);
@@ -250,6 +295,24 @@ export default function CashExpensesPage() {
                     </Table>
                 </DialogContent>
             </Dialog>
+            
+            <Dialog open={isCsvModalOpen} onOpenChange={setIsCsvModalOpen}>
+                <DialogContent>
+                     <DialogHeader><DialogTitle>Generate CSV Export</DialogTitle><DialogDescription>Select a date range for the cash expense report.</DialogDescription></DialogHeader>
+                     <div className="flex justify-center p-4">
+                        <Calendar
+                            mode="range"
+                            selected={csvDateRange}
+                            onSelect={setCsvDateRange}
+                        />
+                     </div>
+                     <DialogFooter>
+                         <Button variant="outline" onClick={() => setIsCsvModalOpen(false)}>Cancel</Button>
+                         <Button onClick={handleGenerateCsv} disabled={!csvDateRange?.from}>Generate</Button>
+                     </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
 
             <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
                 <DialogContent className="max-w-4xl">
@@ -309,6 +372,7 @@ export default function CashExpensesPage() {
                     <div className="flex gap-2">
                         <Button asChild variant="outline" onClick={() => setIsNavigating(true)}><Link href="/accounts/dashboard"><ArrowLeft className="mr-2 h-4 w-4" />Back</Link></Button>
                         <Button asChild variant="outline" onClick={() => setIsNavigating(true)}><Link href="/accounts/cash-expenses/wallets"><Settings className="mr-2 h-4 w-4" />Manage Wallets</Link></Button>
+                        <Button onClick={() => setIsCsvModalOpen(true)} variant="secondary"><Download className="mr-2 h-4 w-4" />Export CSV</Button>
                         <Button onClick={() => handleOpenModal(null)} disabled={wallets.length === 0}><PlusCircle className="mr-2 h-4 w-4" />Add Expenses</Button>
                     </div>
                 </div>
