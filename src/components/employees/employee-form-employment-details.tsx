@@ -58,7 +58,7 @@ export function EmployeeFormEmploymentDetails({ form, isEditMode, isDisabled, is
                                 <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
                             </Button>
                         </FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start">
-                            <Calendar mode="single" selected={field.value} onSelect={(date) => { field.onChange(date); setIsDojPickerOpen(false); }} disabled={(date) => date > new Date()} initialFocus captionLayout="dropdown-nav" fromYear={2010} toYear={new Date().getFullYear()} />
+                            <Calendar mode="single" selected={field.value} onSelect={(date) => { field.onChange(date); setIsDojPickerOpen(false); }} disabled={(date) => date > new Date()} initialFocus captionLayout="dropdown" fromYear={2010} toYear={new Date().getFullYear()} />
                         </PopoverContent></Popover><FormMessage />
                         </FormItem>
                     )} />

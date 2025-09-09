@@ -170,7 +170,7 @@ export function EmployeeFormPersonalDetails({
                                 onSelect={(date) => { field.onChange(date); setIsDobPickerOpen(false); }}
                                 disabled={(date) => date > new Date() || date < new Date("1900-01-01")}
                                 initialFocus
-                                captionLayout="dropdown-nav" 
+                                captionLayout="dropdown" 
                                 fromYear={1950} 
                                 toYear={new Date().getFullYear()}
                             />
