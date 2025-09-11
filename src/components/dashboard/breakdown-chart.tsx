@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -49,14 +50,17 @@ const endOfFY = (date: Date) => {
 };
 
 const COLORS = [
-    "#8884d8", "#82ca9d", "#ffc658", "#ff7300", "#0088FE", "#00C49F", "#FFBB28", "#FF8042",
-    "#A020F0", "#FF6347", "#4682B4", "#32CD32", "#FFD700", "#6A5ACD", "#D2691E", "#2E8B57", 
-    "#DC143C", "#1E90FF", "#DAA520", "#ADFF2F", "#FF69B4", "#4169E1", "#8A2BE2", "#7FFF00",
+    '#8884d8', '#82ca9d', '#ffc658', '#ff7300', '#0088FE', '#00C49F', '#FFBB28', '#FF8042',
+    '#A020F0', '#FF6347', '#4682B4', '#32CD32', '#FFD700', '#6A5ACD', '#D2691E', '#2E8B57', 
+    '#DC143C', '#1E90FF', '#DAA520', '#ADFF2F', '#FF69B4', '#4169E1', '#8A2BE2', '#7FFF00',
     '#E6194B', '#3cb44b', '#ffe119', '#4363d8', '#f58231', '#911eb4', '#42d4f4', '#f032e6',
     '#bfef45', '#fabed4', '#469990', '#dcbeff', '#9A6324', '#fffac8', '#800000', '#aaffc3',
-    '#808000', '#ffd8b1', '#000075', '#a9a9a9', '#ffffff', '#000000'
+    '#808000', '#ffd8b1', '#000075', '#a9a9a9', '#000000', '#ff5733', '#33ff57', '#3357ff',
 ];
 
+const sanitizeForCssVar = (name: string) => {
+  return name.replace(/[^a-zA-Z0-9-]/g, '-');
+}
 
 export function BreakdownChart({ orders }: { orders: Order[] }) {
   const [activeFilter, setActiveFilter] = React.useState<FilterType>("active");
@@ -139,7 +143,7 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
         if(activeDrilldown.level === 'thickness') label = `${item.name}mm`;
         if(activeDrilldown.level === 'size') label = `${item.name}ft`;
         
-        acc[item.name] = {
+        acc[sanitizeForCssVar(item.name)] = {
             label,
             color: COLORS[index % COLORS.length]
         };
@@ -230,7 +234,7 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
                   cursor={false}
                   content={<ChartTooltipContent 
                       formatter={(value, name) => {
-                          const configLabel = chartConfig[name as keyof typeof chartConfig]?.label || name;
+                          const configLabel = chartConfig[sanitizeForCssVar(name as string)]?.label || name;
                           return [`${(value as number).toLocaleString()} pcs`, configLabel];
                       }}
                       nameKey="name" 
@@ -254,7 +258,7 @@ export function BreakdownChart({ orders }: { orders: Order[] }) {
                   className={cn((activeDrilldown.level !== 'size' && chartData.length > 1) && 'cursor-pointer')}
               >
                   {chartData.map((entry) => (
-                      <Cell key={`cell-${entry.name}`} fill={`var(--color-${entry.name})`} />
+                      <Cell key={`cell-${entry.name}`} fill={`var(--color-${sanitizeForCssVar(entry.name)})`} />
                   ))}
               </Pie>
             </PieChart>
