@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -241,11 +242,24 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
         const updatedRequirement = { ...requirement, availableStock: stockForDesign };
         
         const debugString = `
-            Design Name: ${requirement.designName}\n
-            Required Qty: ${requirement.requiredQty}\n
-            Usable Sizes: ${usableSizes.join(', ')}\n
-            Generated Keys: ${Array.from(generatedKeysSet).join(', ')}\n
-            Found Stock Items (${stockForDesign.length}):\n${stockForDesign.map(s => `  - ${s.key}: ${s.quantity || 0} (Blocked: ${s.blocked || 0})`).join('\n')}
+== STEP 1: Debug Info ==
+Design Name: ${requirement.designName}
+Required Qty: ${requirement.requiredQty}
+
+== STEP 2: Find Usable Paper Sizes for Item Size "${item.size}" ==
+Usable Sizes: ${usableSizes.join(', ')}
+
+== STEP 3: Generate Sanitized Keys for Lookup ==
+Generated Keys: ${Array.from(generatedKeysSet).join(', ')}
+
+== STEP 4: Filter Cached AC Room Stock with Generated Keys ==
+Cached Stock Keys: ${Object.keys(acRoomPaperStock).join(', ')}
+Cached Stock Data:
+${JSON.stringify(acRoomPaperStock, null, 2)}
+
+== STEP 5: Resulting Stock for Modal ==
+Found Stock Items (${stockForDesign.length}):
+${stockForDesign.map(s => `  - ${s.key}: ${s.quantity || 0} (Blocked: ${s.blocked || 0})`).join('\n')}
         `;
         
         setDebugInfo(debugString);
