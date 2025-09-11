@@ -6,13 +6,13 @@ import * as z from "zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, PlusCircle, ChevronsUpDown, Check, Undo2, Pencil, Trash2, Upload, Eye, FileSpreadsheet } from "lucide-react";
+import { ArrowLeft, Loader2, PlusCircle, ChevronsUpDown, Check, Undo2, Pencil, Trash2, Upload, Eye, FileSpreadsheet, Filter } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { Order, OrderItem, GoodsReturn, ReadyBoardStockItem, ProductVariable } from "@/lib/types";
 import { getOrdersFirebase } from "@/data/firebase-data";
-import { addReadyBoardStock, getGoodsReturns, updateGoodsReturn, deleteGoodsReturn, uploadReturnSlip, setReadyBoardStock, deleteReadyBoardStock } from "@/data/inventory-data";
+import { addReadyBoardStock, getGoodsReturns, updateGoodsReturn, deleteGoodsReturn, uploadReturnSlip, setReadyBoardStock, deleteReadyBoardStock, getReadyBoardStock } from "@/data/inventory-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format } from "date-fns";
@@ -72,7 +72,7 @@ export default function ReadyBoardStockPage() {
         resolver: zodResolver(addStockSchema),
         defaultValues: {
             readyQuantity: undefined,
-            laminateFinish: "",
+            lamination: "",
             pvc: "No PVC",
         },
     });
