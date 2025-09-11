@@ -6,7 +6,7 @@ import { format } from "date-fns";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { DryerPlanEntry, PackingPlanEntry, Press1PlanEntry, Press2PlanEntry, ProductionReportEntry, PaperRollStockItem, KettlePlanEntry, ReportChemicalUsage, ProductVariable } from "@/lib/types";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "../ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -183,7 +183,7 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
         if (machine === 'dryer') {
             const dryerItem = item as DryerPlanEntry;
             const stock = await getPaperRollStock();
-            const stockKey = `${dryerItem.design.replace(/[.$#\[\]\/]/g, '_')}-${dryerItem.width}`;
+            const stockKey = `${dryerItem.design.replace(/[.$#\\[\\]\\/]/g, '_')}-${dryerItem.width}`;
             const paperStock = stock[stockKey];
             if (paperStock) {
                 const gross = (paperStock.totalProcured || 0) - (paperStock.usedWeight || 0) - (paperStock.damagedWeight || 0) - (paperStock.inventoryAdjustment || 0);
@@ -269,16 +269,16 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
     
     const getModalDescription = () => {
         if (machine === 'kettle') return `Log production for the ${(item as KettlePlanEntry).batchWeight} MT batch.`;
-        if ('item' in item) { // For Press and Packing
-            return (
-                <div className="space-y-1 text-sm">
-                    <div>{getTitle()}</div>
-                    <div className="text-muted-foreground">{getDetails()}</div>
-                </div>
-            );
-        }
-        // For Dryer
-        return (item as DryerPlanEntry).design;
+        
+        const title = getTitle();
+        const details = machine === 'dryer' ? '' : getDetails();
+
+        return (
+            <div className="space-y-1 text-sm">
+                <div>{title}</div>
+                {details && <div className="text-muted-foreground">{details}</div>}
+            </div>
+        );
     };
 
     const plannedQty = 'plannedQuantity' in item ? item.plannedQuantity : ('quantity' in item ? item.quantity : (item as KettlePlanEntry).batchWeight);
