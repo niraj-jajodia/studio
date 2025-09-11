@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -79,21 +80,33 @@ export function DryerReportClientPage() {
     };
     
     const handleGeneratePdf = () => {
-        const doc = new jsPDF();
+        if (dryerEntries.length === 0) {
+            toast({ title: "No data", description: "There is no production data to generate a report." });
+            return;
+        }
+
+        const doc = new jsPDF({ orientation: "landscape" });
         
         doc.setFontSize(16);
-        doc.text("Dryer Production Plan", 14, 15);
+        doc.text("Dryer Production Report", 14, 15);
         doc.setFontSize(10);
         doc.text(`Date: ${format(selectedDate, 'PPP')}`, 14, 22);
 
-        const tableColumn = ["Design Name", "Paper Size", "Quantity (pcs)"];
+        const tableColumn = ["Design Name", "Paper Size", "Planned Qty", "Produced Qty", "Opening Wt (kg)", "Paper Used (kg)", "Paper Wastage (kg)", "Closing Wt (kg)", "Notes"];
         const tableRows: any[][] = [];
 
         dryerEntries.forEach(entry => {
+            const report = reports[entry.id];
             const row = [
                 entry.design,
                 entry.paperSize,
-                entry.quantity.toLocaleString()
+                entry.quantity.toLocaleString(),
+                report?.producedQty?.toLocaleString() || '0',
+                report?.openingWeight?.toFixed(2) || '0.00',
+                report?.paperUsed?.toFixed(2) || '0.00',
+                report?.paperWastage?.toFixed(2) || '0.00',
+                report?.closingWeight?.toFixed(2) || '0.00',
+                report?.notes || '',
             ];
             tableRows.push(row);
         });
@@ -104,7 +117,7 @@ export function DryerReportClientPage() {
             startY: 30,
         });
 
-        doc.save(`Dryer_Plan_${dateParam}.pdf`);
+        doc.save(`Dryer_Report_${dateParam}.pdf`);
     };
 
 
@@ -115,12 +128,18 @@ export function DryerReportClientPage() {
                 title="Dryer Production Report"
                 description={`Log production for ${format(selectedDate, 'PPP')}`}
             />
-            <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
-                <Link href={`/production/report?date=${dateParam}`}>
-                    <ArrowLeft className="mr-2 h-4 w-4" />
-                    Back to Report Sections
-                </Link>
-            </Button>
+             <div className="flex gap-2">
+                <Button size="sm" variant="outline" onClick={handleGeneratePdf} disabled={dryerEntries.length === 0}>
+                    <FileText className="mr-2 h-4 w-4" />
+                    Generate PDF
+                </Button>
+                <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
+                    <Link href={`/production/report?date=${dateParam}`}>
+                        <ArrowLeft className="mr-2 h-4 w-4" />
+                        Back to Report Sections
+                    </Link>
+                </Button>
+            </div>
         </div>
       <div className="grid grid-cols-1 gap-4 mt-4">
         <Card>
