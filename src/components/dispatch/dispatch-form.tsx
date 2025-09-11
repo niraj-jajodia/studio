@@ -87,7 +87,9 @@ export function DispatchForm({ plan }: DispatchFormProps) {
           bankName: '',
           ifscCode: '',
           accountNumber: '',
-      }
+      },
+      vehicleNumber: '',
+      ownerName: '',
     },
   });
 
@@ -175,6 +177,11 @@ export function DispatchForm({ plan }: DispatchFormProps) {
         setIsSaving(false);
     }
   };
+  
+  const handleCancel = () => {
+    setIsNavigating(true);
+    router.push('/dispatch/dashboard');
+  }
 
   const handleVehicleSelect = (vehicle: Vehicle | null) => {
     if (vehicle) {
@@ -431,7 +438,8 @@ export function DispatchForm({ plan }: DispatchFormProps) {
             </CardContent>
         </Card>
 
-        <div className="flex justify-end">
+        <div className="flex justify-end gap-2">
+             <Button type="button" variant="outline" onClick={handleCancel}>Cancel</Button>
             <Button type="submit" disabled={isSaving}>
                 {isSaving && <Loader2 className="mr-2 animate-spin" />}
                 <Save className="mr-2" />
