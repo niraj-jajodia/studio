@@ -22,8 +22,6 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import {
   AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
@@ -44,10 +42,10 @@ function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: (
         <AlertDialog open={!!error} onOpenChange={onClose}>
             <AlertDialogContent>
                 <AlertDialogHeader>
-                    <AlertDialogTitle className="flex items-center gap-2">
+                    <DialogTitle className="flex items-center gap-2">
                         <AlertTriangle className="text-destructive" />
                         An Error Occurred
-                    </AlertDialogTitle>
+                    </DialogTitle>
                     <AlertDialogDescription>
                         The following error was encountered during the operation. This might be due to incomplete data or a problem connecting to the database.
                         If a report was created before inventory mapping was implemented, it may need to be deleted and recreated.
@@ -198,7 +196,13 @@ export function Press2ReportClientPage() {
     const renderReportCards = (items: ExtendedPress2PlanEntry[]) => (
         <div className="space-y-4">
             {items.map(item => (
-                <ProductionReportCard key={item.id} item={item} machine="press2" date={selectedDate} />
+                <ProductionReportCard 
+                    key={item.id} 
+                    item={item} 
+                    machine="press2" 
+                    date={selectedDate}
+                    report={item.report}
+                />
             ))}
         </div>
     );

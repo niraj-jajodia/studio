@@ -84,10 +84,10 @@ function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: (
         <AlertDialog open={!!error} onOpenChange={onClose}>
             <AlertDialogContent>
                 <AlertDialogHeader>
-                    <AlertDialogTitle className="flex items-center gap-2">
+                    <DialogTitle className="flex items-center gap-2">
                         <AlertTriangle className="text-destructive" />
                         An Error Occurred
-                    </AlertDialogTitle>
+                    </DialogTitle>
                     <AlertDialogDescription>
                         The following error was encountered during the operation. This might be due to incomplete data or a problem connecting to the database.
                         If a report was created before inventory mapping was implemented, it may need to be deleted and recreated.
@@ -109,14 +109,15 @@ interface ProductionReportCardProps {
     item: ItemType;
     machine: MachineType;
     date: Date;
+    report?: ProductionReportEntry;
 }
 
-export function ProductionReportCard({ item, machine, date }: ProductionReportCardProps) {
+export function ProductionReportCard({ item, machine, date, report: initialReport }: ProductionReportCardProps) {
     const { toast } = useToast();
     const { productConfig } = useOrderFormData();
     const [isModalOpen, setIsModalOpen] = React.useState(false);
     const [isLoading, setIsLoading] = React.useState(false);
-    const [existingReport, setExistingReport] = React.useState<ProductionReportEntry | null>(null);
+    const [existingReport, setExistingReport] = React.useState<ProductionReportEntry | null>(initialReport || null);
     const [openingWeight, setOpeningWeight] = React.useState(0);
     const [closingWeight, setClosingWeight] = React.useState(0);
     const [isDeleteAlertOpen, setIsDeleteAlertOpen] = React.useState(false);
@@ -195,6 +196,10 @@ export function ProductionReportCard({ item, machine, date }: ProductionReportCa
         setIsLoading(false);
     }, [dateString, machine, item, reset]);
 
+
+    React.useEffect(() => {
+        setExistingReport(initialReport || null);
+    }, [initialReport])
 
     React.useEffect(() => {
         if(isModalOpen) {

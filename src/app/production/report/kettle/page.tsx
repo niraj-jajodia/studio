@@ -10,8 +10,9 @@ import { ArrowLeft, Loader2, Beaker } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
-import { KettlePlanEntry } from "@/lib/types";
+import { KettlePlanEntry, ProductionReportEntry } from "@/lib/types";
 import { getKettlePlanEntries } from "@/data/production-plan-data";
+import { getProductionReportsForMachine } from "@/data/production-reports-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { format, parseISO } from "date-fns";
 import { useSearchParams } from "next/navigation";
@@ -26,13 +27,22 @@ export default function KettleReportPage() {
     const selectedDate = dateParam ? parseISO(dateParam) : new Date();
 
     const [entries, setEntries] = React.useState<KettlePlanEntry[]>([]);
+    const [reports, setReports] = React.useState<Record<string, ProductionReportEntry>>({});
     const [loading, setLoading] = React.useState(true);
 
-    const fetchKettlePlan = React.useCallback(async (date: string) => {
+    const fetchKettlePlanAndReports = React.useCallback(async (date: string) => {
         setLoading(true);
         try {
-            const fetchedEntries = await getKettlePlanEntries(date);
+            const [fetchedEntries, fetchedReports] = await Promise.all([
+                getKettlePlanEntries(date),
+                getProductionReportsForMachine(date, 'kettle')
+            ]);
             setEntries(fetchedEntries);
+            const reportsMap = fetchedReports.reduce((acc, report) => {
+                acc[report.planId] = report;
+                return acc;
+            }, {} as Record<string, ProductionReportEntry>);
+            setReports(reportsMap);
         } catch (error) {
             toast({ title: "Error", description: "Could not load kettle plan.", variant: "destructive" });
         } finally {
@@ -42,9 +52,9 @@ export default function KettleReportPage() {
 
     React.useEffect(() => {
         if (dateParam) {
-            fetchKettlePlan(dateParam);
+            fetchKettlePlanAndReports(dateParam);
         }
-    }, [dateParam, fetchKettlePlan]);
+    }, [dateParam, fetchKettlePlanAndReports]);
 
 
     return (
@@ -70,7 +80,13 @@ export default function KettleReportPage() {
                         : entries.length === 0 ? <div className="text-center p-8 text-muted-foreground">No kettle batches planned for this date.</div>
                         : (
                            entries.map(item => (
-                            <ProductionReportCard key={item.id} item={item} machine="kettle" date={selectedDate} />
+                            <ProductionReportCard 
+                                key={item.id} 
+                                item={item} 
+                                machine="kettle" 
+                                date={selectedDate} 
+                                report={reports[item.id]}
+                            />
                            ))
                         )}
                     </CardContent>

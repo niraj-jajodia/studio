@@ -11,8 +11,9 @@ import { ArrowLeft, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/auth-context";
-import { PackingPlanEntry } from "@/lib/types";
+import { PackingPlanEntry, ProductionReportEntry } from "@/lib/types";
 import { getPackingPlanEntries } from "@/data/production-plan-data";
+import { getProductionReportsForMachine } from "@/data/production-reports-data";
 import { ProductionReportCard } from "@/components/production/report/production-report-card";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 
@@ -25,6 +26,7 @@ export function PackingReportClientPage() {
     const selectedDate = dateParam ? parseISO(dateParam) : new Date();
 
     const [plannedItems, setPlannedItems] = React.useState<PackingPlanEntry[]>([]);
+    const [reports, setReports] = React.useState<Record<string, ProductionReportEntry>>({});
     const [loading, setLoading] = React.useState(true);
     
     React.useEffect(() => {
@@ -34,18 +36,26 @@ export function PackingReportClientPage() {
             return;
         }
 
-        const fetchPlan = async () => {
+        const fetchPlanAndReports = async () => {
             setLoading(true);
             try {
-                const entries = await getPackingPlanEntries(dateParam);
+                const [entries, fetchedReports] = await Promise.all([
+                    getPackingPlanEntries(dateParam),
+                    getProductionReportsForMachine(dateParam, 'packing')
+                ]);
                 setPlannedItems(entries);
+                 const reportsMap = fetchedReports.reduce((acc, report) => {
+                    acc[report.planId] = report;
+                    return acc;
+                }, {} as Record<string, ProductionReportEntry>);
+                setReports(reportsMap);
             } catch (error) {
                  toast({ title: "Error", description: "Could not load Packing plan for this date.", variant: "destructive" });
             } finally {
                 setLoading(false);
             }
         };
-        fetchPlan();
+        fetchPlanAndReports();
 
     }, [dateParam, toast, router]);
     
@@ -84,7 +94,13 @@ export function PackingReportClientPage() {
                         {plannedItems.length === 0 ? (
                             <div className="text-center text-muted-foreground p-8">No items planned for Packing on this date.</div>
                         ) : plannedItems.map(item => (
-                            <ProductionReportCard key={item.id} item={item} machine="packing" date={selectedDate} />
+                            <ProductionReportCard 
+                                key={item.id} 
+                                item={item} 
+                                machine="packing" 
+                                date={selectedDate} 
+                                report={reports[item.id]}
+                            />
                         ))}
                     </CardContent>
                 </Card>

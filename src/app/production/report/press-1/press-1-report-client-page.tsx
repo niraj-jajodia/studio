@@ -22,8 +22,6 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import {
   AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
@@ -198,7 +196,13 @@ export function Press1ReportClientPage() {
     const renderReportCards = (items: ExtendedPress1PlanEntry[]) => (
         <div className="space-y-4">
             {items.map(item => (
-                <ProductionReportCard key={item.id} item={item} machine="press1" date={selectedDate} />
+                <ProductionReportCard 
+                    key={item.id} 
+                    item={item} 
+                    machine="press1" 
+                    date={selectedDate}
+                    report={item.report}
+                />
             ))}
         </div>
     );
