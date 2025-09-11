@@ -291,8 +291,13 @@ export async function addProductionReportEntry(
     }
     
     if (producedDifference !== 0) {
-        updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(-producedDifference);
-        updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(producedDifference);
+      if (!existingReport) {
+        // This is the first report. Move the entire planned quantity out of 'totalOrder'
+        const plannedQty = pressOrPackingItem.plannedQuantity || pressOrPackingItem.item.quantity;
+        updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(-plannedQty);
+      }
+      // Always adjust 'totalReady' by the change in produced quantity
+      updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(producedDifference);
     }
     
     if (existingReport?.excessQuantity && existingReport.excessQuantity > 0 && existingReport.excessStockId) {
@@ -377,8 +382,8 @@ export async function addProductionReportEntry(
       }
     }
 
-    // Unblock and deduct AC room paper stock
-    if (machine === 'press1' || machine === 'press2') {
+    // Unblock and deduct AC room paper stock only when a new report is created
+    if ((machine === 'press1' || machine === 'press2') && !existingReport) {
       const mappingResult = await findMappingByPlanId(planId);
       if (mappingResult && mappingResult.mapping.paperAllocations) {
           for (const designName in mappingResult.mapping.paperAllocations) {
@@ -504,11 +509,9 @@ export async function deleteProductionReportEntry(
 
         const producedQtyToRevert = reportData.producedQty || 0;
         if (producedQtyToRevert > 0) {
-            const orderQty = pressOrPackingItem.item.quantity;
-            const productionForOrder = Math.min(producedQtyToRevert, orderQty);
-            
-            updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(productionForOrder);
-            updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(-productionForOrder);
+            const plannedQty = pressOrPackingItem.plannedQuantity || pressOrPackingItem.item.quantity;
+            updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(plannedQty);
+            updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(-producedQtyToRevert);
         }
   
         if (reportData.readyBoardStockId) {
@@ -583,3 +586,4 @@ const calculateWeight = (entry: { quantity?: number; paperSize?: string }): numb
     
 
     
+
