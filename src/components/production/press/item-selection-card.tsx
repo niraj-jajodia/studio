@@ -191,12 +191,11 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
         setAcRoomPaperStock(stock);
 
         const requirements: DesignRequirement[] = Array.from(designsToProcure.entries()).map(([designName, requiredQty]) => {
-            const stockForDesign = Object.values(stock).filter(s => s.designName === designName);
             return {
                 designName,
                 requiredQty,
                 selectedQty: 0,
-                availableStock: stockForDesign
+                availableStock: [] // This will be populated when the modal is opened.
             }
         });
         
@@ -290,14 +289,13 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
             return canFitAsIs || canFitRotated;
         });
 
-        // The requirement object now correctly holds all stock for that design name.
-        const stockForDesign = Object.values(acRoomPaperStock).filter(s => 
-            s.designName === requirement.designName &&
-            ((s.quantity || 0) - (s.blocked || 0) > 0)
-        );
-        requirement.availableStock = stockForDesign;
-
         const generatedKeys = usableSizes.map(size => createStockKey(requirement.designName, size));
+        
+        const stockForDesign = Object.values(acRoomPaperStock).filter(s => 
+            s.designName === requirement.designName
+        );
+
+        setDesignRequirements(prev => prev.map(r => r.designName === requirement.designName ? {...r, availableStock: stockForDesign} : r));
         
         setModalInfo({ design: requirement.designName, paperSize: item.size });
         setKeysForDisplay(generatedKeys);
