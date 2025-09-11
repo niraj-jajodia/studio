@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -70,6 +71,11 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
     const [currentDesignForModal, setCurrentDesignForModal] = React.useState<string | null>(null);
     const [acRoomPaperStock, setAcRoomPaperStock] = React.useState<Record<string, AcRoomPaperStockItem>>({});
     
+    // Debugging state
+    const [isDebugModalOpen, setIsDebugModalOpen] = React.useState(false);
+    const [debugInfo, setDebugInfo] = React.useState('');
+    const [modalData, setModalData] = React.useState<{ requirement: DesignRequirement, initialSelections: Record<string, number> } | null>(null);
+
 
     const { productConfig } = useOrderFormData();
     
@@ -167,7 +173,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
         setIsShiftModalOpen(true);
     }
     
-   const handlePaperSelectionConfirm = (designName: string, quantities: Record<string, number>) => {
+    const handlePaperSelectionConfirm = (designName: string, quantities: Record<string, number>) => {
         // Use the original design name from the modal context
         if (currentDesignForModal) {
             setSelectedPaper(prev => ({ ...prev, [currentDesignForModal]: quantities }));
@@ -201,12 +207,24 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
         const generatedKeysSet = new Set(usableSizes.map(size => createStockKey(requirement.designName, size)));
         
         const stockForDesign = Object.values(acRoomPaperStock).filter(s => 
-            generatedKeysSet.has(s.key)
+            s.key && generatedKeysSet.has(s.key)
         );
 
-        setDesignRequirements(prev => prev.map(r => r.designName === requirement.designName ? {...r, availableStock: stockForDesign} : r));
+        const updatedRequirement = { ...requirement, availableStock: stockForDesign };
+        
+        const debugString = `
+            Design Name: ${requirement.designName}\n
+            Required Qty: ${requirement.requiredQty}\n
+            Usable Sizes: ${usableSizes.join(', ')}\n
+            Generated Keys: ${Array.from(generatedKeysSet).join(', ')}\n
+            Found Stock Items (${stockForDesign.length}):\n${stockForDesign.map(s => `  - ${s.key}: ${s.quantity || 0} (Blocked: ${s.blocked || 0})`).join('\n')}
+        `;
+        
+        setDebugInfo(debugString);
+        setDesignRequirements(prev => prev.map(r => r.designName === requirement.designName ? updatedRequirement : r));
+        setModalData({ requirement: updatedRequirement, initialSelections: selectedPaper[requirement.designName] || {} });
         setCurrentDesignForModal(requirement.designName);
-        setIsPaperModalOpen(true);
+        setIsDebugModalOpen(true);
     };
     
     const handleShiftSelectionConfirm = async (shift: ProductionShift) => {
@@ -229,108 +247,137 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
 
     return (
         <>
-        {isPaperModalOpen && currentDesignForModal && (
-            <PaperSelectionModal
-                isOpen={isPaperModalOpen}
-                onClose={() => setIsPaperModalOpen(false)}
-                requirement={designRequirements.find(r => r.designName === currentDesignForModal)!}
-                onConfirm={handlePaperSelectionConfirm}
-                initialSelections={selectedPaper[currentDesignForModal] || {}}
-            />
-        )}
-
-        <ShiftSelectionModal 
-            isOpen={isShiftModalOpen}
-            onClose={() => setIsShiftModalOpen(false)}
-            onConfirm={handleShiftSelectionConfirm}
-        />
-
-        <Card>
-            <CardContent className="p-4 flex flex-col gap-4">
-                 <div className="flex justify-between items-start">
-                     <div className="space-y-1">
-                        <p className="font-semibold">{item.boardType} {item.thickness}mm {item.size}ft</p>
-                        <p className="text-sm text-muted-foreground">
-                            {item.lamination}{item.lamination !== 'Plain' ? ` - ${item.laminateFinish}` : ''}
-                        </p>
-                        {item.lamination !== 'Plain' && (
-                            <p className="text-xs text-muted-foreground">
-                                {item.side1Design} {shouldShowSide2 ? `/ ${item.side2Design}` : ''}
-                            </p>
-                        )}
-                         <div className="flex items-center gap-2 pt-1">
-                            <Badge variant="secondary">Order Qty: {item.quantity} pcs</Badge>
-                            <Badge variant="destructive">Remaining: {remainingQuantity}</Badge>
-                            {item.weight && <Badge variant="outline"><Weight className="mr-1 h-3 w-3" />~{item.weight.toFixed(2)} kgs</Badge>}
-                        </div>
-                    </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="grid gap-1.5 flex-1">
-                        <Label htmlFor={`qty-${item.id}`} className="text-xs">Production Quantity</Label>
-                        <Input
-                            id={`qty-${item.id}`}
-                            type="number"
-                            value={productionQuantity}
-                            onChange={(e) => setProductionQuantity(Number(e.target.value))}
-                            max={remainingQuantity}
-                            min={1}
+            {/* Debug Modal */}
+            <Dialog open={isDebugModalOpen} onOpenChange={setIsDebugModalOpen}>
+                <DialogContent className="max-w-2xl">
+                    <DialogHeader>
+                        <DialogTitle>Debug: Stock Lookup</DialogTitle>
+                        <DialogDescription>
+                            This shows the data being used to find available stock.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="py-4">
+                        <Label>Debug Information</Label>
+                        <Textarea 
+                            readOnly
+                            value={debugInfo}
+                            className="min-h-[250px] text-xs font-mono"
                         />
                     </div>
-                    <div className="grid gap-1.5 flex-1">
-                         <Label htmlFor={`lamination-${item.id}`} className="text-xs">Planned Lamination</Label>
-                        <Select value={plannedLamination} onValueChange={setPlannedLamination} disabled>
-                            <SelectTrigger><SelectValue placeholder="Select Lamination" /></SelectTrigger>
-                            <SelectContent>
-                                {laminationOptions.map(opt => <SelectItem key={opt.id} value={opt.value}>{opt.value}</SelectItem>)}
-                            </SelectContent>
-                        </Select>
-                    </div>
-                </div>
-                
-                 {plannedLamination !== 'Plain' && (
-                    <div className="p-4 border rounded-md bg-muted/50 space-y-4">
-                        <h4 className="font-semibold text-sm">AC Room Paper Requirement</h4>
-                        {acRoomStockDisplay && <p className="text-xs text-muted-foreground">{acRoomStockDisplay}</p>}
-                        {designRequirements.map(req => {
-                            const isMet = req.selectedQty === req.requiredQty;
-                            const actualSelected = Object.values(selectedPaper[req.designName] || {}).reduce((a, b) => a + b, 0);
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setIsDebugModalOpen(false)}>Cancel</Button>
+                        <Button onClick={() => {
+                            setIsDebugModalOpen(false);
+                            setIsPaperModalOpen(true);
+                        }}>
+                            Proceed to Selection
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+        
+            {isPaperModalOpen && modalData && (
+                <PaperSelectionModal
+                    isOpen={isPaperModalOpen}
+                    onClose={() => setIsPaperModalOpen(false)}
+                    requirement={modalData.requirement}
+                    onConfirm={handlePaperSelectionConfirm}
+                    initialSelections={modalData.initialSelections}
+                />
+            )}
 
-                            return (
-                                <div key={req.designName} className="flex justify-between items-center text-sm">
-                                    <div className="flex items-center gap-2">
-                                        <span>{req.designName}</span>
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="icon"
-                                            className="h-6 w-6"
-                                            onClick={() => handleOpenPaperModal(req)}
-                                        >
-                                            <Edit className="h-3 w-3" />
-                                        </Button>
+            <ShiftSelectionModal 
+                isOpen={isShiftModalOpen}
+                onClose={() => setIsShiftModalOpen(false)}
+                onConfirm={handleShiftSelectionConfirm}
+            />
+
+            <Card>
+                <CardContent className="p-4 flex flex-col gap-4">
+                     <div className="flex justify-between items-start">
+                         <div className="space-y-1">
+                            <p className="font-semibold">{item.boardType} {item.thickness}mm {item.size}ft</p>
+                            <p className="text-sm text-muted-foreground">
+                                {item.lamination}{item.lamination !== 'Plain' ? ` - ${item.laminateFinish}` : ''}
+                            </p>
+                            {item.lamination !== 'Plain' && (
+                                <p className="text-xs text-muted-foreground">
+                                    {item.side1Design} {shouldShowSide2 ? `/ ${item.side2Design}` : ''}
+                                </p>
+                            )}
+                             <div className="flex items-center gap-2 pt-1">
+                                <Badge variant="secondary">Order Qty: {item.quantity} pcs</Badge>
+                                <Badge variant="destructive">Remaining: {remainingQuantity}</Badge>
+                                {item.weight && <Badge variant="outline"><Weight className="mr-1 h-3 w-3" />~{item.weight.toFixed(2)} kgs</Badge>}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="grid gap-1.5 flex-1">
+                            <Label htmlFor={`qty-${item.id}`} className="text-xs">Production Quantity</Label>
+                            <Input
+                                id={`qty-${item.id}`}
+                                type="number"
+                                value={productionQuantity}
+                                onChange={(e) => setProductionQuantity(Number(e.target.value))}
+                                max={remainingQuantity}
+                                min={1}
+                            />
+                        </div>
+                        <div className="grid gap-1.5 flex-1">
+                             <Label htmlFor={`lamination-${item.id}`} className="text-xs">Planned Lamination</Label>
+                            <Select value={plannedLamination} onValueChange={setPlannedLamination} disabled>
+                                <SelectTrigger><SelectValue placeholder="Select Lamination" /></SelectTrigger>
+                                <SelectContent>
+                                    {laminationOptions.map(opt => <SelectItem key={opt.id} value={opt.value}>{opt.value}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </div>
+                    
+                     {plannedLamination !== 'Plain' && (
+                        <div className="p-4 border rounded-md bg-muted/50 space-y-4">
+                            <h4 className="font-semibold text-sm">AC Room Paper Requirement</h4>
+                            {acRoomStockDisplay && <p className="text-xs text-muted-foreground">{acRoomStockDisplay}</p>}
+                            {designRequirements.map(req => {
+                                const isMet = req.selectedQty === req.requiredQty;
+                                const actualSelected = Object.values(selectedPaper[req.designName] || {}).reduce((a, b) => a + b, 0);
+
+                                return (
+                                    <div key={req.designName} className="flex justify-between items-center text-sm">
+                                        <div className="flex items-center gap-2">
+                                            <span>{req.designName}</span>
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="icon"
+                                                className="h-6 w-6"
+                                                onClick={() => handleOpenPaperModal(req)}
+                                            >
+                                                <Edit className="h-3 w-3" />
+                                            </Button>
+                                        </div>
+                                        <Badge variant={isMet ? "default" : "destructive"}>
+                                            Required: {req.requiredQty}, Selected: {actualSelected}
+                                        </Badge>
                                     </div>
-                                    <Badge variant={isMet ? "default" : "destructive"}>
-                                        Required: {req.requiredQty}, Selected: {actualSelected}
-                                    </Badge>
-                                </div>
-                            )
-                        })}
-                         {designRequirements.length > 0 && designRequirements.every(req => req.availableStock.length === 0) && (
-                            <p className="text-center text-xs text-destructive">No usable stock found in AC Room.</p>
-                         )}
-                    </div>
-                )}
+                                )
+                            })}
+                             {designRequirements.length > 0 && designRequirements.every(req => req.availableStock.length === 0) && (
+                                <p className="text-center text-xs text-destructive">No usable stock found in AC Room.</p>
+                             )}
+                        </div>
+                    )}
 
 
-            </CardContent>
-            <CardFooter className="flex justify-end">
-                 <Button onClick={handleAddToPlanClick} disabled={isSubmitting || productionQuantity <= 0 || productionQuantity > remainingQuantity}>
-                    {isSubmitting ? <Loader2 className="animate-spin" /> : "Add to Press Plan"}
-                </Button>
-            </CardFooter>
-        </Card>
+                </CardContent>
+                <CardFooter className="flex justify-end">
+                     <Button onClick={handleAddToPlanClick} disabled={isSubmitting || productionQuantity <= 0 || productionQuantity > remainingQuantity}>
+                        {isSubmitting ? <Loader2 className="animate-spin" /> : "Add to Press Plan"}
+                    </Button>
+                </CardFooter>
+            </Card>
         </>
     );
 }
