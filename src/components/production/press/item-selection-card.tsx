@@ -18,7 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getAcRoomPaperStock, createStockKey } from "@/data/inventory-data";
 import { Loader2, Edit, Weight } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "../ui/badge";
 import { PaperSelectionModal } from "./paper-selection-modal";
 import { ShiftSelectionModal } from "./shift-selection-modal";
 import { useToast } from "@/hooks/use-toast";
@@ -49,6 +49,34 @@ type DesignRequirement = {
     availableStock: AcRoomPaperStockItem[];
 };
 
+function GeneratedKeysModal({ isOpen, onClose, design, paperSize, keys }: { isOpen: boolean, onClose: () => void, design: string, paperSize: string, keys: string[] }) {
+    return (
+        <Dialog open={isOpen} onOpenChange={onClose}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Generated Stock Keys</DialogTitle>
+                    <DialogDescription>
+                        The following keys will be used to look up available paper stock for design <span className="font-bold">{design}</span> requiring size <span className="font-bold">{paperSize}</span>.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="py-4 space-y-2 max-h-60 overflow-y-auto">
+                    {keys.length > 0 ? (
+                        <ul className="list-disc list-inside">
+                            {keys.map(key => <li key={key} className="font-mono text-sm">{key}</li>)}
+                        </ul>
+                    ) : (
+                        <p className="text-sm text-muted-foreground">No usable paper sizes found in configuration for this item.</p>
+                    )}
+                </div>
+                <DialogFooter>
+                    <Button onClick={onClose}>Continue</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    )
+}
+
+
 export function ItemSelectionCard({ orderId, customerName, item, remainingQuantity, laminationOptions, onAddItemToPlan }: ItemSelectionCardProps) {
     const { toast } = useToast();
     const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -60,6 +88,10 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
     const [selectedPaper, setSelectedPaper] = React.useState<Record<string, Record<string, number>>>({}); // { designName: { stockKey: qty } }
     const [currentDesignForModal, setCurrentDesignForModal] = React.useState<string | null>(null);
     const [acRoomPaperStock, setAcRoomPaperStock] = React.useState<Record<string, AcRoomPaperStockItem>>({});
+    
+    const [isKeysModalOpen, setIsKeysModalOpen] = React.useState(false);
+    const [keysForDisplay, setKeysForDisplay] = React.useState<string[]>([]);
+    const [modalInfo, setModalInfo] = React.useState({ design: '', paperSize: '' });
 
     const { productConfig } = useOrderFormData();
     
@@ -111,8 +143,8 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
 
 
      const acRoomStockDisplay = React.useMemo(() => {
-        if (!item.side1Design || !item.size || !productConfig || !acRoomPaperStock) return null;
-    
+        if (!item.side1Design || !item.size || !productConfig || Object.keys(acRoomPaperStock).length === 0) return null;
+        
         const [reqLength, reqWidth] = item.size.split('x').map(Number);
         if (isNaN(reqLength) || isNaN(reqWidth)) return null;
 
@@ -134,7 +166,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
             if (stock) {
                 const netQuantity = (stock.quantity || 0) - (stock.blocked || 0);
                 if (netQuantity > 0) {
-                    parts.push(`${size} - ${netQuantity.toLocaleString()} pcs`);
+                    parts.push(`${size}ft - ${netQuantity.toLocaleString()} pcs`);
                 }
             }
         });
@@ -143,7 +175,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
 
         if (parts.length === 0) return null;
 
-        return `(Net AC Room: ${parts.join('; ')})`;
+        return `(AC Room Stock: ${parts.join('; ')})`;
     }, [item.side1Design, item.size, acRoomPaperStock, productConfig]);
 
 
@@ -172,6 +204,34 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
         setIsPaperModalOpen(false);
         setCurrentDesignForModal(null);
     };
+
+    const handleOpenPaperModal = (requirement: DesignRequirement) => {
+        if (!productConfig || !item.size) return;
+        
+        const [reqLength, reqWidth] = item.size.split('x').map(Number);
+        const allPossibleSizes = productConfig.paperSizeOptions.map(p => p.value);
+        const usableSizes = allPossibleSizes.filter(size => {
+            const [stockLength, stockWidth] = size.split('x').map(Number);
+            if (isNaN(stockLength) || isNaN(stockWidth)) return false;
+            const canFitAsIs = stockLength >= reqLength && stockWidth >= reqWidth;
+            const canFitRotated = stockLength >= reqWidth && stockWidth >= reqLength;
+            return canFitAsIs || canFitRotated;
+        });
+
+        const generatedKeys = usableSizes.map(size => createStockKey(requirement.designName, size));
+        
+        setModalInfo({ design: requirement.designName, paperSize: item.size });
+        setKeysForDisplay(generatedKeys);
+        setIsKeysModalOpen(true);
+        setCurrentDesignForModal(requirement.designName);
+    };
+
+    const handleContinueFromKeysModal = () => {
+        setIsKeysModalOpen(false);
+        if (currentDesignForModal) {
+            setIsPaperModalOpen(true);
+        }
+    }
     
     const handleShiftSelectionConfirm = async (shift: ProductionShift) => {
         setIsSubmitting(true);
@@ -193,6 +253,13 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
 
     return (
         <>
+        <GeneratedKeysModal 
+            isOpen={isKeysModalOpen}
+            onClose={handleContinueFromKeysModal}
+            design={modalInfo.design}
+            paperSize={modalInfo.paperSize}
+            keys={keysForDisplay}
+        />
         {isPaperModalOpen && currentDesignForModal && (
             <PaperSelectionModal
                 isOpen={isPaperModalOpen}
@@ -267,7 +334,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                                             variant="ghost"
                                             size="icon"
                                             className="h-6 w-6"
-                                            onClick={() => { setCurrentDesignForModal(req.designName); setIsPaperModalOpen(true); }}
+                                            onClick={() => handleOpenPaperModal(req)}
                                         >
                                             <Edit className="h-3 w-3" />
                                         </Button>
@@ -295,4 +362,6 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
         </>
     );
 }
+    
+
     
