@@ -47,7 +47,11 @@ const endOfFY = (date: Date) => {
     return new Date(endYear, 2, 31, 23, 59, 59, 999);
 };
 
-const COLORS = ["#8884d8", "#82ca9d", "#ffc658", "#ff7300", "#0088FE", "#00C49F", "#FFBB28"];
+const COLORS = [
+    "#8884d8", "#82ca9d", "#ffc658", "#ff7300", "#0088FE", "#00C49F", "#FFBB28", "#FF8042",
+    "#00C49F", "#FFBB28", "#FF8042", "#0088FE", "#A020F0", "#FF6347", "#4682B4", "#32CD32",
+    "#FFD700", "#6A5ACD", "#D2691E", "#2E8B57", "#DC143C", "#1E90FF"
+];
 
 
 export function BreakdownChart({ orders }: { orders: Order[] }) {
