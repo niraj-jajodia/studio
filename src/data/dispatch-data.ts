@@ -7,6 +7,7 @@ import { format } from "date-fns";
 import { addOrUpdateVehicle, addPendingPaymentToVehicle } from "./vehicle-data";
 import { uploadBytes, ref as storageRef, getDownloadURL } from "firebase/storage";
 import { getOrderByIdFirebase, updateOrderFirebase } from "./firebase-data";
+import { deleteReadyBoardStockByOrderItem } from "./inventory-data";
 
 
 const getDispatchPlanRefForDate = (date: string) => ref(db, `dispatchPlans/${date}`);
@@ -135,8 +136,6 @@ export async function updateDispatchPlanAttachments(plan: DispatchPlan, updates:
     }
 
     // Then, update the status of all items in the plan and their parent orders
-    const orderUpdatePromises: Promise<void>[] = [];
-    const ordersToRecheck: Record<string, Order> = {};
     const dispatchedItemIds = new Set(plan.items.map(i => i.item.id));
 
     // Group items by order to process one order at a time
@@ -144,19 +143,24 @@ export async function updateDispatchPlanAttachments(plan: DispatchPlan, updates:
         if (!acc[dispatchItem.orderId]) {
             acc[dispatchItem.orderId] = [];
         }
-        acc[dispatchItem.orderId].push(dispatchItem.item.id);
+        acc[dispatchItem.orderId].push(dispatchItem.item);
         return acc;
-    }, {} as Record<string, string[]>);
+    }, {} as Record<string, OrderItem[]>);
 
     // Now, check the status of each affected order and update if necessary
     for (const orderId in orderToItemMap) {
         const order = await getOrderByIdFirebase(orderId);
         if (!order) continue;
         
+        const dispatchedItemsFromThisOrder = orderToItemMap[orderId];
+        
+        // Delete ready board stock for dispatched items
+        for (const item of dispatchedItemsFromThisOrder) {
+            await deleteReadyBoardStockByOrderItem(orderId, item);
+        }
+
         // Create a deep copy to avoid modifying the original fetched order
         const updatedOrder: Order = JSON.parse(JSON.stringify(order));
-        
-        let orderStatusChanged = false;
         
         // Update status of dispatched items within this order
         updatedOrder.items = updatedOrder.items.map(item => {
@@ -173,7 +177,6 @@ export async function updateDispatchPlanAttachments(plan: DispatchPlan, updates:
 
         if (allItemsTerminal) {
             updatedOrder.status = 'dispatched';
-            orderStatusChanged = true;
         }
 
         // Only save if there's a change

@@ -1,4 +1,5 @@
 
+
 import { db, storage } from "@/lib/firebase";
 import { AcRoomPaperStockItem, ChemicalStockItem, OrderItem, PaperRollSupply, PvcStockItem, RawBoardStockItem, RawBoardSupply, ReadyBoardStockItem, ChemicalSupply, PvcSupply, StockAllocation, Order, FulfillInventoryMapping, GoodsReturn } from "@/lib/types";
 import { get, ref, update, push, set, increment, remove, query, orderByChild, equalTo, onValue } from "firebase/database";
@@ -18,6 +19,8 @@ const chemicalSupplyRef = ref(db, 'incomingStock/chemicalSupply');
 const pvcSupplyRef = ref(db, 'incomingStock/pvcSupply');
 const fulfillPaperInventoryMappingRef = ref(db, 'fulfillPaperInventoryMapping');
 const goodsReturnsRef = ref(db, 'goodsReturns');
+const fulfillInventoryMappingRef = ref(db, 'fulfillInventoryMapping');
+
 
 export const createStockKey = (design: string, size: string) => {
     // Firebase keys can't contain ., $, #, [, ], /, or ASCII control characters.
@@ -143,6 +146,40 @@ export async function deleteReadyBoardStock(stockId: string): Promise<void> {
     return remove(stockItemRef);
 }
 
+export async function deleteReadyBoardStockByOrderItem(orderId: string, item: OrderItem): Promise<void> {
+    if (item.isFulfilledFromStock) {
+        // This item was fulfilled from generic stock. Find the mapping to delete the correct record.
+        const mappingQuery = query(fulfillInventoryMappingRef, orderByChild('orderItemId'), equalTo(item.id));
+        const mappingSnapshot = await get(mappingQuery);
+
+        if (mappingSnapshot.exists()) {
+            const allMappings = mappingSnapshot.val() as Record<string, FulfillInventoryMapping>;
+            // Find the specific mapping for this order
+            const fulfillmentKey = Object.keys(allMappings).find(key => allMappings[key].orderId === orderId);
+            if (fulfillmentKey) {
+                const mapping = allMappings[fulfillmentKey];
+                if (mapping.fulfilledRecord?.id) {
+                    const fulfilledStockRef = ref(db, `inventory/readyBoardStock/${mapping.fulfilledRecord.id}`);
+                    await remove(fulfilledStockRef);
+                }
+            }
+        }
+    } else {
+        // This was a regular production item. Find the ready stock item linked to it.
+        const q = query(readyBoardStockRef, orderByChild('orderItemId'), equalTo(item.id));
+        const snapshot = await get(q);
+        if (snapshot.exists()) {
+            const stockItems = snapshot.val();
+            const keyToDelete = Object.keys(stockItems).find(key => stockItems[key].orderId === orderId);
+            if (keyToDelete) {
+                const stockItemRef = ref(db, `inventory/readyBoardStock/${keyToDelete}`);
+                await remove(stockItemRef);
+            }
+        }
+    }
+}
+
+
 
 export async function findOrCreateGenericReadyStock(itemSpec: Omit<ReadyBoardStockItem, 'id' | 'createdAt' | 'orderId' | 'orderItemId' | 'customerName' | 'readyQuantity' | 'orderQuantity'>): Promise<string> {
     const q = query(readyBoardStockRef, orderByChild('orderId'), equalTo('Stock'));
@@ -227,7 +264,7 @@ export async function updateReadyBoardStockForFulfillment(
     updates[`inventory/readyBoardStock/${newFulfilledId}`] = fulfilledRecord;
     
     // 3. Create the fulfillment mapping record
-    const newMappingRef = push(fulfillPaperInventoryMappingRef);
+    const newMappingRef = push(fulfillInventoryMappingRef);
     const fulfillmentId = newMappingRef.key;
     if (!fulfillmentId) throw new Error("Could not generate a new ID for fulfillment mapping.");
 
@@ -252,7 +289,7 @@ export async function revertReadyBoardStockQuantity(orderId: string, orderItemId
         return;
     }
 
-    const mappingQuery = query(fulfillPaperInventoryMappingRef, orderByChild('orderItemId'), equalTo(orderItemId));
+    const mappingQuery = query(fulfillInventoryMappingRef, orderByChild('orderItemId'), equalTo(orderItemId));
     const mappingSnapshot = await get(mappingQuery);
 
     if (!mappingSnapshot.exists()) {
@@ -1105,6 +1142,7 @@ export async function deleteGoodsReturn(returnToDelete: GoodsReturn): Promise<vo
 
 
     
+
 
 
 
