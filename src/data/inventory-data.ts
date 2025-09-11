@@ -228,7 +228,7 @@ export async function updateReadyBoardStockForFulfillment(
     updates[`inventory/readyBoardStock/${newFulfilledId}`] = fulfilledRecord;
     
     // 3. Create the fulfillment mapping record
-    const newMappingRef = push(fulfillInventoryMappingRef);
+    const newMappingRef = push(fulfillPaperInventoryMappingRef);
     const fulfillmentId = newMappingRef.key;
     if (!fulfillmentId) throw new Error("Could not generate a new ID for fulfillment mapping.");
 
@@ -253,7 +253,7 @@ export async function revertReadyBoardStockQuantity(orderId: string, orderItemId
         return;
     }
 
-    const mappingQuery = query(fulfillInventoryMappingRef, orderByChild('orderItemId'), equalTo(orderItemId));
+    const mappingQuery = query(fulfillPaperInventoryMappingRef, orderByChild('orderItemId'), equalTo(orderItemId));
     const mappingSnapshot = await get(mappingQuery);
 
     if (!mappingSnapshot.exists()) {

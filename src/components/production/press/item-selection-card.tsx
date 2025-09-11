@@ -171,7 +171,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                 designName,
                 requiredQty,
                 selectedQty: 0,
-                availableStock: [] // This will be calculated in handleOpenPaperModal
+                availableStock: []
             }
         });
         
@@ -265,13 +265,13 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
             return canFitAsIs || canFitRotated;
         });
 
-        // Corrected filtering logic
+        // Correctly filter all available stock for the given design name first.
         const stockForDesign = Object.values(acRoomPaperStock).filter(s => 
             s.designName === requirement.designName &&
-            usableSizes.includes(s.size) &&
             ((s.quantity || 0) - (s.blocked || 0) > 0)
         );
 
+        // Then, set this filtered list on the requirement object. The modal will handle displaying only the usable sizes.
         requirement.availableStock = stockForDesign;
 
         const generatedKeys = usableSizes.map(size => createStockKey(requirement.designName, size));
