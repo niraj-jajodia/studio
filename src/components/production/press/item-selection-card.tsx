@@ -18,7 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getAcRoomPaperStock, createStockKey } from "@/data/inventory-data";
 import { Loader2, Edit, Weight } from "lucide-react";
-import { Badge } from "../ui/badge";
+import { Badge } from "@/components/ui/badge";
 import { PaperSelectionModal } from "./paper-selection-modal";
 import { ShiftSelectionModal } from "./shift-selection-modal";
 import { useToast } from "@/hooks/use-toast";
@@ -110,9 +110,9 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
     }, [calculateRequirements]);
 
 
-    const acRoomStockDisplay = React.useMemo(() => {
+     const acRoomStockDisplay = React.useMemo(() => {
         if (!item.side1Design || !item.size || !productConfig || !acRoomPaperStock) return null;
-
+    
         const [reqLength, reqWidth] = item.size.split('x').map(Number);
         if (isNaN(reqLength) || isNaN(reqWidth)) return null;
 
@@ -120,7 +120,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
         const usableSizes = allPossibleSizes.filter(size => {
             const [stockLength, stockWidth] = size.split('x').map(Number);
             if (isNaN(stockLength) || isNaN(stockWidth)) return false;
-
+            
             const canFitAsIs = stockLength >= reqLength && stockWidth >= reqWidth;
             const canFitRotated = stockLength >= reqWidth && stockWidth >= reqLength;
             return canFitAsIs || canFitRotated;
