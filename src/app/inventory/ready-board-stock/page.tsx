@@ -2,7 +2,6 @@
 "use client";
 
 import * as React from "react";
-import * as z from "zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
@@ -43,12 +42,13 @@ const addStockSchema = orderItemSchema.omit({
     orderItemStatus: true,
     remainingqty: true,
     isFulfilledFromStock: true,
-    fulfilledFromStockId: true
+    fulfilledFromStockId: true,
+    // we use `quantity` from the form and map it to `readyQuantity` on submit.
 }).extend({
     readyQuantity: z.coerce.number().min(1, "Quantity must be at least 1.")
 });
 
-type AddStockFormValues = z.infer<typeof addStockSchema>;
+type AddStockFormValues = z.infer<typeof orderItemSchema>;
 
 
 export default function ReadyBoardStockPage() {
@@ -69,9 +69,9 @@ export default function ReadyBoardStockPage() {
     const importInputRef = React.useRef<HTMLInputElement>(null);
 
     const form = useForm<AddStockFormValues>({
-        resolver: zodResolver(addStockSchema),
+        resolver: zodResolver(orderItemSchema), // The modal form uses the base item schema
         defaultValues: {
-            readyQuantity: undefined,
+            quantity: undefined,
             lamination: "",
             pvc: "No PVC",
         },
@@ -297,10 +297,11 @@ export default function ReadyBoardStockPage() {
         try {
             await addReadyBoardStock({
                 ...data,
+                readyQuantity: data.quantity, // Map quantity to readyQuantity
                 orderId: 'Stock',
                 orderItemId: 'Stock',
                 customerName: 'Stock',
-                orderQuantity: data.readyQuantity,
+                orderQuantity: data.quantity,
             });
             toast({ title: "Success", description: "New stock item added."});
             setIsAddModalOpen(false);
@@ -434,7 +435,7 @@ export default function ReadyBoardStockPage() {
                                     <Tooltip>
                                         <TooltipTrigger asChild>
                                             <Button onClick={handleSave} disabled={saving}>
-                                                {saving ? <Loader2 className="animate-spin" /> : <PlusCircle className="mr-2 h-4 w-4" />}
+                                                {saving ? <Loader2 className="animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                                                 Save Changes
                                             </Button>
                                         </TooltipTrigger>
