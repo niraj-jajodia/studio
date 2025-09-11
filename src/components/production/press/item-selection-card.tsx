@@ -164,7 +164,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
     const [productionQuantity, setProductionQuantity] = React.useState(remainingQuantity);
     const [plannedLamination, setPlannedLamination] = React.useState(item.lamination);
     const [designRequirements, setDesignRequirements] = React.useState<DesignRequirement[]>([]);
-    const [selectedPaper, setSelectedPaper] = React.useState<Record<string, Record<string, number>>>({}); // { sanitizedDesignName: { stockKey: qty } }
+    const [selectedPaper, setSelectedPaper] = React.useState<Record<string, Record<string, number>>>({}); // { designName: { stockKey: qty } }
     const [currentDesignForModal, setCurrentDesignForModal] = React.useState<string | null>(null);
     const [acRoomPaperStock, setAcRoomPaperStock] = React.useState<Record<string, AcRoomPaperStockItem>>({});
     
@@ -272,8 +272,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
     
    const handlePaperSelectionConfirm = (designName: string, quantities: Record<string, number>) => {
         if (currentDesignForModal) {
-            const sanitizedKey = createStockKey(currentDesignForModal, ''); // just to sanitize the design part
-            setSelectedPaper(prev => ({ ...prev, [sanitizedKey]: quantities }));
+            setSelectedPaper(prev => ({ ...prev, [currentDesignForModal]: quantities }));
             
             const newSelectedQty = Object.values(quantities).reduce((a,b) => a+b, 0);
             
@@ -301,11 +300,10 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
             return canFitAsIs || canFitRotated;
         });
 
-        const generatedKeys = usableSizes.map(size => createStockKey(requirement.designName, size));
-        const generatedKeysSet = new Set(generatedKeys);
+        const generatedKeysSet = new Set(usableSizes.map(size => createStockKey(requirement.designName, size)));
         
         const stockForDesign = Object.values(acRoomPaperStock).filter(s => 
-            s.designName === requirement.designName && generatedKeysSet.has(s.key)
+            generatedKeysSet.has(s.key)
         );
 
         setDesignRequirements(prev => prev.map(r => r.designName === requirement.designName ? {...r, availableStock: stockForDesign} : r));
@@ -357,7 +355,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                 onClose={() => setIsPaperModalOpen(false)}
                 requirement={designRequirements.find(r => r.designName === currentDesignForModal)!}
                 onConfirm={handlePaperSelectionConfirm}
-                initialSelections={selectedPaper[createStockKey(currentDesignForModal, '')] || {}}
+                initialSelections={selectedPaper[currentDesignForModal] || {}}
             />
         )}
 
@@ -417,8 +415,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                         {acRoomStockDisplay && <p className="text-xs text-muted-foreground">{acRoomStockDisplay}</p>}
                         {designRequirements.map(req => {
                             const isMet = req.selectedQty === req.requiredQty;
-                            const sanitizedKey = createStockKey(req.designName, '');
-                            const actualSelected = Object.values(selectedPaper[sanitizedKey] || {}).reduce((a, b) => a + b, 0);
+                            const actualSelected = Object.values(selectedPaper[req.designName] || {}).reduce((a, b) => a + b, 0);
 
                             return (
                                 <div key={req.designName} className="flex justify-between items-center text-sm">
