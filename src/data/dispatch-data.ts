@@ -51,8 +51,8 @@ export async function addDispatchPlan(date: Date, planData: Omit<DispatchPlan, '
     return newPlan;
 }
 
-export async function updateDispatchPlan(date: string, planId: string, planData: Omit<DispatchPlan, 'id' | 'createdAt' | 'dispatchDate'>): Promise<void> {
-    const planRef = ref(db, `dispatchPlans/${date}/${planId}`);
+export async function updateDispatchPlan(originalDate: string, planId: string, planData: Omit<DispatchPlan, 'id' | 'createdAt'>): Promise<void> {
+    const newDateString = format(planData.dispatchDate, "yyyy-MM-dd");
 
     const vehicleData: Omit<Vehicle, 'createdAt' | 'updatedAt'> = {
         vehicleNumber: planData.vehicleNumber,
@@ -65,12 +65,33 @@ export async function updateDispatchPlan(date: string, planId: string, planData:
     };
     await addOrUpdateVehicle(vehicleData.vehicleNumber, vehicleData);
 
-    const updates = { ...planData, updatedAt: new Date().toISOString() };
+    const updates = { 
+        ...planData,
+        dispatchDate: newDateString, // Ensure date is a string
+        updatedAt: new Date().toISOString() 
+    };
+    
     if (updates.permittedWeight === undefined) {
         delete updates.permittedWeight;
     }
 
-    return update(planRef, updates);
+    if (originalDate !== newDateString) {
+        // If the date has changed, we need to move the record.
+        const oldPlanRef = ref(db, `dispatchPlans/${originalDate}/${planId}`);
+        const newPlanRef = ref(db, `dispatchPlans/${newDateString}/${planId}`);
+        
+        // Use a multi-location update to perform an atomic move.
+        const multiLocationUpdates: Record<string, any> = {};
+        multiLocationUpdates[oldPlanRef.toString().substring(oldPlanRef.root.toString().length)] = null; // Delete old
+        multiLocationUpdates[newPlanRef.toString().substring(newPlanRef.root.toString().length)] = updates; // Create new
+        
+        return update(ref(db), multiLocationUpdates);
+
+    } else {
+        // If the date is the same, just update the existing record.
+        const planRef = ref(db, `dispatchPlans/${originalDate}/${planId}`);
+        return update(planRef, updates);
+    }
 }
 
 

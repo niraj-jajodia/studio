@@ -155,11 +155,12 @@ export function DispatchForm({ plan }: DispatchFormProps) {
 
         const planPayload = {
             ...data,
+            dispatchDate: data.dispatchDate,
             items: planItems,
         };
 
         if (isEditMode && plan) {
-            await updateDispatchPlan(format(data.dispatchDate, "yyyy-MM-dd"), plan.id, planPayload);
+            await updateDispatchPlan(plan.dispatchDate, plan.id, planPayload);
             toast({ title: "Success", description: "Dispatch plan updated successfully." });
         } else {
             await addDispatchPlan(data.dispatchDate, planPayload);
@@ -439,7 +440,7 @@ export function DispatchForm({ plan }: DispatchFormProps) {
         </Card>
 
         <div className="flex justify-end gap-2">
-             <Button type="button" variant="outline" onClick={handleCancel}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={handleCancel}>Cancel</Button>
             <Button type="submit" disabled={isSaving}>
                 {isSaving && <Loader2 className="mr-2 animate-spin" />}
                 <Save className="mr-2" />
