@@ -115,7 +115,7 @@ export default function KettleReportPage() {
                     body: report.chemicalsUsed.map(chem => [chem.chemicalName, chem.weight.toFixed(2)]),
                     startY: y,
                     theme: 'grid',
-                    headStyles: { fillColor: [230, 230, 230], textColor: 20 },
+                    headStyles: { fillColor: [41, 128, 185] },
                     styles: { fontSize: 9 },
                 });
                 y = (doc as any).lastAutoTable.finalY + 10;
