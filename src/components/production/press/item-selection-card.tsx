@@ -290,9 +290,10 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
         });
 
         const generatedKeys = usableSizes.map(size => createStockKey(requirement.designName, size));
+        const generatedKeysSet = new Set(generatedKeys);
         
         const stockForDesign = Object.values(acRoomPaperStock).filter(s => 
-            s.designName === requirement.designName && usableSizes.includes(s.size)
+            generatedKeysSet.has(s.key)
         );
 
         setDesignRequirements(prev => prev.map(r => r.designName === requirement.designName ? {...r, availableStock: stockForDesign} : r));
