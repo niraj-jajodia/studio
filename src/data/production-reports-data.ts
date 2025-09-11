@@ -200,9 +200,7 @@ export async function addProductionReportEntry(
     const producedQtyDiff = numericProduced - oldProducedQty;
     
     if (producedQtyDiff !== 0) {
-        const safeDesign = dryerItem.design.replace(/[.$#\[\]\/]/g, '_');
-        const safeSize = dryerItem.paperSize.replace(/\*/g, 'x');
-        const stockKey = `${safeDesign}-${safeSize}`;
+        const stockKey = `${dryerItem.design.replace(/[.$#\\[\\]/\\\\/]/g, '_')}-${dryerItem.paperSize.replace(/\\*/g, 'x')}`;
         updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(producedQtyDiff);
         
         updates[`inventory/acRoomPaperStock/${stockKey}/designName`] = dryerItem.design;
@@ -210,7 +208,7 @@ export async function addProductionReportEntry(
         updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(0);
     }
 
-    const paperRollStockKey = `${dryerItem.design.replace(/[.$#\[\]\/]/g, '_')}-${dryerItem.width}`;
+    const paperRollStockKey = `${dryerItem.design.replace(/[.$#\\[\\]/\\\\/]/g, '_')}-${dryerItem.width}`;
     const oldPaperWastage = existingReport?.paperWastage || 0;
     const paperWastageDiff = numericPaperWastage - oldPaperWastage;
     if (paperWastageDiff !== 0) {
@@ -281,11 +279,20 @@ export async function addProductionReportEntry(
     const newProducedQty = entry.producedQty || 0;
     const newBGradeQty = entry.bGradeQty || 0;
     const oldBGradeQty = existingReport?.bGradeQty || 0;
+    const oldProducedQty = existingReport?.producedQty || 0;
     
     const bGradeDifference = newBGradeQty - oldBGradeQty;
+    const producedDifference = newProducedQty - oldProducedQty;
+    
+    const rawBoardKey = `${pressOrPackingItem.item.boardType}-${String(pressOrPackingItem.item.thickness).replace(/\./g, '_')}-${pressOrPackingItem.item.size}`;
+    
     if (bGradeDifference !== 0) {
-      const rawBoardKey = `${pressOrPackingItem.item.boardType}-${String(pressOrPackingItem.item.thickness).replace(/\./g, '_')}-${pressOrPackingItem.item.size}`;
-      updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(bGradeDifference);
+        updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(bGradeDifference);
+    }
+    
+    if (producedDifference !== 0) {
+        updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(-producedDifference);
+        updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(producedDifference);
     }
     
     if (existingReport?.excessQuantity && existingReport.excessQuantity > 0 && existingReport.excessStockId) {
@@ -354,8 +361,7 @@ export async function addProductionReportEntry(
       const itemIndex = order.items.findIndex(i => i.id === pressOrPackingItem.item.id);
       if(itemIndex > -1) {
           const currentItem = order.items[itemIndex];
-          const oldProduced = existingReport?.producedQty || 0;
-          const productionDifference = newProducedQty - oldProduced;
+          const productionDifference = newProducedQty - oldProducedQty;
           
           const currentRemaining = currentItem.remainingqty ?? currentItem.quantity;
           const newRemaining = currentRemaining - productionDifference;
@@ -463,12 +469,10 @@ export async function deleteProductionReportEntry(
       if (machine === 'dryer') {
         const dryerItem = planItem as DryerPlanEntry;
         if(reportData.producedQty) {
-            const safeDesign = dryerItem.design.replace(/[.$#\[\]\/]/g, '_');
-            const safeSize = dryerItem.paperSize.replace(/\*/g, 'x');
-            const stockKey = `${safeDesign}-${safeSize}`;
+            const stockKey = `${dryerItem.design.replace(/[.$#\\[\\]/\\\\/]/g, '_')}-${dryerItem.paperSize.replace(/\\*/g, 'x')}`;
             updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(-reportData.producedQty);
         }
-        const paperRollStockKey = `${dryerItem.design.replace(/[.$#\[\]\/]/g, '_')}-${dryerItem.width}`;
+        const paperRollStockKey = `${dryerItem.design.replace(/[.$#\\[\\]/\\\\/]/g, '_')}-${dryerItem.width}`;
         if (reportData.paperWastage && reportData.paperWastage > 0) {
              updates[`inventory/paperRollStock/${paperRollStockKey}/damagedWeight`] = increment(-reportData.paperWastage);
         }
@@ -492,9 +496,15 @@ export async function deleteProductionReportEntry(
 
       } else { 
         const pressOrPackingItem = planItem as Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
+        const rawBoardKey = `${reportData.boardType}-${String(reportData.thickness).replace(/\./g, '_')}-${reportData.size}`;
+        
         if (reportData.bGradeQty && reportData.bGradeQty > 0 && reportData.boardType && reportData.thickness && reportData.size) {
-            const rawBoardKey = `${reportData.boardType}-${String(reportData.thickness).replace(/\./g, '_')}-${reportData.size}`;
             updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(-(reportData.bGradeQty));
+        }
+
+        if (reportData.producedQty && reportData.producedQty > 0) {
+            updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(reportData.producedQty);
+            updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(-reportData.producedQty);
         }
   
         if (reportData.readyBoardStockId) {
@@ -566,4 +576,6 @@ const calculateWeight = (entry: { quantity?: number; paperSize?: string }): numb
 
 
     
+
     
+
