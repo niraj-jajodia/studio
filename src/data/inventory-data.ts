@@ -1,4 +1,5 @@
 
+
 import { db, storage } from "@/lib/firebase";
 import { AcRoomPaperStockItem, ChemicalStockItem, OrderItem, PaperRollSupply, PvcStockItem, RawBoardStockItem, RawBoardSupply, ReadyBoardStockItem, ChemicalSupply, PvcSupply, StockAllocation, Order, FulfillInventoryMapping, GoodsReturn } from "@/lib/types";
 import { get, ref, update, push, set, increment, remove, query, orderByChild, equalTo, onValue } from "firebase/database";
@@ -21,7 +22,7 @@ const goodsReturnsRef = ref(db, 'goodsReturns');
 
 export const createStockKey = (design: string, size: string) => {
     // Firebase keys can't contain ., $, #, [, ], /, or ASCII control characters.
-    const safeDesign = design.replace(/[.$#\[\]\/]/g, '_');
+    const safeDesign = design.replace(/\./g, '_');
     const safeSize = size.replace(/\*/g, 'x');
     return `${safeDesign}-${safeSize}`;
 }
@@ -532,7 +533,7 @@ export async function approveRawBoardSupply(supplyId: string): Promise<void> {
 // --- Paper Roll Supply ---
 
 const getStockKeyForPaperRollItem = (item: { designName: string; width: number; }) => {
-    return `${item.designName.replace(/[.$#\[\]\/]/g, '_')}-${item.width}`;
+    return `${item.designName.replace(/\./g, '_')}-${item.width}`;
 };
 
 async function uploadPaperRollReport(supplyId: string, file: File): Promise<{ url: string; fileName: string }> {
@@ -676,7 +677,7 @@ export async function approvePaperRollSupply(supplyId: string): Promise<void> {
 // --- Chemical Supply ---
 
 const getStockKeyForChemicalItem = (item: { chemicalName: string; }) => {
-    return item.chemicalName.replace(/ /g, '_');
+    return item.chemicalName.replace(/\./g, '_');
 };
 
 async function uploadChemicalReport(supplyId: string, file: File): Promise<{ url: string; fileName: string }> {
@@ -820,7 +821,7 @@ export async function approveChemicalSupply(supplyId: string): Promise<void> {
 // --- PVC Supply ---
 
 const getStockKeyForPvcItem = (item: { pvcType: string; width: number; }) => {
-    return `${item.pvcType.replace(/ /g, '_')}-${item.width}`;
+    return `${item.pvcType.replace(/\./g, '_')}-${item.width}`;
 };
 
 async function uploadPvcReport(supplyId: string, file: File): Promise<{ url: string; fileName: string }> {
@@ -1102,6 +1103,7 @@ export async function deleteGoodsReturn(returnToDelete: GoodsReturn): Promise<vo
 
 
     
+
 
 
 
