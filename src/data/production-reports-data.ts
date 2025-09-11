@@ -305,9 +305,11 @@ export async function addProductionReportEntry(
         updates[`inventory/readyBoardStock/${existingReport.excessStockId}/readyQuantity`] = increment(revertAmount);
     }
     
+    const isGenericStockProd = pressOrPackingItem.customerName.toLowerCase() === 'stock';
     const orderQty = pressOrPackingItem.item.quantity;
-    const producedForOrder = Math.min(newProducedQty, orderQty);
-    const excessQuantity = Math.max(0, newProducedQty - orderQty);
+    
+    const producedForOrder = isGenericStockProd ? 0 : Math.min(newProducedQty, orderQty);
+    const excessQuantity = isGenericStockProd ? newProducedQty : Math.max(0, newProducedQty - orderQty);
     
     const baseReportData: Omit<ProductionReportEntry, 'id'> = {
         planId: planItem.id,
@@ -320,7 +322,7 @@ export async function addProductionReportEntry(
         size: pressOrPackingItem.item.size,
     };
 
-    if (existingReport && existingReport.readyBoardStockId) {
+    if (existingReport && existingReport.readyBoardStockId && !isGenericStockProd) {
         updates[`inventory/readyBoardStock/${existingReport.readyBoardStockId}/readyQuantity`] = producedForOrder;
         baseReportData.readyBoardStockId = existingReport.readyBoardStockId;
     } else if (producedForOrder > 0) {
@@ -335,7 +337,7 @@ export async function addProductionReportEntry(
             side1Design: pressOrPackingItem.item.side1Design,
             side2Design: pressOrPackingItem.item.side2Design,
             laminateFinish: pressOrPackingItem.item.laminateFinish,
-            pvc: "No PVC", // As requested
+            pvc: "No PVC",
             readyQuantity: producedForOrder,
             orderQuantity: pressOrPackingItem.item.quantity
         });
@@ -360,26 +362,28 @@ export async function addProductionReportEntry(
     
     reportEntryData = { id: planItem.id, ...baseReportData };
 
-    // Update order item status and remaining quantity
-    const order = await getOrderByIdFirebase(pressOrPackingItem.orderId);
-    if (order) {
-      const itemIndex = order.items.findIndex(i => i.id === pressOrPackingItem.item.id);
-      if(itemIndex > -1) {
-          const currentItem = order.items[itemIndex];
-          const productionDifference = newProducedQty - oldProducedQty;
-          
-          const currentRemaining = currentItem.remainingqty ?? currentItem.quantity;
-          const newRemaining = currentRemaining - productionDifference;
+    // Update order item status and remaining quantity if it's not a generic stock item
+    if (!isGenericStockProd) {
+        const order = await getOrderByIdFirebase(pressOrPackingItem.orderId);
+        if (order) {
+            const itemIndex = order.items.findIndex(i => i.id === pressOrPackingItem.item.id);
+            if(itemIndex > -1) {
+                const currentItem = order.items[itemIndex];
+                const productionDifference = newProducedQty - oldProducedQty;
+                
+                const currentRemaining = currentItem.remainingqty ?? currentItem.quantity;
+                const newRemaining = currentRemaining - productionDifference;
 
-          updates[`orders/${order.id}/items/${itemIndex}/remainingqty`] = Math.max(0, newRemaining);
-          
-          if (newRemaining <= 0) {
-              const newStatus = (currentItem.pvc === 'No PVC' || !currentItem.pvc) ? 'Completed' : 'Pending Packing';
-              updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = newStatus;
-          } else {
-                updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = 'In Production';
-          }
-      }
+                updates[`orders/${order.id}/items/${itemIndex}/remainingqty`] = Math.max(0, newRemaining);
+                
+                if (newRemaining <= 0) {
+                    const newStatus = (currentItem.pvc === 'No PVC' || !currentItem.pvc) ? 'Completed' : 'Pending Packing';
+                    updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = newStatus;
+                } else {
+                        updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = 'In Production';
+                }
+            }
+        }
     }
 
     // Unblock and deduct AC room paper stock only when a new report is created
@@ -522,21 +526,24 @@ export async function deleteProductionReportEntry(
             updates[`inventory/readyBoardStock/${reportData.excessStockId}/readyQuantity`] = increment(-reportData.excessQuantity);
         }
 
-        const order = await getOrderByIdFirebase(pressOrPackingItem.orderId);
-        if(order) {
-            const itemIndex = order.items.findIndex(i => i.id === pressOrPackingItem.item.id);
-            if(itemIndex > -1) {
-                const currentItem = order.items[itemIndex];
-                const productionToRevert = reportData.producedQty || 0;
-                
-                const newRemainingQty = (currentItem.remainingqty ?? 0) + productionToRevert;
-                updates[`orders/${order.id}/items/${itemIndex}/remainingqty`] = Math.min(currentItem.quantity, newRemainingQty);
+        const isGenericStockProd = pressOrPackingItem.customerName.toLowerCase() === 'stock';
+        if (!isGenericStockProd) {
+            const order = await getOrderByIdFirebase(pressOrPackingItem.orderId);
+            if(order) {
+                const itemIndex = order.items.findIndex(i => i.id === pressOrPackingItem.item.id);
+                if(itemIndex > -1) {
+                    const currentItem = order.items[itemIndex];
+                    const productionToRevert = reportData.producedQty || 0;
+                    
+                    const newRemainingQty = (currentItem.remainingqty ?? 0) + productionToRevert;
+                    updates[`orders/${order.id}/items/${itemIndex}/remainingqty`] = Math.min(currentItem.quantity, newRemainingQty);
 
-                if (newRemainingQty <= 0) {
-                    const newStatus = (currentItem.pvc === 'No PVC' || !currentItem.pvc) ? 'Completed' : 'Pending Packing';
-                    updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = newStatus;
-                } else {
-                    updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = 'In Production';
+                    if (newRemainingQty <= 0) {
+                        const newStatus = (currentItem.pvc === 'No PVC' || !currentItem.pvc) ? 'Completed' : 'Pending Packing';
+                        updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = newStatus;
+                    } else {
+                        updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = 'In Production';
+                    }
                 }
             }
         }
