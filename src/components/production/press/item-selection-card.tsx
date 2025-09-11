@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -24,54 +23,89 @@ import { PaperSelectionModal } from "./paper-selection-modal";
 import { ShiftSelectionModal } from "./shift-selection-modal";
 import { useToast } from "@/hooks/use-toast";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
+import { ScrollArea } from "../ui/scroll-area";
 
-type ItemData = {
-    orderId: string;
-    customerName: string;
-    item: OrderItem;
-    plannedQuantity: number;
-    plannedLamination: string;
-    shift: ProductionShift;
-    selectedPaper: Record<string, Record<string, number>>;
+type SelectedItemValue = {
+    quantity?: number;
+    side1Pvc?: string;
+    side2Pvc?: string;
 };
-interface ItemSelectionCardProps {
-    orderId: string;
-    customerName: string;
+
+interface PackingItemSelectionCardProps {
     item: OrderItem;
-    remainingQuantity: number;
-    laminationOptions: ProductVariable[];
-    onAddItemToPlan: (data: ItemData) => Promise<void>;
+    pvcTypeOptions: ProductVariable[];
+    onValueChange: (itemId: string, values: SelectedItemValue) => void;
+    isSelected: boolean;
+    onSelectToggle: (itemId: string) => void;
 }
 
-type DesignRequirement = {
-    designName: string;
-    requiredQty: number;
-    selectedQty: number;
-    availableStock: AcRoomPaperStockItem[];
-};
-
-function GeneratedKeysModal({ isOpen, onClose, onContinue, design, paperSize, keys }: { isOpen: boolean, onClose: () => void, onContinue: () => void, design: string, paperSize: string, keys: string[] }) {
+function GeneratedKeysModal({ 
+    isOpen, 
+    onClose, 
+    onContinue, 
+    design, 
+    paperSize, 
+    keys,
+    fullStock 
+}: { 
+    isOpen: boolean, 
+    onClose: () => void, 
+    onContinue: () => void, 
+    design: string, 
+    paperSize: string, 
+    keys: string[],
+    fullStock: Record<string, AcRoomPaperStockItem>
+}) {
     return (
         <Dialog open={isOpen} onOpenChange={onClose}>
-            <DialogContent>
+            <DialogContent className="max-w-4xl">
                 <DialogHeader>
-                    <DialogTitle>Generated Stock Keys</DialogTitle>
+                    <DialogTitle>Inventory Lookup Details</DialogTitle>
                     <DialogDescription>
-                        The following keys will be used to look up available paper stock for design <span className="font-bold">{design}</span> requiring size <span className="font-bold">{paperSize}</span>.
+                        For design <span className="font-bold">{design}</span> requiring size <span className="font-bold">{paperSize}</span>, the following keys will be used to search inventory. The full cached inventory is also shown below.
                     </DialogDescription>
                 </DialogHeader>
-                <div className="py-4 space-y-2 max-h-60 overflow-y-auto">
-                    {keys.length > 0 ? (
-                        <ul className="list-disc list-inside">
-                            {keys.map(key => <li key={key} className="font-mono text-sm">{key}</li>)}
-                        </ul>
-                    ) : (
-                        <p className="text-sm text-muted-foreground">No usable paper sizes found in configuration for this item.</p>
-                    )}
+                <div className="grid grid-cols-2 gap-6 py-4">
+                    <div>
+                        <h4 className="font-semibold mb-2">Generated Lookup Keys</h4>
+                        <ScrollArea className="h-64 border rounded-md p-2">
+                             {keys.length > 0 ? (
+                                <ul className="list-disc list-inside">
+                                    {keys.map(key => <li key={key} className="font-mono text-xs">{key}</li>)}
+                                </ul>
+                            ) : (
+                                <p className="text-sm text-muted-foreground">No usable paper sizes found in configuration for this item.</p>
+                            )}
+                        </ScrollArea>
+                    </div>
+                     <div>
+                        <h4 className="font-semibold mb-2">Full Cached AC Room Stock</h4>
+                        <ScrollArea className="h-64 border rounded-md">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead className="text-xs">Key</TableHead>
+                                        <TableHead className="text-xs">Qty</TableHead>
+                                        <TableHead className="text-xs">Blk</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {Object.entries(fullStock).map(([key, item]) => (
+                                        <TableRow key={key}>
+                                            <TableCell className="font-mono text-xs truncate">{key}</TableCell>
+                                            <TableCell className="text-xs">{item.quantity || 0}</TableCell>
+                                            <TableCell className="text-xs">{item.blocked || 0}</TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </ScrollArea>
+                    </div>
                 </div>
                 <DialogFooter>
                     <Button variant="outline" onClick={onClose}>Cancel</Button>
-                    <Button onClick={onContinue}>Continue</Button>
+                    <Button onClick={onContinue}>Continue to Select</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
@@ -97,7 +131,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
 
     const { productConfig } = useOrderFormData();
     
-    const shouldShowSide2 = item.side2Design && !(item.lamination === 'BSL' && item.side1Design === 'BSL');
+    const shouldShowSide2 = item.side2Design && !(item.lamination === 'BSL' && item.side1Design === item.side2Design);
     
     const calculateRequirements = React.useCallback(async () => {
         if (plannedLamination === 'Plain' || !productionQuantity) {
@@ -263,6 +297,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
             design={modalInfo.design}
             paperSize={modalInfo.paperSize}
             keys={keysForDisplay}
+            fullStock={acRoomPaperStock}
         />
         {isPaperModalOpen && currentDesignForModal && (
             <PaperSelectionModal
