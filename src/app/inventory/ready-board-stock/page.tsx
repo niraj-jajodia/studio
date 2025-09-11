@@ -5,10 +5,10 @@ import * as React from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, Save, Upload, Download, Filter, RefreshCw } from "lucide-react";
+import { ArrowLeft, Loader2, Save, Upload, Download, Filter, RefreshCw, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useToast } from "@/hooks/use-toast";
-import { setReadyBoardStock } from "@/data/inventory-data";
+import { setReadyBoardStock, deleteReadyBoardStock } from "@/data/inventory-data";
 import { ReadyBoardStockItem, Order, ProductConfig } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -19,6 +19,8 @@ import { Input } from "@/components/ui/input";
 import { useAuth } from "@/context/auth-context";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+
 
 export default function ReadyBoardStockPage() {
     const { toast } = useToast();
@@ -33,6 +35,7 @@ export default function ReadyBoardStockPage() {
     const [selectedOrder, setSelectedOrder] = React.useState<Order | null>(null);
     const [filter, setFilter] = React.useState("");
     const [isFilterVisible, setIsFilterVisible] = React.useState(false);
+    const [itemToDelete, setItemToDelete] = React.useState<ReadyBoardStockItem | null>(null);
     const importInputRef = React.useRef<HTMLInputElement>(null);
 
     React.useEffect(() => {
@@ -74,6 +77,20 @@ export default function ReadyBoardStockPage() {
             toast({ title: "Error", description: "Failed to fetch order details.", variant: "destructive" });
         }
     };
+    
+    const handleDelete = async () => {
+        if (!itemToDelete) return;
+        try {
+            await deleteReadyBoardStock(itemToDelete.id);
+            toast({ title: "Deleted", description: "Stock item has been deleted.", variant: "destructive"});
+            fetchInitialData();
+        } catch(error) {
+            toast({ title: "Error", description: "Could not delete stock item.", variant: "destructive"});
+        } finally {
+            setItemToDelete(null);
+        }
+    }
+
 
     const handleSave = async () => {
         setSaving(true);
@@ -254,6 +271,22 @@ export default function ReadyBoardStockPage() {
     
     return (
         <MainLayout>
+            <AlertDialog open={!!itemToDelete} onOpenChange={setItemToDelete}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will permanently delete this ready stock record. This action cannot be undone.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">
+                            Delete
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
             <input
                 type="file"
                 ref={importInputRef}
@@ -373,12 +406,13 @@ export default function ReadyBoardStockPage() {
                                         <TableHead>PVC</TableHead>
                                         <TableHead>Order Qty</TableHead>
                                         <TableHead>Ready Qty</TableHead>
+                                        <TableHead className="w-10">Actions</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {filteredStockData.length === 0 ? (
                                         <TableRow>
-                                            <TableCell colSpan={13} className="text-center text-muted-foreground h-24">
+                                            <TableCell colSpan={14} className="text-center text-muted-foreground h-24">
                                                 No ready boards in stock{filter ? ' for this filter.' : '.'}
                                             </TableCell>
                                         </TableRow>
@@ -425,6 +459,15 @@ export default function ReadyBoardStockPage() {
                                                     className="w-20"
                                                 />
                                             </TableCell>
+                                            <TableCell>
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    onClick={() => setItemToDelete(item)}
+                                                >
+                                                    <Trash2 className="h-4 w-4 text-destructive" />
+                                                </Button>
+                                            </TableCell>
                                         </TableRow>
                                     ))}
                                 </TableBody>
@@ -436,5 +479,3 @@ export default function ReadyBoardStockPage() {
         </MainLayout>
     );
 }
-
-    
