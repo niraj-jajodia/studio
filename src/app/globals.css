@@ -533,3 +533,16 @@
     @apply absolute bottom-1.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 bg-destructive rounded-full;
   }
 }
+
+.react-resizable {
+  position: relative;
+}
+.react-resizable-handle {
+  position: absolute;
+  width: 20px;
+  height: 100%;
+  bottom: 0;
+  right: -10px;
+  cursor: col-resize;
+  z-index: 1;
+}

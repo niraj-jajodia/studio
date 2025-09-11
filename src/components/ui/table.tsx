@@ -2,6 +2,7 @@
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
+import { Resizable } from "react-resizable";
 
 const Table = React.forwardRef<
   HTMLTableElement,
@@ -105,6 +106,16 @@ const TableCaption = React.forwardRef<
   />
 ))
 TableCaption.displayName = "TableCaption"
+
+export const ResizableHeader = ({ onResize, width, children }: { onResize: (e: any, data: any) => void, width: number, children: React.ReactNode}) => {
+  return (
+    <Resizable width={width} height={0} onResize={onResize} draggableOpts={{ enableUserSelectHack: false }}>
+        <TableHead style={{ width: `${width}px` }}>
+            {children}
+        </TableHead>
+    </Resizable>
+  )
+}
 
 export {
   Table,
