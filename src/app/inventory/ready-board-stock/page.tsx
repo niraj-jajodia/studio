@@ -2,24 +2,53 @@
 "use client";
 
 import * as React from "react";
+import * as z from "zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, Save, Upload, Download, Filter, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowLeft, Loader2, PlusCircle, ChevronsUpDown, Check, Undo2, Pencil, Trash2, Upload, Eye, FileSpreadsheet } from "lucide-react";
 import Link from "next/link";
+import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
-import { setReadyBoardStock, deleteReadyBoardStock } from "@/data/inventory-data";
-import { ReadyBoardStockItem, Order, ProductConfig } from "@/lib/types";
+import { Order, OrderItem, GoodsReturn, ReadyBoardStockItem, ProductVariable } from "@/lib/types";
+import { getOrdersFirebase } from "@/data/firebase-data";
+import { addReadyBoardStock, getGoodsReturns, updateGoodsReturn, deleteGoodsReturn, uploadReturnSlip, setReadyBoardStock, deleteReadyBoardStock } from "@/data/inventory-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { format } from "date-fns";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
+import { cn } from "@/lib/utils";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { useOrderFormData } from "@/hooks/use-order-form-data";
 import { OrderDetailsModal } from "@/components/orders/order-details-modal";
 import { getOrderByIdFirebase, getProductConfig } from "@/data/firebase-data";
 import { useRouter } from "next/navigation";
-import { Input } from "@/components/ui/input";
-import { useAuth } from "@/context/auth-context";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { useOrderFormData } from "@/hooks/use-order-form-data";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { ImportProgressBar } from "@/components/orders/import-progress-bar";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { OrderItemForm } from "@/components/orders/order-item-form";
+import { orderItemSchema } from "@/components/orders/order-form";
+
+
+const addStockSchema = orderItemSchema.omit({ 
+    orderId: true,
+    orderItemStatus: true,
+    remainingqty: true,
+    isFulfilledFromStock: true,
+    fulfilledFromStockId: true
+}).extend({
+    readyQuantity: z.coerce.number().min(1, "Quantity must be at least 1.")
+});
+
+type AddStockFormValues = z.infer<typeof addStockSchema>;
 
 
 export default function ReadyBoardStockPage() {
@@ -32,11 +61,21 @@ export default function ReadyBoardStockPage() {
     const [loading, setLoading] = React.useState(true);
     const [saving, setSaving] = React.useState(false);
     const [isModalOpen, setIsModalOpen] = React.useState(false);
+    const [isAddModalOpen, setIsAddModalOpen] = React.useState(false);
     const [selectedOrder, setSelectedOrder] = React.useState<Order | null>(null);
     const [filter, setFilter] = React.useState("");
     const [isFilterVisible, setIsFilterVisible] = React.useState(false);
     const [itemToDelete, setItemToDelete] = React.useState<ReadyBoardStockItem | null>(null);
     const importInputRef = React.useRef<HTMLInputElement>(null);
+
+    const form = useForm<AddStockFormValues>({
+        resolver: zodResolver(addStockSchema),
+        defaultValues: {
+            readyQuantity: undefined,
+            laminateFinish: "",
+            pvc: "No PVC",
+        },
+    });
 
     React.useEffect(() => {
         if (!dataLoading) {
@@ -252,6 +291,28 @@ export default function ReadyBoardStockPage() {
             setStockData(newStockData);
         }
     };
+    
+    const handleAddStockSubmit = async (data: AddStockFormValues) => {
+        setSaving(true);
+        try {
+            await addReadyBoardStock({
+                ...data,
+                orderId: 'Stock',
+                orderItemId: 'Stock',
+                customerName: 'Stock',
+                orderQuantity: data.readyQuantity,
+            });
+            toast({ title: "Success", description: "New stock item added."});
+            setIsAddModalOpen(false);
+            form.reset();
+            fetchInitialData();
+        } catch (e) {
+             console.error("Failed to add stock", e);
+             toast({ title: "Error", description: "Failed to add new stock item.", variant: "destructive" });
+        } finally {
+            setSaving(false);
+        }
+    };
 
 
     if (loading) {
@@ -282,6 +343,27 @@ export default function ReadyBoardStockPage() {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
+            <Dialog open={isAddModalOpen} onOpenChange={setIsAddModalOpen}>
+                <DialogContent className="max-w-2xl">
+                     <DialogHeader>
+                        <DialogTitle>Add New Ready Stock</DialogTitle>
+                        <DialogDescription>Create a new item that is not tied to a specific order.</DialogDescription>
+                    </DialogHeader>
+                    <Form {...form}>
+                        <form onSubmit={form.handleSubmit(handleAddStockSubmit)}>
+                           <div className="py-4 max-h-[70vh] overflow-y-auto pr-4">
+                               <OrderItemForm
+                                    onSave={(data) => handleAddStockSubmit(data as AddStockFormValues)}
+                                    onCancel={() => setIsAddModalOpen(false)}
+                                    productConfig={productConfig}
+                                    isEditing={false}
+                                />
+                            </div>
+                        </form>
+                    </Form>
+                </DialogContent>
+            </Dialog>
+
             <input
                 type="file"
                 ref={importInputRef}
@@ -324,52 +406,39 @@ export default function ReadyBoardStockPage() {
                                     <Tooltip>
                                         <TooltipTrigger asChild>
                                             <Button variant="outline" size="icon" onClick={handleToggleFilter}>
-                                                <Filter />
+                                                <Filter className="h-4 w-4" />
                                             </Button>
                                         </TooltipTrigger>
-                                        <TooltipContent>
-                                            <p>Toggle Filter</p>
-                                        </TooltipContent>
-                                    </Tooltip>
-                                    <Tooltip>
-                                        <TooltipTrigger asChild>
-                                            <Button variant="outline" size="icon" onClick={fetchInitialData} disabled={loading}>
-                                                <RefreshCw />
-                                            </Button>
-                                        </TooltipTrigger>
-                                        <TooltipContent>
-                                            <p>Refresh Data</p>
-                                        </TooltipContent>
+                                        <TooltipContent><p>Toggle Filter</p></TooltipContent>
                                     </Tooltip>
                                     <Tooltip>
                                         <TooltipTrigger asChild>
                                             <Button variant="outline" size="icon" onClick={() => importInputRef.current?.click()}>
-                                                <Upload />
+                                                <Upload className="h-4 w-4" />
                                             </Button>
                                         </TooltipTrigger>
-                                        <TooltipContent>
-                                            <p>Import CSV</p>
-                                        </TooltipContent>
+                                        <TooltipContent><p>Import CSV</p></TooltipContent>
                                     </Tooltip>
                                     <Tooltip>
                                         <TooltipTrigger asChild>
                                             <Button variant="outline" size="icon" onClick={handleExport}>
-                                                <Download />
+                                                <FileSpreadsheet className="h-4 w-4" />
                                             </Button>
                                         </TooltipTrigger>
-                                        <TooltipContent>
-                                            <p>Export CSV</p>
-                                        </TooltipContent>
+                                        <TooltipContent><p>Export CSV</p></TooltipContent>
                                     </Tooltip>
+                                     <Button onClick={() => setIsAddModalOpen(true)}>
+                                        <PlusCircle className="mr-2 h-4 w-4" />
+                                        Add Stock
+                                    </Button>
                                     <Tooltip>
                                         <TooltipTrigger asChild>
                                             <Button onClick={handleSave} disabled={saving}>
-                                                {saving ? <Loader2 className="animate-spin" /> : <Save />}
+                                                {saving ? <Loader2 className="animate-spin" /> : <PlusCircle className="mr-2 h-4 w-4" />}
+                                                Save Changes
                                             </Button>
                                         </TooltipTrigger>
-                                        <TooltipContent>
-                                            <p>Save Changes</p>
-                                        </TooltipContent>
+                                        <TooltipContent><p>Save Changes</p></TooltipContent>
                                     </Tooltip>
                                 </TooltipProvider>
                             </div>
