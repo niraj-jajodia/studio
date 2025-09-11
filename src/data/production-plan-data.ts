@@ -1,7 +1,6 @@
 
 
 
-
 import { db } from "@/lib/firebase";
 import { DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PaperRollStockItem, PackingPlanEntry, OrderItem, ProductionShift, RawBoardStockItem, AcRoomPaperStockItem, FulfillPaperInventoryMapping, Order, KettlePlanEntry } from "@/lib/types";
 import { get, ref, remove, set, push, update, increment, query, orderByChild, equalTo } from "firebase/database";
@@ -12,6 +11,7 @@ const getPress1PlanRefForDate = (date: string) => ref(db, `productionPlan/${date
 const getPress2PlanRefForDate = (date: string) => ref(db, `productionPlan/${date}/press2`);
 const getPackingPlanRefForDate = (date: string) => ref(db, `productionPlan/${date}/packing`);
 const getKettlePlanRefForDate = (date: string) => ref(db, `productionPlan/${date}/kettle`);
+const productionPlanRef = ref(db, 'productionPlan');
 const paperRollStockRef = ref(db, 'inventory/paperRollStock');
 const acRoomPaperStockRef = ref(db, 'inventory/acRoomPaperStock');
 const rawBoardStockRef = ref(db, 'inventory/rawBoardStock');
@@ -634,4 +634,35 @@ export async function deletePackingPlanEntry(date: string, entryId: string): Pro
         remove(entryToDeleteRef),
         update(ref(db), stockUpdates)
     ]);
+}
+
+// --- General ---
+
+export async function getProductionPlanDates(): Promise<Record<string, boolean>> {
+    try {
+        const snapshot = await get(productionPlanRef);
+        if (snapshot.exists()) {
+            const data = snapshot.val();
+            const datesWithPlans: Record<string, boolean> = {};
+            Object.keys(data).forEach(dateStr => {
+                const dayData = data[dateStr];
+                // Check if any machine has entries for that day
+                if (
+                    (dayData.dryer && Object.keys(dayData.dryer).length > 0) ||
+                    (dayData.press1 && Object.keys(dayData.press1).length > 0) ||
+                    (dayData.press2 && Object.keys(dayData.press2).length > 0) ||
+                    (dayData.kettle && Object.keys(dayData.kettle).length > 0) ||
+                    (dayData.packing && Object.keys(dayData.packing).length > 0) ||
+                    (dayData.attachments && Object.keys(dayData.attachments).length > 0)
+                ) {
+                    datesWithPlans[dateStr] = true;
+                }
+            });
+            return datesWithPlans;
+        }
+        return {};
+    } catch (error) {
+        console.error("Firebase: Could not fetch production plan dates", error);
+        return {};
+    }
 }

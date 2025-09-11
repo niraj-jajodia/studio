@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Flame, Layers, Package, ChevronRight, PowerOff, Loader2, Beaker } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { getProductionReports, ReportInfo, setProductionShutdownStatus } from "@/data/production-reports-data";
+import { getProductionPlanDates } from "@/data/production-plan-data";
 import { useToast } from "@/hooks/use-toast";
 import { Attachments } from "@/components/production/attachments";
 import { Label } from "@/components/ui/label";
@@ -74,6 +75,7 @@ export default function ProductionPlanPage() {
     const { setIsNavigating } = useAuth();
     const [selectedDate, setSelectedDate] = React.useState<Date | undefined>(new Date());
     const [reports, setReports] = React.useState<Record<string, ReportInfo>>({});
+    const [planDates, setPlanDates] = React.useState<Record<string, boolean>>({});
     const [loadingReports, setLoadingReports] = React.useState(true);
     const [isShutdownModalOpen, setIsShutdownModalOpen] = React.useState(false);
     const [isKettleModalOpen, setIsKettleModalOpen] = React.useState(false);
@@ -85,21 +87,25 @@ export default function ProductionPlanPage() {
     const isShutdown = reportForSelectedDate?.status === 'shutdown';
 
 
-    const fetchReports = React.useCallback(async () => {
+    const fetchReportsAndPlans = React.useCallback(async () => {
         setLoadingReports(true);
         try {
-            const fetchedReports = await getProductionReports();
+            const [fetchedReports, fetchedPlanDates] = await Promise.all([
+                getProductionReports(),
+                getProductionPlanDates()
+            ]);
             setReports(fetchedReports);
+            setPlanDates(fetchedPlanDates);
         } catch (error) {
-            toast({ title: "Error", description: "Could not load report data.", variant: "destructive" });
+            toast({ title: "Error", description: "Could not load report and plan data.", variant: "destructive" });
         } finally {
             setLoadingReports(false);
         }
     }, [toast]);
 
     React.useEffect(() => {
-        fetchReports();
-    }, [fetchReports]);
+        fetchReportsAndPlans();
+    }, [fetchReportsAndPlans]);
 
     const handleDateSelect = (date: Date | undefined) => {
         setSelectedDate(date);
@@ -116,6 +122,10 @@ export default function ProductionPlanPage() {
             router.push(`${link}?date=${dateString}`);
         }
     }
+
+    const datesWithPlan = React.useMemo(() => {
+        return Object.keys(planDates).map(dateStr => new Date(new Date(dateStr).setHours(0, 0, 0, 0)));
+    }, [planDates]);
 
     const datesWithShutdown = React.useMemo(() => {
         return Object.entries(reports)
@@ -139,7 +149,7 @@ export default function ProductionPlanPage() {
                 title: "Production status updated",
                 description: "Date marked as active.",
                 });
-                fetchReports();
+                fetchReportsAndPlans();
             } catch (error: any) {
                 toast({ title: "Update Failed", description: error.message, variant: "destructive" });
             } finally {
@@ -158,7 +168,7 @@ export default function ProductionPlanPage() {
                 title: `Production status updated`,
                 description: `Date marked as shut down.`,
             });
-            fetchReports();
+            fetchReportsAndPlans();
         } catch (error: any) {
             toast({ title: "Update Failed", description: error.message, variant: "destructive"});
         } finally {
@@ -233,8 +243,8 @@ export default function ProductionPlanPage() {
                                     onSelect={handleDateSelect}
                                     disabled={(date) => isAfter(date, startOfTomorrow()) || loadingReports || loading}
                                     loading={loadingReports}
-                                    modifiers={{ hasShutdown: datesWithShutdown }}
-                                    modifiersClassNames={{ hasShutdown: 'has-shutdown' }}
+                                    modifiers={{ hasPlan: datesWithPlan, hasShutdown: datesWithShutdown }}
+                                    modifiersClassNames={{ hasPlan: 'has-report', hasShutdown: 'has-shutdown' }}
                                     captionLayout="dropdown"
                                     fromYear={2010}
                                     toYear={new Date().getFullYear() + 1}
