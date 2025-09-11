@@ -10,7 +10,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Card, CardContent, CardFooter } from "@/components/ui/card";
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { OrderItem, ProductionShift, ProductVariable, AcRoomPaperStockItem } from "@/lib/types";
 import { Input } from "@/components/ui/input";
@@ -23,8 +23,9 @@ import { PaperSelectionModal } from "./paper-selection-modal";
 import { ShiftSelectionModal } from "./shift-selection-modal";
 import { useToast } from "@/hooks/use-toast";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
-import { ScrollArea } from "../ui/scroll-area";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ScrollArea } from "@/components/ui/scroll-area";
+
 
 type SelectedItemValue = {
     quantity?: number;
@@ -113,7 +114,7 @@ function GeneratedKeysModal({
 }
 
 
-export function ItemSelectionCard({ orderId, customerName, item, remainingQuantity, laminationOptions, onAddItemToPlan }: ItemSelectionCardProps) {
+export function ItemSelectionCard({ orderId, customerName, item, remainingQuantity, laminationOptions, onAddItemToPlan }: { orderId: string, customerName: string, item: OrderItem, remainingQuantity: number, laminationOptions: ProductVariable[], onAddItemToPlan: (data: any) => void }) {
     const { toast } = useToast();
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const [isShiftModalOpen, setIsShiftModalOpen] = React.useState(false);
