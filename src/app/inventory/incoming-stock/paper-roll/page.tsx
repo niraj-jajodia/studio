@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -287,11 +286,8 @@ export default function PaperRollSupplyPage() {
                                 </Card>
 
                                 <Card>
-                                    <CardHeader className="flex flex-row items-center justify-between">
+                                    <CardHeader>
                                         <CardTitle>Paper Roll Details</CardTitle>
-                                        <Button type="button" size="sm" onClick={() => append({ id: `new-${Date.now()}`, designName: '', width: undefined, quantity: undefined })}>
-                                            <PlusCircle className="mr-2 h-4 w-4" /> Add Item
-                                        </Button>
                                     </CardHeader>
                                     <CardContent className="space-y-4">
                                         {fields.map((field, index) => {
@@ -351,6 +347,11 @@ export default function PaperRollSupplyPage() {
                                                 </div>
                                             );
                                         })}
+                                        <div className="flex justify-end pt-2">
+                                            <Button type="button" size="sm" variant="ghost" onClick={() => append({ id: `new-${Date.now()}`, designName: '', width: undefined, quantity: undefined })}>
+                                                <PlusCircle className="mr-2 h-4 w-4" /> Add Item
+                                            </Button>
+                                        </div>
                                     </CardContent>
                                 </Card>
 

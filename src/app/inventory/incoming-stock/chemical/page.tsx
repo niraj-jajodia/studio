@@ -281,11 +281,8 @@ export default function ChemicalSupplyPage() {
                                 </Card>
 
                                 <Card>
-                                    <CardHeader className="flex flex-row items-center justify-between">
+                                    <CardHeader>
                                         <CardTitle>Chemical Details</CardTitle>
-                                        <Button type="button" size="sm" onClick={() => append({ id: `new-${Date.now()}`, chemicalName: '', quantity: undefined })}>
-                                            <PlusCircle className="mr-2 h-4 w-4" /> Add Item
-                                        </Button>
                                     </CardHeader>
                                     <CardContent className="space-y-4">
                                         {fields.map((field, index) => {
@@ -333,6 +330,11 @@ export default function ChemicalSupplyPage() {
                                                 </div>
                                             );
                                         })}
+                                        <div className="flex justify-end pt-2">
+                                            <Button type="button" size="sm" variant="ghost" onClick={() => append({ id: `new-${Date.now()}`, chemicalName: '', quantity: undefined })}>
+                                                <PlusCircle className="mr-2 h-4 w-4" /> Add Item
+                                            </Button>
+                                        </div>
                                     </CardContent>
                                 </Card>
 
