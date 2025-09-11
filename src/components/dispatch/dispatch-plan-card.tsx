@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui
 import { Button } from "../ui/button";
 import { DispatchPlan } from "@/lib/types";
 import { Accordion, AccordionContent, AccordionItem, AccordionHeader, AccordionTrigger } from "../ui/accordion";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "../ui/table";
 import { Truck, Trash2, Pencil, Send, Weight, Receipt } from "lucide-react";
 import { deleteDispatchPlan } from "@/data/dispatch-data";
 import { useToast } from "@/hooks/use-toast";
@@ -71,6 +71,7 @@ export function DispatchPlanCard({ plan, onPlanChange }: DispatchPlanCardProps) 
     }
 
     const totalWeight = plan.items.reduce((sum, current) => sum + (current.item.weight || 0), 0);
+    const totalQuantity = plan.items.reduce((sum, current) => sum + current.item.quantity, 0);
     
     const isOverweight = React.useMemo(() => {
         if (!plan.permittedWeight || plan.permittedWeight <= 0) {
@@ -149,7 +150,7 @@ export function DispatchPlanCard({ plan, onPlanChange }: DispatchPlanCardProps) 
                 </CardHeader>
                 <CardContent>
                     <div className="flex items-center justify-start gap-2 mb-2 flex-wrap">
-                         <Badge variant="secondary">{plan.items.length} item(s) included</Badge>
+                         <Badge variant="secondary">{plan.items.length} item(s) - {totalQuantity.toLocaleString()} pcs</Badge>
                         {plan.permittedWeight && (
                             <Badge variant="outline" className={cn(isOverweight && 'bg-destructive/10 text-destructive border-destructive/50')}>
                                 Permitted Wt: {plan.permittedWeight} MT
@@ -171,7 +172,7 @@ export function DispatchPlanCard({ plan, onPlanChange }: DispatchPlanCardProps) 
                                             <TableRow>
                                                 <TableHead>Customer</TableHead>
                                                 <TableHead>Item</TableHead>
-                                                <TableHead>Qty</TableHead>
+                                                <TableHead className="text-right">Qty</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
@@ -189,11 +190,17 @@ export function DispatchPlanCard({ plan, onPlanChange }: DispatchPlanCardProps) 
                                                             <div className="font-medium">{dispatchItem.item.boardType} {dispatchItem.item.thickness}mm {dispatchItem.item.size}ft</div>
                                                             <div className="text-muted-foreground text-xs">{details}</div>
                                                         </TableCell>
-                                                        <TableCell>{dispatchItem.item.quantity}</TableCell>
+                                                        <TableCell className="text-right">{dispatchItem.item.quantity}</TableCell>
                                                     </TableRow>
                                                 )
                                             })}
                                         </TableBody>
+                                        <TableFooter>
+                                            <TableRow>
+                                                <TableCell colSpan={2} className="text-right font-bold">Total Quantity</TableCell>
+                                                <TableCell className="text-right font-bold">{totalQuantity.toLocaleString()} pcs</TableCell>
+                                            </TableRow>
+                                        </TableFooter>
                                     </Table>
                                 </div>
                             </AccordionContent>

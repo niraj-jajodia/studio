@@ -12,7 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { format } from "date-fns";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { OrderDetailsModal } from "@/components/orders/order-details-modal";
 import { getOrderByIdFirebase } from "@/data/firebase-data";
@@ -62,6 +62,9 @@ export default function ViewDispatchPage() {
     if (!plan) {
         return <MainLayout><div>Dispatch plan not found.</div></MainLayout>;
     }
+
+    const totalQuantity = plan.items.reduce((sum, current) => sum + current.item.quantity, 0);
+
 
     return (
         <MainLayout>
@@ -188,7 +191,7 @@ export default function ViewDispatchPage() {
                                 <TableRow>
                                     <TableHead>Customer</TableHead>
                                     <TableHead>Item Details</TableHead>
-                                    <TableHead>Qty</TableHead>
+                                    <TableHead className="text-right">Qty</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -214,11 +217,17 @@ export default function ViewDispatchPage() {
                                                 <div className="text-muted-foreground text-xs">{details}</div>
                                                 <div className="text-muted-foreground text-xs">{item.side1Design}{item.side2Design && ` / ${item.side2Design}`}</div>
                                             </TableCell>
-                                            <TableCell>{item.quantity}</TableCell>
+                                            <TableCell className="text-right">{item.quantity}</TableCell>
                                         </TableRow>
                                     )
                                 })}
                             </TableBody>
+                            <TableFooter>
+                                <TableRow>
+                                    <TableCell colSpan={2} className="text-right font-bold">Total Quantity</TableCell>
+                                    <TableCell className="text-right font-bold">{totalQuantity.toLocaleString()} pcs</TableCell>
+                                </TableRow>
+                            </TableFooter>
                         </Table>
                     </CardContent>
                 </Card>
