@@ -208,9 +208,9 @@ export default function KettlePlanPage() {
                             <Table>
                                 <TableHeader>
                                     <TableRow>
-                                        <TableHead>Production Type</TableHead>
+                                        <TableHead className="w-[200px]">Production Type</TableHead>
                                         <TableHead className="text-right">Batch Weight (MT)</TableHead>
-                                        <TableHead className="w-[100px] text-right">Actions</TableHead>
+                                        <TableHead className="w-[120px] text-right">Actions</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
