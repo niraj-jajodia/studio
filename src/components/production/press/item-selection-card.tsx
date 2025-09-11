@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -13,7 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { OrderItem, ProductionShift, ProductVariable, AcRoomPaperStockItem } from "@/lib/types";
+import { Order, OrderItem, ProductionShift, ProductVariable, AcRoomPaperStockItem } from "@/lib/types";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -205,7 +204,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
     
     const handlePaperSelectionConfirm = (designName: string, quantities: Record<string, number>) => {
         if (currentDesignForModal) {
-            setSelectedPaper(prev => ({ ...prev, [currentDesignForModal]: quantities }));
+             setSelectedPaper(prev => ({ ...prev, [currentDesignForModal]: quantities }));
             
             const newSelectedQty = Object.values(quantities).reduce((a,b) => a+b, 0);
             
@@ -235,9 +234,9 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
 
         const generatedKeysSet = new Set(usableSizes.map(size => createStockKey(requirement.designName, size)));
         
-        const stockForDesign = Object.values(acRoomPaperStock).filter(s => 
-            s.key && generatedKeysSet.has(s.key)
-        );
+        const stockForDesign = Object.keys(acRoomPaperStock)
+            .filter(key => generatedKeysSet.has(key))
+            .map(key => acRoomPaperStock[key]);
 
         const updatedRequirement = { ...requirement, availableStock: stockForDesign };
         
@@ -256,6 +255,7 @@ Generated Keys: ${Array.from(generatedKeysSet).join(', ')}
 Cached Stock Keys: ${Object.keys(acRoomPaperStock).join(', ')}
 Cached Stock Data:
 ${JSON.stringify(acRoomPaperStock, null, 2)}
+
 
 == STEP 5: Resulting Stock for Modal ==
 Found Stock Items (${stockForDesign.length}):
