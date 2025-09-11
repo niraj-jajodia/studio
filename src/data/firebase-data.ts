@@ -226,8 +226,11 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
         }
     }
     
+    // Combine existing order data with new updates to prevent data loss
+    const finalDataForUpdate = { ...oldOrderSafe, ...updatesWithTimestamp };
+
     const finalUpdates: Record<string, any> = { ...inventoryUpdates };
-    finalUpdates[`orders/${orderId}`] = savableObject(updatesWithTimestamp);
+    finalUpdates[`orders/${orderId}`] = savableObject(finalDataForUpdate);
 
 
     await update(ref(db), finalUpdates);
