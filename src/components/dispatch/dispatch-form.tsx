@@ -77,7 +77,7 @@ export function DispatchForm({ plan }: DispatchFormProps) {
     defaultValues: plan ? {
         ...plan,
         dispatchDate: new Date(plan.dispatchDate),
-        selectedItems: plan.items.map(i => i.item.id),
+        selectedItems: plan.items.map(i => i.item.id!),
     } : {
       dispatchDate: new Date(),
       selectedItems: [],
@@ -156,7 +156,7 @@ export function DispatchForm({ plan }: DispatchFormProps) {
         if (isEditMode && plan) {
              const planPayload = {
                 ...data,
-                dispatchDate: format(data.dispatchDate, "yyyy-MM-dd"), // Correctly format the date
+                dispatchDate: data.dispatchDate,
                 items: planItems,
             };
             await updateDispatchPlan(plan.dispatchDate, plan.id, planPayload);
@@ -408,10 +408,10 @@ export function DispatchForm({ plan }: DispatchFormProps) {
                                                         <TableCell>
                                                             <FormControl>
                                                                 <Checkbox
-                                                                    checked={field.value?.includes(item.id)}
+                                                                    checked={field.value?.includes(item.id!)}
                                                                     onCheckedChange={(checked) => {
                                                                         return checked
-                                                                            ? field.onChange([...(field.value || []), item.id])
+                                                                            ? field.onChange([...(field.value || []), item.id!])
                                                                             : field.onChange(field.value?.filter(id => id !== item.id))
                                                                     }}
                                                                 />

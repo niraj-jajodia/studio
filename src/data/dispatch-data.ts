@@ -53,6 +53,7 @@ export async function addDispatchPlan(date: Date, planData: Omit<DispatchPlan, '
 
 export async function updateDispatchPlan(originalDate: string, planId: string, planData: Omit<DispatchPlan, 'id' | 'createdAt'>): Promise<void> {
     const newDateString = format(new Date(planData.dispatchDate), "yyyy-MM-dd");
+    const originalDateString = format(new Date(originalDate), "yyyy-MM-dd");
 
     const vehicleData: Omit<Vehicle, 'createdAt' | 'updatedAt'> = {
         vehicleNumber: planData.vehicleNumber,
@@ -75,9 +76,9 @@ export async function updateDispatchPlan(originalDate: string, planId: string, p
         delete updates.permittedWeight;
     }
 
-    if (originalDate !== newDateString) {
+    if (originalDateString !== newDateString) {
         // If the date has changed, we need to move the record.
-        const oldPlanRef = ref(db, `dispatchPlans/${originalDate}/${planId}`);
+        const oldPlanRef = ref(db, `dispatchPlans/${originalDateString}/${planId}`);
         const newPlanRef = ref(db, `dispatchPlans/${newDateString}/${planId}`);
         
         // Use a multi-location update to perform an atomic move.
@@ -89,7 +90,7 @@ export async function updateDispatchPlan(originalDate: string, planId: string, p
 
     } else {
         // If the date is the same, just update the existing record.
-        const planRef = ref(db, `dispatchPlans/${originalDate}/${planId}`);
+        const planRef = ref(db, `dispatchPlans/${originalDateString}/${planId}`);
         return update(planRef, updates);
     }
 }
@@ -112,7 +113,8 @@ export async function getDispatchPlansForDate(date: string): Promise<DispatchPla
 }
 
 export async function getDispatchPlanById(date: string, planId: string): Promise<DispatchPlan | null> {
-    const planRef = ref(db, `dispatchPlans/${date}/${planId}`);
+    const formattedDate = format(new Date(date), 'yyyy-MM-dd');
+    const planRef = ref(db, `dispatchPlans/${formattedDate}/${planId}`);
     try {
         const snapshot = await get(planRef);
         if(snapshot.exists()){
@@ -126,13 +128,15 @@ export async function getDispatchPlanById(date: string, planId: string): Promise
 }
 
 export async function deleteDispatchPlan(date: string, planId: string): Promise<void> {
-    const dispatchPlanRef = ref(db, `dispatchPlans/${date}/${planId}`);
+    const formattedDate = format(new Date(date), 'yyyy-MM-dd');
+    const dispatchPlanRef = ref(db, `dispatchPlans/${formattedDate}/${planId}`);
     return remove(dispatchPlanRef);
 }
 
 
 export async function uploadDispatchFile(plan: DispatchPlan, file: File, fileType: 'loadingSlip' | 'invoice'): Promise<Attachment> {
-    const filePath = `dispatch/${plan.dispatchDate}/${plan.id}/${fileType}s/${file.name}`;
+    const formattedDate = format(new Date(plan.dispatchDate), 'yyyy-MM-dd');
+    const filePath = `dispatch/${formattedDate}/${plan.id}/${fileType}s/${file.name}`;
     const fileStorageRef = storageRef(storage, filePath);
     await uploadBytes(fileStorageRef, file);
     const downloadUrl = await getDownloadURL(fileStorageRef);
