@@ -13,7 +13,7 @@ import { ReadyBoardStockItem, Order, ProductConfig } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { OrderDetailsModal } from "@/components/orders/order-details-modal";
-import { getOrderByIdFirebase, getOrdersFirebase, getProductConfig } from "@/data/firebase-data";
+import { getOrderByIdFirebase, getProductConfig } from "@/data/firebase-data";
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/context/auth-context";
@@ -48,13 +48,8 @@ export default function ReadyBoardStockPage() {
 
     const fetchInitialData = React.useCallback(async () => {
         setLoading(true);
-        // This will be replaced by the hook, but let's keep the manual refresh capability
         try {
-            const [data, pConfig] = await Promise.all([
-                getReadyBoardStock(),
-                getProductConfig()
-            ]);
-            
+            const data = await getReadyBoardStock();
             setStockData(data);
         } catch (error) {
             toast({ title: "Error", description: "Could not load required data.", variant: "destructive" });
@@ -82,8 +77,8 @@ export default function ReadyBoardStockPage() {
         if (!itemToDelete) return;
         try {
             await deleteReadyBoardStock(itemToDelete.id);
+            setStockData(prev => prev.filter(item => item.id !== itemToDelete.id));
             toast({ title: "Deleted", description: "Stock item has been deleted.", variant: "destructive"});
-            fetchInitialData();
         } catch(error) {
             toast({ title: "Error", description: "Could not delete stock item.", variant: "destructive"});
         } finally {
@@ -263,7 +258,7 @@ export default function ReadyBoardStockPage() {
         return (
             <MainLayout>
                 <div className="flex justify-center items-center h-full">
-                    <Loader2 className="h-8 w-8 animate-spin" />
+                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
                 </div>
             </MainLayout>
         );
