@@ -44,7 +44,6 @@ const addStockSchema = orderItemSchema.omit({
     remainingqty: true,
     isFulfilledFromStock: true,
     fulfilledFromStockId: true,
-    // we use `quantity` from the form and map it to `readyQuantity` on submit.
 }).extend({
     readyQuantity: z.coerce.number().min(1, "Quantity must be at least 1.")
 });
@@ -64,13 +63,21 @@ export default function ReadyBoardStockPage() {
     const [isModalOpen, setIsModalOpen] = React.useState(false);
     const [isAddModalOpen, setIsAddModalOpen] = React.useState(false);
     const [selectedOrder, setSelectedOrder] = React.useState<Order | null>(null);
-    const [filter, setFilter] = React.useState("");
     const [isFilterVisible, setIsFilterVisible] = React.useState(false);
     const [itemToDelete, setItemToDelete] = React.useState<ReadyBoardStockItem | null>(null);
     const importInputRef = React.useRef<HTMLInputElement>(null);
+    
+    const [filters, setFilters] = React.useState({
+        text: "",
+        boardType: "",
+        thickness: "",
+        size: "",
+        design1: "",
+        design2: "",
+    });
 
     const form = useForm<AddStockFormValues>({
-        resolver: zodResolver(orderItemSchema), // The modal form uses the base item schema
+        resolver: zodResolver(orderItemSchema),
         defaultValues: {
             quantity: undefined,
             lamination: "",
@@ -268,21 +275,35 @@ export default function ReadyBoardStockPage() {
     };
 
     const filteredStockData = React.useMemo(() => {
-        if (!filter) return stockData;
-        const lowercasedFilter = filter.toLowerCase();
-        return stockData.filter(item => 
-            (item.orderId || "").toLowerCase().includes(lowercasedFilter) ||
-            (item.customerName || "").toLowerCase().includes(lowercasedFilter)
-        );
-    }, [stockData, filter]);
+        return stockData.filter(item => {
+            const textFilter = filters.text.toLowerCase();
+            const boardTypeFilter = filters.boardType.toLowerCase();
+            const thicknessFilter = filters.thickness.toLowerCase();
+            const sizeFilter = filters.size.toLowerCase();
+            const design1Filter = filters.design1.toLowerCase();
+            const design2Filter = filters.design2.toLowerCase();
+
+            const textMatch = !textFilter ||
+                (item.orderId || "").toLowerCase().includes(textFilter) ||
+                (item.customerName || "").toLowerCase().includes(textFilter);
+
+            const boardTypeMatch = !boardTypeFilter || (item.boardType || "").toLowerCase().includes(boardTypeFilter);
+            const thicknessMatch = !thicknessFilter || String(item.thickness).includes(thicknessFilter);
+            const sizeMatch = !sizeFilter || (item.size || "").toLowerCase().includes(sizeFilter);
+            const design1Match = !design1Filter || (item.side1Design || "").toLowerCase().includes(design1Filter);
+            const design2Match = !design2Filter || (item.side2Design || "").toLowerCase().includes(design2Filter);
+            
+            return textMatch && boardTypeMatch && thicknessMatch && sizeMatch && design1Match && design2Match;
+        });
+    }, [stockData, filters]);
     
-     const handleToggleFilter = () => {
-        const newVisibility = !isFilterVisible;
-        if (!newVisibility) {
-            setFilter("");
-        }
-        setIsFilterVisible(newVisibility);
+     const handleFilterChange = (field: keyof typeof filters, value: string) => {
+        setFilters(prev => ({...prev, [field]: value}));
     };
+    
+    const handleResetFilters = () => {
+        setFilters({ text: "", boardType: "", thickness: "", size: "", design1: "", design2: "" });
+    }
 
     const handleQuantityChange = (index: number, field: 'orderQuantity' | 'readyQuantity', value: string) => {
         const newStockData = [...stockData];
@@ -407,7 +428,7 @@ export default function ReadyBoardStockPage() {
                                 <TooltipProvider>
                                     <Tooltip>
                                         <TooltipTrigger asChild>
-                                            <Button variant="outline" size="icon" onClick={handleToggleFilter}>
+                                            <Button variant="outline" size="icon" onClick={() => setIsFilterVisible(!isFilterVisible)}>
                                                 <Filter className="h-4 w-4" />
                                             </Button>
                                         </TooltipTrigger>
@@ -457,12 +478,21 @@ export default function ReadyBoardStockPage() {
                             </div>
                         </div>
                          {isFilterVisible && (
-                            <Input
-                                placeholder="Filter by Order ID or Customer..."
-                                value={filter}
-                                onChange={(e) => setFilter(e.target.value)}
-                                className="mt-2"
-                            />
+                            <div className="space-y-2 pt-4">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                                    <Input placeholder="Filter by Order ID or Customer..." value={filters.text} onChange={(e) => handleFilterChange('text', e.target.value)} />
+                                    <Input placeholder="Filter by Board Type..." value={filters.boardType} onChange={(e) => handleFilterChange('boardType', e.target.value)} />
+                                    <Input placeholder="Filter by Thickness..." value={filters.thickness} onChange={(e) => handleFilterChange('thickness', e.target.value)} />
+                                    <Input placeholder="Filter by Size..." value={filters.size} onChange={(e) => handleFilterChange('size', e.target.value)} />
+                                </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                                    <Input placeholder="Filter by Design 1..." value={filters.design1} onChange={(e) => handleFilterChange('design1', e.target.value)} className="lg:col-start-1" />
+                                    <Input placeholder="Filter by Design 2..." value={filters.design2} onChange={(e) => handleFilterChange('design2', e.target.value)} />
+                                    <Button variant="ghost" onClick={handleResetFilters} className="lg:col-start-4">
+                                        Reset All Filters
+                                    </Button>
+                                </div>
+                            </div>
                          )}
                     </CardHeader>
                     <CardContent>
@@ -490,7 +520,7 @@ export default function ReadyBoardStockPage() {
                                     {filteredStockData.length === 0 ? (
                                         <TableRow>
                                             <TableCell colSpan={14} className="text-center text-muted-foreground h-24">
-                                                No ready boards in stock{filter ? ' for this filter.' : '.'}
+                                                No ready boards in stock{filters.text ? ' for this filter.' : '.'}
                                             </TableCell>
                                         </TableRow>
                                     ) : filteredStockData.map((item, index) => (
