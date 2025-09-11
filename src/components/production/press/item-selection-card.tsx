@@ -264,8 +264,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
     
     const handlePaperSelectionConfirm = (designName: string, quantities: Record<string, number>) => {
         // Here, designName is the original, un-sanitized name passed to the modal
-        const safeDesignName = createStockKey(designName, '');
-        const newSelectedPaper = { ...selectedPaper, [safeDesignName]: quantities };
+        const newSelectedPaper = { ...selectedPaper, [designName]: quantities };
         setSelectedPaper(newSelectedPaper);
         
         const newSelectedQty = Object.values(quantities).reduce((a,b) => a+b, 0);
@@ -295,7 +294,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
         const generatedKeysSet = new Set(generatedKeys);
         
         const stockForDesign = Object.values(acRoomPaperStock).filter(s => 
-            generatedKeysSet.has(s.key)
+            s.key && generatedKeysSet.has(s.key)
         );
 
         setDesignRequirements(prev => prev.map(r => r.designName === requirement.designName ? {...r, availableStock: stockForDesign} : r));
@@ -350,7 +349,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                 onClose={() => setIsPaperModalOpen(false)}
                 requirement={designRequirements.find(r => r.designName === currentDesignForModal)!}
                 onConfirm={handlePaperSelectionConfirm}
-                initialSelections={selectedPaper[createStockKey(currentDesignForModal, '')] || {}}
+                initialSelections={selectedPaper[currentDesignForModal] || {}}
             />
         )}
 
