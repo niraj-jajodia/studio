@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -26,6 +25,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Textarea } from "@/components/ui/textarea";
 
 
 type SelectedItemValue = {
@@ -48,6 +48,35 @@ type DesignRequirement = {
     selectedQty: number;
     availableStock: AcRoomPaperStockItem[];
 };
+
+function DebugModal({ info, onClose, onProceed }: { info: string, onClose: () => void, onProceed: () => void }) {
+    return (
+        <Dialog open={true} onOpenChange={onClose}>
+            <DialogContent className="max-w-2xl">
+                <DialogHeader>
+                    <DialogTitle>Debug: Stock Lookup</DialogTitle>
+                    <DialogDescription>
+                        This shows the data being used to find available stock.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="py-4">
+                    <Label>Debug Information</Label>
+                    <Textarea 
+                        readOnly
+                        value={info}
+                        className="min-h-[250px] text-xs font-mono"
+                    />
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" onClick={onClose}>Cancel</Button>
+                    <Button onClick={onProceed}>
+                        Proceed to Selection
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
 
 
 interface ItemSelectionCardProps {
@@ -174,7 +203,6 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
     }
     
     const handlePaperSelectionConfirm = (designName: string, quantities: Record<string, number>) => {
-        // Use the original design name from the modal context
         if (currentDesignForModal) {
             setSelectedPaper(prev => ({ ...prev, [currentDesignForModal]: quantities }));
             
@@ -247,34 +275,16 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
 
     return (
         <>
-            {/* Debug Modal */}
-            <Dialog open={isDebugModalOpen} onOpenChange={setIsDebugModalOpen}>
-                <DialogContent className="max-w-2xl">
-                    <DialogHeader>
-                        <DialogTitle>Debug: Stock Lookup</DialogTitle>
-                        <DialogDescription>
-                            This shows the data being used to find available stock.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <div className="py-4">
-                        <Label>Debug Information</Label>
-                        <Textarea 
-                            readOnly
-                            value={debugInfo}
-                            className="min-h-[250px] text-xs font-mono"
-                        />
-                    </div>
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setIsDebugModalOpen(false)}>Cancel</Button>
-                        <Button onClick={() => {
-                            setIsDebugModalOpen(false);
-                            setIsPaperModalOpen(true);
-                        }}>
-                            Proceed to Selection
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+            {isDebugModalOpen && (
+                <DebugModal 
+                    info={debugInfo}
+                    onClose={() => setIsDebugModalOpen(false)}
+                    onProceed={() => {
+                        setIsDebugModalOpen(false);
+                        setIsPaperModalOpen(true);
+                    }}
+                />
+            )}
         
             {isPaperModalOpen && modalData && (
                 <PaperSelectionModal
@@ -381,3 +391,4 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
         </>
     );
 }
+    
