@@ -1,5 +1,4 @@
 
-
 import { db, storage } from "@/lib/firebase";
 import { AcRoomPaperStockItem, ChemicalStockItem, OrderItem, PaperRollSupply, PvcStockItem, RawBoardStockItem, RawBoardSupply, ReadyBoardStockItem, ChemicalSupply, PvcSupply, StockAllocation, Order, FulfillInventoryMapping, GoodsReturn } from "@/lib/types";
 import { get, ref, update, push, set, increment, remove, query, orderByChild, equalTo, onValue } from "firebase/database";
@@ -840,7 +839,7 @@ export async function addPvcSupply(supplyData: Omit<PvcSupply, 'id' | 'createdAt
     const { reportFile, ...restOfData } = supplyData;
     let uploadResult: { url?: string; fileName?: string } | null = null;
     if (reportFile) {
-        uploadResult = await uploadPvcReport(newId, reportFile);
+        uploadResult = await uploadPvcReport(newId, file);
     }
 
     const now = new Date().toISOString();
@@ -1103,6 +1102,7 @@ export async function deleteGoodsReturn(returnToDelete: GoodsReturn): Promise<vo
 
 
     
+
 
 
 
