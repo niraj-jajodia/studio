@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -96,7 +97,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
 
     const { productConfig } = useOrderFormData();
     
-    const shouldShowSide2 = item.side2Design && !(item.lamination === 'BSL' && item.side1Design === item.side2Design);
+    const shouldShowSide2 = item.side2Design && !(item.lamination === 'BSL' && item.side1Design === 'BSL');
     
     const calculateRequirements = React.useCallback(async () => {
         if (plannedLamination === 'Plain' || !productionQuantity) {
@@ -195,12 +196,12 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
     }
     
     const handlePaperSelectionConfirm = (designName: string, quantities: Record<string, number>) => {
-        const safeDesignName = designName.replace(/[.$#\[\]\/]/g, '_');
+        const safeDesignName = designName.replace(/\./g, '_');
         const newSelectedPaper = { ...selectedPaper, [safeDesignName]: quantities };
         setSelectedPaper(newSelectedPaper);
         
         const newSelectedQty = Object.values(quantities).reduce((a,b) => a+b, 0);
-        setDesignRequirements(prev => prev.map(req => req.designName.replace(/[.$#\[\]\/]/g, '_') === safeDesignName ? { ...req, selectedQty: newSelectedQty } : req));
+        setDesignRequirements(prev => prev.map(req => req.designName.replace(/\./g, '_') === safeDesignName ? { ...req, selectedQty: newSelectedQty } : req));
         
         setIsPaperModalOpen(false);
         setCurrentDesignForModal(null);
@@ -269,7 +270,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                 onClose={() => setIsPaperModalOpen(false)}
                 requirement={designRequirements.find(r => r.designName === currentDesignForModal)!}
                 onConfirm={handlePaperSelectionConfirm}
-                initialSelections={selectedPaper[currentDesignForModal.replace(/[.$#\[\]\/]/g, '_')] || {}}
+                initialSelections={selectedPaper[currentDesignForModal.replace(/\./g, '_')] || {}}
             />
         )}
 
@@ -366,5 +367,8 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
     );
 }
     
+
+    
+
 
     
