@@ -200,7 +200,7 @@ export async function addProductionReportEntry(
     const producedQtyDiff = numericProduced - oldProducedQty;
     
     if (producedQtyDiff !== 0) {
-        const stockKey = `${dryerItem.design.replace(/[.$#\\[\\]/\\/]/g, '_')}-${dryerItem.paperSize.replace(/\\*/g, 'x')}`;
+        const stockKey = `${dryerItem.design.replace(/[.$#[\]/]/g, '_')}-${dryerItem.paperSize.replace(/\*/g, 'x')}`;
         updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(producedQtyDiff);
         
         updates[`inventory/acRoomPaperStock/${stockKey}/designName`] = dryerItem.design;
@@ -208,7 +208,7 @@ export async function addProductionReportEntry(
         updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(0);
     }
 
-    const paperRollStockKey = `${dryerItem.design.replace(/[.$#\\[\\]/\\/]/g, '_')}-${dryerItem.width}`;
+    const paperRollStockKey = `${dryerItem.design.replace(/[.$#[\]/]/g, '_')}-${dryerItem.width}`;
     const oldPaperWastage = existingReport?.paperWastage || 0;
     const paperWastageDiff = numericPaperWastage - oldPaperWastage;
     if (paperWastageDiff !== 0) {
@@ -469,10 +469,10 @@ export async function deleteProductionReportEntry(
       if (machine === 'dryer') {
         const dryerItem = planItem as DryerPlanEntry;
         if(reportData.producedQty) {
-            const stockKey = `${dryerItem.design.replace(/[.$#\\[\\]/\\/]/g, '_')}-${dryerItem.paperSize.replace(/\\*/g, 'x')}`;
+            const stockKey = `${dryerItem.design.replace(/[.$#[\]/]/g, '_')}-${dryerItem.paperSize.replace(/\*/g, 'x')}`;
             updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(-reportData.producedQty);
         }
-        const paperRollStockKey = `${dryerItem.design.replace(/[.$#\\[\\]/\\\\/]/g, '_')}-${dryerItem.width}`;
+        const paperRollStockKey = `${dryerItem.design.replace(/[.$#[\]/]/g, '_')}-${dryerItem.width}`;
         if (reportData.paperWastage && reportData.paperWastage > 0) {
              updates[`inventory/paperRollStock/${paperRollStockKey}/damagedWeight`] = increment(-reportData.paperWastage);
         }
@@ -502,9 +502,13 @@ export async function deleteProductionReportEntry(
             updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(-(reportData.bGradeQty));
         }
 
-        if (reportData.producedQty && reportData.producedQty > 0) {
-            updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(reportData.producedQty);
-            updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(-reportData.producedQty);
+        const producedQtyToRevert = reportData.producedQty || 0;
+        if (producedQtyToRevert > 0) {
+            const orderQty = pressOrPackingItem.item.quantity;
+            const productionForOrder = Math.min(producedQtyToRevert, orderQty);
+            
+            updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(productionForOrder);
+            updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(-productionForOrder);
         }
   
         if (reportData.readyBoardStockId) {
@@ -521,8 +525,9 @@ export async function deleteProductionReportEntry(
             if(itemIndex > -1) {
                 const currentItem = order.items[itemIndex];
                 const productionToRevert = reportData.producedQty || 0;
-                const newRemainingQty = (currentItem.remainingqty ?? currentItem.quantity) + productionToRevert;
-                updates[`orders/${order.id}/items/${itemIndex}/remainingqty`] = newRemainingQty;
+                
+                const newRemainingQty = (currentItem.remainingqty ?? 0) + productionToRevert;
+                updates[`orders/${order.id}/items/${itemIndex}/remainingqty`] = Math.min(currentItem.quantity, newRemainingQty);
 
                 if (newRemainingQty <= 0) {
                     const newStatus = (currentItem.pvc === 'No PVC' || !currentItem.pvc) ? 'Completed' : 'Pending Packing';

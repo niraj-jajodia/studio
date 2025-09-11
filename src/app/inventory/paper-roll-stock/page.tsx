@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -20,7 +21,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 
 const createStockKey = (design: string, width: number) => {
     // Firebase keys can't contain ., $, #, [, ], /, or ASCII control characters.
-    const safeDesign = design.replace(/[.$#\[\]\/]/g, '_');
+    const safeDesign = design.replace(/[.$#[\]/]/g, '_');
     return `${safeDesign}-${width}`;
 }
 

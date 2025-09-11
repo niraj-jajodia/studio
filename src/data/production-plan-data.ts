@@ -1,6 +1,7 @@
 
 
 
+
 import { db } from "@/lib/firebase";
 import { DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PaperRollStockItem, PackingPlanEntry, OrderItem, ProductionShift, RawBoardStockItem, AcRoomPaperStockItem, FulfillPaperInventoryMapping, Order, KettlePlanEntry } from "@/lib/types";
 import { get, ref, remove, set, push, update, increment, query, orderByChild, equalTo } from "firebase/database";
@@ -137,7 +138,7 @@ export async function updateDryerPlanEntry(date: string, originalEntry: DryerPla
 
 
 export async function updateBlockedWeightForDesign(designName: string, weightToBlock: number, width: number): Promise<void> {
-    const key = `${designName.replace(/[.$#\[\]\/]/g, '_')}-${width}`;
+    const key = `${designName.replace(/[.$#[\]/]/g, '_')}-${width}`;
     const stockRef = ref(db, `inventory/paperRollStock/${key}`);
 
     const snap = await get(stockRef);
@@ -160,7 +161,7 @@ async function updateBlockedPaperForPress(updates: Record<string, any>, selected
     if (!selectedPapers || Object.keys(selectedPapers).length === 0) return;
     
     for (const designName in selectedPapers) {
-        const safeDesignName = designName.replace(/[.$#\[\]\/]/g, '_');
+        const safeDesignName = designName.replace(/[.$#[\]/]/g, '_');
         for (const stockKey in selectedPapers[designName]) {
             const qty = selectedPapers[designName][stockKey];
             if(qty > 0) {
@@ -230,7 +231,7 @@ export async function addPress1PlanEntry(date: string, entry: Omit<Press1PlanEnt
     }
     
     const sanitizedSelectedPaper = Object.entries(entry.selectedPaper || {}).reduce((acc, [key, value]) => {
-        acc[key.replace(/[.$#\[\]\/]/g, '_')] = value;
+        acc[key.replace(/[.$#[\]/]/g, '_')] = value;
         return acc;
     }, {} as Record<string, Record<string, number>>);
 
@@ -378,7 +379,7 @@ export async function addPress2PlanEntry(date: string, entry: Omit<Press2PlanEnt
     }
     
     const sanitizedSelectedPaper = Object.entries(entry.selectedPaper || {}).reduce((acc, [key, value]) => {
-        acc[key.replace(/[.$#\[\]\/]/g, '_')] = value;
+        acc[key.replace(/[.$#[\]/]/g, '_')] = value;
         return acc;
     }, {} as Record<string, Record<string, number>>);
 

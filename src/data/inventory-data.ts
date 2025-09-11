@@ -21,8 +21,9 @@ const fulfillPaperInventoryMappingRef = ref(db, 'fulfillPaperInventoryMapping');
 const goodsReturnsRef = ref(db, 'goodsReturns');
 
 export const createStockKey = (design: string, size: string) => {
-    // New simplified key format: "Design Name-Size"
-    return `${design}-${size}`;
+    const safeDesign = design.replace(/[.$#[\]/]/g, '_');
+    const safeSize = size.replace(/\*/g, 'x');
+    return `${safeDesign}-${safeSize}`;
 }
 
 
@@ -540,7 +541,7 @@ export async function approveRawBoardSupply(supplyId: string): Promise<void> {
 // --- Paper Roll Supply ---
 
 const getStockKeyForPaperRollItem = (item: { designName: string; width: number; }) => {
-    return `${item.designName.replace(/\./g, '_')}-${item.width}`;
+    return `${item.designName.replace(/[.$#[\]/]/g, '_')}-${item.width}`;
 };
 
 async function uploadPaperRollReport(supplyId: string, file: File): Promise<{ url: string; fileName: string }> {
@@ -828,7 +829,7 @@ export async function approveChemicalSupply(supplyId: string): Promise<void> {
 // --- PVC Supply ---
 
 const getStockKeyForPvcItem = (item: { pvcType: string; width: number; }) => {
-    return `${item.pvcType.replace(/\./g, '_')}-${item.width}`;
+    return `${item.pvcType.replace(/[.$#[\]/]/g, '_')}-${item.width}`;
 };
 
 async function uploadPvcReport(supplyId: string, file: File): Promise<{ url: string; fileName: string }> {
@@ -1118,4 +1119,5 @@ export async function deleteGoodsReturn(returnToDelete: GoodsReturn): Promise<vo
 
 
     
+
 

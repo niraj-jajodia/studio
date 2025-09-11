@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -19,6 +20,10 @@ import { useAuth } from "@/context/auth-context";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 const standardWidths = [4, 3];
+
+const getStockKeyForPvcItem = (item: { pvcType: string; width: number; }) => {
+    return `${item.pvcType.replace(/[.$#[\]/]/g, '_')}-${item.width}`;
+};
 
 export default function PvcStockPage() {
     const { toast } = useToast();
@@ -43,7 +48,7 @@ export default function PvcStockPage() {
             if (pConfig?.pvcTypeOptions) {
                 pConfig.pvcTypeOptions.forEach(pvcType => {
                     standardWidths.forEach(width => {
-                        const key = `${pvcType.value.replace(/ /g, '_')}-${width}`;
+                        const key = getStockKeyForPvcItem({ pvcType: pvcType.value, width });
                         initialStock[key] = {
                             key,
                             pvcType: pvcType.value,
@@ -71,7 +76,7 @@ export default function PvcStockPage() {
         
         const rows = productConfig.pvcTypeOptions.flatMap(pvcType => 
             standardWidths.map(width => {
-                const key = `${pvcType.value.replace(/ /g, '_')}-${width}`;
+                const key = getStockKeyForPvcItem({ pvcType: pvcType.value, width });
                 const currentData = stockData[key] || {};
                 return [
                     `"${pvcType.value}"`,
@@ -131,7 +136,7 @@ export default function PvcStockPage() {
                         throw new Error(`Invalid Width in CSV on row ${i+1}: "${width}". It must be one of ${standardWidths.join(', ')}.`);
                     }
                     
-                    const key = `${pvcType.replace(/ /g, '_')}-${numericWidth}`;
+                    const key = getStockKeyForPvcItem({ pvcType, width: numericWidth });
                     if (uniqueKeys.has(key)) {
                         throw new Error(`Duplicate entry found in CSV on row ${i + 1} for PVC Type: "${pvcType}" and Width: ${numericWidth}. Each combination must be unique.`);
                     }

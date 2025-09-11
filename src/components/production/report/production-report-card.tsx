@@ -185,7 +185,7 @@ export function ProductionReportCard({ item, machine, date, report: initialRepor
         if (machine === 'dryer') {
             const dryerItem = item as DryerPlanEntry;
             const stock = await getPaperRollStock();
-            const stockKey = `${dryerItem.design.replace(/[.$#\\[\\]/\\/]/g, '_')}-${dryerItem.width}`;
+            const stockKey = `${dryerItem.design.replace(/[.$#[\]/]/g, '_')}-${dryerItem.width}`;
             const paperStock = stock[stockKey];
             if (paperStock) {
                 const gross = (paperStock.totalProcured || 0) - (paperStock.usedWeight || 0) - (paperStock.damagedWeight || 0) - (paperStock.inventoryAdjustment || 0);
@@ -456,7 +456,3 @@ export function ProductionReportCard({ item, machine, date, report: initialRepor
         </>
     );
 }
-
-    
-
-    
