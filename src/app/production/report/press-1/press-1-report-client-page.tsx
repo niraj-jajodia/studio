@@ -227,7 +227,7 @@ export function Press1ReportClientPage() {
                         description={`Log production for ${format(selectedDate, 'PPP')}`}
                     />
                     <div className="flex items-center gap-2">
-                         <Button onClick={handleGeneratePdf}>
+                         <Button size="sm" variant="outline" onClick={handleGeneratePdf}>
                             <FileText className="mr-2 h-4 w-4" />
                             Generate PDF
                         </Button>
