@@ -17,8 +17,15 @@ const rawBoardSupplyRef = ref(db, 'incomingStock/rawBoardSupply');
 const paperRollSupplyRef = ref(db, 'incomingStock/paperRollSupply');
 const chemicalSupplyRef = ref(db, 'incomingStock/chemicalSupply');
 const pvcSupplyRef = ref(db, 'incomingStock/pvcSupply');
-const fulfillInventoryMappingRef = ref(db, 'fulfillPaperInventoryMapping');
+const fulfillPaperInventoryMappingRef = ref(db, 'fulfillPaperInventoryMapping');
 const goodsReturnsRef = ref(db, 'goodsReturns');
+
+export const createStockKey = (design: string, size: string) => {
+    // Firebase keys can't contain ., $, #, [, ], /, or ASCII control characters.
+    const safeDesign = design.replace(/[.$#\[\]\/]/g, '_');
+    const safeSize = size.replace(/\*/g, 'x');
+    return `${safeDesign}-${safeSize}`;
+}
 
 
 export async function getRawBoardStock(): Promise<Record<string, RawBoardStockItem>> {
@@ -1096,5 +1103,6 @@ export async function deleteGoodsReturn(returnToDelete: GoodsReturn): Promise<vo
 
 
     
+
 
 

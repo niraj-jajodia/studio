@@ -23,6 +23,13 @@ import { PaperSelectionModal } from "./paper-selection-modal";
 import { ShiftSelectionModal } from "./shift-selection-modal";
 import { useToast } from "@/hooks/use-toast";
 
+const createStockKey = (design: string, size: string) => {
+    // Firebase keys can't contain ., $, #, [, ], /, or ASCII control characters.
+    const safeDesign = design.replace(/[.$#\[\]\/]/g, '_');
+    const safeSize = size.replace(/\*/g, 'x');
+    return `${safeDesign}-${safeSize}`;
+}
+
 
 type ItemData = {
     orderId: string;
@@ -120,12 +127,12 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
     }
     
     const handlePaperSelectionConfirm = (designName: string, quantities: Record<string, number>) => {
-        const safeDesignName = designName.replace(/[.\$#\[\]\/]/g, '_');
+        const safeDesignName = designName.replace(/[.$#\[\]\/]/g, '_');
         const newSelectedPaper = { ...selectedPaper, [safeDesignName]: quantities };
         setSelectedPaper(newSelectedPaper);
         
         const newSelectedQty = Object.values(quantities).reduce((a,b) => a+b, 0);
-        setDesignRequirements(prev => prev.map(req => req.designName.replace(/[.\$#\[\]\/]/g, '_') === safeDesignName ? { ...req, selectedQty: newSelectedQty } : req));
+        setDesignRequirements(prev => prev.map(req => req.designName.replace(/[.$#\[\]\/]/g, '_') === safeDesignName ? { ...req, selectedQty: newSelectedQty } : req));
         
         setIsPaperModalOpen(false);
         setCurrentDesignForModal(null);
@@ -157,7 +164,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                 onClose={() => setIsPaperModalOpen(false)}
                 requirement={designRequirements.find(r => r.designName === currentDesignForModal)!}
                 onConfirm={handlePaperSelectionConfirm}
-                initialSelections={selectedPaper[currentDesignForModal.replace(/[.\$#\[\]\/]/g, '_')] || {}}
+                initialSelections={selectedPaper[currentDesignForModal.replace(/[.$#\[\]\/]/g, '_')] || {}}
             />
         )}
 
