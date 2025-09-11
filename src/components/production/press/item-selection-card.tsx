@@ -92,8 +92,10 @@ function GeneratedKeysModal({
                         <ScrollArea className="h-64 border rounded-md">
                             <Table>
                                 <TableHeader>
-                                    <TableRow>
+                                     <TableRow>
                                         <TableHead className="text-xs">Key</TableHead>
+                                        <TableHead className="text-xs">Design</TableHead>
+                                        <TableHead className="text-xs">Size</TableHead>
                                         <TableHead className="text-xs">Qty</TableHead>
                                         <TableHead className="text-xs">Blk</TableHead>
                                     </TableRow>
@@ -101,7 +103,9 @@ function GeneratedKeysModal({
                                 <TableBody>
                                     {Object.entries(fullStock).map(([key, item]) => (
                                         <TableRow key={key}>
-                                            <TableCell className="font-mono text-xs truncate max-w-[150px]">{key}</TableCell>
+                                            <TableCell className="font-mono text-xs truncate max-w-[100px]">{item.key}</TableCell>
+                                            <TableCell className="text-xs truncate max-w-[100px]">{item.designName}</TableCell>
+                                            <TableCell className="text-xs">{item.size}</TableCell>
                                             <TableCell className="text-xs">{item.quantity || 0}</TableCell>
                                             <TableCell className="text-xs">{item.blocked || 0}</TableCell>
                                         </TableRow>
@@ -163,15 +167,11 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
         setAcRoomPaperStock(stock);
 
         const requirements: DesignRequirement[] = Array.from(designsToProcure.entries()).map(([designName, requiredQty]) => {
-            const stockForDesign = Object.values(stock).filter(s => 
-                s.designName === designName && 
-                ((s.quantity || 0) - (s.blocked || 0) > 0)
-            );
             return {
                 designName,
                 requiredQty,
                 selectedQty: 0,
-                availableStock: stockForDesign
+                availableStock: [] // This will be calculated in handleOpenPaperModal
             }
         });
         
@@ -253,6 +253,8 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
         if (!productConfig || !item.size) return;
         
         const [reqLength, reqWidth] = item.size.split('x').map(Number);
+        if (isNaN(reqLength) || isNaN(reqWidth)) return;
+
         const allPossibleSizes = productConfig.paperSizeOptions.map(p => p.value);
         const usableSizes = allPossibleSizes.filter(size => {
             const [stockLength, stockWidth] = size.split('x').map(Number);
@@ -263,7 +265,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
             return canFitAsIs || canFitRotated;
         });
 
-        // The bug fix is here: Pass the entire acRoomPaperStock to the modal
+        // Corrected filtering logic
         const stockForDesign = Object.values(acRoomPaperStock).filter(s => 
             s.designName === requirement.designName &&
             usableSizes.includes(s.size) &&
