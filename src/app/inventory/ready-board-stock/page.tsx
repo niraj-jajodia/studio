@@ -48,7 +48,7 @@ export default function ReadyBoardStockPage() {
         // This will be replaced by the hook, but let's keep the manual refresh capability
         try {
             const [data, pConfig] = await Promise.all([
-                initialReadyStock, // This will be stale, should re-fetch
+                getReadyBoardStock(),
                 getProductConfig()
             ]);
             
@@ -58,7 +58,7 @@ export default function ReadyBoardStockPage() {
         } finally {
             setLoading(false);
         }
-    }, [toast, initialReadyStock]);
+    }, [toast]);
 
     const handleOrderIdClick = async (orderId: string) => {
         if (orderId.toLowerCase() === 'stock') return;
@@ -100,8 +100,6 @@ export default function ReadyBoardStockPage() {
             item.thickness,
             `"${item.size}"`,
             `"${item.side1Design || ''}"`,
-            `"${item.side2Design || ''}"`,
-            `"${item.lamination}"`,
             `"${item.laminateFinish || ''}"`,
             `"${item.pvc || ''}"`,
             item.orderQuantity || 0,
@@ -232,6 +230,15 @@ export default function ReadyBoardStockPage() {
             setFilter("");
         }
         setIsFilterVisible(newVisibility);
+    };
+
+    const handleQuantityChange = (index: number, field: 'orderQuantity' | 'readyQuantity', value: string) => {
+        const newStockData = [...stockData];
+        const numValue = value === '' ? 0 : Number(value);
+        if (!isNaN(numValue)) {
+            newStockData[index] = { ...newStockData[index], [field]: numValue };
+            setStockData(newStockData);
+        }
     };
 
 
@@ -402,8 +409,22 @@ export default function ReadyBoardStockPage() {
                                             <TableCell>{item.lamination}</TableCell>
                                             <TableCell>{item.laminateFinish || 'N/A'}</TableCell>
                                             <TableCell>{item.pvc || 'N/A'}</TableCell>
-                                            <TableCell>{item.orderQuantity || "N/A"}</TableCell>
-                                            <TableCell className="font-semibold">{item.readyQuantity}</TableCell>
+                                            <TableCell>
+                                                <Input 
+                                                    type="number"
+                                                    value={item.orderQuantity || ""}
+                                                    onChange={(e) => handleQuantityChange(index, 'orderQuantity', e.target.value)}
+                                                    className="w-20"
+                                                />
+                                            </TableCell>
+                                            <TableCell>
+                                                <Input 
+                                                    type="number"
+                                                    value={item.readyQuantity}
+                                                    onChange={(e) => handleQuantityChange(index, 'readyQuantity', e.target.value)}
+                                                    className="w-20"
+                                                />
+                                            </TableCell>
                                         </TableRow>
                                     ))}
                                 </TableBody>
@@ -415,3 +436,5 @@ export default function ReadyBoardStockPage() {
         </MainLayout>
     );
 }
+
+    
