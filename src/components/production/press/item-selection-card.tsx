@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -262,7 +263,8 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
     }
     
     const handlePaperSelectionConfirm = (designName: string, quantities: Record<string, number>) => {
-        const safeDesignName = createStockKey(designName, ''); // Use createStockKey for sanitization
+        // Here, designName is the original, un-sanitized name passed to the modal
+        const safeDesignName = createStockKey(designName, '');
         const newSelectedPaper = { ...selectedPaper, [safeDesignName]: quantities };
         setSelectedPaper(newSelectedPaper);
         
@@ -413,6 +415,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                                     <div className="flex items-center gap-2">
                                         <span>{req.designName}</span>
                                         <Button
+                                            type="button"
                                             variant="ghost"
                                             size="icon"
                                             className="h-6 w-6"
@@ -421,7 +424,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                                             <Edit className="h-3 w-3" />
                                         </Button>
                                     </div>
-                                    <Badge variant={isMet ? 'default' : 'destructive'}>
+                                    <Badge variant={isMet ? "default" : "destructive"}>
                                         Required: {req.requiredQty}, Selected: {req.selectedQty}
                                     </Badge>
                                 </div>
