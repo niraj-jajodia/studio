@@ -13,7 +13,7 @@ import { getProductConfig } from "@/data/firebase-data";
 import { getRawBoardStock, updateRawBoardStock } from "@/data/inventory-data";
 import { ProductConfig, RawBoardStockItem } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, ResizableHeader } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/context/auth-context";
@@ -36,14 +36,6 @@ export default function RawBoardStockPage() {
     const [boardTypeFilter, setBoardTypeFilter] = React.useState("");
     const [isFilterVisible, setIsFilterVisible] = React.useState(false);
     const importInputRef = React.useRef<HTMLInputElement>(null);
-     const [columnWidths, setColumnWidths] = React.useState([200, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]);
-
-    const onResize = (index: number) => (e: any, { size }: any) => {
-        const nextWidths = [...columnWidths];
-        nextWidths[index] = size.width;
-        setColumnWidths(nextWidths);
-    };
-
 
     const fetchInitialData = React.useCallback(async () => {
         setLoading(true);
@@ -327,7 +319,7 @@ export default function RawBoardStockPage() {
                                     Current quantities for each type of raw board. Update via CSV import.
                                 </CardDescription>
                             </div>
-                            <div className="flex items-center gap-2">
+                             <div className="flex items-center gap-2">
                                 <TooltipProvider>
                                     <Tooltip>
                                         <TooltipTrigger asChild>
@@ -339,7 +331,7 @@ export default function RawBoardStockPage() {
                                             <p>Toggle Filter</p>
                                         </TooltipContent>
                                     </Tooltip>
-                                    <Tooltip>
+                                     <Tooltip>
                                         <TooltipTrigger asChild>
                                             <Button variant="outline" size="icon" onClick={fetchInitialData} disabled={loading}>
                                                 <RefreshCw />
@@ -382,7 +374,7 @@ export default function RawBoardStockPage() {
                                 </TooltipProvider>
                             </div>
                         </div>
-                         {isFilterVisible && (
+                        {isFilterVisible && (
                             <Input
                                 placeholder="Filter by Board Type..."
                                 value={boardTypeFilter}
@@ -396,31 +388,31 @@ export default function RawBoardStockPage() {
                             <Table>
                                 <TableHeader className="sticky top-0 bg-background z-10">
                                     <TableRow>
-                                        <ResizableHeader onResize={onResize(0)} width={columnWidths[0]}>Board Type</ResizableHeader>
-                                        <ResizableHeader onResize={onResize(1)} width={columnWidths[1]}>Thickness</ResizableHeader>
-                                        <ResizableHeader onResize={onResize(2)} width={columnWidths[2]}>Size</ResizableHeader>
-                                        <ResizableHeader onResize={onResize(3)} width={columnWidths[3]}>Procured</ResizableHeader>
-                                        <ResizableHeader onResize={onResize(4)} width={columnWidths[4]}>Order</ResizableHeader>
-                                        <ResizableHeader onResize={onResize(5)} width={columnWidths[5]}>Ready</ResizableHeader>
-                                        <ResizableHeader onResize={onResize(6)} width={columnWidths[6]}>B-Grade</ResizableHeader>
-                                        <ResizableHeader onResize={onResize(7)} width={columnWidths[7]}>Dispatched</ResizableHeader>
-                                        <ResizableHeader onResize={onResize(8)} width={columnWidths[8]}>Inv. Adj.</ResizableHeader>
-                                        <ResizableHeader onResize={onResize(9)} width={columnWidths[9]}>Gross Qty</ResizableHeader>
-                                        <ResizableHeader onResize={onResize(10)} width={columnWidths[10]}>Net Qty</ResizableHeader>
+                                        <TableHead>Board Type</TableHead>
+                                        <TableHead>Thickness</TableHead>
+                                        <TableHead>Size</TableHead>
+                                        <TableHead>Procured</TableHead>
+                                        <TableHead>Order</TableHead>
+                                        <TableHead>Ready</TableHead>
+                                        <TableHead>B-Grade</TableHead>
+                                        <TableHead>Dispatched</TableHead>
+                                        <TableHead>Inv. Adj.</TableHead>
+                                        <TableHead>Gross Qty</TableHead>
+                                        <TableHead>Net Qty</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {displayData.map(item => (
                                         <TableRow key={item.key}>
-                                            <TableCell style={{ width: `${columnWidths[0]}px` }} className="font-medium">{item.boardType}</TableCell>
-                                            <TableCell style={{ width: `${columnWidths[1]}px` }}>{item.thickness}mm</TableCell>
-                                            <TableCell style={{ width: `${columnWidths[2]}px` }}>{item.size}ft</TableCell>
-                                            <TableCell style={{ width: `${columnWidths[3]}px` }}>{item.totalProcured || 0}</TableCell>
-                                            <TableCell style={{ width: `${columnWidths[4]}px` }}>{item.totalOrder || 0}</TableCell>
-                                            <TableCell style={{ width: `${columnWidths[5]}px` }}>{item.totalReady || 0}</TableCell>
-                                            <TableCell style={{ width: `${columnWidths[6]}px` }}>{item.totalBGrade || 0}</TableCell>
-                                            <TableCell style={{ width: `${columnWidths[7]}px` }}>{item.totalDispatched || 0}</TableCell>
-                                            <TableCell style={{ width: `${columnWidths[8]}px` }}>
+                                            <TableCell className="font-medium">{item.boardType}</TableCell>
+                                            <TableCell>{item.thickness}mm</TableCell>
+                                            <TableCell>{item.size}ft</TableCell>
+                                            <TableCell>{item.totalProcured || 0}</TableCell>
+                                            <TableCell>{item.totalOrder || 0}</TableCell>
+                                            <TableCell>{item.totalReady || 0}</TableCell>
+                                            <TableCell>{item.totalBGrade || 0}</TableCell>
+                                            <TableCell>{item.totalDispatched || 0}</TableCell>
+                                            <TableCell>
                                                 <Input
                                                     type="number"
                                                     value={item.inventoryAdjustment || ""}
@@ -428,8 +420,8 @@ export default function RawBoardStockPage() {
                                                     className="w-20"
                                                 />
                                             </TableCell>
-                                            <TableCell style={{ width: `${columnWidths[9]}px` }} className="font-semibold">{item.grossQuantity}</TableCell>
-                                            <TableCell style={{ width: `${columnWidths[10]}px` }} className="font-semibold text-primary">{item.netQuantity}</TableCell>
+                                            <TableCell className="font-semibold">{item.grossQuantity}</TableCell>
+                                            <TableCell className="font-semibold text-primary">{item.netQuantity}</TableCell>
                                         </TableRow>
                                     ))}
                                     {displayData.length === 0 && (
@@ -448,4 +440,3 @@ export default function RawBoardStockPage() {
         </MainLayout>
     );
 }
-
