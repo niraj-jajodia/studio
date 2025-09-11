@@ -8,7 +8,7 @@ import { format, parseISO } from "date-fns";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, ChevronsUpDown, Check, Loader2, Trash2, Pencil, AlertTriangle } from "lucide-react";
+import { ArrowLeft, ChevronsUpDown, Check, Loader2, Trash2, Pencil, AlertTriangle, FileText } from "lucide-react";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -32,6 +32,8 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 
 function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: () => void }) {
     if (!error) return null;
@@ -44,14 +46,16 @@ function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: (
                         An Error Occurred
                     </DialogTitle>
                     <DialogDescription>
-                        The following error was encountered during the operation.
+                        The following error was encountered during the operation. This might be due to incomplete data or a problem connecting to the database.
+                        If a report was created before inventory mapping was implemented, it may need to be deleted and recreated.
                     </DialogDescription>
                 </DialogHeader>
                 <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm overflow-y-auto max-h-60">
-                    {error}
+                    <p className="font-bold text-foreground">Error Details:</p>
+                    <p>{error}</p>
                 </div>
                 <DialogFooter>
-                    <Button onClick={onClose}>Close</Button>
+                    <Button variant="outline" onClick={onClose}>Close</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
@@ -93,7 +97,7 @@ export function Press1PlanClientPage() {
             ]);
             
             const press1Items = Object.values(press1Data) as Press1PlanEntry[];
-            const press2Items = Object.values(press2Data) as Press2PlanEntry[];
+            const press2Items = Object.values(press2Data) as Press1PlanEntry[];
             const packingItems = Object.values(packingData) as PackingPlanEntry[];
 
 
@@ -190,6 +194,71 @@ export function Press1PlanClientPage() {
     
     const dayShiftItems = React.useMemo(() => plannedItems.filter(item => item.shift === 'Day'), [plannedItems]);
     const nightShiftItems = React.useMemo(() => plannedItems.filter(item => item.shift === 'Night'), [plannedItems]);
+    
+    const handleGeneratePdf = () => {
+        const doc = new jsPDF({ orientation: "landscape" });
+        
+        const generateShiftPage = (shiftName: 'Day' | 'Night', items: Press1PlanEntry[], isFirstPage: boolean) => {
+            if (!isFirstPage) {
+                doc.addPage();
+            }
+
+            doc.setFontSize(16);
+            doc.text("Press 1 Production Plan", 14, 15);
+            doc.setFontSize(10);
+            doc.text(`Date: ${format(selectedDate, 'PPP')} | Shift: ${shiftName}`, 14, 22);
+
+            const tableColumn = ["Customer Name", "Order Date", "Item", "Lamination", "Finish", "Planned Qty"];
+            const tableRows: any[][] = [];
+            
+            let totalQuantity = 0;
+
+            items.forEach(entry => {
+                totalQuantity += entry.plannedQuantity;
+
+                 const designString = [
+                    entry.item.side1Design,
+                    (entry.item.side2Design && !(entry.item.lamination === 'BSL' && entry.item.side1Design === entry.item.side2Design)) ? entry.item.side2Design : null
+                ].filter(Boolean).join(' / ');
+
+                const itemDescription = `${entry.item.boardType} ${entry.item.thickness}mm ${entry.item.size}ft - ${designString}`;
+
+                tableRows.push([
+                    entry.customerName,
+                    format(new Date(entry.order?.createdAt || Date.now()), 'PP'),
+                    itemDescription,
+                    entry.plannedLamination,
+                    entry.item.laminateFinish || 'N/A',
+                    entry.plannedQuantity.toLocaleString()
+                ]);
+            });
+
+            autoTable(doc, {
+                head: [tableColumn],
+                body: tableRows,
+                startY: 30,
+                foot: [['Total', '', '', '', '', { content: totalQuantity.toLocaleString(), styles: { halign: 'right' } }]],
+                footStyles: { fontStyle: 'bold', fillColor: [230, 230, 230], textColor: 20 },
+                columnStyles: {
+                    2: { cellWidth: 100 }, // Item column
+                }
+            });
+        };
+        
+        if (dayShiftItems.length > 0) {
+            generateShiftPage('Day', dayShiftItems, true);
+        }
+        if (nightShiftItems.length > 0) {
+            generateShiftPage('Night', nightShiftItems, dayShiftItems.length === 0);
+        }
+        
+        if(dayShiftItems.length === 0 && nightShiftItems.length === 0) {
+            toast({title: "No Data", description: "There is no planned production data to generate a PDF for."});
+            return;
+        }
+
+        doc.save(`Press1_Plan_${dateParam}.pdf`);
+    };
 
     const renderPlannedItemsTable = (items: Press1PlanEntry[]) => (
          <Table>
@@ -237,12 +306,18 @@ export function Press1PlanClientPage() {
                         title="Press 1 Production Plan"
                         description={`Planning for ${format(selectedDate, 'PPP')}`}
                     />
-                    <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
-                        <Link href={`/production/plan?date=${dateParam}`}>
-                            <ArrowLeft className="mr-2 h-4 w-4" />
-                            Back to Plan
-                        </Link>
-                    </Button>
+                    <div className="flex gap-2">
+                        <Button size="sm" variant="outline" onClick={handleGeneratePdf}>
+                            <FileText className="mr-2 h-4 w-4" />
+                            Generate PDF
+                        </Button>
+                        <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
+                            <Link href={`/production/plan?date=${dateParam}`}>
+                                <ArrowLeft className="mr-2 h-4 w-4" />
+                                Back to Plan
+                            </Link>
+                        </Button>
+                    </div>
                 </div>
                 
                 <Card>
