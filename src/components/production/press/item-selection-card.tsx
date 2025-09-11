@@ -54,6 +54,7 @@ function GeneratedKeysModal({
     onContinue, 
     design, 
     paperSize, 
+    usableSizes,
     keys,
     fullStock
 }: { 
@@ -61,7 +62,8 @@ function GeneratedKeysModal({
     onClose: () => void, 
     onContinue: () => void, 
     design: string, 
-    paperSize: string, 
+    paperSize: string,
+    usableSizes: string[], 
     keys: string[],
     fullStock: Record<string, AcRoomPaperStockItem>
 }) {
@@ -71,25 +73,46 @@ function GeneratedKeysModal({
                 <DialogHeader>
                     <DialogTitle>Inventory Lookup Details</DialogTitle>
                     <DialogDescription>
-                        For design <span className="font-bold">{design}</span> requiring size <span className="font-bold">{paperSize}</span>, the following keys will be used to search inventory. The full cached inventory is also shown below.
+                        This is a breakdown of how the system is searching for available paper stock.
                     </DialogDescription>
                 </DialogHeader>
-                <div className="grid grid-cols-2 gap-6 py-4">
-                    <div>
-                        <h4 className="font-semibold mb-2">Generated Lookup Keys</h4>
-                        <ScrollArea className="h-64 border rounded-md p-2">
-                             {keys.length > 0 ? (
-                                <ul className="list-disc list-inside">
-                                    {keys.map(key => <li key={key} className="font-mono text-xs">{key}</li>)}
-                                </ul>
-                            ) : (
-                                <p className="text-sm text-muted-foreground">No usable paper sizes found in configuration for this item.</p>
-                            )}
-                        </ScrollArea>
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 py-4">
+                    <div className="space-y-4">
+                        <div>
+                             <h4 className="font-semibold mb-2 text-sm">Step 1: Required Item</h4>
+                             <div className="p-2 border rounded-md text-sm">
+                                 <p><strong>Design:</strong> {design}</p>
+                                 <p><strong>Required Size:</strong> {paperSize}</p>
+                             </div>
+                        </div>
+                        <div>
+                             <h4 className="font-semibold mb-2 text-sm">Step 2: Find Usable Stock Sizes</h4>
+                              <ScrollArea className="h-24 border rounded-md p-2">
+                                {usableSizes.length > 0 ? (
+                                    <ul className="list-disc list-inside text-sm">
+                                        {usableSizes.map(size => <li key={size}>{size}</li>)}
+                                    </ul>
+                                ) : (
+                                    <p className="text-sm text-muted-foreground">No usable paper sizes found in configuration for this item.</p>
+                                )}
+                            </ScrollArea>
+                        </div>
+                        <div>
+                            <h4 className="font-semibold mb-2 text-sm">Step 3: Generate Lookup Keys</h4>
+                             <ScrollArea className="h-24 border rounded-md p-2">
+                                {keys.length > 0 ? (
+                                    <ul className="list-disc list-inside">
+                                        {keys.map(key => <li key={key} className="font-mono text-xs">{key}</li>)}
+                                    </ul>
+                                ) : (
+                                    <p className="text-sm text-muted-foreground">No keys generated.</p>
+                                )}
+                            </ScrollArea>
+                        </div>
                     </div>
                      <div>
-                        <h4 className="font-semibold mb-2">Full Cached AC Room Stock</h4>
-                        <ScrollArea className="h-64 border rounded-md">
+                        <h4 className="font-semibold mb-2 text-sm">Step 4: Full Cached AC Room Stock</h4>
+                        <ScrollArea className="h-80 border rounded-md">
                             <Table>
                                 <TableHeader>
                                      <TableRow>
@@ -117,7 +140,7 @@ function GeneratedKeysModal({
                 </div>
                 <DialogFooter>
                     <Button variant="outline" onClick={onClose}>Cancel</Button>
-                    <Button onClick={onContinue}>Continue to Select</Button>
+                    <Button onClick={onContinue}>Continue to Select Stock</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
@@ -139,6 +162,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
     
     const [isKeysModalOpen, setIsKeysModalOpen] = React.useState(false);
     const [keysForDisplay, setKeysForDisplay] = React.useState<string[]>([]);
+    const [usableSizesForDisplay, setUsableSizesForDisplay] = React.useState<string[]>([]);
     const [modalInfo, setModalInfo] = React.useState({ design: '', paperSize: '' });
 
     const { productConfig } = useOrderFormData();
@@ -167,11 +191,12 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
         setAcRoomPaperStock(stock);
 
         const requirements: DesignRequirement[] = Array.from(designsToProcure.entries()).map(([designName, requiredQty]) => {
+            const stockForDesign = Object.values(stock).filter(s => s.designName === designName);
             return {
                 designName,
                 requiredQty,
                 selectedQty: 0,
-                availableStock: []
+                availableStock: stockForDesign
             }
         });
         
@@ -265,19 +290,18 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
             return canFitAsIs || canFitRotated;
         });
 
-        // Correctly filter all available stock for the given design name first.
+        // The requirement object now correctly holds all stock for that design name.
         const stockForDesign = Object.values(acRoomPaperStock).filter(s => 
             s.designName === requirement.designName &&
             ((s.quantity || 0) - (s.blocked || 0) > 0)
         );
-
-        // Then, set this filtered list on the requirement object. The modal will handle displaying only the usable sizes.
         requirement.availableStock = stockForDesign;
 
         const generatedKeys = usableSizes.map(size => createStockKey(requirement.designName, size));
         
         setModalInfo({ design: requirement.designName, paperSize: item.size });
         setKeysForDisplay(generatedKeys);
+        setUsableSizesForDisplay(usableSizes);
         setIsKeysModalOpen(true);
         setCurrentDesignForModal(requirement.designName);
     };
@@ -315,6 +339,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
             onContinue={handleContinueFromKeysModal}
             design={modalInfo.design}
             paperSize={modalInfo.paperSize}
+            usableSizes={usableSizesForDisplay}
             keys={keysForDisplay}
             fullStock={acRoomPaperStock}
         />
