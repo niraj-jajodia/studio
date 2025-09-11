@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -126,7 +125,7 @@ export function Press1ReportClientPage() {
             doc.text(`Date: ${format(selectedDate, 'PPP')} | Shift: ${shiftName}`, 14, 22);
 
             const tableColumn = ["Customer Name", "Order Date", "Item", "Produced Qty", "B-Grade Qty", "Notes"];
-            const tableRows: any[][] = [];
+            const tableRows: any[] = [];
             
             let totalProduced = 0;
             let totalBGrade = 0;
@@ -156,8 +155,8 @@ export function Press1ReportClientPage() {
                     entry.customerName,
                     format(new Date(entry.item.orderId ? (entry.order?.createdAt || Date.now()) : Date.now()), 'PP'),
                     itemDescription,
-                    producedQty.toLocaleString(),
-                    bGradeQty.toLocaleString(),
+                    { content: producedQty.toLocaleString(), styles: { halign: 'right' } },
+                    { content: bGradeQty.toLocaleString(), styles: { halign: 'right' } },
                     report?.notes || ''
                 ]);
             });
@@ -174,7 +173,8 @@ export function Press1ReportClientPage() {
                 footStyles: { fontStyle: 'bold', fillColor: [230, 230, 230], textColor: 20 },
                 columnStyles: {
                     2: { cellWidth: 100 }, // Item column
-                }
+                },
+                headStyles: { fillColor: [41, 128, 185] },
             });
         };
         

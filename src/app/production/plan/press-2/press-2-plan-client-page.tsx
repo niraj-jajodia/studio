@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -227,7 +226,7 @@ export function Press2PlanClientPage() {
                     itemDescription,
                     entry.plannedLamination,
                     entry.item.laminateFinish || 'N/A',
-                    entry.plannedQuantity.toLocaleString()
+                    { content: entry.plannedQuantity.toLocaleString(), styles: { halign: 'right' } }
                 ]);
             });
 
@@ -237,8 +236,10 @@ export function Press2PlanClientPage() {
                 startY: 30,
                 foot: [['Total', '', '', '', '', { content: totalQuantity.toLocaleString(), styles: { halign: 'right' } }]],
                 footStyles: { fontStyle: 'bold', fillColor: [230, 230, 230], textColor: 20 },
+                headStyles: { fillColor: [41, 128, 185] },
                 columnStyles: {
                     2: { cellWidth: 100 }, // Item column
+                    5: { cellWidth: 20 }, // Planned Qty
                 }
             });
         };

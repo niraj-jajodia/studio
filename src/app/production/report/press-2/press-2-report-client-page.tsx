@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -156,8 +155,8 @@ export function Press2ReportClientPage() {
                     entry.customerName,
                     format(new Date(entry.item.orderId ? (entry.order?.createdAt || Date.now()) : Date.now()), 'PP'),
                     itemDescription,
-                    producedQty.toLocaleString(),
-                    bGradeQty.toLocaleString(),
+                    { content: producedQty.toLocaleString(), styles: { halign: 'right' } },
+                    { content: bGradeQty.toLocaleString(), styles: { halign: 'right' } },
                     report?.notes || ''
                 ]);
             });
@@ -174,7 +173,8 @@ export function Press2ReportClientPage() {
                 footStyles: { fontStyle: 'bold', fillColor: [230, 230, 230], textColor: 20 },
                 columnStyles: {
                     2: { cellWidth: 100 }, // Item column
-                }
+                },
+                headStyles: { fillColor: [41, 128, 185] },
             });
         };
         

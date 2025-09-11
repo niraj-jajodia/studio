@@ -83,11 +83,13 @@ export function DryerPlanClientPage() {
         const tableColumn = ["Design Name", "Paper Size", "Quantity (pcs)"];
         const tableRows: any[][] = [];
 
+        let totalQuantity = 0;
         dryerEntries.forEach(entry => {
+            totalQuantity += entry.quantity;
             const row = [
                 entry.design,
                 entry.paperSize,
-                entry.quantity.toLocaleString()
+                { content: entry.quantity.toLocaleString(), styles: { halign: 'right' } }
             ];
             tableRows.push(row);
         });
@@ -96,6 +98,9 @@ export function DryerPlanClientPage() {
             head: [tableColumn],
             body: tableRows,
             startY: 30,
+            foot: [['Total', '', { content: totalQuantity.toLocaleString(), styles: { halign: 'right' } }]],
+            footStyles: { fontStyle: 'bold' },
+            headStyles: { fillColor: [41, 128, 185] },
         });
 
         doc.save(`Dryer_Plan_${dateParam}.pdf`);
@@ -182,7 +187,9 @@ export function DryerPlanClientPage() {
                 ) : (
                     <div className="flex flex-col items-center justify-center p-4 text-center text-sm text-muted-foreground border border-dashed rounded-lg min-h-[100px]">
                     <p>No designs added to the dryer plan for this date.</p>
-                    <p>Click "Add Design" to get started.</p>
+                    <Link href={`/production/plan/dryer/add?date=${dateParam}`} className="text-primary hover:underline" onClick={() => setIsNavigating(true)}>
+                        Click here to add a plan.
+                    </Link>
                 </div>
                 )}
             </CardContent>

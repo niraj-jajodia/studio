@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -94,18 +93,28 @@ export function DryerReportClientPage() {
 
         const tableColumn = ["Design Name", "Paper Size", "Planned Qty", "Produced Qty", "Opening Wt (kg)", "Paper Used (kg)", "Paper Wastage (kg)", "Closing Wt (kg)", "Notes"];
         const tableRows: any[][] = [];
+        
+        let totalPlanned = 0;
+        let totalProduced = 0;
+        let totalPaperUsed = 0;
+        let totalPaperWastage = 0;
 
         dryerEntries.forEach(entry => {
             const report = reports[entry.id];
+            totalPlanned += entry.quantity || 0;
+            totalProduced += report?.producedQty || 0;
+            totalPaperUsed += report?.paperUsed || 0;
+            totalPaperWastage += report?.paperWastage || 0;
+            
             const row = [
                 entry.design,
                 entry.paperSize,
-                entry.quantity.toLocaleString(),
-                report?.producedQty?.toLocaleString() || '0',
-                report?.openingWeight?.toFixed(2) || '0.00',
-                report?.paperUsed?.toFixed(2) || '0.00',
-                report?.paperWastage?.toFixed(2) || '0.00',
-                report?.closingWeight?.toFixed(2) || '0.00',
+                { content: (entry.quantity || 0).toLocaleString(), styles: { halign: 'right' } },
+                { content: (report?.producedQty || 0).toLocaleString(), styles: { halign: 'right' } },
+                { content: (report?.openingWeight || 0).toFixed(2), styles: { halign: 'right' } },
+                { content: (report?.paperUsed || 0).toFixed(2), styles: { halign: 'right' } },
+                { content: (report?.paperWastage || 0).toFixed(2), styles: { halign: 'right' } },
+                { content: (report?.closingWeight || 0).toFixed(2), styles: { halign: 'right' } },
                 report?.notes || '',
             ];
             tableRows.push(row);
@@ -115,6 +124,19 @@ export function DryerReportClientPage() {
             head: [tableColumn],
             body: tableRows,
             startY: 30,
+            headStyles: { fillColor: [41, 128, 185] },
+            foot: [[
+                'Total',
+                '',
+                { content: totalPlanned.toLocaleString(), styles: { halign: 'right' } },
+                { content: totalProduced.toLocaleString(), styles: { halign: 'right' } },
+                '',
+                { content: totalPaperUsed.toFixed(2), styles: { halign: 'right' } },
+                { content: totalPaperWastage.toFixed(2), styles: { halign: 'right' } },
+                '',
+                ''
+            ]],
+            footStyles: { fontStyle: 'bold', fillColor: [230, 230, 230], textColor: 20 },
         });
 
         doc.save(`Dryer_Report_${dateParam}.pdf`);
