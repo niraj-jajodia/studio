@@ -1,5 +1,4 @@
 
-
 import { db, storage } from "@/lib/firebase";
 import { AcRoomPaperStockItem, ChemicalStockItem, OrderItem, PaperRollSupply, PvcStockItem, RawBoardStockItem, RawBoardSupply, ReadyBoardStockItem, ChemicalSupply, PvcSupply, StockAllocation, Order, FulfillInventoryMapping, GoodsReturn } from "@/lib/types";
 import { get, ref, update, push, set, increment, remove, query, orderByChild, equalTo, onValue } from "firebase/database";
@@ -21,7 +20,8 @@ const fulfillPaperInventoryMappingRef = ref(db, 'fulfillPaperInventoryMapping');
 const goodsReturnsRef = ref(db, 'goodsReturns');
 
 export const createStockKey = (design: string, size: string) => {
-    const safeDesign = design.replace(/[.$#[\]/]/g, '_');
+    // Firebase keys can't contain ., $, #, [, ], /, or ASCII control characters.
+    const safeDesign = design.replace(/[.#$[\]/]/g, '_');
     const safeSize = size.replace(/\*/g, 'x');
     return `${safeDesign}-${safeSize}`;
 }
@@ -509,7 +509,7 @@ export async function deleteRawBoardSupply(supplyId: string): Promise<void> {
         if (supplyData.isApproved) {
             throw new Error("Cannot delete an approved supply record.");
         }
-
+        
         const stockUpdates: Record<string, any> = {};
         supplyData.items.forEach(item => {
             const key = getStockKeyForRawBoardItem(item);
@@ -685,7 +685,7 @@ export async function approvePaperRollSupply(supplyId: string): Promise<void> {
 // --- Chemical Supply ---
 
 const getStockKeyForChemicalItem = (item: { chemicalName: string; }) => {
-    return item.chemicalName.replace(/\./g, '_');
+    return item.chemicalName.replace(/[.$#[\]/]/g, '_');
 };
 
 async function uploadChemicalReport(supplyId: string, file: File): Promise<{ url: string; fileName: string }> {
@@ -1119,5 +1119,6 @@ export async function deleteGoodsReturn(returnToDelete: GoodsReturn): Promise<vo
 
 
     
+
 
 
