@@ -16,20 +16,13 @@ import { OrderItem, ProductionShift, ProductVariable, AcRoomPaperStockItem } fro
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { getAcRoomPaperStock } from "@/data/inventory-data";
+import { getAcRoomPaperStock, createStockKey } from "@/data/inventory-data";
 import { Loader2, Edit, Weight } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "../ui/badge";
 import { PaperSelectionModal } from "./paper-selection-modal";
 import { ShiftSelectionModal } from "./shift-selection-modal";
 import { useToast } from "@/hooks/use-toast";
-
-const createStockKey = (design: string, size: string) => {
-    // Firebase keys can't contain ., $, #, [, ], /, or ASCII control characters.
-    const safeDesign = design.replace(/[.$#\[\]\/]/g, '_');
-    const safeSize = size.replace(/\*/g, 'x');
-    return `${safeDesign}-${safeSize}`;
-}
-
+import { useOrderFormData } from "@/hooks/use-order-form-data";
 
 type ItemData = {
     orderId: string;
@@ -66,7 +59,10 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
     const [designRequirements, setDesignRequirements] = React.useState<DesignRequirement[]>([]);
     const [selectedPaper, setSelectedPaper] = React.useState<Record<string, Record<string, number>>>({}); // { designName: { stockKey: qty } }
     const [currentDesignForModal, setCurrentDesignForModal] = React.useState<string | null>(null);
+    const [acRoomPaperStock, setAcRoomPaperStock] = React.useState<Record<string, AcRoomPaperStockItem>>({});
 
+    const { productConfig } = useOrderFormData();
+    
     const shouldShowSide2 = item.side2Design && !(item.lamination === 'BSL' && item.side1Design === item.side2Design);
     
     const calculateRequirements = React.useCallback(async () => {
@@ -88,6 +84,8 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
         }
         
         const stock = await getAcRoomPaperStock();
+        setAcRoomPaperStock(stock);
+
         const requirements: DesignRequirement[] = Array.from(designsToProcure.entries()).map(([designName, requiredQty]) => {
             const stockForDesign = Object.values(stock).filter(s => 
                 s.designName === designName && 
@@ -110,6 +108,43 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
     React.useEffect(() => {
         calculateRequirements();
     }, [calculateRequirements]);
+
+
+    const acRoomStockDisplay = React.useMemo(() => {
+        if (!item.side1Design || !item.size || !productConfig || !acRoomPaperStock) return null;
+
+        const [reqLength, reqWidth] = item.size.split('x').map(Number);
+        if (isNaN(reqLength) || isNaN(reqWidth)) return null;
+
+        const allPossibleSizes = productConfig.paperSizeOptions.map(p => p.value);
+        const usableSizes = allPossibleSizes.filter(size => {
+            const [stockLength, stockWidth] = size.split('x').map(Number);
+            if (isNaN(stockLength) || isNaN(stockWidth)) return false;
+
+            const canFitAsIs = stockLength >= reqLength && stockWidth >= reqWidth;
+            const canFitRotated = stockLength >= reqWidth && stockWidth >= reqLength;
+            return canFitAsIs || canFitRotated;
+        });
+
+        const parts: string[] = [];
+
+        usableSizes.forEach(size => {
+            const key = createStockKey(item.side1Design!, size);
+            const stock = acRoomPaperStock[key];
+            if (stock) {
+                const netQuantity = (stock.quantity || 0) - (stock.blocked || 0);
+                if (netQuantity > 0) {
+                    parts.push(`${size} - ${netQuantity.toLocaleString()} pcs`);
+                }
+            }
+        });
+        
+        parts.sort((a,b) => a.localeCompare(b));
+
+        if (parts.length === 0) return null;
+
+        return `(Net AC Room: ${parts.join('; ')})`;
+    }, [item.side1Design, item.size, acRoomPaperStock, productConfig]);
 
 
     const handleAddToPlanClick = async () => {
@@ -221,6 +256,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                  {plannedLamination !== 'Plain' && (
                     <div className="p-4 border rounded-md bg-muted/50 space-y-4">
                         <h4 className="font-semibold text-sm">AC Room Paper Requirement</h4>
+                        {acRoomStockDisplay && <p className="text-xs text-muted-foreground">{acRoomStockDisplay}</p>}
                         {designRequirements.map(req => {
                             const isMet = req.selectedQty === req.requiredQty;
                             return (
@@ -259,3 +295,4 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
         </>
     );
 }
+    
