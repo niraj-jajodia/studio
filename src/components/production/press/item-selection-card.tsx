@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -148,6 +147,38 @@ function GeneratedKeysModal({
     )
 }
 
+interface DebugModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  debugInfo: { designName: string; quantities: Record<string, number> } | null;
+}
+
+function DebugModal({ isOpen, onClose, debugInfo }: DebugModalProps) {
+  if (!isOpen || !debugInfo) return null;
+  return (
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Debugging Information</DialogTitle>
+          <DialogDescription>
+            This is the data received from the paper selection modal.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="py-4 space-y-2">
+          <p><span className="font-semibold">Design Name:</span> {debugInfo.designName}</p>
+          <p className="font-semibold">Quantities:</p>
+          <pre className="bg-muted p-2 rounded-md text-xs">
+            {JSON.stringify(debugInfo.quantities, null, 2)}
+          </pre>
+        </div>
+        <DialogFooter>
+          <Button onClick={onClose}>Close</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 
 export function ItemSelectionCard({ orderId, customerName, item, remainingQuantity, laminationOptions, onAddItemToPlan }: { orderId: string, customerName: string, item: OrderItem, remainingQuantity: number, laminationOptions: ProductVariable[], onAddItemToPlan: (data: any) => void }) {
     const { toast } = useToast();
@@ -165,6 +196,10 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
     const [keysForDisplay, setKeysForDisplay] = React.useState<string[]>([]);
     const [usableSizesForDisplay, setUsableSizesForDisplay] = React.useState<string[]>([]);
     const [modalInfo, setModalInfo] = React.useState({ design: '', paperSize: '' });
+    
+    // Debugging state
+    const [isDebugModalOpen, setIsDebugModalOpen] = React.useState(false);
+    const [debugInfo, setDebugInfo] = React.useState<{ designName: string; quantities: Record<string, number> } | null>(null);
 
     const { productConfig } = useOrderFormData();
     
@@ -262,15 +297,23 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
         setIsShiftModalOpen(true);
     }
     
-    const handlePaperSelectionConfirm = (designName: string, quantities: Record<string, number>) => {
-        setSelectedPaper(prev => ({ ...prev, [designName]: quantities }));
-        
-        const newSelectedQty = Object.values(quantities).reduce((a,b) => a+b, 0);
-        
-        setDesignRequirements(prev => prev.map(req => 
-            req.designName === designName ? { ...req, selectedQty: newSelectedQty } : req
-        ));
-        
+   const handlePaperSelectionConfirm = (designName: string, quantities: Record<string, number>) => {
+        if (currentDesignForModal) {
+            // Use the original, unsanitized design name from the state as the key
+            setSelectedPaper(prev => ({ ...prev, [currentDesignForModal]: quantities }));
+            
+            const newSelectedQty = Object.values(quantities).reduce((a,b) => a+b, 0);
+            
+            setDesignRequirements(prev => prev.map(req => 
+                req.designName === currentDesignForModal ? { ...req, selectedQty: newSelectedQty } : req
+            ));
+        }
+
+        // --- For Debugging ---
+        setDebugInfo({ designName, quantities });
+        setIsDebugModalOpen(true);
+        // --- End Debugging ---
+
         setIsPaperModalOpen(false);
         setCurrentDesignForModal(null);
     };
@@ -295,7 +338,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
         const generatedKeysSet = new Set(generatedKeys);
         
         const stockForDesign = Object.values(acRoomPaperStock).filter(s => 
-            s.key && generatedKeysSet.has(s.key)
+            s.designName === requirement.designName && generatedKeysSet.has(s.key)
         );
 
         setDesignRequirements(prev => prev.map(r => r.designName === requirement.designName ? {...r, availableStock: stockForDesign} : r));
@@ -359,6 +402,13 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
             onClose={() => setIsShiftModalOpen(false)}
             onConfirm={handleShiftSelectionConfirm}
         />
+
+        <DebugModal 
+            isOpen={isDebugModalOpen} 
+            onClose={() => setIsDebugModalOpen(false)} 
+            debugInfo={debugInfo} 
+        />
+
 
         <Card>
             <CardContent className="p-4 flex flex-col gap-4">
