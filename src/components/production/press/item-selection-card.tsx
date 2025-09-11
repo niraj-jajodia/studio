@@ -164,7 +164,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
     const [productionQuantity, setProductionQuantity] = React.useState(remainingQuantity);
     const [plannedLamination, setPlannedLamination] = React.useState(item.lamination);
     const [designRequirements, setDesignRequirements] = React.useState<DesignRequirement[]>([]);
-    const [selectedPaper, setSelectedPaper] = React.useState<Record<string, Record<string, number>>>({}); // { designName: { stockKey: qty } }
+    const [selectedPaper, setSelectedPaper] = React.useState<Record<string, Record<string, number>>>({}); // { sanitizedDesignName: { stockKey: qty } }
     const [currentDesignForModal, setCurrentDesignForModal] = React.useState<string | null>(null);
     const [acRoomPaperStock, setAcRoomPaperStock] = React.useState<Record<string, AcRoomPaperStockItem>>({});
     
@@ -272,7 +272,8 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
     
    const handlePaperSelectionConfirm = (designName: string, quantities: Record<string, number>) => {
         if (currentDesignForModal) {
-            setSelectedPaper(prev => ({ ...prev, [currentDesignForModal]: quantities }));
+            const sanitizedKey = createStockKey(currentDesignForModal, ''); // just to sanitize the design part
+            setSelectedPaper(prev => ({ ...prev, [sanitizedKey]: quantities }));
             
             const newSelectedQty = Object.values(quantities).reduce((a,b) => a+b, 0);
             
@@ -309,11 +310,8 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
 
         setDesignRequirements(prev => prev.map(r => r.designName === requirement.designName ? {...r, availableStock: stockForDesign} : r));
         
-        setModalInfo({ design: requirement.designName, paperSize: item.size });
-        setKeysForDisplay(generatedKeys);
-        setUsableSizesForDisplay(usableSizes);
-        setIsKeysModalOpen(true);
         setCurrentDesignForModal(requirement.designName);
+        setIsPaperModalOpen(true);
     };
 
     const handleContinueFromKeysModal = () => {
@@ -359,7 +357,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                 onClose={() => setIsPaperModalOpen(false)}
                 requirement={designRequirements.find(r => r.designName === currentDesignForModal)!}
                 onConfirm={handlePaperSelectionConfirm}
-                initialSelections={selectedPaper[currentDesignForModal] || {}}
+                initialSelections={selectedPaper[createStockKey(currentDesignForModal, '')] || {}}
             />
         )}
 
@@ -419,6 +417,9 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                         {acRoomStockDisplay && <p className="text-xs text-muted-foreground">{acRoomStockDisplay}</p>}
                         {designRequirements.map(req => {
                             const isMet = req.selectedQty === req.requiredQty;
+                            const sanitizedKey = createStockKey(req.designName, '');
+                            const actualSelected = Object.values(selectedPaper[sanitizedKey] || {}).reduce((a, b) => a + b, 0);
+
                             return (
                                 <div key={req.designName} className="flex justify-between items-center text-sm">
                                     <div className="flex items-center gap-2">
@@ -434,7 +435,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                                         </Button>
                                     </div>
                                     <Badge variant={isMet ? "default" : "destructive"}>
-                                        Required: {req.requiredQty}, Selected: {req.selectedQty}
+                                        Required: {req.requiredQty}, Selected: {actualSelected}
                                     </Badge>
                                 </div>
                             )

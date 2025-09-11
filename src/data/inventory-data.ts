@@ -307,21 +307,7 @@ export async function getAcRoomPaperStock(): Promise<Record<string, AcRoomPaperS
     try {
         const snapshot = await get(acRoomPaperStockRef);
         if (snapshot.exists()) {
-            const data = snapshot.val();
-            // The key is the design-size combination, so we need to parse it and add it to the object
-            return Object.entries(data).reduce((acc, [key, value]) => {
-                const parts = key.split('-');
-                const size = parts.pop() || '';
-                const designName = parts.join('-');
-                
-                acc[key] = { 
-                    ...(value as Omit<AcRoomPaperStockItem, 'key' | 'designName' | 'size'>), 
-                    key,
-                    designName,
-                    size,
-                };
-                return acc;
-            }, {} as Record<string, AcRoomPaperStockItem>);
+            return snapshot.val();
         }
         return {};
     } catch (error) {
@@ -472,10 +458,10 @@ export async function updateRawBoardSupply(supplyId: string, supplyData: Omit<Ra
         const bGradeDiff = newB - oldB;
 
         if (aGradeDiff !== 0) {
-            stockUpdates[`${key}/totalProcured`] = increment(aGradeDiff);
+            updates[`${key}/totalProcured`] = increment(aGradeDiff);
         }
         if (bGradeDiff !== 0) {
-            stockUpdates[`${key}/totalBGrade`] = increment(bGradeDiff);
+            updates[`${key}/totalBGrade`] = increment(bGradeDiff);
         }
     });
 
@@ -1119,6 +1105,7 @@ export async function deleteGoodsReturn(returnToDelete: GoodsReturn): Promise<vo
 
 
     
+
 
 
 
