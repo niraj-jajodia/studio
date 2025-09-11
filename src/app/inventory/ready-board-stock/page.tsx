@@ -6,7 +6,7 @@ import * as z from "zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, PlusCircle, ChevronsUpDown, Check, Undo2, Pencil, Trash2, Upload, Eye, FileSpreadsheet, Filter, Save } from "lucide-react";
+import { ArrowLeft, Loader2, PlusCircle, ChevronsUpDown, Check, Undo2, Pencil, Trash2, Upload, Eye, FileSpreadsheet, Filter, Save, RefreshCw, Download } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
@@ -140,7 +140,7 @@ export default function ReadyBoardStockPage() {
         } finally {
             setSaving(false);
         }
-    }
+    };
 
     const handleExport = () => {
         const headers = ["Order ID", "Customer Name", "Order Item ID", "Board Type", "Thickness (mm)", "Size (ft)", "Design 1", "Design 2", "Lamination", "Finish", "PVC", "Order Quantity", "Ready Quantity"];
@@ -415,6 +415,14 @@ export default function ReadyBoardStockPage() {
                                     </Tooltip>
                                     <Tooltip>
                                         <TooltipTrigger asChild>
+                                            <Button variant="outline" size="icon" onClick={fetchInitialData}>
+                                                <RefreshCw className="h-4 w-4" />
+                                            </Button>
+                                        </TooltipTrigger>
+                                        <TooltipContent><p>Refresh Data</p></TooltipContent>
+                                    </Tooltip>
+                                    <Tooltip>
+                                        <TooltipTrigger asChild>
                                             <Button variant="outline" size="icon" onClick={() => importInputRef.current?.click()}>
                                                 <Upload className="h-4 w-4" />
                                             </Button>
@@ -424,20 +432,23 @@ export default function ReadyBoardStockPage() {
                                     <Tooltip>
                                         <TooltipTrigger asChild>
                                             <Button variant="outline" size="icon" onClick={handleExport}>
-                                                <FileSpreadsheet className="h-4 w-4" />
+                                                <Download className="h-4 w-4" />
                                             </Button>
                                         </TooltipTrigger>
                                         <TooltipContent><p>Export CSV</p></TooltipContent>
                                     </Tooltip>
-                                     <Button onClick={() => setIsAddModalOpen(true)}>
-                                        <PlusCircle className="mr-2 h-4 w-4" />
-                                        Add Stock
-                                    </Button>
+                                     <Tooltip>
+                                        <TooltipTrigger asChild>
+                                            <Button variant="outline" size="icon" onClick={() => setIsAddModalOpen(true)}>
+                                                <PlusCircle className="h-4 w-4" />
+                                            </Button>
+                                        </TooltipTrigger>
+                                        <TooltipContent><p>Add Stock</p></TooltipContent>
+                                    </Tooltip>
                                     <Tooltip>
                                         <TooltipTrigger asChild>
                                             <Button onClick={handleSave} disabled={saving}>
-                                                {saving ? <Loader2 className="animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-                                                Save Changes
+                                                {saving ? <Loader2 className="animate-spin" /> : <Save />}
                                             </Button>
                                         </TooltipTrigger>
                                         <TooltipContent><p>Save Changes</p></TooltipContent>
