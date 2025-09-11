@@ -231,15 +231,20 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
             const canFitRotated = stockLength >= reqWidth && stockWidth >= reqLength;
             return canFitAsIs || canFitRotated;
         });
-
+        
         const generatedKeysSet = new Set(usableSizes.map(size => createStockKey(requirement.designName, size)));
         
-        const stockForDesign = Object.keys(acRoomPaperStock)
-            .filter(key => generatedKeysSet.has(key))
-            .map(key => acRoomPaperStock[key]);
+        const foundStockKeys = Object.keys(acRoomPaperStock).filter(key =>
+            generatedKeysSet.has(key)
+        );
+
+        const stockForDesign = foundStockKeys.map(key => ({
+            ...acRoomPaperStock[key],
+            key: key, // Ensure the key is part of the object
+        }));
 
         const updatedRequirement = { ...requirement, availableStock: stockForDesign };
-        
+
         const debugString = `
 == STEP 1: Debug Info ==
 Design Name: ${requirement.designName}
@@ -251,11 +256,8 @@ Usable Sizes: ${usableSizes.join(', ')}
 == STEP 3: Generate Sanitized Keys for Lookup ==
 Generated Keys: ${Array.from(generatedKeysSet).join(', ')}
 
-== STEP 4: Filter Cached AC Room Stock with Generated Keys ==
-Cached Stock Keys: ${Object.keys(acRoomPaperStock).join(', ')}
-Cached Stock Data:
+== STEP 4: Cached AC Room Stock ==
 ${JSON.stringify(acRoomPaperStock, null, 2)}
-
 
 == STEP 5: Resulting Stock for Modal ==
 Found Stock Items (${stockForDesign.length}):
