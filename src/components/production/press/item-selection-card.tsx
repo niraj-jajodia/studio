@@ -41,6 +41,13 @@ interface PackingItemSelectionCardProps {
     onSelectToggle: (itemId: string) => void;
 }
 
+type DesignRequirement = {
+    designName: string;
+    requiredQty: number;
+    selectedQty: number;
+    availableStock: AcRoomPaperStockItem[];
+};
+
 function GeneratedKeysModal({ 
     isOpen, 
     onClose, 
@@ -48,7 +55,7 @@ function GeneratedKeysModal({
     design, 
     paperSize, 
     keys,
-    fullStock 
+    fullStock
 }: { 
     isOpen: boolean, 
     onClose: () => void, 
@@ -94,7 +101,7 @@ function GeneratedKeysModal({
                                 <TableBody>
                                     {Object.entries(fullStock).map(([key, item]) => (
                                         <TableRow key={key}>
-                                            <TableCell className="font-mono text-xs truncate">{key}</TableCell>
+                                            <TableCell className="font-mono text-xs truncate max-w-[150px]">{key}</TableCell>
                                             <TableCell className="text-xs">{item.quantity || 0}</TableCell>
                                             <TableCell className="text-xs">{item.blocked || 0}</TableCell>
                                         </TableRow>
@@ -256,6 +263,15 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
             return canFitAsIs || canFitRotated;
         });
 
+        // The bug fix is here: Pass the entire acRoomPaperStock to the modal
+        const stockForDesign = Object.values(acRoomPaperStock).filter(s => 
+            s.designName === requirement.designName &&
+            usableSizes.includes(s.size) &&
+            ((s.quantity || 0) - (s.blocked || 0) > 0)
+        );
+
+        requirement.availableStock = stockForDesign;
+
         const generatedKeys = usableSizes.map(size => createStockKey(requirement.designName, size));
         
         setModalInfo({ design: requirement.designName, paperSize: item.size });
@@ -402,9 +418,3 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
         </>
     );
 }
-    
-
-    
-
-
-    
