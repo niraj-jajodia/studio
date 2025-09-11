@@ -21,10 +21,8 @@ const fulfillPaperInventoryMappingRef = ref(db, 'fulfillPaperInventoryMapping');
 const goodsReturnsRef = ref(db, 'goodsReturns');
 
 export const createStockKey = (design: string, size: string) => {
-    // Firebase keys can't contain ., $, #, [, ], /, or ASCII control characters.
-    const safeDesign = design.replace(/\./g, '_');
-    const safeSize = size.replace(/\*/g, 'x');
-    return `${safeDesign}-${safeSize}`;
+    // New simplified key format: "Design Name-Size"
+    return `${design}-${size}`;
 }
 
 
@@ -309,9 +307,18 @@ export async function getAcRoomPaperStock(): Promise<Record<string, AcRoomPaperS
         const snapshot = await get(acRoomPaperStockRef);
         if (snapshot.exists()) {
             const data = snapshot.val();
-            // The key is the design-size combination, so we need to add it to the object
+            // The key is the design-size combination, so we need to parse it and add it to the object
             return Object.entries(data).reduce((acc, [key, value]) => {
-                acc[key] = { ...(value as Omit<AcRoomPaperStockItem, 'key'>), key };
+                const parts = key.split('-');
+                const size = parts.pop() || '';
+                const designName = parts.join('-');
+                
+                acc[key] = { 
+                    ...(value as Omit<AcRoomPaperStockItem, 'key' | 'designName' | 'size'>), 
+                    key,
+                    designName,
+                    size,
+                };
                 return acc;
             }, {} as Record<string, AcRoomPaperStockItem>);
         }
@@ -372,7 +379,7 @@ export async function updatePvcStock(updates: Record<string, Partial<PvcStockIte
 // --- Raw Board Supply ---
 
 const getStockKeyForRawBoardItem = (item: { boardType: string; thickness: number; size: string; }) => {
-    return `${item.boardType}-${String(item.thickness).replace(/\./g, '_')}-${item.size}`;
+    return `${item.boardType}-${String(item.thickness).replace('.', '_')}-${item.size}`;
 }
 
 
@@ -1111,3 +1118,4 @@ export async function deleteGoodsReturn(returnToDelete: GoodsReturn): Promise<vo
 
 
     
+

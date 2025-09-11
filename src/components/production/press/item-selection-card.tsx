@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -17,7 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getAcRoomPaperStock, createStockKey } from "@/data/inventory-data";
-import { Loader2, Edit, Weight } from "lucide-react";
+import { Loader2, Edit, Weight, AlertTriangle, Images, Filter, ArrowDown, FileText } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { PaperSelectionModal } from "./paper-selection-modal";
 import { ShiftSelectionModal } from "./shift-selection-modal";
@@ -195,7 +196,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
                 designName,
                 requiredQty,
                 selectedQty: 0,
-                availableStock: [] // This will be populated when the modal is opened.
+                availableStock: []
             }
         });
         
@@ -292,7 +293,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
         const generatedKeys = usableSizes.map(size => createStockKey(requirement.designName, size));
         
         const stockForDesign = Object.values(acRoomPaperStock).filter(s => 
-            s.designName === requirement.designName
+            s.designName === requirement.designName && usableSizes.includes(s.size)
         );
 
         setDesignRequirements(prev => prev.map(r => r.designName === requirement.designName ? {...r, availableStock: stockForDesign} : r));
