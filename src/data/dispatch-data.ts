@@ -52,7 +52,7 @@ export async function addDispatchPlan(date: Date, planData: Omit<DispatchPlan, '
 }
 
 export async function updateDispatchPlan(originalDate: string, planId: string, planData: Omit<DispatchPlan, 'id' | 'createdAt'>): Promise<void> {
-    const newDateString = format(planData.dispatchDate, "yyyy-MM-dd");
+    const newDateString = format(new Date(planData.dispatchDate), "yyyy-MM-dd");
 
     const vehicleData: Omit<Vehicle, 'createdAt' | 'updatedAt'> = {
         vehicleNumber: planData.vehicleNumber,

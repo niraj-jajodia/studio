@@ -153,16 +153,19 @@ export function DispatchForm({ plan }: DispatchFormProps) {
             };
         });
 
-        const planPayload = {
-            ...data,
-            dispatchDate: data.dispatchDate,
-            items: planItems,
-        };
-
         if (isEditMode && plan) {
+             const planPayload = {
+                ...data,
+                dispatchDate: format(data.dispatchDate, "yyyy-MM-dd"), // Correctly format the date
+                items: planItems,
+            };
             await updateDispatchPlan(plan.dispatchDate, plan.id, planPayload);
             toast({ title: "Success", description: "Dispatch plan updated successfully." });
         } else {
+            const planPayload = {
+                ...data,
+                items: planItems,
+            };
             await addDispatchPlan(data.dispatchDate, planPayload);
             toast({ title: "Success", description: "Dispatch plan created successfully." });
         }
