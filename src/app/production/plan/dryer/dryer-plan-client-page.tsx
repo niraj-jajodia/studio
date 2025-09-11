@@ -6,7 +6,7 @@ import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Flame, PlusCircle, Trash2, Loader2, ArrowLeft, Pencil } from "lucide-react";
+import { Flame, PlusCircle, Trash2, Loader2, ArrowLeft, Pencil, FileText } from "lucide-react";
 import Link from "next/link";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { deleteDryerPlanEntry, getDryerPlanEntries } from "@/data/production-plan-data";
@@ -18,6 +18,8 @@ import { useAuth } from "@/context/auth-context";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { getProductionReportsForMachine } from "@/data/production-reports-data";
 import { cn } from "@/lib/utils";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 
 export function DryerPlanClientPage() {
     const { toast } = useToast();
@@ -69,6 +71,35 @@ export function DryerPlanClientPage() {
             toast({ title: "Error", description: "Failed to delete entry.", variant: "destructive" });
         }
     };
+    
+    const handleGeneratePdf = () => {
+        const doc = new jsPDF();
+        
+        doc.setFontSize(16);
+        doc.text("Dryer Production Plan", 14, 15);
+        doc.setFontSize(10);
+        doc.text(`Date: ${format(selectedDate, 'PPP')}`, 14, 22);
+
+        const tableColumn = ["Design Name", "Paper Size", "Quantity (pcs)"];
+        const tableRows: any[][] = [];
+
+        dryerEntries.forEach(entry => {
+            const row = [
+                entry.design,
+                entry.paperSize,
+                entry.quantity.toLocaleString()
+            ];
+            tableRows.push(row);
+        });
+
+        autoTable(doc, {
+            head: [tableColumn],
+            body: tableRows,
+            startY: 30,
+        });
+
+        doc.save(`Dryer_Plan_${dateParam}.pdf`);
+    };
 
 
   return (
@@ -92,12 +123,18 @@ export function DryerPlanClientPage() {
                     <CardTitle className="text-sm font-medium flex items-center gap-2"><Flame className="h-4 w-4" />Dryer Schedule</CardTitle>
                     <CardDescription>Designs planned for the dryer on this date.</CardDescription>
                 </div>
-                <Button asChild size="sm" onClick={() => setIsNavigating(true)}>
-                    <Link href={`/production/plan/dryer/add?date=${dateParam}`}>
-                        <PlusCircle className="mr-2 h-4 w-4" />
-                        Add Design
-                    </Link>
-                </Button>
+                <div className="flex gap-2">
+                     <Button size="sm" variant="outline" onClick={handleGeneratePdf} disabled={dryerEntries.length === 0}>
+                        <FileText className="mr-2 h-4 w-4" />
+                        Generate PDF
+                    </Button>
+                    <Button asChild size="sm" onClick={() => setIsNavigating(true)}>
+                        <Link href={`/production/plan/dryer/add?date=${dateParam}`}>
+                            <PlusCircle className="mr-2 h-4 w-4" />
+                            Add Design
+                        </Link>
+                    </Button>
+                </div>
             </CardHeader>
             <CardContent>
                 {loading ? (
