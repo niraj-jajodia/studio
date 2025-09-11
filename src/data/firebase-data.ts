@@ -332,13 +332,9 @@ export async function getCustomerByIdFirebase(customerId: string): Promise<Custo
 
 export async function getOrdersByCustomerId(customerId: string): Promise<Order[]> {
     try {
-        const snapshot = await get(query(ordersRef, orderByChild('customerId'), equalTo(customerId)));
-        if (snapshot.exists()) {
-            const data = snapshot.val();
-            return Object.entries(data).map(([id, orderData]) => toOrder(id, orderData))
-                .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-        }
-        return [];
+        const allOrders = await getOrdersFirebase();
+        const customerOrders = allOrders.filter(order => order.customerId === customerId);
+        return customerOrders.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     } catch (error) {
         console.error(`Error fetching orders for customer ${customerId}`, error);
         return [];
