@@ -18,7 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getAcRoomPaperStock, createStockKey } from "@/data/inventory-data";
 import { Loader2, Edit, Weight } from "lucide-react";
-import { Badge } from "../ui/badge";
+import { Badge } from "@/components/ui/badge";
 import { PaperSelectionModal } from "./paper-selection-modal";
 import { ShiftSelectionModal } from "./shift-selection-modal";
 import { useToast } from "@/hooks/use-toast";
@@ -49,7 +49,7 @@ type DesignRequirement = {
     availableStock: AcRoomPaperStockItem[];
 };
 
-function GeneratedKeysModal({ isOpen, onClose, design, paperSize, keys }: { isOpen: boolean, onClose: () => void, design: string, paperSize: string, keys: string[] }) {
+function GeneratedKeysModal({ isOpen, onClose, onContinue, design, paperSize, keys }: { isOpen: boolean, onClose: () => void, onContinue: () => void, design: string, paperSize: string, keys: string[] }) {
     return (
         <Dialog open={isOpen} onOpenChange={onClose}>
             <DialogContent>
@@ -69,7 +69,8 @@ function GeneratedKeysModal({ isOpen, onClose, design, paperSize, keys }: { isOp
                     )}
                 </div>
                 <DialogFooter>
-                    <Button onClick={onClose}>Continue</Button>
+                    <Button variant="outline" onClick={onClose}>Cancel</Button>
+                    <Button onClick={onContinue}>Continue</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
@@ -213,6 +214,7 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
         const usableSizes = allPossibleSizes.filter(size => {
             const [stockLength, stockWidth] = size.split('x').map(Number);
             if (isNaN(stockLength) || isNaN(stockWidth)) return false;
+            
             const canFitAsIs = stockLength >= reqLength && stockWidth >= reqWidth;
             const canFitRotated = stockLength >= reqWidth && stockWidth >= reqLength;
             return canFitAsIs || canFitRotated;
@@ -255,7 +257,8 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
         <>
         <GeneratedKeysModal 
             isOpen={isKeysModalOpen}
-            onClose={handleContinueFromKeysModal}
+            onClose={() => setIsKeysModalOpen(false)}
+            onContinue={handleContinueFromKeysModal}
             design={modalInfo.design}
             paperSize={modalInfo.paperSize}
             keys={keysForDisplay}
