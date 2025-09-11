@@ -1,4 +1,3 @@
-
 "use client";
 
 import * as React from "react";
@@ -36,6 +35,7 @@ const filterTitles: Record<FilterType, string> = {
 const startOfFY = (date: Date) => {
     const year = getYear(date);
     const month = getMonth(date);
+    // FY starts in April (month 3). If current month is before April, FY started last year.
     const startYear = month >= 3 ? year : year - 1;
     return new Date(startYear, 3, 1);
 };
@@ -43,14 +43,18 @@ const startOfFY = (date: Date) => {
 const endOfFY = (date: Date) => {
     const year = getYear(date);
     const month = getMonth(date);
+    // FY ends in March. If current month is before April, FY ends this year.
     const endYear = month >= 3 ? year + 1 : year;
     return new Date(endYear, 2, 31, 23, 59, 59, 999);
 };
 
 const COLORS = [
     "#8884d8", "#82ca9d", "#ffc658", "#ff7300", "#0088FE", "#00C49F", "#FFBB28", "#FF8042",
-    "#00C49F", "#FFBB28", "#FF8042", "#0088FE", "#A020F0", "#FF6347", "#4682B4", "#32CD32",
-    "#FFD700", "#6A5ACD", "#D2691E", "#2E8B57", "#DC143C", "#1E90FF"
+    "#A020F0", "#FF6347", "#4682B4", "#32CD32", "#FFD700", "#6A5ACD", "#D2691E", "#2E8B57", 
+    "#DC143C", "#1E90FF", "#DAA520", "#ADFF2F", "#FF69B4", "#4169E1", "#8A2BE2", "#7FFF00",
+    '#E6194B', '#3cb44b', '#ffe119', '#4363d8', '#f58231', '#911eb4', '#42d4f4', '#f032e6',
+    '#bfef45', '#fabed4', '#469990', '#dcbeff', '#9A6324', '#fffac8', '#800000', '#aaffc3',
+    '#808000', '#ffd8b1', '#000075', '#a9a9a9', '#ffffff', '#000000'
 ];
 
 
