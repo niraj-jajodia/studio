@@ -263,12 +263,13 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
     }
     
     const handlePaperSelectionConfirm = (designName: string, quantities: Record<string, number>) => {
-        // Here, designName is the original, un-sanitized name passed to the modal
-        const newSelectedPaper = { ...selectedPaper, [designName]: quantities };
-        setSelectedPaper(newSelectedPaper);
+        setSelectedPaper(prev => ({ ...prev, [designName]: quantities }));
         
         const newSelectedQty = Object.values(quantities).reduce((a,b) => a+b, 0);
-        setDesignRequirements(prev => prev.map(req => req.designName === designName ? { ...req, selectedQty: newSelectedQty } : req));
+        
+        setDesignRequirements(prev => prev.map(req => 
+            req.designName === designName ? { ...req, selectedQty: newSelectedQty } : req
+        ));
         
         setIsPaperModalOpen(false);
         setCurrentDesignForModal(null);
