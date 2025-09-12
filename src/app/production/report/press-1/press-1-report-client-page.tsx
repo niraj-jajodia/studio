@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -8,25 +7,34 @@ import { format, parseISO } from "date-fns";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, FileText, AlertTriangle } from "lucide-react";
+import { ArrowLeft, ChevronsUpDown, Check, Loader2, Trash2, Pencil, AlertTriangle, FileText } from "lucide-react";
 import Link from "next/link";
-import { useToast } from "@/hooks/use-toast";
-import { useAuth } from "@/context/auth-context";
-import { Press1PlanEntry, ProductionReportEntry } from "@/lib/types";
-import { getPress1PlanEntries } from "@/data/production-plan-data";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Order, Press1PlanEntry, ProductConfig, OrderItem, ProductionShift, ProductionReportEntry } from "@/lib/types";
+import { getOrdersFirebase, getProductConfig, updateOrderFirebase, getOrderByIdFirebase } from "@/data/firebase-data";
 import { getProductionReportsForMachine, getProductionReports } from "@/data/production-reports-data";
-import { ProductionReportCard } from "@/components/production/report/production-report-card";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
+import { useToast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
+import { ItemSelectionCard } from "@/components/production/press/item-selection-card";
+import { addPress1PlanEntry, getPress1PlanEntries, deletePress1PlanEntry, getPress2PlanEntries, getPackingPlanEntries } from "@/data/production-plan-data";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useAuth } from "@/context/auth-context";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
+import {
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import {
   AlertDialog,
   AlertDialogContent,
   AlertDialogHeader,
 } from "@/components/ui/alert-dialog";
-import { DialogFooter, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+import { ProductionReportCard } from "@/components/production/report/production-report-card";
 
 interface ExtendedPress1PlanEntry extends Press1PlanEntry {
     report?: ProductionReportEntry;
@@ -48,7 +56,7 @@ function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: (
                         If a report was created before inventory mapping was implemented, it may need to be deleted and recreated.
                     </DialogDescription>
                 </AlertDialogHeader>
-                <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm overflow-y-auto max-h-60">
+                <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm font-mono overflow-y-auto max-h-60">
                     <p className="font-bold text-foreground">Error Details:</p>
                     <p>{error}</p>
                 </div>
@@ -61,9 +69,9 @@ function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: (
 }
 
 export function Press1ReportClientPage() {
-    const { toast } = useToast();
     const router = useRouter();
     const searchParams = useSearchParams();
+    const { toast } = useToast();
     const { setIsNavigating } = useAuth();
     
     const dateParam = searchParams.get('date');

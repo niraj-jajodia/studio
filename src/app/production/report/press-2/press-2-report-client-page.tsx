@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -36,7 +35,7 @@ interface ExtendedPress2PlanEntry extends Press2PlanEntry {
 function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: () => void }) {
     if (!error) return null;
     return (
-        <AlertDialog open={!!error} onOpenChange={onClose}>
+        <AlertDialog open={!!error} onOpenChange={(open) => !open && onClose()}>
             <AlertDialogContent>
                 <AlertDialogHeader>
                     <DialogTitle className="flex items-center gap-2">
@@ -48,7 +47,7 @@ function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: (
                         If a report was created before inventory mapping was implemented, it may need to be deleted and recreated.
                     </DialogDescription>
                 </AlertDialogHeader>
-                <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm overflow-y-auto max-h-60">
+                <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm font-mono overflow-y-auto max-h-60">
                     <p className="font-bold text-foreground">Error Details:</p>
                     <p>{error}</p>
                 </div>
