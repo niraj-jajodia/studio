@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Flame, Layers, Package, ChevronRight, PowerOff, Loader2, Beaker, Snowflake, ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { getProductionReports, ReportInfo, setProductionShutdownStatus } from "@/data/production-reports-data";
-import { getProductionPlanDates, freezeDay } from "@/data/production-plan-data";
+import { getProductionPlanDates, freezeDay, unfreezeDay } from "@/data/production-plan-data";
 import { useToast } from "@/hooks/use-toast";
 import { Attachments } from "@/components/production/attachments";
 import { Label } from "@/components/ui/label";
@@ -79,8 +79,8 @@ export default function ProductionPlanPage() {
     const [planDates, setPlanDates] = React.useState<Record<string, boolean>>({});
     const [loadingReports, setLoadingReports] = React.useState(true);
     const [isShutdownModalOpen, setIsShutdownModalOpen] = React.useState(false);
-    const [isKettleModalOpen, setIsKettleModalOpen] = React.useState(false);
     const [isFreezeAlertOpen, setIsFreezeAlertOpen] = React.useState(false);
+    const [isUnfreezeAlertOpen, setIsUnfreezeAlertOpen] = React.useState(false);
     const [shutdownReason, setShutdownReason] = React.useState("");
     const [loading, setLoading] = React.useState(false);
 
@@ -118,10 +118,7 @@ export default function ProductionPlanPage() {
     const handleSectionClick = (link: string, isModal: boolean) => {
         if (isShutdown && !isFrozen) return; // Allow navigation if frozen but not if just shutdown
         if (isModal) {
-            if (isFrozen) return;
-            if (link === '#kettle') { 
-                setIsKettleModalOpen(true);
-            }
+            // Placeholder for future modal sections
         } else if (link !== "#" && selectedDate) {
             setIsNavigating(true);
             router.push(`${link}?date=${dateString}`);
@@ -169,7 +166,15 @@ export default function ProductionPlanPage() {
         }
     };
     
-    const handleFreezeDay = async () => {
+    const handleFreezeToggle = (checked: boolean) => {
+        if (checked) {
+            setIsFreezeAlertOpen(true);
+        } else {
+            setIsUnfreezeAlertOpen(true);
+        }
+    };
+    
+    const handleConfirmFreeze = async () => {
         if (!dateString) return;
         setLoading(true);
         setIsFreezeAlertOpen(false);
@@ -182,7 +187,22 @@ export default function ProductionPlanPage() {
         } finally {
             setLoading(false);
         }
-    }
+    };
+
+    const handleConfirmUnfreeze = async () => {
+        if (!dateString) return;
+        setLoading(true);
+        setIsUnfreezeAlertOpen(false);
+        try {
+            await unfreezeDay(dateString);
+            toast({ title: "Day Unfrozen", description: "Records for this day are now editable." });
+            fetchReportsAndPlans();
+        } catch (error: any) {
+            toast({ title: "Error", description: error.message, variant: "destructive" });
+        } finally {
+            setLoading(false);
+        }
+    };
 
     const handleConfirmShutdown = async () => {
         if (!selectedDate) return;
@@ -215,7 +235,21 @@ export default function ProductionPlanPage() {
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleFreezeDay} className="bg-destructive hover:bg-destructive/90">Freeze Day</AlertDialogAction>
+                        <AlertDialogAction onClick={handleConfirmFreeze} className="bg-destructive hover:bg-destructive/90">Freeze Day</AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+            <AlertDialog open={isUnfreezeAlertOpen} onOpenChange={setIsUnfreezeAlertOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Are you sure you want to unfreeze this day?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                           This will unlock all records for {selectedDate ? format(selectedDate, 'PPP') : ''}, allowing edits. This action will NOT revert any inventory changes made during the freeze process.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleConfirmUnfreeze}>Unfreeze</AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
@@ -238,36 +272,6 @@ export default function ProductionPlanPage() {
                 </DialogFooter>
                 </DialogContent>
             </Dialog>
-
-            <Dialog open={isKettleModalOpen} onOpenChange={setIsKettleModalOpen}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Create Kettle Plan</DialogTitle>
-                        <DialogDescription>Select production type and batch weight.</DialogDescription>
-                    </DialogHeader>
-                    <div className="space-y-4 py-4">
-                        <RadioGroup defaultValue="uf">
-                            <div className="flex items-center space-x-2">
-                                <RadioGroupItem value="uf" id="uf-radio"/>
-                                <Label htmlFor="uf-radio">UF Production</Label>
-                            </div>
-                             <div className="flex items-center space-x-2">
-                                <RadioGroupItem value="mf" id="mf-radio"/>
-                                <Label htmlFor="mf-radio">MF Production</Label>
-                            </div>
-                        </RadioGroup>
-                        <div className="grid gap-2">
-                            <Label htmlFor="batch-weight">Batch Weight (kg)</Label>
-                            <Input id="batch-weight" type="number" placeholder="Enter weight in kgs"/>
-                        </div>
-                    </div>
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setIsKettleModalOpen(false)}>Cancel</Button>
-                        <Button>Save Plan</Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
-
             <PageHeader
                 title="Production Plan"
                 description="Select a date and a section to view or create a production plan."
@@ -331,17 +335,22 @@ export default function ProductionPlanPage() {
                                     <CardTitle>Admin Actions</CardTitle>
                                 </CardHeader>
                                 <CardContent>
-                                    {isFrozen ? (
-                                        <div className="flex items-center gap-2 text-blue-600 font-semibold p-2 bg-blue-500/10 rounded-md">
-                                            <Snowflake className="h-5 w-5" />
-                                            <span>Day is Frozen</span>
-                                        </div>
-                                    ) : (
-                                        <Button size="sm" variant="destructive" onClick={() => setIsFreezeAlertOpen(true)} disabled={loading}>
-                                            <Snowflake className="mr-2 h-4 w-4" />
-                                            Freeze Day
-                                        </Button>
-                                    )}
+                                    <div className="flex items-center space-x-2">
+                                        <Label htmlFor="freeze-switch" className={isFrozen ? "text-blue-600" : "text-destructive"}>
+                                            {isFrozen ? "Day is Frozen" : "Freeze Day"}
+                                        </Label>
+                                        <Switch
+                                            id="freeze-switch"
+                                            checked={isFrozen}
+                                            onCheckedChange={handleFreezeToggle}
+                                            disabled={loading}
+                                        />
+                                    </div>
+                                    <p className="text-xs text-muted-foreground mt-2">
+                                        {isFrozen
+                                            ? "Unfreeze to allow edits. This will not revert inventory changes."
+                                            : "Freezing locks all plans and reports for this day and releases unused stock."}
+                                    </p>
                                 </CardContent>
                             </Card>
                         )}

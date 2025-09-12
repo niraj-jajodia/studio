@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Loader2, PowerOff, Flame, Layers, Package, ChevronRight, Beaker, Snowflake, ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { getProductionReports, ReportInfo, setProductionShutdownStatus } from "@/data/production-reports-data";
-import { getProductionPlanDates, freezeDay } from "@/data/production-plan-data";
+import { getProductionPlanDates, freezeDay, unfreezeDay } from "@/data/production-plan-data";
 import { useToast } from "@/hooks/use-toast";
 import { Attachments } from "@/components/production/attachments";
 import { Label } from "@/components/ui/label";
@@ -28,8 +28,6 @@ import {
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/context/auth-context";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Input } from "@/components/ui/input";
 
 const productionSections = [
   {
@@ -70,6 +68,7 @@ export default function ProductionReportPage() {
   const [loadingReports, setLoadingReports] = React.useState(true);
   const [isShutdownModalOpen, setIsShutdownModalOpen] = React.useState(false);
   const [isFreezeAlertOpen, setIsFreezeAlertOpen] = React.useState(false);
+  const [isUnfreezeAlertOpen, setIsUnfreezeAlertOpen] = React.useState(false);
   const [shutdownReason, setShutdownReason] = React.useState("");
   
   const isAdmin = userDetails?.role === 'Admin';
@@ -127,8 +126,16 @@ export default function ProductionReportPage() {
             }
         }
     };
+
+    const handleFreezeToggle = (checked: boolean) => {
+        if (checked) {
+            setIsFreezeAlertOpen(true);
+        } else {
+            setIsUnfreezeAlertOpen(true);
+        }
+    };
     
-    const handleFreezeDay = async () => {
+    const handleConfirmFreeze = async () => {
         if (!dateString) return;
         setLoading(true);
         setIsFreezeAlertOpen(false);
@@ -142,6 +149,21 @@ export default function ProductionReportPage() {
             setLoading(false);
         }
     }
+
+    const handleConfirmUnfreeze = async () => {
+        if (!dateString) return;
+        setLoading(true);
+        setIsUnfreezeAlertOpen(false);
+        try {
+            await unfreezeDay(dateString);
+            toast({ title: "Day Unfrozen", description: "Records for this day are now editable." });
+            fetchReports();
+        } catch (error: any) {
+            toast({ title: "Error", description: error.message, variant: "destructive" });
+        } finally {
+            setLoading(false);
+        }
+    };
 
 
     const handleConfirmShutdown = async () => {
@@ -187,7 +209,21 @@ export default function ProductionReportPage() {
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleFreezeDay} className="bg-destructive hover:bg-destructive/90">Freeze Day</AlertDialogAction>
+                        <AlertDialogAction onClick={handleConfirmFreeze} className="bg-destructive hover:bg-destructive/90">Freeze Day</AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+             <AlertDialog open={isUnfreezeAlertOpen} onOpenChange={setIsUnfreezeAlertOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Are you sure you want to unfreeze this day?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                           This will unlock all records for {selectedDate ? format(selectedDate, 'PPP') : ''}, allowing edits. This action will NOT revert any inventory changes made during the freeze process.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleConfirmUnfreeze}>Unfreeze</AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
@@ -274,17 +310,22 @@ export default function ProductionReportPage() {
                             <CardTitle>Admin Actions</CardTitle>
                         </CardHeader>
                         <CardContent>
-                            {isFrozen ? (
-                                <div className="flex items-center gap-2 text-blue-600 font-semibold p-2 bg-blue-500/10 rounded-md">
-                                    <Snowflake className="h-5 w-5" />
-                                    <span>Day is Frozen</span>
-                                </div>
-                            ) : (
-                                <Button size="sm" variant="destructive" onClick={() => setIsFreezeAlertOpen(true)} disabled={loading}>
-                                    <Snowflake className="mr-2 h-4 w-4" />
-                                    Freeze Day
-                                </Button>
-                            )}
+                             <div className="flex items-center space-x-2">
+                                <Label htmlFor="freeze-switch" className={isFrozen ? "text-blue-600" : "text-destructive"}>
+                                    {isFrozen ? "Day is Frozen" : "Freeze Day"}
+                                </Label>
+                                <Switch
+                                    id="freeze-switch"
+                                    checked={isFrozen}
+                                    onCheckedChange={handleFreezeToggle}
+                                    disabled={loading}
+                                />
+                            </div>
+                            <p className="text-xs text-muted-foreground mt-2">
+                                {isFrozen
+                                    ? "Unfreeze to allow edits. This will not revert inventory changes."
+                                    : "Freezing locks all plans and reports for this day and releases unused stock."}
+                            </p>
                         </CardContent>
                     </Card>
                 )}

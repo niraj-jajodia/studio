@@ -1,4 +1,5 @@
 
+
 import { db } from "@/lib/firebase";
 import { DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PaperRollStockItem, PackingPlanEntry, OrderItem, ProductionShift, RawBoardStockItem, AcRoomPaperStockItem, FulfillPaperInventoryMapping, Order, KettlePlanEntry } from "@/lib/types";
 import { get, ref, remove, set, push, update, increment, query, orderByChild, equalTo } from "firebase/database";
@@ -712,4 +713,12 @@ export async function freezeDay(dateString: string): Promise<void> {
     
     return update(ref(db), updates);
 }
+
+export async function unfreezeDay(dateString: string): Promise<void> {
+    const updates: Record<string, any> = {};
+    updates[`productionPlan/${dateString}/isFrozen`] = null;
+    updates[`production-reports/${dateString}/isFrozen`] = null;
+    return update(ref(db), updates);
+}
     
+
