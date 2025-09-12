@@ -8,7 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, PlusCircle, CalendarIcon, Trash2, Download, FileIcon, Pencil, Filter } from "lucide-react";
+import { ArrowLeft, Loader2, PlusCircle, CalendarIcon, Trash2, Download, FileIcon, Pencil, Filter, AlertTriangle } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
@@ -43,6 +43,7 @@ export default function CertificatesPage() {
     const [isModalOpen, setIsModalOpen] = React.useState(false);
     const [docToDelete, setDocToDelete] = React.useState<Certificate | null>(null);
     const [entryToEdit, setEntryToEdit] = React.useState<Certificate | null>(null);
+    const [errorDetails, setErrorDetails] = React.useState<string | null>(null);
 
     // Filter states
     const [isFilterVisible, setIsFilterVisible] = React.useState(false);
@@ -134,7 +135,7 @@ export default function CertificatesPage() {
                 await updateCertificate(entryToEdit, data.title, data.expiresAt, data.file);
                 toast({ title: "Success", description: "Certificate updated." });
             } else {
-                await uploadCertificate(data.file!, data.title, data.expiresAt?.toISOString());
+                await uploadCertificate(data.file!, data.title, data.expiresAt);
                 toast({ title: "Success", description: "Certificate uploaded." });
             }
             
@@ -142,8 +143,9 @@ export default function CertificatesPage() {
             setEntryToEdit(null);
             form.reset();
             fetchCertificates();
-        } catch (error) {
-            toast({ title: "Error", description: `Failed to save certificate.`, variant: "destructive" });
+        } catch (error: any) {
+            console.error("Failed to save certificate:", error);
+            setErrorDetails(error.message || 'An unknown error occurred.');
         } finally {
             setIsSubmitting(false);
         }
@@ -173,6 +175,25 @@ export default function CertificatesPage() {
                     <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction></AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
+
+            <Dialog open={!!errorDetails} onOpenChange={() => setErrorDetails(null)}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2">
+                           <AlertTriangle className="text-destructive"/> Upload Failed
+                        </DialogTitle>
+                        <DialogDescription>
+                           There was an error trying to save the certificate. Please see the details below.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="p-4 bg-muted text-destructive rounded-md text-sm">
+                        {errorDetails}
+                    </div>
+                    <DialogFooter>
+                        <Button onClick={() => setErrorDetails(null)}>Close</Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
             
              <Dialog open={isModalOpen} onOpenChange={(isOpen) => { if(!isOpen) setEntryToEdit(null); setIsModalOpen(isOpen);}}>
                 <DialogContent>

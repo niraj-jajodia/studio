@@ -566,7 +566,7 @@ export async function getCertificates(): Promise<Certificate[]> {
     }
 }
 
-export async function uploadCertificate(file: File, title: string, expiresAt?: string): Promise<Certificate> {
+export async function uploadCertificate(file: File, title: string, expiresAt?: Date): Promise<Certificate> {
     const newCertRef = push(certificatesRef);
     const newId = newCertRef.key!;
     
@@ -581,7 +581,7 @@ export async function uploadCertificate(file: File, title: string, expiresAt?: s
         url: downloadUrl,
         fileName: file.name,
         uploadedAt: new Date().toISOString(),
-        expiresAt,
+        expiresAt: expiresAt ? expiresAt.toISOString() : undefined,
     };
     
     await set(newCertRef, newCert);
