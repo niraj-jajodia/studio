@@ -55,9 +55,9 @@ function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: (
                     <p className="font-bold text-foreground">Error Details:</p>
                     <p>{error}</p>
                 </div>
-                <DialogFooter>
+                <AlertDialogFooter>
                     <Button variant="outline" onClick={onClose}>Close</Button>
-                </DialogFooter>
+                </AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>
     )
