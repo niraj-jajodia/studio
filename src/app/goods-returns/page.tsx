@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -353,7 +354,7 @@ export default function GoodsReturnsPage() {
           />
           <div className="flex gap-2">
             <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
-              <Link href="/">
+              <Link href="/production/dashboard">
                 <ArrowLeft className="mr-2 h-4 w-4" />
                 Back
               </Link>
