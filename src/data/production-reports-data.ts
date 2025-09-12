@@ -73,7 +73,7 @@ export async function setProductionShutdownStatus(date: Date, isShutdown: boolea
         };
         await set(reportDbRef, shutdownInfo);
     } else {
-        // If un-checking shutdown, and there's no report URL, just delete the entry.
+        // If un-checking shutdown, and there's no report URL or attachments, just delete the entry.
         if (existingData && !existingData.url && !existingData.attachments) {
             await remove(reportDbRef);
         } else if (existingData?.status === 'shutdown') {
@@ -200,7 +200,7 @@ export async function addProductionReportEntry(
     const producedQtyDiff = numericProduced - oldProducedQty;
     
     if (producedQtyDiff !== 0) {
-        const stockKey = `${dryerItem.design.replace(/[.$#\[\]/]/g, '_')}-${dryerItem.paperSize.replace(/\*/g, 'x')}`;
+        const stockKey = `${dryerItem.design.replace(/[.$#[\]/]/g, '_')}-${dryerItem.paperSize.replace(/\*/g, 'x')}`;
         updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(producedQtyDiff);
         
         updates[`inventory/acRoomPaperStock/${stockKey}/designName`] = dryerItem.design;
@@ -300,6 +300,7 @@ export async function addProductionReportEntry(
       updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(producedDifference);
     }
     
+    // Handle changes in excess quantity. First, revert the old excess if it exists.
     if (existingReport?.excessQuantity && existingReport.excessQuantity > 0 && existingReport.excessStockId) {
         const revertAmount = -existingReport.excessQuantity;
         updates[`inventory/readyBoardStock/${existingReport.excessStockId}/readyQuantity`] = increment(revertAmount);
@@ -308,7 +309,10 @@ export async function addProductionReportEntry(
     const isGenericStockProd = pressOrPackingItem.customerName.toLowerCase() === 'stock';
     const orderQty = pressOrPackingItem.item.quantity;
     
+    // A-Grade production for this order. It's the smaller of the produced quantity and the order's remaining need.
     const producedForOrder = isGenericStockProd ? 0 : Math.min(newProducedQty, orderQty);
+    
+    // Excess A-Grade production is what's left after fulfilling the order. B-Grade is not included.
     const excessQuantity = isGenericStockProd ? newProducedQty : Math.max(0, newProducedQty - orderQty);
     
     const baseReportData: Omit<ProductionReportEntry, 'id'> = {
@@ -591,5 +595,6 @@ const calculateWeight = (entry: { quantity?: number; paperSize?: string }): numb
 
 
     
+
 
 
