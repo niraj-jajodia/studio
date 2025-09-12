@@ -21,6 +21,8 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import {
   AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
@@ -29,6 +31,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogFooter, DialogDescription, DialogTitle, DialogHeader } from "@/components/ui/dialog";
 
 
 interface ExtendedPress2PlanEntry extends Press2PlanEntry {
