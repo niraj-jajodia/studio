@@ -25,30 +25,48 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { useOrderFormData } from "@/hooks/use-order-form-data";
-import { getOrderByIdFirebase, getProductConfig } from "@/data/firebase-data";
-import { useRouter } from "next/navigation";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { ImportProgressBar } from "@/components/orders/import-progress-bar";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { OrderItemForm } from "@/components/orders/order-item-form";
-import { orderItemSchema } from "@/components/orders/order-form";
 
 
-const addStockSchema = orderItemSchema.omit({ 
-    orderId: true,
-    orderItemStatus: true,
-    remainingqty: true,
-    isFulfilledFromStock: true,
-    fulfilledFromStockId: true,
-}).extend({
-    readyQuantity: z.coerce.number().min(1, "Quantity must be at least 1.")
-});
+function ErrorDetailModal({ error, onClose }: { error: string | null; onClose: () => void }) {
+    if (!error) return null;
+    return (
+        <Dialog open={!!error} onOpenChange={(open) => !open && onClose()}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2">
+                        <AlertTriangle className="text-destructive" />
+                        An Error Occurred
+                    </DialogTitle>
+                    <DialogDescription>
+                        There was an issue loading the data for the packing plan. Please see the technical details below.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm font-mono overflow-y-auto max-h-60">
+                    <p className="font-bold text-foreground">Error Details:</p>
+                    <p>{error}</p>
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" onClick={onClose}>Close</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    )
+}
 
-type AddStockFormValues = z.infer<typeof orderItemSchema>;
+const getItemDisplayString = (item: OrderItem) => {
+    const designs = (item.side1Design && item.side1Design === item.side2Design)
+        ? [item.side1Design]
+        : [item.side1Design, item.side2Design];
 
+    const designsString = designs.filter(Boolean).join(' / ');
+
+    return [
+        item.lamination,
+        designsString,
+        item.laminateFinish,
+        item.pvc,
+    ].filter(Boolean).join(' - ');
+};
 
 export default function PackingPlanClientPage() {
     const { setIsNavigating } = useAuth();
@@ -68,12 +86,13 @@ export default function PackingPlanClientPage() {
     const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
     const [returnToEdit, setReturnToEdit] = React.useState<GoodsReturn | null>(null);
     const [returnToDelete, setReturnToDelete] = React.useState<GoodsReturn | null>(null);
-    const [isFrozen, setIsFrozen] = React.useState(false);
-    const [plannedItems, setPlannedItems] = React.useState<PackingPlanEntry[]>([]);
+    const [error, setError] = React.useState<string | null>(null);
     
     const [isOrderPopoverOpen, setOrderPopoverOpen] = React.useState(false);
     
     const isEditMode = !!returnToEdit;
+    const [isFrozen, setIsFrozen] = React.useState(false);
+    const [plannedItems, setPlannedItems] = React.useState<PackingPlanEntry[]>([]);
 
     const selectedItem = selectedOrder && selectedItemId
         ? selectedOrder.items.find(item => item.id === selectedItemId)
@@ -102,6 +121,7 @@ export default function PackingPlanClientPage() {
 
     const fetchInitialData = React.useCallback(async () => {
         setLoading(true);
+        setError(null);
         try {
             const [allOrders, allReports] = await Promise.all([
                 getOrdersFirebase(),
@@ -115,12 +135,13 @@ export default function PackingPlanClientPage() {
                 const packingItems = await getPackingPlanEntries(dateParam);
                 setPlannedItems(packingItems);
             }
-        } catch (error) {
-            toast({ title: "Error", description: "Failed to load data.", variant: "destructive" });
+        } catch (error: any) {
+            console.error("Failed to load data.", error);
+            setError(error.message || "An unknown error occurred while loading data.");
         } finally {
             setLoading(false);
         }
-    }, [toast]);
+    }, []);
 
     React.useEffect(() => {
         fetchInitialData();
@@ -197,6 +218,8 @@ export default function PackingPlanClientPage() {
 
   return (
     <MainLayout>
+        <ErrorDetailModal error={error} onClose={() => setError(null)} />
+
         <AlertDialog open={!!returnToDelete} onOpenChange={setReturnToDelete}>
             <AlertDialogContent>
                 <AlertDialogHeader>
