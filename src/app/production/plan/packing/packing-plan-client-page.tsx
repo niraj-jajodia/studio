@@ -17,7 +17,6 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format, parseISO } from "date-fns";
 import { useSearchParams, useRouter } from "next/navigation";
-import { ItemSelectionCard as PressItemSelectionCard } from "@/components/production/press/item-selection-card"; // Reuse for item selection logic
 import { PackingItemSelectionCard } from "@/components/production/packing/packing-item-selection-card";
 import {
   Dialog,
@@ -29,6 +28,10 @@ import {
 } from "@/components/ui/dialog";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { cn } from "@/lib/utils";
+import { Check, ChevronsUpDown } from "lucide-react";
 
 function ErrorDetailModal({ error, onClose }: { error: string | null; onClose: () => void }) {
     if (!error) return null;
@@ -68,6 +71,8 @@ export default function PackingPlanClientPage() {
     const [plannedItems, setPlannedItems] = React.useState<PackingPlanEntry[]>([]);
     const [orders, setOrders] = React.useState<Order[]>([]);
     const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
+    const [selectedOrder, setSelectedOrder] = React.useState<Order | null>(null);
+    const [isOrderPopoverOpen, setOrderPopoverOpen] = React.useState(false);
     
     const dateParam = searchParams.get('date');
     const selectedDate = dateParam ? parseISO(dateParam) : new Date();
@@ -98,7 +103,7 @@ export default function PackingPlanClientPage() {
             const allPlannedItems = [...allPressItems, ...packingItems];
             
             const plannedQtyMap = allPlannedItems.reduce((acc, entry) => {
-                acc[entry.item.id] = (acc[entry.item.id] || 0) + entry.plannedQuantity;
+                acc[entry.item.id!] = (acc[entry.item.id!] || 0) + entry.plannedQuantity;
                 return acc;
             }, {} as Record<string, number>);
 
@@ -108,7 +113,7 @@ export default function PackingPlanClientPage() {
                     ...order,
                     items: order.items.map(item => ({
                         ...item,
-                        remainingqty: item.quantity - (plannedQtyMap[item.id] || 0)
+                        remainingqty: item.quantity - (plannedQtyMap[item.id!] || 0)
                     }))
                 }));
             
@@ -125,6 +130,15 @@ export default function PackingPlanClientPage() {
     React.useEffect(() => {
         fetchInitialData();
     }, [fetchInitialData]);
+    
+    const handleOrderSelection = (orderId: string | null) => {
+        if (orderId === null) {
+            setSelectedOrder(null);
+            return;
+        }
+        const order = orders.find(o => o.id === orderId);
+        setSelectedOrder(order || null);
+    };
 
     const handleAddItemToPlan = async (data: any) => {
         if (!dateParam) return;
@@ -147,6 +161,19 @@ export default function PackingPlanClientPage() {
             setError(error.message || "Could not delete plan entry.");
         }
     };
+    
+     const itemsForSelectedOrder = React.useMemo(() => {
+        if (!selectedOrder) return [];
+        const refreshedOrder = orders.find(o => o.id === selectedOrder.id);
+        if (!refreshedOrder) return [];
+
+        return refreshedOrder.items
+            .filter(item => 
+                (item.remainingqty ?? item.quantity) > 0 &&
+                (item.orderItemStatus === 'Completed' || (item.pvc && item.pvc !== 'No PVC'))
+            );
+    }, [selectedOrder, orders]);
+
     
     const handleGeneratePdf = () => {
         const doc = new jsPDF({ orientation: "landscape" });
@@ -209,12 +236,77 @@ export default function PackingPlanClientPage() {
           </div>
         </div>
 
-        <PackingItemSelectionCard
-            orders={orders}
-            productConfig={productConfig}
-            onAddItem={handleAddItemToPlan}
-            disabled={loading || isFrozen}
-        />
+        {!isFrozen && (
+            <>
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Select an Order</CardTitle>
+                        <CardDescription>Choose an active order to plan for packing.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        {loading ? (
+                            <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+                        ) : (
+                            <Popover open={isOrderPopoverOpen} onOpenChange={setOrderPopoverOpen}>
+                                <PopoverTrigger asChild>
+                                    <Button variant="outline" role="combobox" className={cn("w-full justify-between", !selectedOrder && "text-muted-foreground")}>
+                                        {selectedOrder ? `Order #${selectedOrder.id.substring(0,6)}... (${selectedOrder.customerName})` : "Select an order"}
+                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                    </Button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                    <Command>
+                                        <CommandInput placeholder="Search by Order ID or Customer..." />
+                                        <CommandList>
+                                            <CommandEmpty>No active orders found.</CommandEmpty>
+                                            <CommandGroup>
+                                                {orders.map((order) => (
+                                                    <CommandItem value={`${order.id} ${order.customerName}`} key={order.id} onSelect={() => {
+                                                        handleOrderSelection(order.id);
+                                                        setOrderPopoverOpen(false);
+                                                    }}>
+                                                        <Check className={cn("mr-2 h-4 w-4", order.id === selectedOrder?.id ? "opacity-100" : "opacity-0")} />
+                                                        <span>#{order.id.substring(0,6)}... - <strong>{order.customerName}</strong></span>
+                                                    </CommandItem>
+                                                ))}
+                                            </CommandGroup>
+                                        </CommandList>
+                                    </Command>
+                                </PopoverContent>
+                            </Popover>
+                        )}
+                    </CardContent>
+                </Card>
+
+                {selectedOrder && productConfig && (
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Select Items for Packing</CardTitle>
+                            <CardDescription>Choose items from order #{selectedOrder.id.substring(0,6)}...</CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            {loading ? (
+                                <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+                            ) : itemsForSelectedOrder.length > 0 ? (
+                                itemsForSelectedOrder.map((item) => (
+                                    <PackingItemSelectionCard
+                                        key={item.id}
+                                        order={selectedOrder}
+                                        item={item}
+                                        pvcTypeOptions={productConfig.pvcTypeOptions}
+                                        onAddItem={handleAddItemToPlan}
+                                        disabled={loading || isFrozen}
+                                    />
+                                ))
+                            ) : (
+                                <div className="text-center text-muted-foreground p-4">No remaining items to plan for packing in this order.</div>
+                            )}
+                        </CardContent>
+                    </Card>
+                )}
+            </>
+        )}
+        
 
         <Card>
             <CardHeader>
