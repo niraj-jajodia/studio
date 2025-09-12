@@ -53,7 +53,7 @@ const productionSections = [
     disabled: false,
     isModal: false
   },
-  {
+   {
     title: "Kettle",
     icon: Beaker,
     link: "/production/plan/kettle",
@@ -116,9 +116,10 @@ export default function ProductionPlanPage() {
     }
     
     const handleSectionClick = (link: string, isModal: boolean) => {
-        if (isShutdown || isFrozen) return;
+        if (isShutdown && !isFrozen) return; // Allow navigation if frozen
         if (isModal) {
-            if (link === '#kettle') { // Simple check for now
+            if (isFrozen) return;
+            if (link === '#kettle') { 
                 setIsKettleModalOpen(true);
             }
         } else if (link !== "#" && selectedDate) {
@@ -299,6 +300,7 @@ export default function ProductionPlanPage() {
                                             {selectedDate ? format(selectedDate, 'PPP') : '...'}
                                         </CardDescription>
                                     </div>
+                                    {!isFrozen && (
                                     <div className="flex items-center space-x-2">
                                         <Label htmlFor="shutdown-switch" className="text-sm font-medium text-destructive">
                                             Shut Down
@@ -310,6 +312,7 @@ export default function ProductionPlanPage() {
                                             disabled={!selectedDate || loading || (reportForSelectedDate?.attachments && !isShutdown) as boolean || isFrozen}
                                         />
                                     </div>
+                                    )}
                                 </div>
                             </CardHeader>
                             {(isShutdown || isFrozen) && (
@@ -333,7 +336,7 @@ export default function ProductionPlanPage() {
                             </CardContent>
                             )}
                         </Card>
-                         {isAdmin && !isFrozen && selectedDate && (
+                         {isAdmin && selectedDate && (
                              <Card>
                                 <CardHeader>
                                     <CardTitle>Admin Actions</CardTitle>
@@ -341,7 +344,7 @@ export default function ProductionPlanPage() {
                                 <CardContent>
                                      <Button size="sm" variant="destructive" onClick={() => setIsFreezeAlertOpen(true)} disabled={loading || isFrozen}>
                                         <Snowflake className="mr-2 h-4 w-4" />
-                                        Freeze Day
+                                        {isFrozen ? "Day is Frozen" : "Freeze Day"}
                                     </Button>
                                 </CardContent>
                             </Card>
@@ -349,36 +352,34 @@ export default function ProductionPlanPage() {
                     </div>
 
                     <div className="space-y-4">
-                        {!(isShutdown || isFrozen) && (
-                            <div className="space-y-4">
-                                <Card>
-                                    <CardHeader>
-                                        <CardTitle>Plan for {selectedDate ? format(selectedDate, 'PPP') : '...'}</CardTitle>
-                                    </CardHeader>
-                                    <CardContent className="space-y-2">
-                                        {productionSections.map((section) => (
-                                            <button 
-                                                key={section.title}
-                                                onClick={() => handleSectionClick(section.link, !!section.isModal)} 
-                                                disabled={section.disabled || !selectedDate || isFrozen}
-                                                className="w-full"
-                                            >
-                                                <div className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-muted/50 disabled:bg-muted/50 disabled:cursor-not-allowed">
-                                                    <div className="flex items-center gap-4">
-                                                        <section.icon className="h-6 w-6 text-primary" />
-                                                        <div>
-                                                            <p className="font-semibold">{section.title}</p>
-                                                        </div>
+                        <div className="space-y-4">
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>Plan for {selectedDate ? format(selectedDate, 'PPP') : '...'}</CardTitle>
+                                </CardHeader>
+                                <CardContent className="space-y-2">
+                                    {productionSections.map((section) => (
+                                        <button 
+                                            key={section.title}
+                                            onClick={() => handleSectionClick(section.link, !!section.isModal)} 
+                                            disabled={section.disabled || !selectedDate || (isShutdown && !isFrozen)}
+                                            className="w-full"
+                                        >
+                                            <div className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-muted/50 disabled:bg-muted/50 disabled:cursor-not-allowed">
+                                                <div className="flex items-center gap-4">
+                                                    <section.icon className="h-6 w-6 text-primary" />
+                                                    <div>
+                                                        <p className="font-semibold">{section.title}</p>
                                                     </div>
-                                                    <ChevronRight className="h-5 w-5 text-muted-foreground" />
                                                 </div>
-                                            </button>
-                                        ))}
-                                    </CardContent>
-                                </Card>
-                                {selectedDate && <Attachments selectedDate={selectedDate} type="plan" />}
-                            </div>
-                        )}
+                                                <ChevronRight className="h-5 w-5 text-muted-foreground" />
+                                            </div>
+                                        </button>
+                                    ))}
+                                </CardContent>
+                            </Card>
+                            {selectedDate && <Attachments selectedDate={selectedDate} type="plan" isFrozen={isFrozen} />}
+                        </div>
                     </div>
                 </div>
             </div>

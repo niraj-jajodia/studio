@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -27,9 +28,10 @@ import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from "../ui/
 interface AttachmentsProps {
     selectedDate: Date;
     type: 'plan' | 'report';
+    isFrozen?: boolean;
 }
 
-export function Attachments({ selectedDate, type }: AttachmentsProps) {
+export function Attachments({ selectedDate, type, isFrozen = false }: AttachmentsProps) {
     const { toast } = useToast();
     const [attachments, setAttachments] = React.useState<PlanAttachment[]>([]);
     const [filesToUpload, setFilesToUpload] = React.useState<File[]>([]);
@@ -152,32 +154,36 @@ export function Attachments({ selectedDate, type }: AttachmentsProps) {
                     <CardDescription>Upload relevant documents or images for this day's {type}.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                    <div className="grid w-full items-center gap-1.5">
-                        <Label htmlFor={`attachments-upload-${type}`}>Upload Files</Label>
-                        <Input 
-                            id={`attachments-upload-${type}`}
-                            type="file" 
-                            multiple={!isReport}
-                            accept={ACCEPTED_FILES}
-                            onChange={handleFileChange}
-                            disabled={loading || attachments.length >= MAX_FILES}
-                        />
-                        <p className="text-xs text-muted-foreground">
-                            {DESCRIPTION_TEXT}
-                        </p>
-                    </div>
+                    {!isFrozen && (
+                        <>
+                            <div className="grid w-full items-center gap-1.5">
+                                <Label htmlFor={`attachments-upload-${type}`}>Upload Files</Label>
+                                <Input 
+                                    id={`attachments-upload-${type}`}
+                                    type="file" 
+                                    multiple={!isReport}
+                                    accept={ACCEPTED_FILES}
+                                    onChange={handleFileChange}
+                                    disabled={loading || attachments.length >= MAX_FILES}
+                                />
+                                <p className="text-xs text-muted-foreground">
+                                    {DESCRIPTION_TEXT}
+                                </p>
+                            </div>
 
-                    {filesToUpload.length > 0 && (
-                        <div className="space-y-2">
-                             <h4 className="text-sm font-medium">Files to upload:</h4>
-                             <ul className="list-disc list-inside text-sm text-muted-foreground">
-                                {filesToUpload.map((file, i) => <li key={i}>{file.name}</li>)}
-                             </ul>
-                             <Button onClick={handleUpload} disabled={loading}>
-                                {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
-                                Upload {filesToUpload.length} file(s)
-                            </Button>
-                        </div>
+                            {filesToUpload.length > 0 && (
+                                <div className="space-y-2">
+                                     <h4 className="text-sm font-medium">Files to upload:</h4>
+                                     <ul className="list-disc list-inside text-sm text-muted-foreground">
+                                        {filesToUpload.map((file, i) => <li key={i}>{file.name}</li>)}
+                                     </ul>
+                                     <Button onClick={handleUpload} disabled={loading}>
+                                        {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+                                        Upload {filesToUpload.length} file(s)
+                                    </Button>
+                                </div>
+                            )}
+                        </>
                     )}
                     
                     <div className="space-y-2">
@@ -205,9 +211,11 @@ export function Attachments({ selectedDate, type }: AttachmentsProps) {
                                                     <Download className="h-4 w-4" />
                                                 </a>
                                              </Button>
+                                             {!isFrozen && (
                                              <Button variant="ghost" size="icon" onClick={() => setAttachmentToDelete(attachment)} disabled={loading}>
                                                 <Trash2 className="h-4 w-4 text-destructive" />
                                              </Button>
+                                             )}
                                         </div>
                                     </div>
                                 ))}

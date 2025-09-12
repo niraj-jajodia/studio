@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -10,9 +11,9 @@ import { ArrowLeft, Loader2, PlusCircle, ChevronsUpDown, Check, Undo2, Pencil, T
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
-import { Order, OrderItem, GoodsReturn, PackingPlanEntry, ProductVariable } from "@/lib/types";
-import { getOrdersFirebase } from "@/data/firebase-data";
-import { addPackingPlanEntry, deletePackingPlanEntry, getPackingPlanEntries } from "@/data/production-plan-data";
+import { Order, OrderItem, GoodsReturn, PackingPlanEntry, ProductVariable, ReportInfo } from "@/lib/types";
+import { getOrdersFirebase, getProductionReports } from "@/data/firebase-data";
+import { addPackingPlanEntry, getPackingPlanEntries, deletePackingPlanEntry } from "@/data/production-plan-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format } from "date-fns";
@@ -26,16 +27,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
-import { OrderDetailsModal } from "@/components/orders/order-details-modal";
-import { getOrderByIdFirebase, getProductConfig } from "@/data/firebase-data";
 import { useRouter } from "next/navigation";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { ImportProgressBar } from "@/components/orders/import-progress-bar";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { OrderItemForm } from "@/components/orders/order-item-form";
-import { orderItemSchema } from "@/components/orders/order-form";
 
 
 const getItemDisplayString = (item: OrderItem) => {
@@ -217,6 +209,7 @@ export function PackingPlanClientPage() {
     const [isOrderPopoverOpen, setOrderPopoverOpen] = React.useState(false);
     const [plannedItems, setPlannedItems] = React.useState<PackingPlanEntry[]>([]);
     const [fetchError, setFetchError] = React.useState<string | null>(null);
+    const [isFrozen, setIsFrozen] = React.useState(false);
     
     const dateParam = React.useMemo(() => new URLSearchParams(window.location.search).get('date'), []);
     
@@ -224,9 +217,10 @@ export function PackingPlanClientPage() {
         setLoading(true);
         setFetchError(null);
         try {
-            const [allOrders, packingItems] = await Promise.all([
+            const [allOrders, packingItems, allReports] = await Promise.all([
                 getOrdersFirebase(),
                 getPackingPlanEntries(dateParam || format(new Date(), "yyyy-MM-dd")),
+                getProductionReports(),
             ]);
 
             const plannedItemIds = new Set(packingItems.map(p => p.item.id));
@@ -244,6 +238,7 @@ export function PackingPlanClientPage() {
 
             setOrders(ordersForPacking);
             setPlannedItems(packingItems);
+            setIsFrozen(!!allReports[dateParam!]?.isFrozen);
         } catch (error: any) {
              setFetchError(error.message || "An unknown error occurred while fetching data.");
              toast({ title: "Error", description: "Failed to load data.", variant: "destructive" });
@@ -374,80 +369,84 @@ export function PackingPlanClientPage() {
           </div>
         </div>
 
-        <Card>
-            <CardHeader>
-                <CardTitle>Select an Order</CardTitle>
-                <CardDescription>Choose an order with items pending for packing.</CardDescription>
-            </CardHeader>
-            <CardContent>
-                 {loading ? (
-                    <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-                ) : (
-                     <Popover open={isOrderPopoverOpen} onOpenChange={setOrderPopoverOpen}>
-                        <PopoverTrigger asChild>
-                            <Button variant="outline" role="combobox" className={cn("w-full justify-between", !selectedOrder && "text-muted-foreground")}>
-                                {selectedOrder ? `Order #${selectedOrder.id.substring(0,6)}... (${selectedOrder.customerName})` : "Select an order"}
-                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                            </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                            <Command>
-                                <CommandInput placeholder="Search by Order ID or Customer..." />
-                                <CommandList>
-                                    <CommandEmpty>No orders waiting for packing.</CommandEmpty>
-                                    <CommandGroup>
-                                        {orders.map((order) => (
-                                            <CommandItem value={`${order.id} ${order.customerName}`} key={order.id} onSelect={() => {
-                                                setSelectedOrder(order);
-                                                setSelectedItems({});
-                                                setOrderPopoverOpen(false);
-                                            }}>
-                                                <Check className={cn("mr-2 h-4 w-4", order.id === selectedOrder?.id ? "opacity-100" : "opacity-0")} />
-                                                <span>#{order.id.substring(0,6)}... - <strong>{order.customerName}</strong></span>
-                                            </CommandItem>
-                                        ))}
-                                    </CommandGroup>
-                                </CommandList>
-                            </Command>
-                        </PopoverContent>
-                    </Popover>
-                )}
-            </CardContent>
-        </Card>
-        
-        {selectedOrder && (
+        {!isFrozen && (
+        <>
             <Card>
                 <CardHeader>
-                    <CardTitle>Select Items for Packing</CardTitle>
-                    <CardDescription>Only items with status 'Pending Packing' and requiring PVC are shown.</CardDescription>
+                    <CardTitle>Select an Order</CardTitle>
+                    <CardDescription>Choose an order with items pending for packing.</CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-4">
-                    {itemsForSelectedOrder.length > 0 ? (
-                        itemsForSelectedOrder.map((item) => (
-                            <PackingItemSelectionCard 
-                                key={item.id}
-                                item={item}
-                                pvcTypeOptions={productConfig?.pvcTypeOptions || []}
-                                onValueChange={handleItemValueChange}
-                                isSelected={!!selectedItems[item.id]}
-                                onSelectToggle={handleSelectToggle}
-                            />
-                        ))
+                <CardContent>
+                     {loading ? (
+                        <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
                     ) : (
-                        <div className="text-center text-muted-foreground py-4">
-                            No remaining items from this order are waiting for packing.
-                        </div>
+                         <Popover open={isOrderPopoverOpen} onOpenChange={setOrderPopoverOpen}>
+                            <PopoverTrigger asChild>
+                                <Button variant="outline" role="combobox" className={cn("w-full justify-between", !selectedOrder && "text-muted-foreground")}>
+                                    {selectedOrder ? `Order #${selectedOrder.id.substring(0,6)}... (${selectedOrder.customerName})` : "Select an order"}
+                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                <Command>
+                                    <CommandInput placeholder="Search by Order ID or Customer..." />
+                                    <CommandList>
+                                        <CommandEmpty>No orders waiting for packing.</CommandEmpty>
+                                        <CommandGroup>
+                                            {orders.map((order) => (
+                                                <CommandItem value={`${order.id} ${order.customerName}`} key={order.id} onSelect={() => {
+                                                    setSelectedOrder(order);
+                                                    setSelectedItems({});
+                                                    setOrderPopoverOpen(false);
+                                                }}>
+                                                    <Check className={cn("mr-2 h-4 w-4", order.id === selectedOrder?.id ? "opacity-100" : "opacity-0")} />
+                                                    <span>#{order.id.substring(0,6)}... - <strong>{order.customerName}</strong></span>
+                                                </CommandItem>
+                                            ))}
+                                        </CommandGroup>
+                                    </CommandList>
+                                </Command>
+                            </PopoverContent>
+                        </Popover>
                     )}
                 </CardContent>
-                 {itemsForSelectedOrder.length > 0 && (
-                    <div className="p-6 pt-0 flex justify-end">
-                        <Button onClick={handleSavePlan} disabled={isSaving}>
-                            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            Add to Packing Plan
-                        </Button>
-                    </div>
-                 )}
             </Card>
+            
+            {selectedOrder && (
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Select Items for Packing</CardTitle>
+                        <CardDescription>Only items with status 'Pending Packing' and requiring PVC are shown.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        {itemsForSelectedOrder.length > 0 ? (
+                            itemsForSelectedOrder.map((item) => (
+                                <PackingItemSelectionCard 
+                                    key={item.id}
+                                    item={item}
+                                    pvcTypeOptions={productConfig?.pvcTypeOptions || []}
+                                    onValueChange={handleItemValueChange}
+                                    isSelected={!!selectedItems[item.id]}
+                                    onSelectToggle={handleSelectToggle}
+                                />
+                            ))
+                        ) : (
+                            <div className="text-center text-muted-foreground py-4">
+                                No remaining items from this order are waiting for packing.
+                            </div>
+                        )}
+                    </CardContent>
+                     {itemsForSelectedOrder.length > 0 && (
+                        <div className="p-6 pt-0 flex justify-end">
+                            <Button onClick={handleSavePlan} disabled={isSaving}>
+                                {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                Add to Packing Plan
+                            </Button>
+                        </div>
+                     )}
+                </Card>
+            )}
+        </>
         )}
         
          <Card>
@@ -465,7 +464,7 @@ export function PackingPlanClientPage() {
                                 <TableHead>Customer</TableHead>
                                 <TableHead>Item Details</TableHead>
                                 <TableHead className="text-right">Planned Qty</TableHead>
-                                <TableHead className="w-[50px]"></TableHead>
+                                {!isFrozen && <TableHead className="w-[50px]"></TableHead>}
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -478,11 +477,13 @@ export function PackingPlanClientPage() {
                                         <div className="text-purple-600 text-xs font-semibold">S1: {entry.side1Pvc || 'N/A'} | S2: {entry.side2Pvc || 'N/A'}</div>
                                     </TableCell>
                                     <TableCell className="text-right font-bold">{entry.plannedQuantity.toLocaleString()}</TableCell>
+                                    {!isFrozen && (
                                     <TableCell>
                                          <Button variant="ghost" size="icon" onClick={() => handleDeleteEntry(entry.id)}>
                                             <Trash2 className="h-4 w-4 text-destructive" />
                                         </Button>
                                     </TableCell>
+                                    )}
                                 </TableRow>
                             ))}
                         </TableBody>

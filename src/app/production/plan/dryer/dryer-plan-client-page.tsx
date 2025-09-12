@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -16,7 +17,7 @@ import { useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { useAuth } from "@/context/auth-context";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { getProductionReportsForMachine } from "@/data/production-reports-data";
+import { getProductionReportsForMachine, getProductionReports } from "@/data/production-reports-data";
 import { cn } from "@/lib/utils";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -31,16 +32,19 @@ export function DryerPlanClientPage() {
     const [dryerEntries, setDryerEntries] = React.useState<DryerPlanEntry[]>([]);
     const [reportedPlanIds, setReportedPlanIds] = React.useState<Set<string>>(new Set());
     const [loading, setLoading] = React.useState(true);
+    const [isFrozen, setIsFrozen] = React.useState(false);
 
     const fetchDryerPlanAndReports = React.useCallback(async (date: string) => {
         setLoading(true);
         try {
-            const [entries, reports] = await Promise.all([
+            const [entries, reports, allReports] = await Promise.all([
                 getDryerPlanEntries(date),
-                getProductionReportsForMachine(date, 'dryer')
+                getProductionReportsForMachine(date, 'dryer'),
+                getProductionReports()
             ]);
             setDryerEntries(entries);
             setReportedPlanIds(new Set(reports.map(r => r.planId)));
+            setIsFrozen(!!allReports[date]?.isFrozen);
         } catch (error) {
             toast({ title: "Error", description: "Could not load dryer plan.", variant: "destructive" });
         } finally {
@@ -133,12 +137,14 @@ export function DryerPlanClientPage() {
                         <FileText className="mr-2 h-4 w-4" />
                         Generate PDF
                     </Button>
+                    {!isFrozen && (
                     <Button asChild size="sm" onClick={() => setIsNavigating(true)}>
                         <Link href={`/production/plan/dryer/add?date=${dateParam}`}>
                             <PlusCircle className="mr-2 h-4 w-4" />
                             Add Design
                         </Link>
                     </Button>
+                    )}
                 </div>
             </CardHeader>
             <CardContent>
@@ -153,7 +159,7 @@ export function DryerPlanClientPage() {
                                 <TableHead>Design Name</TableHead>
                                 <TableHead>Paper Size</TableHead>
                                 <TableHead className="text-right">Quantity (pcs)</TableHead>
-                                <TableHead className="w-[100px] text-right">Actions</TableHead>
+                                {!isFrozen && <TableHead className="w-[100px] text-right">Actions</TableHead>}
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -164,6 +170,7 @@ export function DryerPlanClientPage() {
                                     <TableCell className="font-medium">{entry.design}</TableCell>
                                     <TableCell>{entry.paperSize}</TableCell>
                                     <TableCell className="text-right">{entry.quantity.toLocaleString()}</TableCell>
+                                    {!isFrozen && (
                                     <TableCell className="text-right">
                                         <div className="flex items-center justify-end gap-2">
                                             {!hasReport ? (
@@ -180,6 +187,7 @@ export function DryerPlanClientPage() {
                                             ) : null}
                                         </div>
                                     </TableCell>
+                                    )}
                                 </TableRow>
                             )})}
                         </TableBody>
@@ -187,9 +195,11 @@ export function DryerPlanClientPage() {
                 ) : (
                     <div className="flex flex-col items-center justify-center p-4 text-center text-sm text-muted-foreground border border-dashed rounded-lg min-h-[100px]">
                     <p>No designs added to the dryer plan for this date.</p>
+                    {!isFrozen && (
                     <Link href={`/production/plan/dryer/add?date=${dateParam}`} className="text-primary hover:underline" onClick={() => setIsNavigating(true)}>
                         Click here to add a plan.
                     </Link>
+                    )}
                 </div>
                 )}
             </CardContent>
