@@ -9,9 +9,10 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Calendar } from "@/components/ui/calendar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Loader2, PowerOff, Flame, Layers, Package, ChevronRight, Beaker } from "lucide-react";
+import { Loader2, PowerOff, Flame, Layers, Package, ChevronRight, Beaker, Snowflake } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { getProductionReports, ReportInfo, setProductionShutdownStatus } from "@/data/production-reports-data";
+import { getProductionPlanDates, freezeDay } from "@/data/production-plan-data";
 import { useToast } from "@/hooks/use-toast";
 import { Attachments } from "@/components/production/attachments";
 import { Label } from "@/components/ui/label";
@@ -24,6 +25,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/context/auth-context";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -61,17 +63,20 @@ const productionSections = [
 export default function ProductionReportPage() {
   const { toast } = useToast();
   const router = useRouter();
-  const { setIsNavigating } = useAuth();
+  const { userDetails, setIsNavigating } = useAuth();
   const [selectedDate, setSelectedDate] = React.useState<Date | undefined>(new Date());
   const [reports, setReports] = React.useState<Record<string, ReportInfo>>({});
   const [loading, setLoading] = React.useState(false);
   const [loadingReports, setLoadingReports] = React.useState(true);
   const [isShutdownModalOpen, setIsShutdownModalOpen] = React.useState(false);
+  const [isFreezeAlertOpen, setIsFreezeAlertOpen] = React.useState(false);
   const [shutdownReason, setShutdownReason] = React.useState("");
   
+  const isAdmin = userDetails?.role === 'Admin';
   const dateString = selectedDate ? format(selectedDate, "yyyy-MM-dd") : "";
   const reportForSelectedDate = reports[dateString];
   const isShutdown = reportForSelectedDate?.status === 'shutdown';
+  const isFrozen = !!reportForSelectedDate?.isFrozen;
 
 
   const fetchReports = React.useCallback(async () => {
@@ -95,7 +100,7 @@ export default function ProductionReportPage() {
   }
   
   const handleSectionClick = (link: string) => {
-      if (!selectedDate || isShutdown) return;
+      if (!selectedDate || isShutdown || isFrozen) return;
       setIsNavigating(true);
       router.push(`${link}?date=${dateString}`);
   }
@@ -122,6 +127,22 @@ export default function ProductionReportPage() {
             }
         }
     };
+    
+    const handleFreezeDay = async () => {
+        if (!dateString) return;
+        setLoading(true);
+        setIsFreezeAlertOpen(false);
+        try {
+            await freezeDay(dateString);
+            toast({ title: "Day Frozen", description: "The production plan and reports for this day are now locked."});
+            fetchReports();
+        } catch (error: any) {
+            toast({ title: "Error", description: error.message, variant: "destructive" });
+        } finally {
+            setLoading(false);
+        }
+    }
+
 
     const handleConfirmShutdown = async () => {
         if (!selectedDate) return;
@@ -156,6 +177,20 @@ export default function ProductionReportPage() {
 
   return (
     <MainLayout>
+         <AlertDialog open={isFreezeAlertOpen} onOpenChange={setIsFreezeAlertOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Are you sure you want to freeze this day?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will lock all production plans and reports for {selectedDate ? format(selectedDate, 'PPP') : ''}. You will not be able to make any more changes. This action will also release any unused blocked stock back into the inventory. This cannot be undone.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleFreezeDay} className="bg-destructive hover:bg-destructive/90">Freeze Day</AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         <Dialog open={isShutdownModalOpen} onOpenChange={setIsShutdownModalOpen}>
             <DialogContent>
             <DialogHeader>
@@ -216,28 +251,36 @@ export default function ProductionReportPage() {
                                     id="shutdown-switch"
                                     checked={isShutdown}
                                     onCheckedChange={handleShutdownToggle}
-                                    disabled={!selectedDate || loading}
+                                    disabled={!selectedDate || loading || isFrozen}
                                 />
                             </div>
                         </div>
                     </CardHeader>
-                    {isShutdown && (
+                    {(isShutdown || isFrozen) && (
                     <CardContent>
-                        <div className="flex flex-col items-center justify-center text-center gap-4 p-8 rounded-lg bg-muted/50 border border-dashed">
-                            <PowerOff className="h-10 w-10 text-destructive" />
-                            <h3 className="font-bold">Production was Shut Down</h3>
-                            {reportForSelectedDate?.shutdownReason && (
-                                <p className="text-sm text-muted-foreground">Reason: <span className="font-medium text-foreground">{reportForSelectedDate.shutdownReason}</span></p>
-                            )}
-                            <p className="text-sm text-muted-foreground">Toggle the switch above to change this status.</p>
-                        </div>
+                        {isFrozen ? (
+                             <div className="flex flex-col items-center justify-center text-center gap-4 p-8 rounded-lg bg-blue-500/10 border border-dashed border-blue-500/30">
+                                <Snowflake className="h-10 w-10 text-blue-500" />
+                                <h3 className="font-bold">Day is Frozen</h3>
+                                <p className="text-sm text-muted-foreground">No further changes can be made to the plan or reports for this day.</p>
+                            </div>
+                        ) : isShutdown ? (
+                            <div className="flex flex-col items-center justify-center text-center gap-4 p-8 rounded-lg bg-muted/50 border border-dashed">
+                                <PowerOff className="h-10 w-10 text-destructive" />
+                                <h3 className="font-bold">Production was Shut Down</h3>
+                                {reportForSelectedDate?.shutdownReason && (
+                                    <p className="text-sm text-muted-foreground">Reason: <span className="font-medium text-foreground">{reportForSelectedDate.shutdownReason}</span></p>
+                                )}
+                                <p className="text-sm text-muted-foreground">Toggle the switch above to change this status.</p>
+                            </div>
+                        ) : null}
                     </CardContent>
                     )}
                 </Card>
             </div>
 
             <div className="space-y-4">
-                {!isShutdown && (
+                {!(isShutdown || isFrozen) && (
                     <div className="space-y-4">
                         <Card>
                             <CardHeader>
@@ -248,7 +291,7 @@ export default function ProductionReportPage() {
                                     <button 
                                         key={section.title}
                                         onClick={() => handleSectionClick(section.link)} 
-                                        disabled={!selectedDate}
+                                        disabled={!selectedDate || isFrozen}
                                         className="w-full"
                                     >
                                         <div className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-muted/50 disabled:bg-muted/50 disabled:cursor-not-allowed">
@@ -266,6 +309,19 @@ export default function ProductionReportPage() {
                         </Card>
                         {selectedDate && <Attachments selectedDate={selectedDate} type="report" />}
                     </div>
+                )}
+                 {isAdmin && !isFrozen && selectedDate && (
+                     <Card>
+                        <CardHeader>
+                            <CardTitle>Admin Actions</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                             <Button size="sm" variant="destructive" onClick={() => setIsFreezeAlertOpen(true)} disabled={loading || isFrozen}>
+                                <Snowflake className="mr-2 h-4 w-4" />
+                                Freeze Day
+                            </Button>
+                        </CardContent>
+                    </Card>
                 )}
             </div>
         </div>

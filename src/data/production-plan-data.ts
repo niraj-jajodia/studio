@@ -563,8 +563,8 @@ export async function addPackingPlanEntry(date: string, entry: Omit<PackingPlanE
     };
     
     const rawBoardKey = getStockKeyForItem(newEntry.item);
-    const stockUpdates: Record<string, any> = {};
-    stockUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(newEntry.plannedQuantity);
+    const updates: Record<string, any> = {};
+    updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(newEntry.plannedQuantity);
 
     
     // Update order item PVC selections
@@ -572,14 +572,14 @@ export async function addPackingPlanEntry(date: string, entry: Omit<PackingPlanE
     if(order) {
         const itemIndex = order.items.findIndex(i => i.id === newEntry.item.id);
         if (itemIndex > -1) {
-            stockUpdates[`orders/${order.id}/items/${itemIndex}/side1Pvc`] = newEntry.side1Pvc || '';
-            stockUpdates[`orders/${order.id}/items/${itemIndex}/side2Pvc`] = newEntry.side2Pvc || '';
+            updates[`orders/${order.id}/items/${itemIndex}/side1Pvc`] = newEntry.side1Pvc || '';
+            updates[`orders/${order.id}/items/${itemIndex}/side2Pvc`] = newEntry.side2Pvc || '';
         }
     }
     
     await Promise.all([
         set(newEntryRef, newEntry),
-        update(ref(db), stockUpdates)
+        update(ref(db), updates)
     ]);
 
     return newEntry;
