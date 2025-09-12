@@ -569,14 +569,14 @@ export async function addPackingPlanEntry(date: string, entry: Omit<PackingPlanE
     
     const stockSnapshot = await get(stockItemRef);
     if (stockSnapshot.exists()) {
-      updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(newEntry.plannedQuantity);
+      stockUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(newEntry.plannedQuantity);
     } else {
       // If the stock item doesn't exist, we can't increment, so we set it.
       // This is a defensive measure. Ideally, stock items are created from supplies.
-      updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = newEntry.plannedQuantity;
-      updates[`inventory/rawBoardStock/${rawBoardKey}/boardType`] = newEntry.item.boardType;
-      updates[`inventory/rawBoardStock/${rawBoardKey}/thickness`] = newEntry.item.thickness;
-      updates[`inventory/rawBoardStock/${rawBoardKey}/size`] = newEntry.item.size;
+      stockUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = newEntry.plannedQuantity;
+      stockUpdates[`inventory/rawBoardStock/${rawBoardKey}/boardType`] = newEntry.item.boardType;
+      stockUpdates[`inventory/rawBoardStock/${rawBoardKey}/thickness`] = newEntry.item.thickness;
+      stockUpdates[`inventory/rawBoardStock/${rawBoardKey}/size`] = newEntry.item.size;
     }
     
     // Update order item PVC selections
