@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -32,7 +33,7 @@ interface ExtendedPress2PlanEntry extends Press2PlanEntry {
 }
 
 
-function ErrorDetailModal({ error, onClose }: { error: string | null; onClose: () => void }) {
+function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: () => void }) {
     if (!error) return null;
     return (
         <AlertDialog open={!!error} onOpenChange={onClose}>

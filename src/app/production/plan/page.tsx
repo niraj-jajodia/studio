@@ -116,7 +116,7 @@ export default function ProductionPlanPage() {
     }
     
     const handleSectionClick = (link: string, isModal: boolean) => {
-        if (isShutdown && !isFrozen) return; // Allow navigation if frozen
+        if (isShutdown && !isFrozen) return; // Allow navigation if frozen but not if just shutdown
         if (isModal) {
             if (isFrozen) return;
             if (link === '#kettle') { 
@@ -315,24 +315,16 @@ export default function ProductionPlanPage() {
                                     )}
                                 </div>
                             </CardHeader>
-                            {(isShutdown || isFrozen) && (
+                            {isShutdown && (
                             <CardContent>
-                                {isFrozen ? (
-                                    <div className="flex flex-col items-center justify-center text-center gap-4 p-8 rounded-lg bg-blue-500/10 border border-dashed border-blue-500/30">
-                                        <Snowflake className="h-10 w-10 text-blue-500" />
-                                        <h3 className="font-bold">Day is Frozen</h3>
-                                        <p className="text-sm text-muted-foreground">No further changes can be made to the plan or reports for this day.</p>
-                                    </div>
-                                ) : isShutdown ? (
-                                    <div className="flex flex-col items-center justify-center text-center gap-4 p-8 rounded-lg bg-muted/50 border border-dashed">
-                                        <PowerOff className="h-10 w-10 text-destructive" />
-                                        <h3 className="font-bold">Production was Shut Down</h3>
-                                        {reportForSelectedDate?.shutdownReason && (
-                                            <p className="text-sm text-muted-foreground">Reason: <span className="font-medium text-foreground">{reportForSelectedDate.shutdownReason}</span></p>
-                                        )}
-                                        <p className="text-sm text-muted-foreground">Toggle the switch above to change this status.</p>
-                                    </div>
-                                ) : null}
+                                <div className="flex flex-col items-center justify-center text-center gap-4 p-8 rounded-lg bg-muted/50 border border-dashed">
+                                    <PowerOff className="h-10 w-10 text-destructive" />
+                                    <h3 className="font-bold">Production was Shut Down</h3>
+                                    {reportForSelectedDate?.shutdownReason && (
+                                        <p className="text-sm text-muted-foreground">Reason: <span className="font-medium text-foreground">{reportForSelectedDate.shutdownReason}</span></p>
+                                    )}
+                                    <p className="text-sm text-muted-foreground">Toggle the switch above to change this status.</p>
+                                </div>
                             </CardContent>
                             )}
                         </Card>
@@ -342,10 +334,17 @@ export default function ProductionPlanPage() {
                                     <CardTitle>Admin Actions</CardTitle>
                                 </CardHeader>
                                 <CardContent>
-                                     <Button size="sm" variant="destructive" onClick={() => setIsFreezeAlertOpen(true)} disabled={loading || isFrozen}>
-                                        <Snowflake className="mr-2 h-4 w-4" />
-                                        {isFrozen ? "Day is Frozen" : "Freeze Day"}
-                                    </Button>
+                                    {isFrozen ? (
+                                        <div className="flex items-center gap-2 text-blue-600 font-semibold p-2 bg-blue-500/10 rounded-md">
+                                            <Snowflake className="h-5 w-5" />
+                                            <span>Day is Frozen</span>
+                                        </div>
+                                    ) : (
+                                        <Button size="sm" variant="destructive" onClick={() => setIsFreezeAlertOpen(true)} disabled={loading}>
+                                            <Snowflake className="mr-2 h-4 w-4" />
+                                            Freeze Day
+                                        </Button>
+                                    )}
                                 </CardContent>
                             </Card>
                         )}

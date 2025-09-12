@@ -1,22 +1,21 @@
 
+
 "use client";
 
 import * as React from "react";
+import * as z from "zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, AlertTriangle, FileText } from "lucide-react";
+import { ArrowLeft, Loader2, AlertTriangle } from "lucide-react";
 import Link from "next/link";
-import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/auth-context";
+import { useToast } from "@/hooks/use-toast";
 import { PackingPlanEntry, ProductionReportEntry } from "@/lib/types";
 import { getPackingPlanEntries } from "@/data/production-plan-data";
-import { getProductionReportsForMachine } from "@/data/production-reports-data";
+import { getProductionReportsForMachine, getProductionReports } from "@/data/production-reports-data";
 import { ProductionReportCard } from "@/components/production/report/production-report-card";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -70,6 +69,7 @@ export function PackingReportClientPage() {
     const [plannedItems, setPlannedItems] = React.useState<PackingPlanEntry[]>([]);
     const [reports, setReports] = React.useState<Record<string, ProductionReportEntry>>({});
     const [loading, setLoading] = React.useState(true);
+    const [isFrozen, setIsFrozen] = React.useState(false);
     
     React.useEffect(() => {
         if (!dateParam) {
@@ -81,16 +81,18 @@ export function PackingReportClientPage() {
         const fetchPlanAndReports = async () => {
             setLoading(true);
             try {
-                const [entries, fetchedReports] = await Promise.all([
+                const [entries, fetchedReports, allReports] = await Promise.all([
                     getPackingPlanEntries(dateParam),
-                    getProductionReportsForMachine(dateParam, 'packing')
+                    getProductionReportsForMachine(dateParam, 'packing'),
+                    getProductionReports()
                 ]);
                 setPlannedItems(entries);
-                 const realertportsMap = fetchedReports.reduce((acc, report) => {
+                 const reportsMap = fetchedReports.reduce((acc, report) => {
                     acc[report.planId] = report;
                     return acc;
                 }, {} as Record<string, ProductionReportEntry>);
-                setReports(realertportsMap);
+                setReports(reportsMap);
+                setIsFrozen(!!allReports[dateParam]?.isFrozen);
             } catch (error) {
                  toast({ title: "Error", description: "Could not load Packing plan for this date.", variant: "destructive" });
             } finally {
@@ -142,6 +144,7 @@ export function PackingReportClientPage() {
                                 machine="packing" 
                                 date={selectedDate} 
                                 report={reports[item.id]}
+                                isFrozen={isFrozen}
                             />
                         ))}
                     </CardContent>

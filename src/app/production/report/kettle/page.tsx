@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -13,7 +14,7 @@ import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { KettlePlanEntry, ProductionReportEntry } from "@/lib/types";
-import { getKettlePlanEntries } from "@/data/production-plan-data";
+import { getKettlePlanEntries, addKettlePlanEntry, updateKettlePlanEntry, deleteKettlePlanEntry } from "@/data/production-plan-data";
 import { getProductionReportsForMachine } from "@/data/production-reports-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { format, parseISO } from "date-fns";

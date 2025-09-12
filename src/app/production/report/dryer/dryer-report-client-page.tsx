@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -14,7 +15,9 @@ import { useToast } from "@/hooks/use-toast";
 import { useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { useAuth } from "@/context/auth-context";
-import { getProductionReportsForMachine } from "@/data/production-reports-data";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { getProductionReportsForMachine, getProductionReports } from "@/data/production-reports-data";
+import { cn } from "@/lib/utils";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { ProductionReportCard } from "@/components/production/report/production-report-card";
@@ -30,13 +33,15 @@ export function DryerReportClientPage() {
     const [dryerEntries, setDryerEntries] = React.useState<DryerPlanEntry[]>([]);
     const [reports, setReports] = React.useState<Record<string, ProductionReportEntry>>({});
     const [loading, setLoading] = React.useState(true);
+    const [isFrozen, setIsFrozen] = React.useState(false);
 
     const fetchDryerPlanAndReports = React.useCallback(async (date: string) => {
         setLoading(true);
         try {
-            const [entries, fetchedReports] = await Promise.all([
+            const [entries, fetchedReports, allReports] = await Promise.all([
                 getDryerPlanEntries(date),
-                getProductionReportsForMachine(date, 'dryer')
+                getProductionReportsForMachine(date, 'dryer'),
+                getProductionReports()
             ]);
             setDryerEntries(entries);
             const reportsMap = fetchedReports.reduce((acc, report) => {
@@ -44,6 +49,7 @@ export function DryerReportClientPage() {
                 return acc;
             }, {} as Record<string, ProductionReportEntry>);
             setReports(reportsMap);
+            setIsFrozen(!!allReports[date]?.isFrozen);
         } catch (error) {
             toast({ title: "Error", description: "Could not load dryer plan.", variant: "destructive" });
         } finally {
@@ -182,6 +188,7 @@ export function DryerReportClientPage() {
                                 machine="dryer" 
                                 date={selectedDate}
                                 report={reports[entry.id]}
+                                isFrozen={isFrozen}
                             />
                         ))}
                     </div>

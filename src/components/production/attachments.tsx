@@ -164,7 +164,7 @@ export function Attachments({ selectedDate, type, isFrozen = false }: Attachment
                                     multiple={!isReport}
                                     accept={ACCEPTED_FILES}
                                     onChange={handleFileChange}
-                                    disabled={loading || attachments.length >= MAX_FILES}
+                                    disabled={loading || isFrozen || attachments.length >= MAX_FILES}
                                 />
                                 <p className="text-xs text-muted-foreground">
                                     {DESCRIPTION_TEXT}
@@ -177,7 +177,7 @@ export function Attachments({ selectedDate, type, isFrozen = false }: Attachment
                                      <ul className="list-disc list-inside text-sm text-muted-foreground">
                                         {filesToUpload.map((file, i) => <li key={i}>{file.name}</li>)}
                                      </ul>
-                                     <Button onClick={handleUpload} disabled={loading}>
+                                     <Button onClick={handleUpload} disabled={loading || isFrozen}>
                                         {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
                                         Upload {filesToUpload.length} file(s)
                                     </Button>

@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -14,6 +15,7 @@ import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { KettlePlanEntry, KettleProductionType } from "@/lib/types";
 import { getKettlePlanEntries, addKettlePlanEntry, updateKettlePlanEntry, deleteKettlePlanEntry } from "@/data/production-plan-data";
+import { getProductionReports } from "@/data/production-reports-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -55,6 +57,7 @@ export default function KettlePlanPage() {
     const [isModalOpen, setIsModalOpen] = React.useState(false);
     const [entryToEdit, setEntryToEdit] = React.useState<KettlePlanEntry | null>(null);
     const [entryToDelete, setEntryToDelete] = React.useState<KettlePlanEntry | null>(null);
+    const [isFrozen, setIsFrozen] = React.useState(false);
 
     const isEditMode = !!entryToEdit;
 
@@ -66,8 +69,12 @@ export default function KettlePlanPage() {
     const fetchKettlePlan = React.useCallback(async (date: string) => {
         setLoading(true);
         try {
-            const fetchedEntries = await getKettlePlanEntries(date);
+            const [fetchedEntries, allReports] = await Promise.all([
+                getKettlePlanEntries(date),
+                getProductionReports()
+            ]);
             setEntries(fetchedEntries);
+            setIsFrozen(!!allReports[date]?.isFrozen);
         } catch (error) {
             toast({ title: "Error", description: "Could not load kettle plan.", variant: "destructive" });
         } finally {
@@ -192,10 +199,12 @@ export default function KettlePlanPage() {
                                 Back
                             </Link>
                         </Button>
+                        {!isFrozen && (
                         <Button onClick={() => handleOpenModal(null)}>
                             <PlusCircle className="mr-2 h-4 w-4" />
                             Add Plan
                         </Button>
+                        )}
                     </div>
                 </div>
                 
@@ -210,7 +219,7 @@ export default function KettlePlanPage() {
                                     <TableRow>
                                         <TableHead className="w-[200px]">Production Type</TableHead>
                                         <TableHead className="text-right">Batch Weight (MT)</TableHead>
-                                        <TableHead className="w-[120px] text-right">Actions</TableHead>
+                                        {!isFrozen && <TableHead className="w-[120px] text-right">Actions</TableHead>}
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -218,10 +227,12 @@ export default function KettlePlanPage() {
                                         <TableRow key={entry.id}>
                                             <TableCell className="font-medium">{entry.productionType}</TableCell>
                                             <TableCell className="text-right">{entry.batchWeight.toLocaleString()}</TableCell>
+                                            {!isFrozen && (
                                             <TableCell className="text-right">
                                                 <Button variant="ghost" size="icon" onClick={() => handleOpenModal(entry)}><Pencil className="h-4 w-4" /></Button>
                                                 <Button variant="ghost" size="icon" onClick={() => setEntryToDelete(entry)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                                             </TableCell>
+                                            )}
                                         </TableRow>
                                     ))}
                                 </TableBody>
