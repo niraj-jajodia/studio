@@ -527,8 +527,7 @@ export async function getKettlePlanEntries(date: string): Promise<KettlePlanEntr
     try {
         const snapshot = await get(kettlePlanRef);
         if (snapshot.exists()) {
-            const data = snapshot.val();
-            return Object.values(data) as KettlePlanEntry[];
+            return Object.values(snapshot.val());
         }
         return [];
     } catch (error) {
@@ -565,9 +564,20 @@ export async function addPackingPlanEntry(date: string, entry: Omit<PackingPlanE
     };
     
     const rawBoardKey = getStockKeyForItem(newEntry.item);
-    const stockUpdates: Record<string, any> = {
-        [`inventory/rawBoardStock/${rawBoardKey}/totalOrder`]: increment(newEntry.plannedQuantity)
-    };
+    const stockUpdates: Record<string, any> = {};
+    const stockItemRef = ref(db, `inventory/rawBoardStock/${rawBoardKey}`);
+    
+    const stockSnapshot = await get(stockItemRef);
+    if (stockSnapshot.exists()) {
+      updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(newEntry.plannedQuantity);
+    } else {
+      // If the stock item doesn't exist, we can't increment, so we set it.
+      // This is a defensive measure. Ideally, stock items are created from supplies.
+      updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = newEntry.plannedQuantity;
+      updates[`inventory/rawBoardStock/${rawBoardKey}/boardType`] = newEntry.item.boardType;
+      updates[`inventory/rawBoardStock/${rawBoardKey}/thickness`] = newEntry.item.thickness;
+      updates[`inventory/rawBoardStock/${rawBoardKey}/size`] = newEntry.item.size;
+    }
     
     // Update order item PVC selections
     const order = await getOrderByIdFirebase(newEntry.orderId);

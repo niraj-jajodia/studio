@@ -39,8 +39,8 @@ import { orderItemSchema } from "@/components/orders/order-form";
 
 
 const getItemDisplayString = (item: OrderItem) => {
-    const designs = (item.side1Design && item.side1Design === item.side2Design)
-        ? [item.side1Design]
+    const designs = (item.side1Design && item.side1Design === item.side2Design) 
+        ? [item.side1Design] 
         : [item.side1Design, item.side2Design];
 
     const designsString = designs.filter(Boolean).join(' / ');
@@ -187,9 +187,9 @@ function ErrorModal({ error, onClose }: { error: string | null; onClose: () => v
         <Dialog open={!!error} onOpenChange={(isOpen) => !isOpen && onClose()}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle className="flex items-center gap-2"><AlertTriangle className="text-destructive"/> Data Loading Failed</DialogTitle>
+                    <DialogTitle className="flex items-center gap-2"><AlertTriangle className="text-destructive"/> Error Occurred</DialogTitle>
                     <DialogDescription>
-                        There was an error loading the necessary data for this page.
+                       There was an error while trying to perform the last action. Please see the details below.
                     </DialogDescription>
                 </DialogHeader>
                 <div className="p-4 bg-muted text-destructive rounded-md text-sm overflow-y-auto max-h-60">
@@ -309,6 +309,7 @@ export function PackingPlanClientPage() {
         }
         
         setIsSaving(true);
+        setFetchError(null);
         try {
             for (const entry of itemsToSave) {
                 if (entry) {
@@ -321,8 +322,9 @@ export function PackingPlanClientPage() {
             
             await fetchInitialData();
 
-        } catch (error) {
-            toast({ title: "Error", description: "Failed to save plan.", variant: "destructive" });
+        } catch (error: any) {
+            setFetchError(error.message || "An unknown error occurred while saving the plan.");
+            toast({ title: "Error", description: `Failed to save plan.`, variant: "destructive" });
         } finally {
             setIsSaving(false);
         }
@@ -330,14 +332,15 @@ export function PackingPlanClientPage() {
     
     const handleDeleteEntry = async (entryId: string) => {
         if (!dateParam) return;
-
+        setFetchError(null);
         try {
             await deletePackingPlanEntry(dateParam, entryId);
             toast({ title: "Entry Deleted", description: "The item has been removed from the plan." });
             
             await fetchInitialData();
 
-        } catch (error) {
+        } catch (error: any) {
+            setFetchError(error.message || "An unknown error occurred while deleting.");
             toast({ title: "Error", description: "Failed to delete the plan entry.", variant: "destructive" });
         }
     };
