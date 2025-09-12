@@ -598,7 +598,7 @@ export async function updateCertificate(
     
     const updates: Partial<Certificate> = {
         title: newTitle,
-        expiresAt: newExpiresAt?.toISOString(),
+        expiresAt: newExpiresAt ? newExpiresAt.toISOString() : undefined,
         updatedAt: new Date().toISOString(),
     };
     
