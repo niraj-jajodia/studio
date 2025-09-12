@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -13,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Loader2, Trash2, Pencil, AlertTriangle, PlusCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { addProductionReportEntry, getProductionReportEntry, deleteProductionReportEntry } from "@/data/production-reports-data";
-import { getPaperRollStock } from "@/data/inventory-data";
+import { getPaperRollStock, calculateWeight } from "@/data/production-plan-data";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import {
   AlertDialog,
@@ -78,22 +79,22 @@ const reportSchema = z.discriminatedUnion("machine", [
 type ReportFormValues = z.infer<typeof reportSchema>;
 
 
-function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: () => void }) {
+function ErrorDetailModal({ error, onClose }: { error: string | null; onClose: () => void }) {
     if (!error) return null;
     return (
-        <AlertDialog open={!!error} onOpenChange={onClose}>
+        <AlertDialog open={!!error} onOpenChange={(open) => !open && onClose()}>
             <AlertDialogContent>
                 <AlertDialogHeader>
                     <DialogTitle className="flex items-center gap-2">
                         <AlertTriangle className="text-destructive" />
                         An Error Occurred
                     </DialogTitle>
-                    <AlertDialogDescription>
+                    <DialogDescription>
                         The following error was encountered during the operation. This might be due to incomplete data or a problem connecting to the database.
                         If a report was created before inventory mapping was implemented, it may need to be deleted and recreated.
-                    </AlertDialogDescription>
+                    </DialogDescription>
                 </AlertDialogHeader>
-                <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm overflow-y-auto max-h-60">
+                <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm font-mono overflow-y-auto max-h-60">
                     <p className="font-bold text-foreground">Error Details:</p>
                     <p>{error}</p>
                 </div>
@@ -110,9 +111,10 @@ interface ProductionReportCardProps {
     machine: MachineType;
     date: Date;
     report?: ProductionReportEntry;
+    isFrozen?: boolean;
 }
 
-export function ProductionReportCard({ item, machine, date, report: initialReport }: ProductionReportCardProps) {
+export function ProductionReportCard({ item, machine, date, report: initialReport, isFrozen = false }: ProductionReportCardProps) {
     const { toast } = useToast();
     const { productConfig } = useOrderFormData();
     const [isModalOpen, setIsModalOpen] = React.useState(false);
@@ -389,34 +391,36 @@ export function ProductionReportCard({ item, machine, date, report: initialRepor
                 </DialogContent>
             </Dialog>
 
-            <Card>
+            <Card className={isFrozen ? "border-blue-500/20 bg-blue-500/10" : ""}>
                 <CardHeader className="flex flex-row items-start justify-between p-3">
                     <div>
                         <CardTitle className="text-sm">{getTitle()}</CardTitle>
                         <CardDescription className="text-xs">{getDetails()}</CardDescription>
                     </div>
-                     <div className="flex items-center gap-1">
-                        <TooltipProvider>
-                            {existingReport && (
+                    {!isFrozen && (
+                        <div className="flex items-center gap-1">
+                            <TooltipProvider>
+                                {existingReport && (
+                                    <Tooltip>
+                                        <TooltipTrigger asChild>
+                                            <Button variant="ghost" size="icon" onClick={() => setIsDeleteAlertOpen(true)} disabled={isLoading || isFrozen}>
+                                                <Trash2 className="h-4 w-4 text-destructive" />
+                                            </Button>
+                                        </TooltipTrigger>
+                                        <TooltipContent><p>Delete Report</p></TooltipContent>
+                                    </Tooltip>
+                                )}
                                 <Tooltip>
                                     <TooltipTrigger asChild>
-                                        <Button variant="ghost" size="icon" onClick={() => setIsDeleteAlertOpen(true)} disabled={isLoading}>
-                                            <Trash2 className="h-4 w-4 text-destructive" />
+                                        <Button variant="ghost" size="icon" onClick={() => setIsModalOpen(true)} disabled={isFrozen}>
+                                            <Pencil className="h-4 w-4" />
                                         </Button>
                                     </TooltipTrigger>
-                                    <TooltipContent><p>Delete Report</p></TooltipContent>
+                                    <TooltipContent><p>{existingReport ? "Edit Report" : "Add Report"}</p></TooltipContent>
                                 </Tooltip>
-                            )}
-                            <Tooltip>
-                                <TooltipTrigger asChild>
-                                    <Button variant="ghost" size="icon" onClick={() => setIsModalOpen(true)}>
-                                        <Pencil className="h-4 w-4" />
-                                    </Button>
-                                </TooltipTrigger>
-                                <TooltipContent><p>{existingReport ? "Edit Report" : "Add Report"}</p></TooltipContent>
-                            </Tooltip>
-                        </TooltipProvider>
-                    </div>
+                            </TooltipProvider>
+                        </div>
+                    )}
                 </CardHeader>
                 <CardContent className="p-3 pt-0">
                     <div className="flex justify-between items-center text-xs">
