@@ -13,7 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { Loader2, Upload, PlusCircle, Trash2 } from "lucide-react";
+import { Loader2, Upload, PlusCircle, Trash2, AlertTriangle } from "lucide-react";
 import type { Attachment, DispatchPlan } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
 import { updateDispatchPlanAttachments, uploadDispatchFile } from "@/data/dispatch-data";
@@ -47,6 +47,31 @@ const getFinancialYear = () => {
     return `${startYearShort}-${endYearShort}`;
 };
 
+function ErrorDetailModal({ error, onClose }: { error: string | null; onClose: () => void }) {
+    if (!error) return null;
+    return (
+        <Dialog open={!!error} onOpenChange={(open) => !open && onClose()}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2">
+                        <AlertTriangle className="text-destructive" />
+                        An Error Occurred During Dispatch
+                    </DialogTitle>
+                    <DialogDescription>
+                        There was an issue updating the order status after dispatch. Please see the technical details below.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm font-mono overflow-y-auto max-h-60">
+                    {error}
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" onClick={onClose}>Close</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
 
 export function DispatchModal({ plan, isOpen, onClose, onPlanChange }: DispatchModalProps) {
   const { toast } = useToast();
@@ -56,6 +81,7 @@ export function DispatchModal({ plan, isOpen, onClose, onPlanChange }: DispatchM
   const [totalFare, setTotalFare] = React.useState<number | string>("");
   const [advancePaid, setAdvancePaid] = React.useState<number | string>("");
   const [isUploading, setIsUploading] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
   
   const financialYear = getFinancialYear();
   const invoicePrefix = `JU/${financialYear}/`;
@@ -90,6 +116,7 @@ export function DispatchModal({ plan, isOpen, onClose, onPlanChange }: DispatchM
     }
 
     setIsUploading(true);
+    setError(null);
     try {
         const slipUploadPromises: Promise<Attachment>[] = loadingSlips.map(file => uploadDispatchFile(plan, file, 'loadingSlip'));
         const invoiceUploadPromises: Promise<Attachment>[] = invoices.map(file => uploadDispatchFile(plan, file, 'invoice'));
@@ -118,12 +145,12 @@ export function DispatchModal({ plan, isOpen, onClose, onPlanChange }: DispatchM
 
         await updateDispatchPlanAttachments(planWithFormattedDate, updates);
       
-        toast({ title: "Success", description: "Dispatch documents uploaded." });
+        toast({ title: "Success", description: "Dispatch successful and documents uploaded." });
         onPlanChange(); // Refresh the card on the dashboard
         onClose(); // Close the modal
-    } catch (error) {
+    } catch (error: any) {
         console.error("Failed to upload dispatch files", error);
-        toast({ title: "Error", description: "Could not upload files.", variant: "destructive" });
+        setError(error.message || "An unknown error occurred.");
     } finally {
         setIsUploading(false);
     }
@@ -137,6 +164,7 @@ export function DispatchModal({ plan, isOpen, onClose, onPlanChange }: DispatchM
         setInvoiceNumbers([invoicePrefix]);
         setTotalFare("");
         setAdvancePaid("");
+        setError(null);
     } else {
         const existingNumbers = plan.invoiceNumbers && plan.invoiceNumbers.length > 0 ? plan.invoiceNumbers : [invoicePrefix];
         setInvoiceNumbers(existingNumbers);
@@ -146,133 +174,136 @@ export function DispatchModal({ plan, isOpen, onClose, onPlanChange }: DispatchM
   }, [isOpen, plan, invoicePrefix]);
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Dispatch: {plan.vehicleNumber}</DialogTitle>
-          <DialogDescription>
-            Upload loading slips and invoices for this dispatch.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="grid gap-4 py-4">
+    <>
+      <ErrorDetailModal error={error} onClose={() => setError(null)} />
+      <Dialog open={isOpen} onOpenChange={onClose}>
+        <DialogContent>
+            <DialogHeader>
+            <DialogTitle>Dispatch: {plan.vehicleNumber}</DialogTitle>
+            <DialogDescription>
+                Upload loading slips and invoices for this dispatch.
+            </DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-4 py-4">
+                <div className="grid gap-2">
+                    <div className="flex items-center justify-between">
+                        <Label htmlFor="invoiceNumber">Invoice Number(s) <span className="text-destructive">*</span></Label>
+                        <Button variant="ghost" size="icon" onClick={addInvoiceNumber}>
+                            <PlusCircle className="h-4 w-4" />
+                        </Button>
+                    </div>
+                    <div className="space-y-2">
+                        {invoiceNumbers.map((num, index) => (
+                            <div key={index} className="flex items-center gap-2">
+                                <Input
+                                    value={num}
+                                    onChange={(e) => handleInvoiceNumberChange(index, e.target.value)}
+                                    placeholder="Enter the invoice number"
+                                    disabled={isUploading}
+                                />
+                                {invoiceNumbers.length > 1 && (
+                                    <Button variant="ghost" size="icon" onClick={() => removeInvoiceNumber(index)}>
+                                        <Trash2 className="h-4 w-4 text-destructive" />
+                                    </Button>
+                                )}
+                            </div>
+                        ))}
+                    </div>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                    <div className="grid gap-2">
+                        <Label htmlFor="totalFare">Total Fare (₹)</Label>
+                        <Input
+                            id="totalFare"
+                            type="number"
+                            placeholder="e.g. 5000"
+                            value={totalFare}
+                            onChange={(e) => setTotalFare(e.target.value)}
+                            disabled={isUploading}
+                        />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="advancePaid">Advance Paid (₹)</Label>
+                        <Input
+                            id="advancePaid"
+                            type="number"
+                            placeholder="e.g. 2000"
+                            value={advancePaid}
+                            onChange={(e) => setAdvancePaid(e.target.value)}
+                            disabled={isUploading}
+                        />
+                    </div>
+                </div>
             <div className="grid gap-2">
-                <div className="flex items-center justify-between">
-                    <Label htmlFor="invoiceNumber">Invoice Number(s) <span className="text-destructive">*</span></Label>
-                    <Button variant="ghost" size="icon" onClick={addInvoiceNumber}>
-                        <PlusCircle className="h-4 w-4" />
-                    </Button>
+                <Label htmlFor="loadingSlips">
+                <div className="flex items-center gap-2">
+                    <Upload className="h-4 w-4" />
+                    <span>Loading Slips (PDF or Image)</span>
                 </div>
-                <div className="space-y-2">
-                    {invoiceNumbers.map((num, index) => (
-                        <div key={index} className="flex items-center gap-2">
-                             <Input
-                                value={num}
-                                onChange={(e) => handleInvoiceNumberChange(index, e.target.value)}
-                                placeholder="Enter the invoice number"
-                                disabled={isUploading}
-                            />
-                            {invoiceNumbers.length > 1 && (
-                                 <Button variant="ghost" size="icon" onClick={() => removeInvoiceNumber(index)}>
-                                    <Trash2 className="h-4 w-4 text-destructive" />
-                                </Button>
-                            )}
-                        </div>
-                    ))}
-                </div>
+                </Label>
+                <Input
+                id="loadingSlips"
+                type="file"
+                multiple
+                accept=".pdf,image/*"
+                onChange={(e) => handleFileChange(e, setLoadingSlips)}
+                className="file:text-primary"
+                disabled={isUploading}
+                />
+                {loadingSlips.length > 0 && (
+                    <div className="text-xs text-muted-foreground mt-1">
+                        Selected: {loadingSlips.map(f => f.name).join(', ')}
+                    </div>
+                )}
+                {plan.loadingSlips && plan.loadingSlips.length > 0 && (
+                    <div className="text-xs text-muted-foreground mt-1">
+                        {plan.loadingSlips.length} slip(s) already uploaded.
+                    </div>
+                )}
             </div>
-            <div className="grid grid-cols-2 gap-4">
-                 <div className="grid gap-2">
-                     <Label htmlFor="totalFare">Total Fare (₹)</Label>
-                     <Input
-                        id="totalFare"
-                        type="number"
-                        placeholder="e.g. 5000"
-                        value={totalFare}
-                        onChange={(e) => setTotalFare(e.target.value)}
-                        disabled={isUploading}
-                    />
-                 </div>
-                  <div className="grid gap-2">
-                     <Label htmlFor="advancePaid">Advance Paid (₹)</Label>
-                     <Input
-                        id="advancePaid"
-                        type="number"
-                        placeholder="e.g. 2000"
-                        value={advancePaid}
-                        onChange={(e) => setAdvancePaid(e.target.value)}
-                        disabled={isUploading}
-                    />
-                 </div>
+            <div className="grid gap-2">
+                <Label htmlFor="invoices">
+                <div className="flex items-center gap-2">
+                    <Upload className="h-4 w-4" />
+                    <span>Invoices (PDF)</span>
+                </div>
+                </Label>
+                <Input
+                id="invoices"
+                type="file"
+                multiple
+                accept=".pdf"
+                onChange={(e) => handleFileChange(e, setInvoices)}
+                className="file:text-primary"
+                disabled={isUploading}
+                />
+                {invoices.length > 0 && (
+                    <div className="text-xs text-muted-foreground mt-1">
+                        Selected: {invoices.map(f => f.name).join(', ')}
+                    </div>
+                )}
+                {plan.invoices && plan.invoices.length > 0 && (
+                    <div className="text-xs text-muted-foreground mt-1">
+                        {plan.invoices.length} invoice(s) already uploaded.
+                    </div>
+                )}
             </div>
-          <div className="grid gap-2">
-            <Label htmlFor="loadingSlips">
-              <div className="flex items-center gap-2">
-                <Upload className="h-4 w-4" />
-                <span>Loading Slips (PDF or Image)</span>
-              </div>
-            </Label>
-            <Input
-              id="loadingSlips"
-              type="file"
-              multiple
-              accept=".pdf,image/*"
-              onChange={(e) => handleFileChange(e, setLoadingSlips)}
-              className="file:text-primary"
-              disabled={isUploading}
-            />
-            {loadingSlips.length > 0 && (
-                <div className="text-xs text-muted-foreground mt-1">
-                    Selected: {loadingSlips.map(f => f.name).join(', ')}
-                </div>
-            )}
-             {plan.loadingSlips && plan.loadingSlips.length > 0 && (
-                <div className="text-xs text-muted-foreground mt-1">
-                    {plan.loadingSlips.length} slip(s) already uploaded.
-                </div>
-            )}
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="invoices">
-               <div className="flex items-center gap-2">
-                <Upload className="h-4 w-4" />
-                <span>Invoices (PDF)</span>
-              </div>
-            </Label>
-            <Input
-              id="invoices"
-              type="file"
-              multiple
-              accept=".pdf"
-              onChange={(e) => handleFileChange(e, setInvoices)}
-              className="file:text-primary"
-              disabled={isUploading}
-            />
-             {invoices.length > 0 && (
-                <div className="text-xs text-muted-foreground mt-1">
-                    Selected: {invoices.map(f => f.name).join(', ')}
-                </div>
-            )}
-             {plan.invoices && plan.invoices.length > 0 && (
-                <div className="text-xs text-muted-foreground mt-1">
-                    {plan.invoices.length} invoice(s) already uploaded.
-                </div>
-            )}
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={isUploading}>Cancel</Button>
-          <Button onClick={handleSubmit} disabled={isUploading || invoiceNumbers.some(num => num.trim() === "" || num.trim() === invoicePrefix.trim())}>
-            {isUploading ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                <span>Uploading...</span>
-              </>
-            ) : (
-              "Upload & Save"
-            )}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+            </div>
+            <DialogFooter>
+            <Button variant="outline" onClick={onClose} disabled={isUploading}>Cancel</Button>
+            <Button onClick={handleSubmit} disabled={isUploading || invoiceNumbers.some(num => num.trim() === "" || num.trim() === invoicePrefix.trim())}>
+                {isUploading ? (
+                <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    <span>Uploading...</span>
+                </>
+                ) : (
+                "Upload & Save"
+                )}
+            </Button>
+            </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

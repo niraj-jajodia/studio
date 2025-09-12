@@ -1,5 +1,4 @@
 
-
 import { db, storage } from "@/lib/firebase";
 import { DispatchPlan, Vehicle, Attachment, Order, PendingPayment, OrderItem } from "@/lib/types";
 import { get, ref, push, set, remove, update, serverTimestamp } from "firebase/database";
@@ -166,66 +165,72 @@ export async function uploadDispatchFile(plan: DispatchPlan, file: File, fileTyp
 
 export async function updateDispatchPlanAttachments(plan: DispatchPlan, updates: Partial<Pick<DispatchPlan, 'invoiceNumbers' | 'loadingSlips' | 'invoices' | 'totalFare' | 'advancePaid'>>): Promise<void> {
     const safeDate = format(new Date(plan.dispatchDate), 'yyyy-MM-dd');
-    const planRef = ref(db, `dispatchPlans/${safeDate}/${plan.id}`);
-    
-    const dbUpdates: Partial<DispatchPlan> = { ...updates };
-    
-    dbUpdates.status = 'Dispatched';
+    const rootRef = ref(db);
+    const combinedUpdates: Record<string, any> = {};
 
-    // First, update the dispatch plan itself
-    await update(planRef, dbUpdates);
-    
-    // Check for and add pending payments
+    // 1. Update the dispatch plan itself
+    const planUpdateData: Partial<DispatchPlan> = { 
+        ...updates, 
+        status: 'Dispatched',
+        updatedAt: new Date().toISOString()
+    };
+    combinedUpdates[`dispatchPlans/${safeDate}/${plan.id}`] = { ...plan, ...planUpdateData };
+
+    // 2. Add pending payments to vehicle if necessary
     const pendingAmount = (updates.totalFare || 0) - (updates.advancePaid || 0);
     if (pendingAmount > 0) {
-        await addPendingPaymentToVehicle(plan.vehicleNumber, plan.id, pendingAmount);
+        const safeVehicleNumber = plan.vehicleNumber.replace(/[.#$[\]/]/g, "_");
+        const paymentData: PendingPayment = {
+            id: plan.id,
+            dispatchDate: safeDate,
+            amount: pendingAmount,
+            status: 'Pending'
+        };
+        combinedUpdates[`vehicles/${safeVehicleNumber}/pendingPayments/${plan.id}`] = paymentData;
     }
 
-    // Then, update the status of all items in the plan and their parent orders
+    // 3. Update all order items and their parent orders
     const dispatchedItemIds = new Set(plan.items.map(i => i.item.id));
-
-    // Group items by order to process one order at a time
     const orderToItemMap = plan.items.reduce((acc, dispatchItem) => {
-        if (!acc[dispatchItem.orderId]) {
-            acc[dispatchItem.orderId] = [];
-        }
+        if (!acc[dispatchItem.orderId]) acc[dispatchItem.orderId] = [];
         acc[dispatchItem.orderId].push(dispatchItem.item);
         return acc;
     }, {} as Record<string, OrderItem[]>);
 
-    // Now, check the status of each affected order and update if necessary
     for (const orderId in orderToItemMap) {
         const order = await getOrderByIdFirebase(orderId);
-        if (!order) continue;
-        
+        if (!order) {
+            console.warn(`Order ${orderId} not found, skipping status update for its items.`);
+            continue;
+        }
+
         const dispatchedItemsFromThisOrder = orderToItemMap[orderId];
         
         // Delete ready board stock for dispatched items
         for (const item of dispatchedItemsFromThisOrder) {
-            await deleteReadyBoardStockByOrderItem(orderId, item);
+            const stockUpdates = await deleteReadyBoardStockByOrderItem(orderId, item);
+            Object.assign(combinedUpdates, stockUpdates);
         }
 
-        // Create a deep copy to avoid modifying the original fetched order
-        const updatedOrder: Order = JSON.parse(JSON.stringify(order));
-        
-        // Update status of dispatched items within this order
-        updatedOrder.items = updatedOrder.items.map(item => {
+        const updatedItems = order.items.map(item => {
             if (dispatchedItemIds.has(item.id)) {
                 return { ...item, orderItemStatus: 'Dispatched' };
             }
             return item;
         });
-
-        // Check if all items are now in a terminal state
-        const allItemsTerminal = updatedOrder.items.every(
+        
+        const allItemsTerminal = updatedItems.every(
             item => item.orderItemStatus === 'Dispatched' || item.orderItemStatus === 'Cancelled'
         );
 
-        if (allItemsTerminal) {
-            updatedOrder.status = 'dispatched';
-        }
+        const orderStatusUpdate = allItemsTerminal ? 'dispatched' : order.status;
 
-        // Only save if there's a change
-        await updateOrderFirebase(orderId, { items: updatedOrder.items, status: updatedOrder.status }, order);
+        updatedItems.forEach((item, index) => {
+            combinedUpdates[`orders/${orderId}/items/${index}`] = item;
+        });
+        combinedUpdates[`orders/${orderId}/status`] = orderStatusUpdate;
     }
+
+    // 4. Perform the single atomic update
+    await update(rootRef, combinedUpdates);
 }
