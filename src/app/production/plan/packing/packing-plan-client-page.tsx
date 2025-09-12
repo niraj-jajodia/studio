@@ -5,7 +5,7 @@ import * as React from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, PlusCircle, ChevronsUpDown, Check, Undo2, Pencil, Trash2, Upload, Eye, CheckCircle } from "lucide-react";
+import { ArrowLeft, Loader2, PlusCircle, ChevronsUpDown, Check, Undo2, Pencil, Trash2, Upload, Eye, FileSpreadsheet, Filter, Save, RefreshCw, Download, AlertTriangle } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
@@ -169,28 +169,47 @@ function PackingItemSelectionCard({ item, pvcTypeOptions, onValueChange, isSelec
     );
 }
 
+function ErrorModal({ error, onClose }: { error: string | null; onClose: () => void }) {
+    if (!error) return null;
+    return (
+        <Dialog open={!!error} onOpenChange={(isOpen) => !isOpen && onClose()}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2"><AlertTriangle className="text-destructive"/> Data Loading Failed</DialogTitle>
+                    <DialogDescription>
+                        There was an error loading the necessary data for this page.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="p-4 bg-muted text-destructive rounded-md text-sm overflow-y-auto max-h-60">
+                    {error}
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" onClick={onClose}>Close</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
 export function PackingPlanClientPage() {
     const { setIsNavigating } = useAuth();
     const { toast } = useToast();
     const { productConfig } = useOrderFormData();
     const [returns, setReturns] = React.useState<GoodsReturn[]>([]);
     const [loading, setLoading] = React.useState(true);
-    const [isModalOpen, setIsModalOpen] = React.useState(false);
-
-    // State for the modal
     const [isSaving, setIsSaving] = React.useState(false);
     const [orders, setOrders] = React.useState<Order[]>([]);
     const [selectedOrder, setSelectedOrder] = React.useState<Order | null>(null);
     const [selectedItems, setSelectedItems] = React.useState<Record<string, SelectedItemValue>>({});
     const [isOrderPopoverOpen, setOrderPopoverOpen] = React.useState(false);
     const [plannedItems, setPlannedItems] = React.useState<PackingPlanEntry[]>([]);
-    const [returnToDelete, setReturnToDelete] = React.useState<GoodsReturn | null>(null);
-    
+    const [fetchError, setFetchError] = React.useState<string | null>(null);
     
     const dateParam = React.useMemo(() => new URLSearchParams(window.location.search).get('date'), []);
     
     const fetchInitialData = React.useCallback(async () => {
         setLoading(true);
+        setFetchError(null);
         try {
             const [allOrders, packingItems] = await Promise.all([
                 getOrdersFirebase(),
@@ -212,8 +231,9 @@ export function PackingPlanClientPage() {
 
             setOrders(ordersForPacking);
             setPlannedItems(packingItems);
-        } catch (error) {
-            toast({ title: "Error", description: "Failed to load data.", variant: "destructive" });
+        } catch (error: any) {
+             setFetchError(error.message || "An unknown error occurred while fetching data.");
+             toast({ title: "Error", description: "Failed to load data.", variant: "destructive" });
         } finally {
             setLoading(false);
         }
@@ -321,6 +341,7 @@ export function PackingPlanClientPage() {
 
   return (
     <MainLayout>
+      <ErrorModal error={fetchError} onClose={() => setFetchError(null)} />
       <div className="flex flex-col gap-8">
         <div className="flex items-center justify-between">
           <PageHeader
