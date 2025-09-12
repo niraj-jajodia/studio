@@ -43,7 +43,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 
 function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: () => void }) {
     if (!error) return null;
@@ -289,7 +289,7 @@ export function Press1PlanClientPage() {
                     <TableRow key={entry.id}>
                         <TableCell className="font-medium">{entry.customerName}</TableCell>
                         <TableCell>
-                            <div className="font-medium">{entry.item.boardType} ${entry.item.thickness}mm ${entry.item.size}ft</div>
+                            <div className="font-medium">{entry.item.boardType} {entry.item.thickness}mm {entry.item.size}ft</div>
                             <div className="text-muted-foreground text-xs">{entry.item.side1Design}{entry.item.side2Design && !(entry.item.lamination === 'BSL' && entry.item.side1Design === entry.item.side2Design) ? ` / ${entry.item.side2Design}` : ''}</div>
                         </TableCell>
                         <TableCell className="font-medium">{entry.plannedLamination}</TableCell>

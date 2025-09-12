@@ -16,6 +16,53 @@ import { getPackingPlanEntries } from "@/data/production-plan-data";
 import { getProductionReportsForMachine } from "@/data/production-reports-data";
 import { ProductionReportCard } from "@/components/production/report/production-report-card";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
+import { Dialog, DialogFooter, DialogDescription, DialogTitle, DialogHeader } from "@/components/ui/dialog";
+
+
+interface ExtendedPress2PlanEntry extends PackingPlanEntry {
+    report?: ProductionReportEntry;
+}
+
+
+function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: () => void }) {
+    if (!error) return null;
+    return (
+        <AlertDialog open={!!error} onOpenChange={onClose}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <DialogTitle className="flex items-center gap-2">
+                        <AlertTriangle className="text-destructive" />
+                        An Error Occurred
+                    </DialogTitle>
+                    <DialogDescription>
+                        The following error was encountered during the operation. This might be due to incomplete data or a problem connecting to the database.
+                        If a report was created before inventory mapping was implemented, it may need to be deleted and recreated.
+                    </DialogDescription>
+                </AlertDialogHeader>
+                <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm overflow-y-auto max-h-60">
+                    <p className="font-bold text-foreground">Error Details:</p>
+                    <p>{error}</p>
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" onClick={onClose}>Close</Button>
+                </DialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+    )
+}
 
 export function PackingReportClientPage() {
     const { toast } = useToast();
@@ -44,11 +91,11 @@ export function PackingReportClientPage() {
                     getProductionReportsForMachine(dateParam, 'packing')
                 ]);
                 setPlannedItems(entries);
-                 const reportsMap = fetchedReports.reduce((acc, report) => {
+                 const realertportsMap = fetchedReports.reduce((acc, report) => {
                     acc[report.planId] = report;
                     return acc;
                 }, {} as Record<string, ProductionReportEntry>);
-                setReports(reportsMap);
+                setReports(realertportsMap);
             } catch (error) {
                  toast({ title: "Error", description: "Could not load Packing plan for this date.", variant: "destructive" });
             } finally {
