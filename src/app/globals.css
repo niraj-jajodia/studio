@@ -516,14 +516,13 @@
   body {
     @apply bg-background text-foreground;
   }
-  .has-plan,
-  .has-report {
-    @apply relative;
-  }
-  .has-plan::after,
-  .has-report::after {
+  .has-plan::after {
     content: '';
     @apply absolute bottom-1.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 bg-primary rounded-full;
+  }
+  .has-report::after {
+    content: '';
+    @apply absolute bottom-1.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 bg-green-500 rounded-full;
   }
   .has-shutdown {
     @apply relative;

@@ -127,6 +127,12 @@ export default function ProductionPlanPage() {
         return Object.keys(planDates).map(dateStr => new Date(new Date(dateStr).setHours(0, 0, 0, 0)));
     }, [planDates]);
 
+    const datesWithReports = React.useMemo(() => {
+        return Object.entries(reports)
+            .filter(([, info]) => (info.attachments && Object.keys(info.attachments).length > 0) || info.url)
+            .map(([dateStr]) => new Date(new Date(dateStr).setHours(0,0,0,0)));
+    }, [reports]);
+
     const datesWithShutdown = React.useMemo(() => {
         return Object.entries(reports)
             .filter(([, info]) => info.status === 'shutdown')
@@ -243,8 +249,8 @@ export default function ProductionPlanPage() {
                                     onSelect={handleDateSelect}
                                     disabled={(date) => isAfter(date, startOfTomorrow()) || loadingReports || loading}
                                     loading={loadingReports}
-                                    modifiers={{ hasPlan: datesWithPlan, hasShutdown: datesWithShutdown }}
-                                    modifiersClassNames={{ hasPlan: 'has-report', hasShutdown: 'has-shutdown' }}
+                                    modifiers={{ hasPlan: datesWithPlan, hasReport: datesWithReports, hasShutdown: datesWithShutdown }}
+                                    modifiersClassNames={{ hasPlan: 'has-plan', hasReport: 'has-report', hasShutdown: 'has-shutdown' }}
                                     captionLayout="dropdown"
                                     fromYear={2010}
                                     toYear={new Date().getFullYear() + 1}
