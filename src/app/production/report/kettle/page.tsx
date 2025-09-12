@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -15,14 +14,37 @@ import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { KettlePlanEntry, ProductionReportEntry } from "@/lib/types";
 import { getKettlePlanEntries, addKettlePlanEntry, updateKettlePlanEntry, deleteKettlePlanEntry } from "@/data/production-plan-data";
-import { getProductionReportsForMachine } from "@/data/production-reports-data";
+import { getProductionReportsForMachine, getProductionReports } from "@/data/production-reports-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format, parseISO } from "date-fns";
 import { useSearchParams } from "next/navigation";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { ProductionReportCard } from "@/components/production/report/production-report-card";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 
+
+const kettlePlanSchema = z.object({
+  productionType: z.enum(["UF", "MF"], { required_error: "Production type is required." }),
+  batchWeight: z.coerce.number().min(0.01, "Batch weight must be greater than zero."),
+});
+
+type KettlePlanFormValues = z.infer<typeof kettlePlanSchema>;
 
 export default function KettleReportPage() {
     const { setIsNavigating } = useAuth();
@@ -34,13 +56,20 @@ export default function KettleReportPage() {
     const [entries, setEntries] = React.useState<KettlePlanEntry[]>([]);
     const [reports, setReports] = React.useState<Record<string, ProductionReportEntry>>({});
     const [loading, setLoading] = React.useState(true);
+    const [isFrozen, setIsFrozen] = React.useState(false);
 
+    const form = useForm<KettlePlanFormValues>({
+        resolver: zodResolver(kettlePlanSchema),
+        defaultValues: { productionType: "UF", batchWeight: undefined },
+    });
+    
     const fetchKettlePlanAndReports = React.useCallback(async (date: string) => {
         setLoading(true);
         try {
-            const [fetchedEntries, fetchedReports] = await Promise.all([
+            const [fetchedEntries, fetchedReports, allReports] = await Promise.all([
                 getKettlePlanEntries(date),
-                getProductionReportsForMachine(date, 'kettle')
+                getProductionReportsForMachine(date, 'kettle'),
+                getProductionReports()
             ]);
             setEntries(fetchedEntries);
             const reportsMap = fetchedReports.reduce((acc, report) => {
@@ -48,6 +77,8 @@ export default function KettleReportPage() {
                 return acc;
             }, {} as Record<string, ProductionReportEntry>);
             setReports(reportsMap);
+            setIsFrozen(!!allReports[date]?.isFrozen);
+
         } catch (error) {
             toast({ title: "Error", description: "Could not load kettle plan.", variant: "destructive" });
         } finally {
@@ -158,10 +189,7 @@ export default function KettleReportPage() {
                 </div>
                 
                  <Card>
-                    <CardHeader>
-                        <CardTitle>Planned Batches</CardTitle>
-                        <CardDescription>File reports for kettle batches planned for this date.</CardDescription>
-                    </CardHeader>
+                    <CardHeader><CardTitle>Planned Batches</CardTitle><CardDescription>File reports for kettle batches planned for this date.</CardDescription></CardHeader>
                     <CardContent className="space-y-4">
                         {loading ? <div className="flex justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
                         : entries.length === 0 ? <div className="text-center p-8 text-muted-foreground">No kettle batches planned for this date.</div>
@@ -173,6 +201,7 @@ export default function KettleReportPage() {
                                 machine="kettle" 
                                 date={selectedDate} 
                                 report={reports[item.id]}
+                                isFrozen={isFrozen}
                             />
                            ))
                         )}
