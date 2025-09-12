@@ -2,12 +2,10 @@
 "use client";
 
 import * as React from "react";
-import { useSearchParams, useRouter } from "next/navigation";
-import { format, parseISO } from "date-fns";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, FileText, AlertTriangle } from "lucide-react";
+import { ArrowLeft, Loader2, AlertTriangle, FileText } from "lucide-react";
 import Link from "next/link";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/auth-context";
@@ -16,19 +14,17 @@ import { getPackingPlanEntries } from "@/data/production-plan-data";
 import { getProductionReportsForMachine } from "@/data/production-reports-data";
 import { ProductionReportCard } from "@/components/production/report/production-report-card";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import {
   AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
   AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
   AlertDialogHeader,
-  AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Dialog, DialogFooter, DialogDescription, DialogTitle, DialogHeader } from "@/components/ui/dialog";
+import { DialogFooter, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { format, parseISO } from "date-fns";
+import { useRouter, useSearchParams } from "next/navigation";
 
 
 interface ExtendedPress2PlanEntry extends PackingPlanEntry {
