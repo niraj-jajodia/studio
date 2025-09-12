@@ -277,6 +277,19 @@ export default function ProductionReportPage() {
                     </CardContent>
                     )}
                 </Card>
+                 {isAdmin && !isFrozen && selectedDate && (
+                     <Card>
+                        <CardHeader>
+                            <CardTitle>Admin Actions</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                             <Button size="sm" variant="destructive" onClick={() => setIsFreezeAlertOpen(true)} disabled={loading || isFrozen}>
+                                <Snowflake className="mr-2 h-4 w-4" />
+                                Freeze Day
+                            </Button>
+                        </CardContent>
+                    </Card>
+                )}
             </div>
 
             <div className="space-y-4">
@@ -309,19 +322,6 @@ export default function ProductionReportPage() {
                         </Card>
                         {selectedDate && <Attachments selectedDate={selectedDate} type="report" />}
                     </div>
-                )}
-                 {isAdmin && !isFrozen && selectedDate && (
-                     <Card>
-                        <CardHeader>
-                            <CardTitle>Admin Actions</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                             <Button size="sm" variant="destructive" onClick={() => setIsFreezeAlertOpen(true)} disabled={loading || isFrozen}>
-                                <Snowflake className="mr-2 h-4 w-4" />
-                                Freeze Day
-                            </Button>
-                        </CardContent>
-                    </Card>
                 )}
             </div>
         </div>
