@@ -7,7 +7,7 @@ import { format, parseISO } from "date-fns";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, ChevronsUpDown, Check, Loader2, Trash2, Pencil, AlertTriangle, FileText } from "lucide-react";
+import { ArrowLeft, ChevronsUpDown, Check, Loader2, Trash2, AlertTriangle, FileText } from "lucide-react";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -17,12 +17,10 @@ import { getOrdersFirebase, getProductConfig, updateOrderFirebase, getOrderByIdF
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { ItemSelectionCard } from "@/components/production/press/item-selection-card";
-import { addPress1PlanEntry, getPress1PlanEntries, deletePress1PlanEntry, getPress2PlanEntries, updatePress1PlanEntry, getPackingPlanEntries } from "@/data/production-plan-data";
+import { addPress1PlanEntry, getPress1PlanEntries, deletePress1PlanEntry, getPress2PlanEntries, getPackingPlanEntries } from "@/data/production-plan-data";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuth } from "@/context/auth-context";
-import { EditPressPlanEntryModal } from "@/components/production/press/edit-press-plan-entry-modal";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ShiftSelectionModal } from "@/components/production/press/shift-selection-modal";
 import {
   Dialog,
   DialogContent,

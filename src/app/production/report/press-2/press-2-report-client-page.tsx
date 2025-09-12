@@ -21,15 +21,10 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import {
   AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
   AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
   AlertDialogHeader,
-  AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Dialog, DialogFooter, DialogDescription, DialogTitle, DialogHeader } from "@/components/ui/dialog";
+import { DialogFooter, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 
 interface ExtendedPress2PlanEntry extends Press2PlanEntry {
@@ -37,7 +32,7 @@ interface ExtendedPress2PlanEntry extends Press2PlanEntry {
 }
 
 
-function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: () => void }) {
+function ErrorDetailModal({ error, onClose }: { error: string | null; onClose: () => void }) {
     if (!error) return null;
     return (
         <AlertDialog open={!!error} onOpenChange={onClose}>
@@ -156,7 +151,7 @@ export function Press2ReportClientPage() {
 
                 tableRows.push([
                     entry.customerName,
-                    format(new Date(entry.item.orderId ? (entry.order?.createdAt || Date.now()) : Date.now()), 'PP'),
+                    format(new Date(entry.order?.createdAt || Date.now()), 'PP'),
                     itemDescription,
                     { content: producedQty.toLocaleString(), styles: { halign: 'right' } },
                     { content: bGradeQty.toLocaleString(), styles: { halign: 'right' } },
