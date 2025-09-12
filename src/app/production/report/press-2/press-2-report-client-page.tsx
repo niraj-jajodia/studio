@@ -21,8 +21,6 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import {
   AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
@@ -205,7 +203,7 @@ export function Press2ReportClientPage() {
                     key={item.id} 
                     item={item} 
                     machine="press2" 
-                    date={selectedDate}
+                    date={selectedDate} 
                     report={item.report}
                 />
             ))}
