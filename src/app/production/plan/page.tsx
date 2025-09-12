@@ -145,7 +145,7 @@ export default function ProductionPlanPage() {
     }, [reports]);
 
     const handleShutdownToggle = async (checked: boolean) => {
-        if (!selectedDate) return;
+        if (!selectedDate || isFrozen) return;
 
         if (checked) {
             // Open modal to get reason
@@ -300,7 +300,6 @@ export default function ProductionPlanPage() {
                                             {selectedDate ? format(selectedDate, 'PPP') : '...'}
                                         </CardDescription>
                                     </div>
-                                    {!isFrozen && (
                                     <div className="flex items-center space-x-2">
                                         <Label htmlFor="shutdown-switch" className="text-sm font-medium text-destructive">
                                             Shut Down
@@ -312,7 +311,6 @@ export default function ProductionPlanPage() {
                                             disabled={!selectedDate || loading || (reportForSelectedDate?.attachments && !isShutdown) as boolean || isFrozen}
                                         />
                                     </div>
-                                    )}
                                 </div>
                             </CardHeader>
                             {isShutdown && (
@@ -322,9 +320,6 @@ export default function ProductionPlanPage() {
                                     <h3 className="font-bold">Production was Shut Down</h3>
                                     {reportForSelectedDate?.shutdownReason && (
                                         <p className="text-sm text-muted-foreground">Reason: <span className="font-medium text-foreground">{reportForSelectedDate.shutdownReason}</span></p>
-                                    )}
-                                    {!isFrozen && (
-                                        <p className="text-sm text-muted-foreground">Toggle the switch above to change this status.</p>
                                     )}
                                 </div>
                             </CardContent>

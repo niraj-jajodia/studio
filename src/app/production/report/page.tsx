@@ -106,7 +106,7 @@ export default function ProductionReportPage() {
   }
     
     const handleShutdownToggle = async (checked: boolean) => {
-        if (!selectedDate) return;
+        if (!selectedDate || isFrozen) return;
 
         if (checked) {
             setShutdownReason("");
@@ -243,7 +243,6 @@ export default function ProductionReportPage() {
                                     {selectedDate ? format(selectedDate, 'PPP') : '...'}
                                 </CardDescription>
                             </div>
-                            {!isFrozen && (
                             <div className="flex items-center space-x-2">
                                 <Label htmlFor="shutdown-switch" className="text-sm font-medium text-destructive">
                                     Shut Down
@@ -255,7 +254,6 @@ export default function ProductionReportPage() {
                                     disabled={!selectedDate || loading || isFrozen}
                                 />
                             </div>
-                            )}
                         </div>
                     </CardHeader>
                     {isShutdown && (
@@ -265,9 +263,6 @@ export default function ProductionReportPage() {
                             <h3 className="font-bold">Production was Shut Down</h3>
                             {reportForSelectedDate?.shutdownReason && (
                                 <p className="text-sm text-muted-foreground">Reason: <span className="font-medium text-foreground">{reportForSelectedDate.shutdownReason}</span></p>
-                            )}
-                             {!isFrozen && (
-                                <p className="text-sm text-muted-foreground">Toggle the switch above to change this status.</p>
                             )}
                         </div>
                     </CardContent>
@@ -306,7 +301,7 @@ export default function ProductionReportPage() {
                                 <button 
                                     key={section.title}
                                     onClick={() => handleSectionClick(section.link)} 
-                                    disabled={!selectedDate}
+                                    disabled={!selectedDate || isShutdown}
                                     className="w-full"
                                 >
                                     <div className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-muted/50 disabled:bg-muted/50 disabled:cursor-not-allowed">
