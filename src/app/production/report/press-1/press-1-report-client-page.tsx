@@ -31,6 +31,16 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { Badge } from "@/components/ui/badge";
@@ -38,9 +48,9 @@ import { Badge } from "@/components/ui/badge";
 function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: () => void }) {
     if (!error) return null;
     return (
-        <Dialog open={!!error} onOpenChange={onClose}>
-            <DialogContent>
-                <DialogHeader>
+        <AlertDialog open={!!error} onOpenChange={onClose}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
                     <DialogTitle className="flex items-center gap-2">
                         <AlertTriangle className="text-destructive" />
                         An Error Occurred
@@ -49,7 +59,7 @@ function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: (
                         The following error was encountered during the operation. This might be due to incomplete data or a problem connecting to the database.
                         If a report was created before inventory mapping was implemented, it may need to be deleted and recreated.
                     </DialogDescription>
-                </DialogHeader>
+                </AlertDialogHeader>
                 <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm overflow-y-auto max-h-60">
                     <p className="font-bold text-foreground">Error Details:</p>
                     <p>{error}</p>
@@ -57,8 +67,8 @@ function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: (
                 <DialogFooter>
                     <Button variant="outline" onClick={onClose}>Close</Button>
                 </DialogFooter>
-            </DialogContent>
-        </Dialog>
+            </AlertDialogContent>
+        </AlertDialog>
     )
 }
 
@@ -350,7 +360,7 @@ export function Press1PlanClientPage() {
                                                         setOrderPopoverOpen(false);
                                                     }}>
                                                         <Check className={cn("mr-2 h-4 w-4", order.id === selectedOrder?.id ? "opacity-100" : "opacity-0")} />
-                                                        <span>#${order.id.substring(0,6)}... - <strong>{order.customerName}</strong></span>
+                                                        <span>#{order.id.substring(0,6)}... - <strong>{order.customerName}</strong></span>
                                                     </CommandItem>
                                                 ))}
                                             </CommandGroup>
@@ -366,7 +376,7 @@ export function Press1PlanClientPage() {
                     <Card>
                         <CardHeader>
                             <CardTitle>Select Items for Production</CardTitle>
-                            <CardDescription>Choose items from order #${selectedOrder.id.substring(0,6)}... and specify the quantity to produce.</CardDescription>
+                            <CardDescription>Choose items from order #{selectedOrder.id.substring(0,6)}... and specify the quantity to produce.</CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-4">
                             {loading ? (
@@ -393,7 +403,7 @@ export function Press1PlanClientPage() {
                 <Card>
                     <CardHeader>
                         <CardTitle>Planned for Today</CardTitle>
-                        <CardDescription>Items already scheduled for Press 1 on ${format(selectedDate, 'PPP')}.</CardDescription>
+                        <CardDescription>Items already scheduled for Press 1 on {format(selectedDate, 'PPP')}.</CardDescription>
                     </CardHeader>
                     <CardContent>
                        {loading ? (
