@@ -308,12 +308,12 @@ export default function ProductionPlanPage() {
                                             id="shutdown-switch"
                                             checked={isShutdown}
                                             onCheckedChange={handleShutdownToggle}
-                                            disabled={!selectedDate || loading || (reportForSelectedDate?.attachments && !isShutdown) as boolean || isFrozen}
+                                            disabled={!selectedDate || loading || isFrozen}
                                         />
                                     </div>
                                 </div>
                             </CardHeader>
-                            {isShutdown && (
+                            {isShutdown && !isFrozen && (
                             <CardContent>
                                 <div className="flex flex-col items-center justify-center text-center gap-4 p-8 rounded-lg bg-muted/50 border border-dashed">
                                     <PowerOff className="h-10 w-10 text-destructive" />
