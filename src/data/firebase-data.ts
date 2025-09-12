@@ -575,17 +575,20 @@ export async function uploadCertificate(file: File, title: string, expiresAt?: D
     await uploadBytes(fileStorageRef, file);
     const downloadUrl = await getDownloadURL(fileStorageRef);
     
-    const newCert: Certificate = {
+    const newCertData: Partial<Certificate> = {
         id: newId,
         title,
         url: downloadUrl,
         fileName: file.name,
         uploadedAt: new Date().toISOString(),
-        expiresAt: expiresAt ? expiresAt.toISOString() : undefined,
     };
     
-    await set(newCertRef, newCert);
-    return newCert;
+    if (expiresAt) {
+        newCertData.expiresAt = expiresAt.toISOString();
+    }
+    
+    await set(newCertRef, newCertData);
+    return newCertData as Certificate;
 }
 
 export async function updateCertificate(
@@ -598,9 +601,14 @@ export async function updateCertificate(
     
     const updates: Partial<Certificate> = {
         title: newTitle,
-        expiresAt: newExpiresAt ? newExpiresAt.toISOString() : undefined,
         updatedAt: new Date().toISOString(),
     };
+    
+    if (newExpiresAt) {
+        updates.expiresAt = newExpiresAt.toISOString();
+    } else {
+        updates.expiresAt = undefined;
+    }
     
     if (newFile) {
         // Optional: delete old file if it exists and name is different
@@ -622,7 +630,13 @@ export async function updateCertificate(
         updates.fileName = newFile.name;
     }
     
-    return update(certRef, updates);
+    // Firebase doesn't allow saving `undefined`, so we need to remove the key if it's not set.
+    const finalUpdates = JSON.parse(JSON.stringify(updates));
+    if (!newExpiresAt) {
+        finalUpdates.expiresAt = null;
+    }
+
+    return update(certRef, finalUpdates);
 }
 
 export async function deleteCertificate(certificate: Certificate): Promise<void> {
