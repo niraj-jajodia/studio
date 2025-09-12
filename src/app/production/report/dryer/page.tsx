@@ -1,9 +1,13 @@
 
+"use client";
+
 import * as React from "react";
 import { Suspense } from "react";
-import { DryerReportClientPage } from "./dryer-report-client-page";
+import dynamic from 'next/dynamic';
 import { MainLayout } from "@/components/layout/main-layout";
 import { Loader2 } from "lucide-react";
+
+const DryerReportClientPage = dynamic(() => import('./dryer-report-client-page').then(mod => mod.DryerReportClientPage), { ssr: false });
 
 function DryerReportLoading() {
     return (

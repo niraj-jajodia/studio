@@ -1,9 +1,13 @@
 
+"use client";
+
 import * as React from "react";
 import { Suspense } from "react";
-import { Press2ReportClientPage } from "./press-2-report-client-page";
+import dynamic from 'next/dynamic';
 import { MainLayout } from "@/components/layout/main-layout";
 import { Loader2 } from "lucide-react";
+
+const Press2ReportClientPage = dynamic(() => import('./press-2-report-client-page').then(mod => mod.Press2ReportClientPage), { ssr: false });
 
 function Press2ReportLoading() {
     return (
