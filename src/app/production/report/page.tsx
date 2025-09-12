@@ -306,11 +306,9 @@ export default function ProductionReportPage() {
                 </Card>
                  {isAdmin && selectedDate && (
                      <Card>
-                        <CardHeader>
+                        <CardHeader className="flex flex-row items-center justify-between">
                             <CardTitle>Admin Actions</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                             <div className="flex items-center space-x-2">
+                            <div className="flex items-center space-x-2">
                                 <Label htmlFor="freeze-switch" className={isFrozen ? "text-blue-600" : "text-destructive"}>
                                     {isFrozen ? "Day is Frozen" : "Freeze Day"}
                                 </Label>
@@ -321,7 +319,9 @@ export default function ProductionReportPage() {
                                     disabled={loading}
                                 />
                             </div>
-                            <p className="text-xs text-muted-foreground mt-2">
+                        </CardHeader>
+                        <CardContent>
+                            <p className="text-xs text-muted-foreground">
                                 {isFrozen
                                     ? "Unfreeze to allow edits. This will not revert inventory changes."
                                     : "Freezing locks all plans and reports for this day and releases unused stock."}
