@@ -279,3 +279,5 @@ export function Press2ReportClientPage() {
         </MainLayout>
     );
 }
+
+    

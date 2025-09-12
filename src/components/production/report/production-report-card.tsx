@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -7,7 +6,7 @@ import { format } from "date-fns";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { DryerPlanEntry, PackingPlanEntry, Press1PlanEntry, Press2PlanEntry, ProductionReportEntry, PaperRollStockItem, KettlePlanEntry, ReportChemicalUsage, ProductVariable } from "@/lib/types";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "../ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -26,7 +25,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
+import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "../ui/tooltip";
 import { Textarea } from "@/components/ui/textarea";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
@@ -130,15 +129,15 @@ export function ProductionReportCard({ item, machine, date, report: initialRepor
         resolver: zodResolver(reportSchema),
         defaultValues: {
             machine: machine,
-            producedQty: undefined,
-            bGradeQty: undefined,
-            paperUsed: undefined,
-            paperWastage: undefined,
+            producedQty: 0,
+            bGradeQty: 0,
+            paperUsed: 0,
+            paperWastage: 0,
             notes: '',
             chemicalsUsed: [],
-            phValue: undefined,
-            waterTolerance: undefined,
-            flowTime: undefined,
+            phValue: 0,
+            waterTolerance: 0,
+            flowTime: 0,
         },
     });
 
@@ -156,29 +155,29 @@ export function ProductionReportCard({ item, machine, date, report: initialRepor
             setExistingReport(report);
             reset({
                 machine: machine,
-                producedQty: report.producedQty || undefined,
-                bGradeQty: report.bGradeQty || undefined,
-                paperUsed: report.paperUsed || undefined,
-                paperWastage: report.paperWastage || undefined,
+                producedQty: report.producedQty || 0,
+                bGradeQty: report.bGradeQty || 0,
+                paperUsed: report.paperUsed || 0,
+                paperWastage: report.paperWastage || 0,
                 notes: report.notes || '',
                 chemicalsUsed: report.chemicalsUsed || [],
-                phValue: report.phValue || undefined,
-                waterTolerance: report.waterTolerance || undefined,
-                flowTime: report.flowTime || undefined,
+                phValue: report.phValue || 0,
+                waterTolerance: report.waterTolerance || 0,
+                flowTime: report.flowTime || 0,
             });
         } else {
             setExistingReport(null);
             reset({ // Reset to default state for the specific machine
                 machine: machine,
-                producedQty: undefined,
-                bGradeQty: undefined,
-                paperUsed: undefined,
-                paperWastage: undefined,
+                producedQty: 0,
+                bGradeQty: 0,
+                paperUsed: 0,
+                paperWastage: 0,
                 notes: '',
                 chemicalsUsed: [],
-                phValue: undefined,
-                waterTolerance: undefined,
-                flowTime: undefined,
+                phValue: 0,
+                waterTolerance: 0,
+                flowTime: 0,
             });
         }
 
