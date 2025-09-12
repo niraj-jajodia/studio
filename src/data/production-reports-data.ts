@@ -381,7 +381,7 @@ export async function addProductionReportEntry(
                 updates[`orders/${order.id}/items/${itemIndex}/remainingqty`] = Math.max(0, newRemaining);
                 
                 if (newRemaining <= 0) {
-                    const newStatus = (currentItem.pvc === 'No PVC' || !currentItem.pvc) ? 'Completed' : 'Pending Packing';
+                    const newStatus = machine === 'packing' ? 'Completed' : (currentItem.pvc === 'No PVC' || !currentItem.pvc) ? 'Completed' : 'Pending Packing';
                     updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = newStatus;
                 } else {
                         updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = 'In Production';
@@ -595,6 +595,10 @@ const calculateWeight = (entry: { quantity?: number; paperSize?: string }): numb
 
 
     
+
+
+
+
 
 
 
