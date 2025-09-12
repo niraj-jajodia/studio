@@ -2,22 +2,33 @@
 "use client";
 
 import * as React from "react";
-import * as z from "zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, PlusCircle, ChevronsUpDown, Check, Undo2, Pencil, Trash2, Upload, Eye, FileSpreadsheet, Filter, Save, RefreshCw, Download, AlertTriangle } from "lucide-react";
+import { ArrowLeft, Loader2, PlusCircle, Trash2, FileSpreadsheet, AlertTriangle } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
-import { Order, OrderItem, GoodsReturn, PackingPlanEntry, ProductVariable, ReportInfo } from "@/lib/types";
+import { Order, OrderItem, PackingPlanEntry, ProductConfig } from "@/lib/types";
 import { getOrdersFirebase, getProductConfig } from "@/data/firebase-data";
+import { addPackingPlanEntry, getPackingPlanEntries, deletePackingPlanEntry, getPress1PlanEntries, getPress2PlanEntries } from "@/data/production-plan-data";
 import { getProductionReports } from "@/data/production-reports-data";
-import { addPackingPlanEntry, getPackingPlanEntries, deletePackingPlanEntry } from "@/data/production-plan-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { format } from "date-fns";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { format, parseISO } from "date-fns";
+import { useSearchParams, useRouter } from "next/navigation";
+import { ItemSelectionCard as PressItemSelectionCard } from "@/components/production/press/item-selection-card"; // Reuse for item selection logic
+import { PackingItemSelectionCard } from "@/components/production/packing/packing-item-selection-card";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 
 function ErrorDetailModal({ error, onClose }: { error: string | null; onClose: () => void }) {
     if (!error) return null;
@@ -45,168 +56,134 @@ function ErrorDetailModal({ error, onClose }: { error: string | null; onClose: (
     )
 }
 
-const getItemDisplayString = (item: OrderItem) => {
-    const designs = (item.side1Design && item.side1Design === item.side2Design) 
-        ? [item.side1Design] 
-        : [item.side1Design, item.side2Design];
-
-    const designsString = designs.filter(Boolean).join(' / ');
-
-    return [
-        item.lamination,
-        designsString,
-        item.laminateFinish,
-        item.pvc,
-    ].filter(Boolean).join(' - ');
-};
-
 export default function PackingPlanClientPage() {
     const { setIsNavigating } = useAuth();
     const { toast } = useToast();
-    const [returns, setReturns] = React.useState<GoodsReturn[]>([]);
-    const [loading, setLoading] = React.useState(true);
-    const [isModalOpen, setIsModalOpen] = React.useState(false);
+    const router = useRouter();
+    const searchParams = useSearchParams();
 
-    // State for the modal
-    const [isSubmitting, setIsSubmitting] = React.useState(false);
-    const [dispatchedOrders, setDispatchedOrders] = React.useState<Order[]>([]);
-    const [selectedOrder, setSelectedOrder] = React.useState<Order | null>(null);
-    const [selectedItemId, setSelectedItemId] = React.useState<string | null>(null);
-    const [aGradeQuantity, setAGradeQuantity] = React.useState<number | string>('');
-    const [bGradeQuantity, setBGradeQuantity] = React.useState<number | string>('');
-    const [slipFile, setSlipFile] = React.useState<File | null>(null);
-    const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
-    const [returnToEdit, setReturnToEdit] = React.useState<GoodsReturn | null>(null);
-    const [returnToDelete, setReturnToDelete] = React.useState<GoodsReturn | null>(null);
+    const [loading, setLoading] = React.useState(true);
     const [error, setError] = React.useState<string | null>(null);
-    
-    const [isOrderPopoverOpen, setOrderPopoverOpen] = React.useState(false);
-    
-    const isEditMode = !!returnToEdit;
     const [isFrozen, setIsFrozen] = React.useState(false);
     const [plannedItems, setPlannedItems] = React.useState<PackingPlanEntry[]>([]);
-
-    const selectedItem = selectedOrder && selectedItemId
-        ? selectedOrder.items.find(item => item.id === selectedItemId)
-        : null;
+    const [orders, setOrders] = React.useState<Order[]>([]);
+    const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
     
-    React.useEffect(() => {
-        if (!selectedItem) {
-            setErrorMessage(null);
-            return;
-        }
-
-        const aGradeNum = Number(aGradeQuantity) || 0;
-        const bGradeNum = Number(bGradeQuantity) || 0;
-        const totalReturned = aGradeNum + bGradeNum;
-        
-        const dispatchedQty = isEditMode && returnToEdit 
-            ? (returnToEdit.aGradeQuantity || 0) + (returnToEdit.bGradeQuantity || 0) + (selectedItem.remainingqty ?? 0)
-            : selectedItem.quantity;
-
-        if (totalReturned > dispatchedQty) {
-            setErrorMessage(`Total returned quantity (${totalReturned}) cannot exceed the dispatched quantity (${dispatchedQty}).`);
-        } else {
-            setErrorMessage(null);
-        }
-    }, [aGradeQuantity, bGradeQuantity, selectedItem, isEditMode, returnToEdit]);
+    const dateParam = searchParams.get('date');
+    const selectedDate = dateParam ? parseISO(dateParam) : new Date();
 
     const fetchInitialData = React.useCallback(async () => {
+        if (!dateParam) {
+            toast({ title: "Error", description: "Date not specified.", variant: "destructive" });
+            router.push("/production/plan");
+            return;
+        }
         setLoading(true);
         setError(null);
         try {
-            const [allOrders, allReports] = await Promise.all([
+            const [allOrders, allReports, pConfig, packingItems, press1ItemsData, press2ItemsData] = await Promise.all([
                 getOrdersFirebase(),
-                getProductionReports()
+                getProductionReports(),
+                getProductConfig(),
+                getPackingPlanEntries(dateParam),
+                getPress1PlanEntries(dateParam),
+                getPress2PlanEntries(dateParam),
             ]);
-            const dispatched = allOrders.filter(o => o.status === 'dispatched');
-            setDispatchedOrders(dispatched);
-             const dateParam = new URLSearchParams(window.location.search).get('date');
-            setIsFrozen(!!allReports[dateParam!]?.isFrozen);
-            if (dateParam) {
-                const packingItems = await getPackingPlanEntries(dateParam);
-                setPlannedItems(packingItems);
-            }
+
+            setIsFrozen(!!allReports[dateParam]?.isFrozen);
+            setPlannedItems(packingItems);
+            setProductConfig(pConfig);
+
+            const allPressItems = [...Object.values(press1ItemsData), ...Object.values(press2ItemsData)];
+            const allPlannedItems = [...allPressItems, ...packingItems];
+            
+            const plannedQtyMap = allPlannedItems.reduce((acc, entry) => {
+                acc[entry.item.id] = (acc[entry.item.id] || 0) + entry.plannedQuantity;
+                return acc;
+            }, {} as Record<string, number>);
+
+            const activeOrders = allOrders
+                .filter(o => o.status === 'active' || o.status === 'completed')
+                .map(order => ({
+                    ...order,
+                    items: order.items.map(item => ({
+                        ...item,
+                        remainingqty: item.quantity - (plannedQtyMap[item.id] || 0)
+                    }))
+                }));
+            
+            setOrders(activeOrders);
+
         } catch (error: any) {
             console.error("Failed to load data.", error);
             setError(error.message || "An unknown error occurred while loading data.");
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [toast, router, dateParam]);
 
     React.useEffect(() => {
         fetchInitialData();
     }, [fetchInitialData]);
 
-    const resetModalState = () => {
-        setSelectedOrder(null);
-        setSelectedItemId(null);
-        setAGradeQuantity('');
-        setBGradeQuantity('');
-        setSlipFile(null);
-        setErrorMessage(null);
-        setIsSubmitting(false);
-        setReturnToEdit(null);
-    };
-    
-    const handleOpenModal = (returnEntry: GoodsReturn | null) => {
-        resetModalState();
-        if (returnEntry) {
-            setReturnToEdit(returnEntry);
-            const orderForReturn = dispatchedOrders.find(o => o.id === returnEntry.orderId);
-            setSelectedOrder(orderForReturn || null);
-            setSelectedItemId(returnEntry.item.id);
-            setAGradeQuantity(returnEntry.aGradeQuantity || '');
-            setBGradeQuantity(returnEntry.bGradeQuantity || '');
-        }
-        setIsModalOpen(true);
-    };
-
-    const handleOrderSelect = (orderId: string) => {
-        const order = dispatchedOrders.find(o => o.id === orderId) || null;
-        setSelectedOrder(order);
-        setSelectedItemId(null); // Reset item when order changes
-        setAGradeQuantity('');
-        setBGradeQuantity('');
-        setErrorMessage(null);
-        setOrderPopoverOpen(false);
-    }
-    
-    const handleItemSelect = (itemId: string | null) => {
-        setSelectedItemId(itemId);
-        setAGradeQuantity('');
-        setBGradeQuantity('');
-        setErrorMessage(null);
-    }
-    
-    const handleDelete = async () => {
-        if (!returnToDelete) return;
+    const handleAddItemToPlan = async (data: any) => {
+        if (!dateParam) return;
         try {
-            // await deleteGoodsReturn(returnToDelete);
-            toast({ title: "Deleted", description: "The return entry has been deleted and inventory was updated.", variant: "destructive" });
+            await addPackingPlanEntry(dateParam, data);
+            toast({ title: "Item Added", description: "Item added to the packing plan." });
             fetchInitialData();
-        } catch (error) {
-            console.error(error);
-            toast({ title: "Error", description: "Failed to delete return entry.", variant: "destructive" });
-        } finally {
-            setReturnToDelete(null);
+        } catch (e: any) {
+            setError(e.message || "Failed to add item.");
         }
     };
     
     const handleDeleteEntry = async (entryId: string) => {
-        const dateParam = new URLSearchParams(window.location.search).get('date');
         if (!dateParam) return;
         try {
             await deletePackingPlanEntry(dateParam, entryId);
             toast({ title: "Entry Deleted", description: "The item has been removed from the plan." });
             fetchInitialData();
         } catch (error: any) {
-            toast({ title: "Error", description: error.message || "Could not delete plan entry.", variant: "destructive"});
+            setError(error.message || "Could not delete plan entry.");
         }
     };
+    
+    const handleGeneratePdf = () => {
+        const doc = new jsPDF({ orientation: "landscape" });
+        doc.setFontSize(16);
+        doc.text("Packing Production Plan", 14, 15);
+        doc.setFontSize(10);
+        doc.text(`Date: ${format(selectedDate, 'PPP')}`, 14, 22);
 
-    const selectedDate = new URLSearchParams(window.location.search).get('date') ? new Date(new URLSearchParams(window.location.search).get('date')!) : new Date();
+        const tableColumn = ["Customer Name", "Order Date", "Item", "Side 1 PVC", "Side 2 PVC", "Planned Qty"];
+        const tableRows: any[][] = [];
+        let totalQuantity = 0;
+
+        plannedItems.forEach(entry => {
+            totalQuantity += entry.plannedQuantity;
+            const itemDescription = `${entry.item.boardType} ${entry.item.thickness}mm ${entry.item.size}ft`;
+
+            tableRows.push([
+                entry.customerName,
+                format(new Date(entry.order?.createdAt || Date.now()), 'PP'),
+                itemDescription,
+                entry.side1Pvc || 'N/A',
+                entry.side2Pvc || 'N/A',
+                { content: entry.plannedQuantity.toLocaleString(), styles: { halign: 'right' } }
+            ]);
+        });
+        
+        autoTable(doc, {
+            head: [tableColumn],
+            body: tableRows,
+            startY: 30,
+            foot: [['Total', '', '', '', '', { content: totalQuantity.toLocaleString(), styles: { halign: 'right' } }]],
+            footStyles: { fontStyle: 'bold', fillColor: [230, 230, 230], textColor: 20 },
+            headStyles: { fillColor: [41, 128, 185] },
+        });
+
+        doc.save(`Packing_Plan_${dateParam}.pdf`);
+    };
 
   return (
     <MainLayout>
@@ -215,25 +192,31 @@ export default function PackingPlanClientPage() {
       <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <PageHeader
-            title="Goods Returns"
-            description="Manage all returned items from dispatched orders."
+            title="Packing Production Plan"
+            description={`Manage items planned for packing on ${format(selectedDate, 'PPP')}.`}
           />
           <div className="flex gap-2">
             <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
-              <Link href="/">
+              <Link href={`/production/plan?date=${dateParam}`}>
                 <ArrowLeft className="mr-2 h-4 w-4" />
                 Back
               </Link>
             </Button>
-            {!isFrozen && (
-                <Button onClick={() => handleOpenModal(null)}>
-                    <PlusCircle className="mr-2 h-4 w-4" />
-                    Add Return
-                </Button>
-            )}
+            <Button size="sm" variant="outline" onClick={handleGeneratePdf} disabled={plannedItems.length === 0}>
+                <FileSpreadsheet className="mr-2 h-4 w-4" />
+                Generate PDF
+            </Button>
           </div>
         </div>
-         <Card>
+
+        <PackingItemSelectionCard
+            orders={orders}
+            productConfig={productConfig}
+            onAddItem={handleAddItemToPlan}
+            disabled={loading || isFrozen}
+        />
+
+        <Card>
             <CardHeader>
                 <CardTitle>Planned for Today</CardTitle>
                 <CardDescription>Items already scheduled for Packing on {format(selectedDate, 'PPP')}.</CardDescription>
@@ -247,6 +230,8 @@ export default function PackingPlanClientPage() {
                             <TableRow>
                                 <TableHead>Customer</TableHead>
                                 <TableHead>Item Details</TableHead>
+                                <TableHead>Side 1 PVC</TableHead>
+                                <TableHead>Side 2 PVC</TableHead>
                                 <TableHead className="text-right">Planned Qty</TableHead>
                                 {!isFrozen && <TableHead className="w-[50px]"></TableHead>}
                             </TableRow>
@@ -258,8 +243,9 @@ export default function PackingPlanClientPage() {
                                     <TableCell>
                                         <div className="font-medium">{entry.item.boardType} {entry.item.thickness}mm {entry.item.size}ft</div>
                                         <div className="text-muted-foreground text-xs">{entry.item.lamination} - {entry.item.side1Design}{entry.item.side2Design && ` / ${entry.item.side2Design}`}</div>
-                                        <div className="text-purple-600 text-xs font-semibold">S1: {entry.side1Pvc || 'N/A'} | S2: {entry.side2Pvc || 'N/A'}</div>
                                     </TableCell>
+                                    <TableCell>{entry.side1Pvc || 'N/A'}</TableCell>
+                                    <TableCell>{entry.side2Pvc || 'N/A'}</TableCell>
                                     <TableCell className="text-right font-bold">{entry.plannedQuantity.toLocaleString()}</TableCell>
                                     {!isFrozen && (
                                     <TableCell>
