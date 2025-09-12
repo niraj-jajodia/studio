@@ -35,7 +35,7 @@ import autoTable from "jspdf-autotable";
 function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: () => void }) {
     if (!error) return null;
     return (
-        <Dialog open={!!error} onOpenChange={onClose}>
+        <Dialog open={!!error} onOpenChange={(open) => !open && onClose()}>
             <DialogContent>
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2">
@@ -122,8 +122,9 @@ export function Press1PlanClientPage() {
                 }));
             
             setOrders(activeOrders);
-        } catch (error) {
-            toast({ title: "Error", description: "Could not load production plan data.", variant: "destructive" });
+        } catch (error: any) {
+            console.error("Failed to load production plan data", error);
+            setError(error.message || "An unknown error occurred while loading data.");
         } finally {
             setLoading(false);
         }
