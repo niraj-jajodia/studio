@@ -11,21 +11,13 @@ import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { Order, OrderItem, GoodsReturn, PackingPlanEntry, ProductVariable, ReportInfo } from "@/lib/types";
-import { getOrdersFirebase, getProductionReports } from "@/data/firebase-data";
+import { getOrdersFirebase, getProductConfig } from "@/data/firebase-data";
+import { getProductionReports } from "@/data/production-reports-data";
 import { addPackingPlanEntry, getPackingPlanEntries, deletePackingPlanEntry } from "@/data/production-plan-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format } from "date-fns";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
-import { cn } from "@/lib/utils";
-import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-
 
 function ErrorDetailModal({ error, onClose }: { error: string | null; onClose: () => void }) {
     if (!error) return null;
@@ -54,8 +46,8 @@ function ErrorDetailModal({ error, onClose }: { error: string | null; onClose: (
 }
 
 const getItemDisplayString = (item: OrderItem) => {
-    const designs = (item.side1Design && item.side1Design === item.side2Design)
-        ? [item.side1Design]
+    const designs = (item.side1Design && item.side1Design === item.side2Design) 
+        ? [item.side1Design] 
         : [item.side1Design, item.side2Design];
 
     const designsString = designs.filter(Boolean).join(' / ');
@@ -219,24 +211,6 @@ export default function PackingPlanClientPage() {
   return (
     <MainLayout>
         <ErrorDetailModal error={error} onClose={() => setError(null)} />
-
-        <AlertDialog open={!!returnToDelete} onOpenChange={setReturnToDelete}>
-            <AlertDialogContent>
-                <AlertDialogHeader>
-                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                        This action cannot be undone. This will permanently delete the return record
-                        and update the corresponding inventory stock levels.
-                    </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">
-                        Delete
-                    </AlertDialogAction>
-                </AlertDialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
 
       <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between">
