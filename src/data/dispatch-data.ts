@@ -10,7 +10,28 @@ import { getOrderByIdFirebase, updateOrderFirebase } from "./firebase-data";
 import { deleteReadyBoardStockByOrderItem } from "./inventory-data";
 
 
+const dispatchPlansRef = ref(db, 'dispatchPlans');
 const getDispatchPlanRefForDate = (date: string) => ref(db, `dispatchPlans/${date}`);
+
+export async function getDispatchPlanDates(): Promise<Record<string, boolean>> {
+    try {
+        const snapshot = await get(dispatchPlansRef);
+        if (snapshot.exists()) {
+            const data = snapshot.val();
+            const datesWithPlans: Record<string, boolean> = {};
+            Object.keys(data).forEach(dateStr => {
+                 if (data[dateStr] && Object.keys(data[dateStr]).length > 0) {
+                    datesWithPlans[dateStr] = true;
+                }
+            });
+            return datesWithPlans;
+        }
+        return {};
+    } catch (error) {
+        console.error("Firebase: Could not fetch dispatch plan dates", error);
+        return {};
+    }
+}
 
 export async function addDispatchPlan(date: Date, planData: Omit<DispatchPlan, 'id' | 'createdAt' | 'dispatchDate' | 'status'>): Promise<DispatchPlan> {
     const dateString = format(date, "yyyy-MM-dd");
@@ -20,7 +41,7 @@ export async function addDispatchPlan(date: Date, planData: Omit<DispatchPlan, '
     if (!newId) throw new Error("Failed to generate a new dispatch plan ID.");
 
     // Create a vehicle object from the plan data
-    const vehicleData: Omit<Vehicle, 'createdAt' | 'updatedAt'> = {
+    const vehicleData: Omit<Vehicle, 'createdAt' | 'updatedAt' | 'vehicleNumber'> = {
         vehicleNumber: planData.vehicleNumber,
         vehicleType: planData.vehicleType,
         permittedWeight: planData.permittedWeight,

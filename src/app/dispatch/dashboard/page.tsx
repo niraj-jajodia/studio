@@ -14,7 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/auth-context";
 import Link from "next/link";
 import { DispatchPlan } from "@/lib/types";
-import { getDispatchPlansForDate } from "@/data/dispatch-data";
+import { getDispatchPlansForDate, getDispatchPlanDates } from "@/data/dispatch-data";
 import { DispatchPlanCard } from "@/components/dispatch/dispatch-plan-card";
 import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DispatchFilters, DispatchFilterValues } from "@/components/dispatch/dispatch-filter";
@@ -26,6 +26,9 @@ export default function DispatchDashboardPage() {
     const [selectedDate, setSelectedDate] = React.useState<Date | undefined>(new Date());
     const [loading, setLoading] = React.useState(false);
     const [dispatchPlans, setDispatchPlans] = React.useState<DispatchPlan[]>([]);
+    const [planDates, setPlanDates] = React.useState<Record<string, boolean>>({});
+    const [loadingPlans, setLoadingPlans] = React.useState(true);
+
     const [filters, setFilters] = React.useState<DispatchFilterValues>({
         vehicleNumber: "",
         status: "all",
@@ -35,7 +38,17 @@ export default function DispatchDashboardPage() {
     const [isFilterModalOpen, setIsFilterModalOpen] = React.useState(false);
     const dateString = selectedDate ? format(selectedDate, "yyyy-MM-dd") : "";
     
-    const fetchPlans = React.useCallback(async (date: string) => {
+    React.useEffect(() => {
+        const fetchPlanDates = async () => {
+            setLoadingPlans(true);
+            const dates = await getDispatchPlanDates();
+            setPlanDates(dates);
+            setLoadingPlans(false);
+        };
+        fetchPlanDates();
+    }, []);
+    
+    const fetchPlansForDate = React.useCallback(async (date: string) => {
         setLoading(true);
         try {
             const plans = await getDispatchPlansForDate(date);
@@ -49,16 +62,18 @@ export default function DispatchDashboardPage() {
 
     React.useEffect(() => {
         if(dateString) {
-            fetchPlans(dateString);
+            fetchPlansForDate(dateString);
         }
-    }, [dateString, fetchPlans]);
+    }, [dateString, fetchPlansForDate]);
 
     const handleDateSelect = (date: Date | undefined) => {
         setSelectedDate(date);
     }
     
     const handlePlanChange = () => {
-        if(dateString) fetchPlans(dateString);
+        if(dateString) fetchPlansForDate(dateString);
+        // Also refetch all plan dates in case a new day's plan was added
+        getDispatchPlanDates().then(setPlanDates);
     }
 
     const filteredPlans = React.useMemo(() => {
@@ -89,6 +104,9 @@ export default function DispatchDashboardPage() {
         setIsFilterModalOpen(false);
     }
 
+    const datesWithPlan = React.useMemo(() => {
+        return Object.keys(planDates).map(dateStr => new Date(new Date(dateStr).setHours(0, 0, 0, 0)));
+    }, [planDates]);
 
     return (
         <MainLayout>
@@ -142,6 +160,8 @@ export default function DispatchDashboardPage() {
                                     selected={selectedDate}
                                     onSelect={handleDateSelect}
                                     disabled={(date) => isAfter(date, startOfTomorrow())}
+                                    modifiers={{ hasPlan: datesWithPlan }}
+                                    modifiersClassNames={{ hasPlan: 'has-dispatch-plan' }}
                                     captionLayout="dropdown"
                                     fromYear={2010}
                                     toYear={new Date().getFullYear() + 1}
