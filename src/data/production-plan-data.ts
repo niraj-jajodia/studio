@@ -1,5 +1,4 @@
 
-
 import { db } from "@/lib/firebase";
 import { DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PaperRollStockItem, PackingPlanEntry, OrderItem, ProductionShift, RawBoardStockItem, AcRoomPaperStockItem, FulfillPaperInventoryMapping, Order, KettlePlanEntry } from "@/lib/types";
 import { get, ref, remove, set, push, update, increment, query, orderByChild, equalTo } from "firebase/database";
@@ -19,7 +18,7 @@ const fulfillPaperInventoryMappingRef = ref(db, 'fulfillPaperInventoryMapping');
 
 // --- Dryer Plan ---
 
-const calculateWeight = (entry: { quantity?: number; paperSize?: string }): number => {
+export const calculateWeight = (entry: { quantity?: number; paperSize?: string }): number => {
     if (!entry.quantity || !entry.paperSize) return 0;
     const parts = entry.paperSize.split('x');
     if (parts.length !== 2) return 0;
@@ -156,7 +155,7 @@ export async function updateBlockedWeightForDesign(designName: string, weightToB
     }
 }
 
-async function updateBlockedPaperForPress(updates: Record<string, any>, selectedPapers: Record<string, Record<string, number>>, incrementValue: number) {
+export async function updateBlockedPaperForPress(updates: Record<string, any>, selectedPapers: Record<string, Record<string, number>>, incrementValue: number) {
     if (!selectedPapers || Object.keys(selectedPapers).length === 0) return;
     
     for (const designName in selectedPapers) {
@@ -565,19 +564,8 @@ export async function addPackingPlanEntry(date: string, entry: Omit<PackingPlanE
     
     const rawBoardKey = getStockKeyForItem(newEntry.item);
     const stockUpdates: Record<string, any> = {};
-    const stockItemRef = ref(db, `inventory/rawBoardStock/${rawBoardKey}`);
-    
-    const stockSnapshot = await get(stockItemRef);
-    if (stockSnapshot.exists()) {
-      stockUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(newEntry.plannedQuantity);
-    } else {
-      // If the stock item doesn't exist, we can't increment, so we set it.
-      // This is a defensive measure. Ideally, stock items are created from supplies.
-      stockUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = newEntry.plannedQuantity;
-      stockUpdates[`inventory/rawBoardStock/${rawBoardKey}/boardType`] = newEntry.item.boardType;
-      stockUpdates[`inventory/rawBoardStock/${rawBoardKey}/thickness`] = newEntry.item.thickness;
-      stockUpdates[`inventory/rawBoardStock/${rawBoardKey}/size`] = newEntry.item.size;
-    }
+    stockUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(newEntry.plannedQuantity);
+
     
     // Update order item PVC selections
     const order = await getOrderByIdFirebase(newEntry.orderId);
@@ -674,3 +662,54 @@ export async function getProductionPlanDates(): Promise<Record<string, boolean>>
         return {};
     }
 }
+
+export async function freezeDay(dateString: string): Promise<void> {
+    const planRef = ref(db, `productionPlan/${dateString}`);
+    const reportRef = ref(db, `production-reports/${dateString}`);
+    
+    // Check for reports for this day
+    const reportsSnapshot = await get(reportRef);
+    const dailyReports = reportsSnapshot.exists() ? reportsSnapshot.val() : {};
+
+    const updates: Record<string, any> = {};
+
+    // Freeze nodes
+    updates[`productionPlan/${dateString}/isFrozen`] = true;
+    updates[`production-reports/${dateString}/isFrozen`] = true;
+
+    // --- Dryer Stock Release ---
+    const dryerEntriesSnapshot = await get(getDryerPlanRefForDate(dateString));
+    if (dryerEntriesSnapshot.exists()) {
+        const dryerEntries: Record<string, DryerPlanEntry> = dryerEntriesSnapshot.val();
+        for (const entryId in dryerEntries) {
+            if (!dailyReports.dryer || !dailyReports.dryer[entryId]) {
+                const entry = dryerEntries[entryId];
+                const weightToRelease = calculateWeight(entry);
+                if (weightToRelease > 0) {
+                    const key = `${entry.design.replace(/[.$#[\]/]/g, '_')}-${entry.width}`;
+                    updates[`inventory/paperRollStock/${key}/blockedWeight`] = increment(-weightToRelease);
+                }
+            }
+        }
+    }
+
+    // --- Press 1 & 2 Stock Release ---
+    for (const machine of ['press1', 'press2'] as const) {
+        const pressPlanRef = ref(db, `productionPlan/${dateString}/${machine}`);
+        const pressEntriesSnapshot = await get(pressPlanRef);
+        if (pressEntriesSnapshot.exists()) {
+            const pressEntries: Record<string, Press1PlanEntry | Press2PlanEntry> = pressEntriesSnapshot.val();
+            for (const entryId in pressEntries) {
+                if (!dailyReports[machine] || !dailyReports[machine][entryId]) {
+                    const mappingResult = await findMappingByPlanId(entryId);
+                    if (mappingResult && mappingResult.mapping.paperAllocations) {
+                        await updateBlockedPaperForPress(updates, mappingResult.mapping.paperAllocations, -1);
+                    }
+                }
+            }
+        }
+    }
+    
+    return update(ref(db), updates);
+}
+    

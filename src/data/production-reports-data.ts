@@ -1,12 +1,11 @@
 
-
 import { db, storage } from "@/lib/firebase";
 import { get, ref, remove, set, update, increment, query, orderByChild, equalTo, push } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
 import { format } from "date-fns";
 import type { ProductionReportEntry, DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, ReadyBoardStockItem, Order, OrderItem, FulfillPaperInventoryMapping, KettlePlanEntry, ReportChemicalUsage, PlanAttachment } from "@/lib/types";
 import { addReadyBoardStock, updateReadyBoardStockQuantity, deleteReadyBoardStock, findOrCreateGenericReadyStock, incrementReadyBoardStockQuantity } from "./inventory-data";
-import { getPaperRollStock } from "./inventory-data";
+import { getPaperRollStock, calculateWeight } from "./production-plan-data";
 import { getDryerPlanEntry, getPress1PlanEntry, getPress2PlanEntry, getPackingPlanEntry, getKettlePlanEntries, findMappingByPlanId } from "./production-plan-data";
 import { getOrderByIdFirebase, updateOrderFirebase } from "./firebase-data";
 
@@ -23,6 +22,7 @@ export type ReportInfo = {
   name?: string;
   status?: 'shutdown';
   shutdownReason?: string;
+  isFrozen?: boolean;
   dryer?: Record<string, ProductionReportEntry>;
   press1?: Record<string, ProductionReportEntry>;
   press2?: Record<string, ProductionReportEntry>;
@@ -60,6 +60,10 @@ export async function setProductionShutdownStatus(date: Date, isShutdown: boolea
 
     const snapshot = await get(reportDbRef);
     const existingData: ReportInfo | null = snapshot.val();
+    
+    if (existingData?.isFrozen) {
+        throw new Error("This day's records are frozen and cannot be modified.");
+    }
 
     if (isShutdown) {
         if (existingData?.url) {
@@ -90,6 +94,13 @@ const getReportAttachmentsRefForDate = (date: string) => ref(db, `production-rep
 
 export async function uploadReportAttachment(date: Date, file: File): Promise<PlanAttachment> {
     const dateString = format(date, "yyyy-MM-dd");
+    
+    const reportDateRef = ref(db, `production-reports/${dateString}`);
+    const snapshot = await get(reportDateRef);
+    if(snapshot.exists() && snapshot.val().isFrozen) {
+        throw new Error("This day's records are frozen and cannot be modified.");
+    }
+
     const attachmentsRef = getReportAttachmentsRefForDate(dateString);
     const newAttachmentRef = push(attachmentsRef);
     const newId = newAttachmentRef.key;
@@ -115,8 +126,7 @@ export async function uploadReportAttachment(date: Date, file: File): Promise<Pl
     const updates: Record<string, any> = {};
     updates[`production-reports/${dateString}/attachments/${newId}`] = attachment;
 
-    const reportDateRef = ref(db, `production-reports/${dateString}`);
-    const snapshot = await get(reportDateRef);
+    
     if (!snapshot.exists()) {
         updates[`production-reports/${dateString}/date`] = dateString;
         updates[`production-reports/${dateString}/uploadedAt`] = new Date().toISOString();
@@ -145,6 +155,13 @@ export async function getReportAttachments(date: Date): Promise<PlanAttachment[]
 
 export async function deleteReportAttachment(date: Date, attachment: PlanAttachment): Promise<void> {
     const dateString = format(date, "yyyy-MM-dd");
+
+    const reportDateRef = ref(db, `production-reports/${dateString}`);
+    const snapshot = await get(reportDateRef);
+    if(snapshot.exists() && snapshot.val().isFrozen) {
+        throw new Error("This day's records are frozen and cannot be modified.");
+    }
+    
     const fileDbRef = ref(db, `production-reports/${dateString}/attachments/${attachment.id}`);
     
     try {
@@ -578,22 +595,6 @@ export async function deleteProductionReportEntry(
     throw new Error(`Report entry with planId: ${planId} not found for deletion.`);
   }
 }
-
-const calculateWeight = (entry: { quantity?: number; paperSize?: string }): number => {
-    if (!entry.quantity || !entry.paperSize) return 0;
-    const parts = entry.paperSize.split('x');
-    if (parts.length !== 2) return 0;
-    const length = parseFloat(parts[0]);
-    const width = parseFloat(parts[1]);
-    if (isNaN(length) || isNaN(width)) return 0;
-    const areaPerPiece = length * width;
-    const weightPerSqFt = 0.00625;
-    return entry.quantity * areaPerPiece * weightPerSqFt;
-};
-
-
-
-
     
 
 
@@ -602,3 +603,5 @@ const calculateWeight = (entry: { quantity?: number; paperSize?: string }): numb
 
 
 
+
+    
