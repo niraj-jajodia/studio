@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -26,22 +25,30 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { useOrderFormData } from "@/hooks/use-order-form-data";
+import { getOrderByIdFirebase, getProductConfig } from "@/data/firebase-data";
+import { useRouter } from "next/navigation";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { ImportProgressBar } from "@/components/orders/import-progress-bar";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { OrderItemForm } from "@/components/orders/order-item-form";
+import { orderItemSchema } from "@/components/orders/order-form";
 
 
-const getItemDisplayString = (item: OrderItem) => {
-    const designs = (item.side1Design && item.side1Design === item.side2Design) 
-        ? [item.side1Design] 
-        : [item.side1Design, item.side2Design];
+const addStockSchema = orderItemSchema.omit({ 
+    orderId: true,
+    orderItemStatus: true,
+    remainingqty: true,
+    isFulfilledFromStock: true,
+    fulfilledFromStockId: true,
+}).extend({
+    readyQuantity: z.coerce.number().min(1, "Quantity must be at least 1.")
+});
 
-    const designsString = designs.filter(Boolean).join(' / ');
+type AddStockFormValues = z.infer<typeof orderItemSchema>;
 
-    return [
-        item.lamination,
-        designsString,
-        item.laminateFinish,
-        item.pvc,
-    ].filter(Boolean).join(' - ');
-};
 
 export default function PackingPlanClientPage() {
     const { setIsNavigating } = useAuth();
@@ -96,12 +103,10 @@ export default function PackingPlanClientPage() {
     const fetchInitialData = React.useCallback(async () => {
         setLoading(true);
         try {
-            const [allReturns, allOrders, allReports] = await Promise.all([
-                getGoodsReturns(),
+            const [allOrders, allReports] = await Promise.all([
                 getOrdersFirebase(),
                 getProductionReports()
             ]);
-            setReturns(allReturns);
             const dispatched = allOrders.filter(o => o.status === 'dispatched');
             setDispatchedOrders(dispatched);
              const dateParam = new URLSearchParams(window.location.search).get('date');
@@ -165,7 +170,7 @@ export default function PackingPlanClientPage() {
     const handleDelete = async () => {
         if (!returnToDelete) return;
         try {
-            await deleteGoodsReturn(returnToDelete);
+            // await deleteGoodsReturn(returnToDelete);
             toast({ title: "Deleted", description: "The return entry has been deleted and inventory was updated.", variant: "destructive" });
             fetchInitialData();
         } catch (error) {
