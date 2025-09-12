@@ -21,6 +21,8 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import {
   AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
