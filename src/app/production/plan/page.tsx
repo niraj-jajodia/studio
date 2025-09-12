@@ -9,7 +9,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Calendar } from "@/components/ui/calendar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Flame, Layers, Package, ChevronRight, PowerOff, Loader2, Beaker, Snowflake } from "lucide-react";
+import { Flame, Layers, Package, ChevronRight, PowerOff, Loader2, Beaker, Snowflake, ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { getProductionReports, ReportInfo, setProductionShutdownStatus } from "@/data/production-reports-data";
 import { getProductionPlanDates, freezeDay } from "@/data/production-plan-data";
@@ -323,13 +323,15 @@ export default function ProductionPlanPage() {
                                     {reportForSelectedDate?.shutdownReason && (
                                         <p className="text-sm text-muted-foreground">Reason: <span className="font-medium text-foreground">{reportForSelectedDate.shutdownReason}</span></p>
                                     )}
-                                    <p className="text-sm text-muted-foreground">Toggle the switch above to change this status.</p>
+                                    {!isFrozen && (
+                                        <p className="text-sm text-muted-foreground">Toggle the switch above to change this status.</p>
+                                    )}
                                 </div>
                             </CardContent>
                             )}
                         </Card>
                          {isAdmin && selectedDate && (
-                             <Card>
+                            <Card>
                                 <CardHeader>
                                     <CardTitle>Admin Actions</CardTitle>
                                 </CardHeader>

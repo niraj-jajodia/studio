@@ -9,7 +9,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Calendar } from "@/components/ui/calendar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Loader2, PowerOff, Flame, Layers, Package, ChevronRight, Beaker, Snowflake } from "lucide-react";
+import { Loader2, PowerOff, Flame, Layers, Package, ChevronRight, Beaker, Snowflake, ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { getProductionReports, ReportInfo, setProductionShutdownStatus } from "@/data/production-reports-data";
 import { getProductionPlanDates, freezeDay } from "@/data/production-plan-data";
@@ -234,7 +234,7 @@ export default function ProductionReportPage() {
                   />
                 </CardContent>
               </Card>
-              <Card>
+               <Card>
                     <CardHeader>
                         <div className="flex justify-between items-start">
                             <div>
@@ -266,7 +266,9 @@ export default function ProductionReportPage() {
                             {reportForSelectedDate?.shutdownReason && (
                                 <p className="text-sm text-muted-foreground">Reason: <span className="font-medium text-foreground">{reportForSelectedDate.shutdownReason}</span></p>
                             )}
-                            <p className="text-sm text-muted-foreground">Toggle the switch above to change this status.</p>
+                             {!isFrozen && (
+                                <p className="text-sm text-muted-foreground">Toggle the switch above to change this status.</p>
+                            )}
                         </div>
                     </CardContent>
                     )}
