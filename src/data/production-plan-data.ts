@@ -1,6 +1,5 @@
 
 
-
 import { db } from "@/lib/firebase";
 import { DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PaperRollStockItem, PackingPlanEntry, OrderItem, ProductionShift, RawBoardStockItem, AcRoomPaperStockItem, FulfillPaperInventoryMapping, Order, KettlePlanEntry } from "@/lib/types";
 import { get, ref, remove, set, push, update, increment, query, orderByChild, equalTo } from "firebase/database";
@@ -172,7 +171,7 @@ async function updateBlockedPaperForPress(updates: Record<string, any>, selected
 }
 
 const getStockKeyForItem = (item: { boardType: string; thickness: number; size: string; }) => {
-    return `${item.boardType}-${String(item.thickness).replace(/\./g, '_')}-${item.size}`;
+    return `${item.boardType}-${String(item.thickness).replace('.', '_')}-${item.size}`;
 }
 
 const sanitizeItem = (item: OrderItem): OrderItem => {
@@ -208,7 +207,7 @@ const createFulfillmentMapping = async (
     const mapping: FulfillPaperInventoryMapping = {
         mappingId,
         orderId,
-        orderItemId: orderItem.id,
+        orderItemId: item.id,
         orderItem,
         productionPlanId: planId,
         productionPlanDate: date,
@@ -594,9 +593,8 @@ export async function getPackingPlanEntries(date: string): Promise<PackingPlanEn
         const snapshot = await get(packingPlanRef);
         if (snapshot.exists()) {
             return Object.values(snapshot.val());
-        } else {
-            return [];
         }
+        return [];
     } catch (error) {
         console.error("Firebase read failed for Packing plan:", error);
         return [];
