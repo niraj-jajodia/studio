@@ -7,7 +7,7 @@ import dynamic from 'next/dynamic';
 import { MainLayout } from "@/components/layout/main-layout";
 import { Loader2 } from "lucide-react";
 
-const PackingPlanClientPage = dynamic(() => import('./packing-plan-client-page'), { ssr: false });
+const PackingReportClientPage = dynamic(() => import('./packing-report-client-page'), { ssr: false });
 
 function PackingPlanLoading() {
     return (
@@ -22,7 +22,7 @@ function PackingPlanLoading() {
 export default function PackingProductionPlanPage() {
     return (
         <Suspense fallback={<PackingPlanLoading />}>
-            <PackingPlanClientPage />
+            <PackingReportClientPage />
         </Suspense>
     );
 }
