@@ -28,6 +28,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
+import { Badge } from "@/components/ui/badge";
 
 
 interface ExtendedPress2PlanEntry extends Press2PlanEntry {
@@ -67,6 +68,7 @@ export function Press2ReportClientPage() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const { setIsNavigating } = useAuth();
+    
     const dateParam = searchParams.get('date');
     const selectedDate = dateParam ? parseISO(dateParam) : new Date();
 
@@ -279,5 +281,3 @@ export function Press2ReportClientPage() {
         </MainLayout>
     );
 }
-
-    
