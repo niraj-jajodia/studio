@@ -15,7 +15,7 @@ import { Press2PlanEntry, ProductionReportEntry } from "@/lib/types";
 import { getPress2PlanEntries } from "@/data/production-plan-data";
 import { getProductionReportsForMachine } from "@/data/production-reports-data";
 import { ProductionReportCard } from "@/components/production/report/production-report-card";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -284,5 +284,3 @@ export function Press2ReportClientPage() {
         </MainLayout>
     );
 }
-
-    
