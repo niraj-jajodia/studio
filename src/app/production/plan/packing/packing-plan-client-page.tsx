@@ -2,6 +2,7 @@
 "use client";
 
 import * as React from "react";
+import * as z from "zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
@@ -11,7 +12,7 @@ import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { Order, OrderItem, GoodsReturn, PackingPlanEntry, ProductVariable } from "@/lib/types";
 import { getOrdersFirebase } from "@/data/firebase-data";
-import { addPackingPlanEntry, getPackingPlanEntries, deletePackingPlanEntry } from "@/data/inventory-data";
+import { addPackingPlanEntry, deletePackingPlanEntry, getPackingPlanEntries } from "@/data/production-plan-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format } from "date-fns";
@@ -25,11 +26,21 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
+import { OrderDetailsModal } from "@/components/orders/order-details-modal";
+import { getOrderByIdFirebase, getProductConfig } from "@/data/firebase-data";
+import { useRouter } from "next/navigation";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { ImportProgressBar } from "@/components/orders/import-progress-bar";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { OrderItemForm } from "@/components/orders/order-item-form";
+import { orderItemSchema } from "@/components/orders/order-form";
 
 
 const getItemDisplayString = (item: OrderItem) => {
-    const designs = (item.side1Design && item.side1Design === item.side2Design) 
-        ? [item.side1Design] 
+    const designs = (item.side1Design && item.side1Design === item.side2Design)
+        ? [item.side1Design]
         : [item.side1Design, item.side2Design];
 
     const designsString = designs.filter(Boolean).join(' / ');
@@ -38,6 +49,7 @@ const getItemDisplayString = (item: OrderItem) => {
         item.lamination,
         designsString,
         item.laminateFinish,
+        item.pvc,
     ].filter(Boolean).join(' - ');
 };
 
@@ -195,6 +207,7 @@ export function PackingPlanClientPage() {
     const { setIsNavigating } = useAuth();
     const { toast } = useToast();
     const { productConfig } = useOrderFormData();
+    
     const [returns, setReturns] = React.useState<GoodsReturn[]>([]);
     const [loading, setLoading] = React.useState(true);
     const [isSaving, setIsSaving] = React.useState(false);

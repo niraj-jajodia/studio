@@ -1,11 +1,10 @@
 
 
 import { db, storage } from "@/lib/firebase";
-import { AcRoomPaperStockItem, ChemicalStockItem, OrderItem, PaperRollSupply, PvcStockItem, RawBoardStockItem, RawBoardSupply, ReadyBoardStockItem, ChemicalSupply, PvcSupply, StockAllocation, Order, FulfillInventoryMapping, GoodsReturn } from "@/lib/types";
+import { AcRoomPaperStockItem, ChemicalStockItem, OrderItem, PaperRollSupply, PvcStockItem, RawBoardStockItem, RawBoardSupply, ReadyBoardStockItem, ChemicalSupply, PvcSupply, StockAllocation, Order, FulfillInventoryMapping, GoodsReturn, PackingPlanEntry } from "@/lib/types";
 import { get, ref, update, push, set, increment, remove, query, orderByChild, equalTo, onValue } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
 import { getOrderByIdFirebase, updateOrderFirebase } from "./firebase-data";
-import { getPackingPlanEntries as getPackingEntriesFromProdPlan } from './production-plan-data';
 
 const inventoryRef = ref(db, 'inventory');
 const rawBoardStockRef = ref(db, 'inventory/rawBoardStock');
@@ -1131,21 +1130,6 @@ export async function deleteGoodsReturn(returnToDelete: GoodsReturn): Promise<vo
 
     await update(ref(db), updates);
 }
-
-// --- Packing Plan ---
-
-export async function addPackingPlanEntry(date: string, entry: Omit<PackingPlanEntry, 'id' | 'createdAt' | 'date'>): Promise<PackingPlanEntry> {
-    return getPackingEntriesFromProdPlan.add(date, entry);
-}
-
-export async function getPackingPlanEntries(date: string): Promise<PackingPlanEntry[]> {
-    return getPackingEntriesFromProdPlan.get(date);
-}
-
-export async function deletePackingPlanEntry(date: string, entryId: string): Promise<void> {
-    return getPackingEntriesFromProdPlan.delete(date, entryId);
-}
-
     
 
 
@@ -1155,6 +1139,7 @@ export async function deletePackingPlanEntry(date: string, entryId: string): Pro
 
 
     
+
 
 
 
