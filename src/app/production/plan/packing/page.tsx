@@ -1,9 +1,14 @@
 
+"use client";
+
 import * as React from "react";
 import { Suspense } from "react";
-import { PackingPlanClientPage } from "./packing-plan-client-page";
 import { MainLayout } from "@/components/layout/main-layout";
 import { Loader2 } from "lucide-react";
+import dynamic from 'next/dynamic';
+
+const PackingPlanClientPage = dynamic(() => import('./packing-plan-client-page'), { ssr: false });
+
 
 function PackingPlanLoading() {
     return (
