@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -131,18 +130,20 @@ export default function PackingPlanClientPage() {
                 <CardContent className="space-y-4">
                     {loading ? (
                         <div className="flex justify-center p-8"><Loader2 className="h-8 w-8 animate-spin" /></div>
-                    ) : plannedItems.length === 0 ? (
+                    ) : plannedItems.length > 0 ? (
+                        plannedItems.map(item => (
+                            <ProductionReportCard 
+                                key={item.id} 
+                                item={item} 
+                                machine="packing" 
+                                date={selectedDate} 
+                                report={reports[item.id]}
+                                isFrozen={isFrozen}
+                            />
+                        ))
+                    ) : (
                         <div className="text-center text-muted-foreground py-8">No items planned for Packing on this date.</div>
-                    ) : plannedItems.map(item => (
-                        <ProductionReportCard 
-                            key={item.id} 
-                            item={item} 
-                            machine="packing" 
-                            date={selectedDate} 
-                            report={reports[item.id]}
-                            isFrozen={isFrozen}
-                        />
-                    ))}
+                    )}
                 </CardContent>
             </Card>
           </div>
