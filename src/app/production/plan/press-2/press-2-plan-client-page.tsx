@@ -13,7 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Order, Press2PlanEntry, ProductConfig, OrderItem, ProductionShift } from "@/lib/types";
-import { getOrdersFirebase, getProductConfig, updateOrderFirebase, getOrderByIdFirebase } from "@/data/firebase-data";
+import { getOrdersFirebase, getProductConfig, updateOrderFirebase, getOrderByIdFirebase, getProductionReports } from "@/data/firebase-data";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { ItemSelectionCard } from "@/components/production/press/item-selection-card";
@@ -49,7 +49,7 @@ function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: (
                         If a report was created before inventory mapping was implemented, it may need to be deleted and recreated.
                     </DialogDescription>
                 </DialogHeader>
-                <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm overflow-y-auto max-h-60">
+                <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm font-mono overflow-y-auto max-h-60">
                     <p className="font-bold text-foreground">Error Details:</p>
                     <p>{error}</p>
                 </div>
@@ -77,6 +77,7 @@ export function Press2PlanClientPage() {
     const [plannedItems, setPlannedItems] = React.useState<Press2PlanEntry[]>([]);
     const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
     const [error, setError] = React.useState<string | null>(null);
+    const [isFrozen, setIsFrozen] = React.useState(false);
 
 
     const fetchAllData = React.useCallback(async () => {
@@ -87,13 +88,16 @@ export function Press2PlanClientPage() {
         }
         setLoading(true);
         try {
-            const [press1Data, press2Data, packingData, allOrders, config] = await Promise.all([
+            const [press1Data, press2Data, packingData, allOrders, config, allReports] = await Promise.all([
                 getPress1PlanEntries(dateParam),
                 getPress2PlanEntries(dateParam),
                 getPackingPlanEntries(dateParam),
                 getOrdersFirebase(),
-                getProductConfig()
+                getProductConfig(),
+                getProductionReports()
             ]);
+
+            setIsFrozen(!!allReports[dateParam]?.isFrozen);
             
             const press1Items = Object.values(press1Data) as Press2PlanEntry[];
             const press2Items = Object.values(press2Data) as Press2PlanEntry[];
@@ -268,7 +272,7 @@ export function Press2PlanClientPage() {
                     <TableHead>Lamination</TableHead>
                     <TableHead>Finish</TableHead>
                     <TableHead className="text-right">Planned Qty</TableHead>
-                    <TableHead className="w-[100px] text-right">Actions</TableHead>
+                    {!isFrozen && <TableHead className="w-[100px] text-right">Actions</TableHead>}
                 </TableRow>
             </TableHeader>
             <TableBody>
@@ -282,13 +286,15 @@ export function Press2PlanClientPage() {
                         <TableCell className="font-medium">{entry.plannedLamination}</TableCell>
                         <TableCell className="font-medium">{entry.item.laminateFinish || 'N/A'}</TableCell>
                         <TableCell className="text-right font-bold">{entry.plannedQuantity.toLocaleString()}</TableCell>
-                        <TableCell>
-                                <div className="flex items-center justify-end gap-2">
-                                <Button variant="ghost" size="icon" onClick={() => handleDeleteEntry(entry.id)}>
-                                    <Trash2 className="h-4 w-4 text-destructive" />
-                                </Button>
-                            </div>
-                        </TableCell>
+                        {!isFrozen &&
+                            <TableCell>
+                                    <div className="flex items-center justify-end gap-2">
+                                    <Button variant="ghost" size="icon" onClick={() => handleDeleteEntry(entry.id)}>
+                                        <Trash2 className="h-4 w-4 text-destructive" />
+                                    </Button>
+                                </div>
+                            </TableCell>
+                        }
                     </TableRow>
                 ))}
             </TableBody>
@@ -319,73 +325,78 @@ export function Press2PlanClientPage() {
                     </div>
                 </div>
                 
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Select an Order</CardTitle>
-                        <CardDescription>Choose an active order to plan for production.</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                         {loading ? (
-                            <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-                        ) : (
-                             <Popover open={isOrderPopoverOpen} onOpenChange={setOrderPopoverOpen}>
-                                <PopoverTrigger asChild>
-                                    <Button variant="outline" role="combobox" className={cn("w-full justify-between", !selectedOrder && "text-muted-foreground")}>
-                                        {selectedOrder ? `Order #${selectedOrder.id.substring(0,6)}... (${selectedOrder.customerName})` : "Select an order"}
-                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                    </Button>
-                                </PopoverTrigger>
-                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                    <Command>
-                                        <CommandInput placeholder="Search by Order ID or Customer..." />
-                                        <CommandList>
-                                            <CommandEmpty>No active orders found.</CommandEmpty>
-                                            <CommandGroup>
-                                                {orders.map((order) => (
-                                                    <CommandItem value={`${order.id} ${order.customerName}`} key={order.id} onSelect={() => {
-                                                        handleOrderSelection(order.id);
-                                                        setOrderPopoverOpen(false);
-                                                    }}>
-                                                        <Check className={cn("mr-2 h-4 w-4", order.id === selectedOrder?.id ? "opacity-100" : "opacity-0")} />
-                                                        <span>#{order.id.substring(0,6)}... - <strong>{order.customerName}</strong></span>
-                                                    </CommandItem>
-                                                ))}
-                                            </CommandGroup>
-                                        </CommandList>
-                                    </Command>
-                                </PopoverContent>
-                            </Popover>
-                        )}
-                    </CardContent>
-                </Card>
+                {!isFrozen && (
+                    <>
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>Select an Order</CardTitle>
+                                <CardDescription>Choose an active order to plan for production.</CardDescription>
+                            </CardHeader>
+                            <CardContent>
+                                {loading ? (
+                                    <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+                                ) : (
+                                    <Popover open={isOrderPopoverOpen} onOpenChange={setOrderPopoverOpen}>
+                                        <PopoverTrigger asChild>
+                                            <Button variant="outline" role="combobox" className={cn("w-full justify-between", !selectedOrder && "text-muted-foreground")}>
+                                                {selectedOrder ? `Order #${selectedOrder.id.substring(0,6)}... (${selectedOrder.customerName})` : "Select an order"}
+                                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                            </Button>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                            <Command>
+                                                <CommandInput placeholder="Search by Order ID or Customer..." />
+                                                <CommandList>
+                                                    <CommandEmpty>No active orders found.</CommandEmpty>
+                                                    <CommandGroup>
+                                                        {orders.map((order) => (
+                                                            <CommandItem value={`${order.id} ${order.customerName}`} key={order.id} onSelect={() => {
+                                                                handleOrderSelection(order.id);
+                                                                setOrderPopoverOpen(false);
+                                                            }}>
+                                                                <Check className={cn("mr-2 h-4 w-4", order.id === selectedOrder?.id ? "opacity-100" : "opacity-0")} />
+                                                                <span>#{order.id.substring(0,6)}... - <strong>{order.customerName}</strong></span>
+                                                            </CommandItem>
+                                                        ))}
+                                                    </CommandGroup>
+                                                </CommandList>
+                                            </Command>
+                                        </PopoverContent>
+                                    </Popover>
+                                )}
+                            </CardContent>
+                        </Card>
 
-                {selectedOrder && (
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Select Items for Production</CardTitle>
-                            <CardDescription>Choose items from order #{selectedOrder.id.substring(0,6)}... and specify the quantity to produce.</CardDescription>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                            {loading ? (
-                                <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-                            ) : itemsForSelectedOrder.length > 0 ? (
-                                itemsForSelectedOrder.map((item, index) => (
-                                    <ItemSelectionCard 
-                                        key={`${item.id}-${index}`}
-                                        orderId={selectedOrder.id}
-                                        customerName={selectedOrder.customerName}
-                                        item={item}
-                                        remainingQuantity={item.remainingqty ?? item.quantity}
-                                        laminationOptions={productConfig?.laminationOptions || []}
-                                        onAddItemToPlan={handleAddItemToPlan}
-                                    />
-                                ))
-                            ) : (
-                                <div className="text-center text-muted-foreground p-4">No remaining laminated items to plan for this order.</div>
-                            )}
-                        </CardContent>
-                    </Card>
+                        {selectedOrder && (
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>Select Items for Production</CardTitle>
+                                    <CardDescription>Choose items from order #{selectedOrder.id.substring(0,6)}... and specify the quantity to produce.</CardDescription>
+                                </CardHeader>
+                                <CardContent className="space-y-4">
+                                    {loading ? (
+                                        <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+                                    ) : itemsForSelectedOrder.length > 0 ? (
+                                        itemsForSelectedOrder.map((item, index) => (
+                                            <ItemSelectionCard 
+                                                key={`${item.id}-${index}`}
+                                                orderId={selectedOrder.id}
+                                                customerName={selectedOrder.customerName}
+                                                item={item}
+                                                remainingQuantity={item.remainingqty ?? item.quantity}
+                                                laminationOptions={productConfig?.laminationOptions || []}
+                                                onAddItemToPlan={handleAddItemToPlan}
+                                            />
+                                        ))
+                                    ) : (
+                                        <div className="text-center text-muted-foreground p-4">No remaining laminated items to plan for this order.</div>
+                                    )}
+                                </CardContent>
+                            </Card>
+                        )}
+                    </>
                 )}
+
 
                 <Card>
                     <CardHeader>
