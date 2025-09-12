@@ -188,7 +188,7 @@ export function Press2ReportClientPage() {
         }
         
         if(dayShiftItems.length === 0 && nightShiftItems.length === 0) {
-            toast({title: "No Data", description: "There is no production data to generate a report for."});
+            toast({title: "No Data", description: "There is no production data to generate a PDF for."});
             return;
         }
 
