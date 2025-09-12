@@ -13,7 +13,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Order, Press2PlanEntry, ProductConfig, OrderItem, ProductionShift } from "@/lib/types";
-import { getOrdersFirebase, getProductConfig, updateOrderFirebase, getOrderByIdFirebase, getProductionReports } from "@/data/firebase-data";
+import { getOrdersFirebase, getProductConfig, updateOrderFirebase, getOrderByIdFirebase } from "@/data/firebase-data";
+import { getProductionReports } from "@/data/production-reports-data";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { ItemSelectionCard } from "@/components/production/press/item-selection-card";

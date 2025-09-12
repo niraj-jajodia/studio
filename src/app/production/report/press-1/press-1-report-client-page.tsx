@@ -14,7 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/auth-context";
 import { Press1PlanEntry, ProductionReportEntry } from "@/lib/types";
 import { getPress1PlanEntries } from "@/data/production-plan-data";
-import { getProductionReportsForMachine } from "@/data/production-reports-data";
+import { getProductionReportsForMachine, getProductionReports } from "@/data/production-reports-data";
 import { ProductionReportCard } from "@/components/production/report/production-report-card";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -36,7 +36,7 @@ interface ExtendedPress1PlanEntry extends Press1PlanEntry {
 function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: () => void }) {
     if (!error) return null;
     return (
-        <AlertDialog open={!!error} onOpenChange={onClose}>
+        <AlertDialog open={!!error} onOpenChange={(open) => !open && onClose()}>
             <AlertDialogContent>
                 <AlertDialogHeader>
                     <DialogTitle className="flex items-center gap-2">
@@ -72,6 +72,7 @@ export function Press1ReportClientPage() {
     const [plannedItems, setPlannedItems] = React.useState<ExtendedPress1PlanEntry[]>([]);
     const [loading, setLoading] = React.useState(true);
     const [error, setError] = React.useState<string | null>(null);
+    const [isFrozen, setIsFrozen] = React.useState(false);
 
     const fetchAllData = React.useCallback(async () => {
         if (!dateParam) {
@@ -81,11 +82,14 @@ export function Press1ReportClientPage() {
         }
         setLoading(true);
         try {
-            const [press1Data, reports] = await Promise.all([
+            const [press1Data, reports, allReports] = await Promise.all([
                 getPress1PlanEntries(dateParam),
-                getProductionReportsForMachine(dateParam, 'press1')
+                getProductionReportsForMachine(dateParam, 'press1'),
+                getProductionReports(),
             ]);
             
+            setIsFrozen(!!allReports[dateParam]?.isFrozen);
+
             const press1Items = Object.values(press1Data) as Press1PlanEntry[];
             const reportsMap = new Map(reports.map(r => [r.planId, r]));
 
@@ -201,6 +205,7 @@ export function Press1ReportClientPage() {
                     machine="press1" 
                     date={selectedDate} 
                     report={item.report}
+                    isFrozen={isFrozen}
                 />
             ))}
         </div>

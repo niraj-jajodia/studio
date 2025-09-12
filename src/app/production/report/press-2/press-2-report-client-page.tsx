@@ -14,7 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/auth-context";
 import { Press2PlanEntry, ProductionReportEntry } from "@/lib/types";
 import { getPress2PlanEntries } from "@/data/production-plan-data";
-import { getProductionReportsForMachine } from "@/data/production-reports-data";
+import { getProductionReportsForMachine, getProductionReports } from "@/data/production-reports-data";
 import { ProductionReportCard } from "@/components/production/report/production-report-card";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -72,6 +72,7 @@ export function Press2ReportClientPage() {
     const [plannedItems, setPlannedItems] = React.useState<ExtendedPress2PlanEntry[]>([]);
     const [loading, setLoading] = React.useState(true);
     const [error, setError] = React.useState<string | null>(null);
+    const [isFrozen, setIsFrozen] = React.useState(false);
 
     const fetchAllData = React.useCallback(async () => {
         if (!dateParam) {
@@ -81,10 +82,13 @@ export function Press2ReportClientPage() {
         }
         setLoading(true);
         try {
-            const [press2Data, reports] = await Promise.all([
+            const [press2Data, reports, allReports] = await Promise.all([
                 getPress2PlanEntries(dateParam),
-                getProductionReportsForMachine(dateParam, 'press2')
+                getProductionReportsForMachine(dateParam, 'press2'),
+                getProductionReports(),
             ]);
+            
+            setIsFrozen(!!allReports[dateParam]?.isFrozen);
             
             const press2Items = Object.values(press2Data) as Press2PlanEntry[];
             const reportsMap = new Map(reports.map(r => [r.planId, r]));
@@ -201,6 +205,7 @@ export function Press2ReportClientPage() {
                     machine="press2" 
                     date={selectedDate} 
                     report={item.report}
+                    isFrozen={isFrozen}
                 />
             ))}
         </div>
