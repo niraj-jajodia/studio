@@ -1,4 +1,6 @@
 
+"use client";
+
 import * as React from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -6,12 +8,11 @@ import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, Table
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import { getOrdersFirebase } from "@/data/firebase-data";
 import { MainLayout } from "@/components/layout/main-layout";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-
-export const dynamic = 'force-dynamic';
+import { Order } from "@/lib/types";
 
 type BreakdownRow = {
     boardType: string;
@@ -20,8 +21,19 @@ type BreakdownRow = {
     quantity: number;
 }
 
-export default async function ActiveOrdersBreakdownPage() {
-    const orders = await getOrdersFirebase();
+export default function ActiveOrdersBreakdownPage() {
+    const [orders, setOrders] = React.useState<Order[]>([]);
+    const [loading, setLoading] = React.useState(true);
+
+    React.useEffect(() => {
+        const fetchOrders = async () => {
+            setLoading(true);
+            const firebaseOrders = await getOrdersFirebase();
+            setOrders(firebaseOrders);
+            setLoading(false);
+        }
+        fetchOrders();
+    }, []);
 
     const activeOrderItems = orders
         .filter((o) => o.status === "active" || o.status === "completed")
@@ -64,7 +76,7 @@ export default async function ActiveOrdersBreakdownPage() {
                 <div className="flex items-center justify-between">
                     <PageHeader
                         title="Active Orders Breakdown"
-                        description="A summary of all items from active orders."
+                        description="A summary of all items from active & completed orders."
                     />
                     <Button asChild variant="outline">
                         <Link href="/orders/dashboard">
@@ -78,60 +90,66 @@ export default async function ActiveOrdersBreakdownPage() {
                         <CardTitle>Item Summary</CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead className="w-1/3">Board Type</TableHead>
-                                    <TableHead className="w-1/3">Thickness (mm)</TableHead>
-                                    <TableHead className="w-1/3">Size (ft)</TableHead>
-                                    <TableHead className="text-right">Total Quantity (pcs)</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                        </Table>
-                         {Object.keys(groupedData).length > 0 ? (
-                            <Accordion type="multiple" defaultValue={Object.keys(groupedData)} className="w-full">
-                                {Object.entries(groupedData).map(([boardType, { subtotal, rows }]) => (
-                                    <AccordionItem value={boardType} key={boardType}>
-                                        <AccordionTrigger className="flex w-full items-center justify-between p-2 font-bold hover:no-underline text-xs bg-muted/80 hover:bg-muted">
-                                            <div className="flex-1 text-left">{boardType}</div>
-                                            <div className="w-1/4 text-right pr-12 font-bold">{subtotal.toLocaleString('en-IN')}</div>
-                                        </AccordionTrigger>
-                                        <AccordionContent>
-                                            <Table className="bg-muted/30">
-                                                <TableBody>
-                                                    {rows.map(row => (
-                                                        <TableRow key={`${row.boardType}-${row.thickness}-${row.size}`}>
-                                                            <TableCell className="w-1/3">{row.boardType}</TableCell>
-                                                            <TableCell className="w-1/3">{row.thickness}</TableCell>
-                                                            <TableCell className="w-1/3">{row.size}</TableCell>
-                                                            <TableCell className="w-1/4 text-right font-medium">{row.quantity.toLocaleString('en-IN')}</TableCell>
-                                                        </TableRow>
-                                                    ))}
-                                                </TableBody>
-                                            </Table>
-                                        </AccordionContent>
-                                    </AccordionItem>
-                                ))}
-                            </Accordion>
-                         ) : (
-                             <Table>
-                                 <TableBody>
-                                    <TableRow>
-                                        <TableCell colSpan={4} className="text-center">No active orders found.</TableCell>
-                                    </TableRow>
-                                 </TableBody>
-                            </Table>
-                         )}
+                        {loading ? (
+                             <div className="flex justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+                        ) : (
+                            <>
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead className="w-1/3">Board Type</TableHead>
+                                            <TableHead className="w-1/3">Thickness (mm)</TableHead>
+                                            <TableHead className="w-1/3">Size (ft)</TableHead>
+                                            <TableHead className="text-right">Total Quantity (pcs)</TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                </Table>
+                                {Object.keys(groupedData).length > 0 ? (
+                                    <Accordion type="multiple" defaultValue={Object.keys(groupedData)} className="w-full">
+                                        {Object.entries(groupedData).map(([boardType, { subtotal, rows }]) => (
+                                            <AccordionItem value={boardType} key={boardType}>
+                                                <AccordionTrigger className="flex w-full items-center justify-between p-2 font-bold hover:no-underline text-xs bg-muted/80 hover:bg-muted">
+                                                    <div className="flex-1 text-left">{boardType}</div>
+                                                    <div className="w-1/4 text-right pr-12 font-bold">{subtotal.toLocaleString('en-IN')}</div>
+                                                </AccordionTrigger>
+                                                <AccordionContent>
+                                                    <Table className="bg-muted/30">
+                                                        <TableBody>
+                                                            {rows.map(row => (
+                                                                <TableRow key={`${row.boardType}-${row.thickness}-${row.size}`}>
+                                                                    <TableCell className="w-1/3">{row.boardType}</TableCell>
+                                                                    <TableCell className="w-1/3">{row.thickness}</TableCell>
+                                                                    <TableCell className="w-1/3">{row.size}</TableCell>
+                                                                    <TableCell className="w-1/4 text-right font-medium">{row.quantity.toLocaleString('en-IN')}</TableCell>
+                                                                </TableRow>
+                                                            ))}
+                                                        </TableBody>
+                                                    </Table>
+                                                </AccordionContent>
+                                            </AccordionItem>
+                                        ))}
+                                    </Accordion>
+                                ) : (
+                                    <Table>
+                                        <TableBody>
+                                            <TableRow>
+                                                <TableCell colSpan={4} className="text-center">No active orders found.</TableCell>
+                                            </TableRow>
+                                        </TableBody>
+                                    </Table>
+                                )}
 
-                         {grandTotal > 0 && (
-                            <Table>
-                                <TableFooter>
-                                    <TableRow className="bg-primary/10 text-primary hover:bg-primary/20 text-xs font-bold">
-                                        <TableCell colSpan={3} className="text-right">Grand Total</TableCell>
-                                        <TableCell className="text-right">{grandTotal.toLocaleString('en-IN')}</TableCell>
-                                    </TableRow>
-                                </TableFooter>
-                            </Table>
+                                {grandTotal > 0 && (
+                                    <Table>
+                                        <TableFooter>
+                                            <TableRow className="bg-primary/10 text-primary hover:bg-primary/20 text-xs font-bold">
+                                                <TableCell colSpan={3} className="text-right">Grand Total</TableCell>
+                                                <TableCell className="text-right">{grandTotal.toLocaleString('en-IN')}</TableCell>
+                                            </TableRow>
+                                        </TableFooter>
+                                    </Table>
+                                )}
+                            </>
                         )}
                     </CardContent>
                 </Card>
