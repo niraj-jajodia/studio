@@ -26,7 +26,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
+import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "../ui/tooltip";
 import { Textarea } from "@/components/ui/textarea";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
@@ -86,7 +86,7 @@ function ErrorDetailModal({ error, onClose }: { error: string | null; onClose: (
             <DialogContent>
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2">
-                        <AlertTriangle className="text-destructive" />
+                        <AlertTriangle className="text-destructive"/>
                         An Error Occurred
                     </DialogTitle>
                     <DialogDescription>
@@ -149,7 +149,7 @@ export function ProductionReportCard({ item, machine, date, report: initialRepor
     
     const { paperUsed, paperWastage } = watch();
 
-    const totalPaperUsedInForm = (paperUsed || 0) + (paperWastage || 0);
+    const totalPaperUsedInForm = (Number(paperUsed) || 0) + (Number(paperWastage) || 0);
 
     const fetchReport = React.useCallback(async () => {
         setIsLoading(true);

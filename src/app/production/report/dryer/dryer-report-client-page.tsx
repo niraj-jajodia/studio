@@ -6,18 +6,21 @@ import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Flame, Loader2, ArrowLeft, FileText } from "lucide-react";
+import { Flame, PlusCircle, Trash2, Loader2, ArrowLeft, Pencil, FileText } from "lucide-react";
 import Link from "next/link";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { deleteDryerPlanEntry, getDryerPlanEntries } from "@/data/production-plan-data";
 import { DryerPlanEntry, ProductionReportEntry } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
 import { useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { useAuth } from "@/context/auth-context";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { getProductionReportsForMachine, getProductionReports } from "@/data/production-reports-data";
-import { getDryerPlanEntries } from "@/data/production-plan-data";
-import { ProductionReportCard } from "@/components/production/report/production-report-card";
+import { cn } from "@/lib/utils";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { ProductionReportCard } from "@/components/production/report/production-report-card";
 
 export function DryerReportClientPage() {
     const { toast } = useToast();
@@ -27,6 +30,7 @@ export function DryerReportClientPage() {
     const selectedDate = dateParam ? parseISO(dateParam) : new Date();
 
     const [dryerEntries, setDryerEntries] = React.useState<DryerPlanEntry[]>([]);
+    const [reportedPlanIds, setReportedPlanIds] = React.useState<Set<string>>(new Set());
     const [reports, setReports] = React.useState<Record<string, ProductionReportEntry>>({});
     const [loading, setLoading] = React.useState(true);
     const [isFrozen, setIsFrozen] = React.useState(false);
@@ -119,6 +123,7 @@ export function DryerReportClientPage() {
         doc.save(`Dryer_Report_${dateParam}.pdf`);
     };
 
+
   return (
     <MainLayout>
         <div className="flex items-center justify-between">
@@ -127,7 +132,7 @@ export function DryerReportClientPage() {
                 description={`Log production details for ${format(selectedDate, 'PPP')}`}
             />
              <div className="flex gap-2">
-                <Button size="sm" variant="outline" onClick={handleGeneratePdf}>
+                <Button size="sm" variant="outline" onClick={handleGeneratePdf} disabled={dryerEntries.filter(entry => reports[entry.id]).length === 0}>
                     <FileText className="mr-2 h-4 w-4" />
                     Generate PDF
                 </Button>
