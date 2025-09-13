@@ -207,7 +207,7 @@ const createFulfillmentMapping = async (
     const mapping: FulfillPaperInventoryMapping = {
         mappingId,
         orderId,
-        orderItemId: item.id,
+        orderItemId: orderItem.id,
         orderItem,
         productionPlanId: planId,
         productionPlanDate: date,
@@ -721,4 +721,5 @@ export async function unfreezeDay(dateString: string): Promise<void> {
     return update(ref(db), updates);
 }
     
+
 
