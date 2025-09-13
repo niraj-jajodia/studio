@@ -18,6 +18,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 
 const statusColors: Record<Order['status'], string> = {
     active: "border-blue-500 text-blue-500",
@@ -256,7 +257,12 @@ export default function ManageCustomersPage() {
                                 Back to Home
                             </Link>
                         </Button>
-                         <Button variant="outline" size="icon" onClick={handleToggleFilter}>
+                         <Button 
+                            variant="outline" 
+                            size="icon" 
+                            onClick={handleToggleFilter}
+                            className={cn(isFilterVisible && "bg-accent text-accent-foreground")}
+                         >
                             <Filter className="h-4 w-4" />
                         </Button>
                         <Button asChild onClick={() => setIsNavigating(true)}>
