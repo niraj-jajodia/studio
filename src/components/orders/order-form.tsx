@@ -904,8 +904,8 @@ export function OrderForm({ order }: OrderFormProps) {
                                     <div className="font-medium">{item.boardType}</div>
                                     <div className="text-muted-foreground text-xs">{item.thickness}mm, {item.size}ft</div>
                                 </TableCell>
-                                <TableCell className="text-right font-semibold text-destructive">{item.orderQuantity}</TableCell>
-                                <TableCell className="text-right font-semibold text-green-600">{item.netQuantity}</TableCell>
+                                <TableCell className="text-right font-semibold text-destructive">{item.orderQuantity.toLocaleString('en-IN')}</TableCell>
+                                <TableCell className="text-right font-semibold text-green-600">{item.netQuantity.toLocaleString('en-IN')}</TableCell>
                             </TableRow>
                         ))}
                     </TableBody>
@@ -960,7 +960,9 @@ export function OrderForm({ order }: OrderFormProps) {
                                           value={field.value}
                                       />
                                       <CommandList>
-                                          <CommandEmpty>No customer found. Add new.</CommandEmpty>
+                                          <CommandEmpty>
+                                            <div className="p-2 text-sm">No customer found. A new customer will be created.</div>
+                                          </CommandEmpty>
                                           <CommandGroup>
                                               {customers
                                                   .filter(c => c.name.toLowerCase().includes(field.value?.toLowerCase() || ''))
@@ -1179,3 +1181,5 @@ export function OrderForm({ order }: OrderFormProps) {
     </>
   );
 }
+
+    
