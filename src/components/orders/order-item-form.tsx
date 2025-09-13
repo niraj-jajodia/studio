@@ -22,7 +22,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "../ui/command";
-import { Check, ChevronsUpDown, Loader2 } from "lucide-react";
+import { Check, ChevronsUpDown, Loader2, Pencil, AlertTriangle } from "lucide-react";
 import { orderItemSchema } from "./order-form";
 import { cn } from "@/lib/utils";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '../ui/card';
@@ -257,9 +257,13 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
         }
     };
     
-    const handleUpdateItem = (data: z.infer<typeof orderItemSchema>) => {
+    const handleUpdateItem = async (data: z.infer<typeof orderItemSchema>) => {
         const existingItems = form.getValues('items');
         const editingIndex = initialData ? existingItems.findIndex(i => i.id === initialData.id) : -1;
+        
+        if (editingIndex === -1) return; // Should not happen in edit mode
+
+        const originalItem = existingItems[editingIndex];
 
         const matchIndex = existingItems.findIndex((item, index) => 
             index !== editingIndex &&
@@ -276,21 +280,20 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
         );
     
         if (matchIndex !== -1) {
-            const matchedItem = existingItems[matchIndex];
-            const newQuantity = matchedItem.quantity + data.quantity;
-            const mergedItem = {
-                ...matchedItem,
-                quantity: newQuantity,
-                remainingqty: newQuantity,
-                weight: calculateWeight({ ...matchedItem, quantity: newQuantity }, productConfig)
-            };
-            // This needs to be handled by the parent form:
-            // 1. update item at matchIndex
-            // 2. remove item at editingIndex
-            toast({ title: "Items Merged", description: "Your edit matched another item, so the quantities have been merged." });
-        } else {
-            onSave(data);
+            // This needs to be handled by the parent form (order-form.tsx)
+            // It will involve updating one item and removing the other.
+            onSave(data); // Pass the merged data up
+            return;
         }
+
+        // If the item was fulfilled from stock and is now being changed,
+        // we need to revert the stock quantities.
+        if (originalItem.isFulfilledFromStock && originalItem.fulfilledFromStockId && originalItem.orderId) {
+            await revertReadyBoardStockQuantity(originalItem.orderId, originalItem.id!);
+        }
+        
+        // Default behavior: just save the updated data.
+        onSave(data);
     };
     
     if (!productConfig) {
