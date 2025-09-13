@@ -62,7 +62,6 @@ import { getRawBoardStock, revertReadyBoardStockQuantity } from "@/data/inventor
 import { ReadyStockSuggestionModal, SuggestedMatch } from "./ready-stock-suggestion-modal";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell, TableFooter } from "../ui/table";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
-import { ConfirmItemUpdateModal } from "./confirm-item-update-modal";
 import { useAuth } from "@/context/auth-context";
 
 
@@ -805,16 +804,7 @@ export function OrderForm({ order }: OrderFormProps) {
 
   const onUpdateClicked = (data: z.infer<typeof orderItemSchema>) => {
     if (editingItemIndex !== null) {
-      const originalItem = fields[editingItemIndex];
-      const isProductionStarted = originalItem.orderItemStatus && 
-                                  originalItem.orderItemStatus !== 'Draft' && 
-                                  originalItem.orderItemStatus !== 'On Hold';
-      
-      if (isProductionStarted) {
-        setItemToUpdate({ index: editingItemIndex, data });
-      } else {
-        handleUpdateItem(data);
-      }
+      handleUpdateItem(data);
     }
   };
 
@@ -941,17 +931,6 @@ export function OrderForm({ order }: OrderFormProps) {
         onSubmit={handleSubmitFromModal}
         isSubmitting={isSubmitting}
       />
-      
-      {itemToUpdate && (
-          <ConfirmItemUpdateModal
-            isOpen={!!itemToUpdate}
-            onClose={() => setItemToUpdate(null)}
-            onConfirm={() => {
-                if(itemToUpdate) handleUpdateItem(itemToUpdate.data);
-                setItemToUpdate(null);
-            }}
-          />
-      )}
       
       <Form {...form}>
         <form className="space-y-4">
@@ -1119,8 +1098,7 @@ export function OrderForm({ order }: OrderFormProps) {
           {(showNewItemForm) && productConfig && (
               <OrderItemForm 
                   key={editingItemIndex !== null ? fields[editingItemIndex]?.id : (itemToDuplicate?.id ?? 'new')}
-                  onSave={handleAddNewItem}
-                  onUpdate={onUpdateClicked}
+                  onSave={isEditing ? onUpdateClicked : handleAddNewItem}
                   onCancel={() => {
                       setShowNewItemForm(false);
                       setEditingItemIndex(null);

@@ -61,7 +61,6 @@ import { getRawBoardStock, revertReadyBoardStockQuantity } from "@/data/inventor
 import { ReadyStockSuggestionModal, SuggestedMatch } from "./ready-stock-suggestion-modal";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell, TableFooter } from "../ui/table";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
-import { ConfirmItemUpdateModal } from "./confirm-item-update-modal";
 import { useAuth } from "@/context/auth-context";
 import { Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from '../ui/select';
 import { orderItemSchema } from './order-form';
@@ -71,7 +70,6 @@ type OrderItemFormValues = z.infer<typeof orderItemSchema>;
 
 interface OrderItemFormProps {
     onSave: (data: OrderItemFormValues) => void;
-    onUpdate: (data: OrderItemFormValues) => void;
     onCancel: () => void;
     initialData?: Partial<OrderItemFormValues>;
     order?: Order | null;
@@ -79,7 +77,7 @@ interface OrderItemFormProps {
     isEditing: boolean;
 }
 
-export function OrderItemForm({ onSave, onCancel, initialData, order, productConfig, isEditing, onUpdate }: OrderItemFormProps) {
+export function OrderItemForm({ onSave, onCancel, initialData, order, productConfig, isEditing }: OrderItemFormProps) {
     const { toast } = useToast();
     const [openState, setOpenState] = React.useState({
         boardType: false,
@@ -149,11 +147,7 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
 
     const handleSaveClicked = (data: OrderItemFormValues) => {
         const finalData = { ...data, weight: itemWeight };
-        if (isEditing) {
-            onUpdate(finalData);
-        } else {
-            onSave(finalData);
-        }
+        onSave(finalData);
     };
 
     if (!productConfig) {
