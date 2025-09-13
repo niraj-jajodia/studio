@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -148,10 +147,13 @@ export function DispatchForm({ plan }: DispatchFormProps) {
         const planItems: DispatchPlanItem[] = data.selectedItems.map(itemId => {
             const originalItem = items.find(i => i.id === itemId);
             if (!originalItem) throw new Error("Could not find selected item details.");
+            
+            const { customerName, orderStatus, ...itemForPlan } = originalItem;
+
             return {
                 orderId: originalItem.orderId,
                 customerName: originalItem.customerName,
-                item: { ...originalItem }
+                item: itemForPlan,
             };
         });
 
