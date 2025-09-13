@@ -147,7 +147,7 @@ export function CalculatorComponent({ isOpen, onClose }: CalculatorProps) {
             handleBackspace();
         } else if (event.key === 'Escape') {
             onClose();
-        } else if (event.key.toLowerCase() === 'c') {
+        } else if (event.key.toLowerCase() === 'c' || event.key === 'Delete') {
             clearDisplay();
         }
     };
