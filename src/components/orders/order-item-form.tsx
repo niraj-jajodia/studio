@@ -140,7 +140,7 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
     const watchedQuantity = watch('quantity');
     const watchedSize = watch('size');
     const itemWeight = React.useMemo(() => {
-        const itemData = { boardType, thickness, size, quantity: watchedQuantity };
+        const itemData = { boardType, thickness, size: watchedSize, quantity: watchedQuantity };
         return calculateWeight(itemData as OrderItemFormValues, productConfig);
     }, [boardType, thickness, watchedSize, watchedQuantity, calculateWeight, productConfig]);
 
@@ -366,4 +366,3 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
         </Card>
     );
 }
-
