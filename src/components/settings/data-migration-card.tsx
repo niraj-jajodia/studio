@@ -1,11 +1,10 @@
 
-
 "use client";
 
 import * as React from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { DatabaseZap, Loader2 } from "lucide-react";
+import { DatabaseZap, Loader2, AlertTriangle } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,6 +15,15 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+
 import { useToast } from "@/hooks/use-toast";
 import { recalculateAndSetCashExpenseTotals } from "@/data/cash-expense-data";
 import { runPackingQuantityMigration } from "@/data/firebase-data";
@@ -24,10 +32,12 @@ export function DataMigrationCard() {
     const { toast } = useToast();
     const [isMigrating, setIsMigrating] = React.useState<string | null>(null);
     const [alertState, setAlertState] = React.useState<{ isOpen: boolean; type: string | null }>({ isOpen: false, type: null });
+    const [errorDetails, setErrorDetails] = React.useState<string | null>(null);
     
     const handleRunMigration = async (type: string) => {
         setAlertState({ isOpen: false, type: null });
         setIsMigrating(type);
+        setErrorDetails(null);
         try {
             if (type === 'cash-expense-totals') {
                 const { totalCredit, totalDebit } = await recalculateAndSetCashExpenseTotals();
@@ -42,11 +52,12 @@ export function DataMigrationCard() {
                     description: `Processed ${processed} orders and updated ${updated} with remainingPackingQuantity.`,
                 });
             }
-        } catch (error) {
+        } catch (error: any) {
             console.error("Migration failed", error);
+            setErrorDetails(error.message || 'An unknown error occurred during migration.');
             toast({
                 title: "Migration Failed",
-                description: "There was an error processing the data migration.",
+                description: "An error occurred. Click for details.",
                 variant: "destructive",
             });
         } finally {
@@ -87,6 +98,26 @@ export function DataMigrationCard() {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
+            
+            <Dialog open={!!errorDetails} onOpenChange={() => setErrorDetails(null)}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2">
+                           <AlertTriangle className="text-destructive"/> Migration Failed
+                        </DialogTitle>
+                        <DialogDescription>
+                           There was an error trying to run the data migration. Please see the details below.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="p-4 bg-muted text-destructive rounded-md text-sm font-mono max-h-60 overflow-y-auto">
+                        {errorDetails}
+                    </div>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setErrorDetails(null)}>Close</Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
             <Card>
                 <CardHeader>
                     <CardTitle>Data Migration</CardTitle>
