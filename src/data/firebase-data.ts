@@ -1,5 +1,4 @@
 
-
 import { db, storage } from "@/lib/firebase";
 import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem, BoardPhoto, StockAllocation, OrderItem, FulfillInventoryMapping, Notification, Certificate, DailyCashExpense, CashExpenseTotals } from "@/lib/types";
 import { get, ref, remove, set, update, push, increment, query, orderByChild, equalTo } from "firebase/database";
@@ -661,7 +660,11 @@ export async function getBoardPhotos(): Promise<BoardPhoto[]> {
         const snapshot = await get(boardPhotosRef);
         if (snapshot.exists()) {
             const data = snapshot.val();
-            return Object.values(data) as BoardPhoto[];
+            // Convert from object of objects to array of objects
+            return Object.entries(data).map(([id, photoData]: [string, any]) => ({
+                id,
+                ...photoData
+            }));
         }
         return [];
     } catch (e) {
@@ -689,6 +692,7 @@ export async function uploadBoardPhoto(designName: string, file: File): Promise<
     await set(newPhotoRef, newPhotoData);
     return newPhotoData;
 }
+
 
 export async function deleteBoardPhoto(photo: BoardPhoto): Promise<void> {
     const dbRef = ref(db, `boardPhotos/${photo.id}`);
