@@ -355,6 +355,7 @@ export type ProductionReportEntry = {
     readyBoardStockId?: string; // ID of the created ready board stock item for this specific order item
     excessQuantity?: number;
     excessStockId?: string;
+    planEntry?: Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
 }
 
 export type BankDetails = {

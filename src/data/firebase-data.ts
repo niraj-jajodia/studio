@@ -1,7 +1,7 @@
 
 
 import { db, storage } from "@/lib/firebase";
-import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem, BoardPhoto, StockAllocation, OrderItem, FulfillInventoryMapping, Notification, Certificate, DailyCashExpense, CashExpenseTotals, DispatchPlan, ProductionPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, DryerPlanEntry, KettlePlanEntry, FulfillPaperInventoryMapping } from "@/lib/types";
+import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem, BoardPhoto, StockAllocation, OrderItem, FulfillInventoryMapping, Notification, Certificate, DailyCashExpense, CashExpenseTotals, DispatchPlan, ProductionPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, DryerPlanEntry, KettlePlanEntry, FulfillPaperInventoryMapping, ProductionReportEntry } from "@/lib/types";
 import { get, ref, remove, set, update, push, increment, query, orderByChild, equalTo } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, listAll, deleteObject } from "firebase/storage";
 import { designOptions as defaultDesignOptions } from "./design-options";
@@ -18,6 +18,7 @@ const certificatesRef = ref(db, 'certificates');
 const boardPhotosRef = ref(db, 'boardPhotos');
 const totalsRef = ref(db, 'cashExpenseTotals');
 const productionPlanRef = ref(db, 'productionPlan');
+const productionReportsRef = ref(db, 'production-reports');
 const dispatchPlansRef = ref(db, 'dispatchPlans');
 const fulfillInventoryMappingRef = ref(db, 'fulfillInventoryMapping');
 const fulfillPaperInventoryMappingRef = ref(db, 'fulfillPaperInventoryMapping');
@@ -380,12 +381,14 @@ export async function mergeCustomers(sourceCustomerId: string, targetCustomer: C
         allDispatchPlansSnapshot,
         allFulfillInventoryMappingsSnapshot,
         allFulfillPaperMappingsSnapshot,
+        allProductionReportsSnapshot,
     ] = await Promise.all([
         get(ordersRef),
         get(productionPlanRef),
         get(dispatchPlansRef),
         get(fulfillInventoryMappingRef),
-        get(fulfillPaperInventoryMappingRef)
+        get(fulfillPaperInventoryMappingRef),
+        get(productionReportsRef),
     ]);
     
     const updates: Record<string, any> = {};
@@ -413,8 +416,12 @@ export async function mergeCustomers(sourceCustomerId: string, targetCustomer: C
                 for (const entryId in machinePlan) {
                     if (sourceCustomerOrders.has(machinePlan[entryId].orderId)) {
                         updates[`productionPlan/${date}/${machine}/${entryId}/customerName`] = targetCustomer.name;
-                        updates[`productionPlan/${date}/${machine}/${entryId}/order/customerName`] = targetCustomer.name;
-                        updates[`productionPlan/${date}/${machine}/${entryId}/order/customerId`] = targetCustomer.id;
+                        // The 'order' object in the plan is a snapshot and doesn't need to be updated live.
+                        // However, for consistency, we'll update it too.
+                        if (updates[`productionPlan/${date}/${machine}/${entryId}/order`]) {
+                             updates[`productionPlan/${date}/${machine}/${entryId}/order/customerName`] = targetCustomer.name;
+                             updates[`productionPlan/${date}/${machine}/${entryId}/order/customerId`] = targetCustomer.id;
+                        }
                     }
                 }
             }
@@ -457,12 +464,33 @@ export async function mergeCustomers(sourceCustomerId: string, targetCustomer: C
         const allMappings: Record<string, FulfillPaperInventoryMapping> = allFulfillPaperMappingsSnapshot.val();
         for (const mappingId in allMappings) {
             if (sourceCustomerOrders.has(allMappings[mappingId].orderId)) {
+                // The order item within the mapping is a snapshot, but we'll update the name for consistency
                 updates[`fulfillPaperInventoryMapping/${mappingId}/orderItem/customerName`] = targetCustomer.name;
             }
         }
     }
 
-    // 6. Delete the old customer record
+    // 6. Update Production Reports (specifically the created ReadyBoardStock items)
+    if (allProductionReportsSnapshot.exists()) {
+        const allReports: Record<string, Record<string, Record<string, ProductionReportEntry>>> = allProductionReportsSnapshot.val();
+        for (const date in allReports) {
+            for (const machine in allReports[date]) {
+                if(machine === 'attachments' || machine === 'isFrozen' || machine === 'dryer' || machine === 'kettle') continue;
+                const machineReports = allReports[date][machine];
+                for(const planId in machineReports) {
+                    const report = machineReports[planId];
+                    const planEntry = report.planEntry; // Assuming planEntry is stored on the report
+                    if (planEntry && sourceCustomerOrders.has(planEntry.orderId)) {
+                        if (report.readyBoardStockId) {
+                            updates[`inventory/readyBoardStock/${report.readyBoardStockId}/customerName`] = targetCustomer.name;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 7. Delete the old customer record
     updates[`customers/${sourceCustomerId}`] = null;
 
     // Execute all updates atomically

@@ -335,6 +335,7 @@ export async function addProductionReportEntry(
     
     const baseReportData: Omit<ProductionReportEntry, 'id'> = {
         planId: planItem.id,
+        planEntry: pressOrPackingItem, // Store a snapshot of the plan entry
         producedQty: entry.producedQty,
         notes: entry.notes || "",
         excessQuantity: excessQuantity,
