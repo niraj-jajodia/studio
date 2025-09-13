@@ -122,7 +122,7 @@ export function PaperSelectionModal({ isOpen, onClose, requirement, onConfirm, i
                         <TableHeader>
                             <TableRow>
                                 <TableHead className="w-12"></TableHead>
-                                <TableHead>Stock Key</TableHead>
+                                <TableHead>Design Name</TableHead>
                                 <TableHead>Size (ft)</TableHead>
                                 <TableHead>Available Qty</TableHead>
                                 <TableHead className="w-32">Use Qty</TableHead>
@@ -141,7 +141,7 @@ export function PaperSelectionModal({ isOpen, onClose, requirement, onConfirm, i
                                             onCheckedChange={() => handleToggleSelect(safeKey)}
                                         />
                                     </TableCell>
-                                    <TableCell className="font-mono text-xs">{stock.key}</TableCell>
+                                    <TableCell className="font-medium text-sm">{stock.designName}</TableCell>
                                     <TableCell>{stock.size}</TableCell>
                                     <TableCell>{availableQty}</TableCell>
                                     <TableCell>

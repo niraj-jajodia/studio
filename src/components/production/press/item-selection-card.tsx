@@ -49,36 +49,6 @@ type DesignRequirement = {
     availableStock: AcRoomPaperStockItem[];
 };
 
-function DebugModal({ info, onClose, onProceed }: { info: string, onClose: () => void, onProceed: () => void }) {
-    return (
-        <Dialog open={true} onOpenChange={onClose}>
-            <DialogContent className="max-w-2xl">
-                <DialogHeader>
-                    <DialogTitle>Debug: Stock Lookup</DialogTitle>
-                    <DialogDescription>
-                        This shows the data being used to find available stock.
-                    </DialogDescription>
-                </DialogHeader>
-                <div className="py-4">
-                    <Label>Debug Information</Label>
-                    <Textarea 
-                        readOnly
-                        value={info}
-                        className="min-h-[250px] text-xs font-mono"
-                    />
-                </div>
-                <DialogFooter>
-                    <Button variant="outline" onClick={onClose}>Cancel</Button>
-                    <Button onClick={onProceed}>
-                        Proceed to Selection
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
-    );
-}
-
-
 interface ItemSelectionCardProps {
     orderId: string;
     customerName: string;
@@ -100,9 +70,6 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
     const [currentDesignForModal, setCurrentDesignForModal] = React.useState<string | null>(null);
     const [acRoomPaperStock, setAcRoomPaperStock] = React.useState<Record<string, AcRoomPaperStockItem>>({});
     
-    // Debugging state
-    const [isDebugModalOpen, setIsDebugModalOpen] = React.useState(false);
-    const [debugInfo, setDebugInfo] = React.useState('');
     const [modalData, setModalData] = React.useState<{ requirement: DesignRequirement, initialSelections: Record<string, number> } | null>(null);
 
 
@@ -240,35 +207,15 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
 
         const stockForDesign = foundStockKeys.map(key => ({
             ...acRoomPaperStock[key],
-            key: key, // Ensure the key is part of the object
+            key: key, 
         }));
 
         const updatedRequirement = { ...requirement, availableStock: stockForDesign };
-
-        const debugString = `
-== STEP 1: Debug Info ==
-Design Name: ${requirement.designName}
-Required Qty: ${requirement.requiredQty}
-
-== STEP 2: Find Usable Paper Sizes for Item Size "${item.size}" ==
-Usable Sizes: ${usableSizes.join(', ')}
-
-== STEP 3: Generate Sanitized Keys for Lookup ==
-Generated Keys: ${Array.from(generatedKeysSet).join(', ')}
-
-== STEP 4: Cached AC Room Stock ==
-${JSON.stringify(acRoomPaperStock, null, 2)}
-
-== STEP 5: Resulting Stock for Modal ==
-Found Stock Items (${stockForDesign.length}):
-${stockForDesign.map(s => `  - ${s.key}: ${s.quantity || 0} (Blocked: ${s.blocked || 0})`).join('\n')}
-        `;
         
-        setDebugInfo(debugString);
         setDesignRequirements(prev => prev.map(r => r.designName === requirement.designName ? updatedRequirement : r));
         setModalData({ requirement: updatedRequirement, initialSelections: selectedPaper[requirement.designName] || {} });
         setCurrentDesignForModal(requirement.designName);
-        setIsDebugModalOpen(true);
+        setIsPaperModalOpen(true);
     };
     
     const handleShiftSelectionConfirm = async (shift: ProductionShift) => {
@@ -291,17 +238,6 @@ ${stockForDesign.map(s => `  - ${s.key}: ${s.quantity || 0} (Blocked: ${s.blocke
 
     return (
         <>
-            {isDebugModalOpen && (
-                <DebugModal 
-                    info={debugInfo}
-                    onClose={() => setIsDebugModalOpen(false)}
-                    onProceed={() => {
-                        setIsDebugModalOpen(false);
-                        setIsPaperModalOpen(true);
-                    }}
-                />
-            )}
-        
             {isPaperModalOpen && modalData && (
                 <PaperSelectionModal
                     isOpen={isPaperModalOpen}
@@ -407,4 +343,3 @@ ${stockForDesign.map(s => `  - ${s.key}: ${s.quantity || 0} (Blocked: ${s.blocke
         </>
     );
 }
-    
