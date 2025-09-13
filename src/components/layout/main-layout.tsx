@@ -17,8 +17,7 @@ export function MainLayout({ children }: Props) {
   const { importProgress } = useAuth();
   const pathname = usePathname();
 
-  const isDashboard = pathname === '/' || pathname.endsWith('/dashboard') || pathname === '/inventory';
-  const mainPadding = isDashboard ? "py-2" : "py-8";
+  const mainPadding = "py-8";
   
   // Show progress bar on any page that handles imports
   const showsImportProgress = pathname.startsWith('/orders') || pathname.startsWith('/inventory');
