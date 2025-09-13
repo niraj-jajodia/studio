@@ -22,6 +22,7 @@ type BreakdownRow = OrderItem & {
 export default function ActiveOrdersBreakdownPage() {
     const [orders, setOrders] = React.useState<Order[]>([]);
     const [loading, setLoading] = React.useState(true);
+    const [isFilterVisible, setIsFilterVisible] = React.useState(false);
     const [filters, setFilters] = React.useState({
         customerName: "",
         boardType: "",
@@ -112,21 +113,21 @@ export default function ActiveOrdersBreakdownPage() {
                 </div>
                 <Card>
                     <CardHeader>
-                        <CardTitle className="flex items-center gap-2">
-                            <Filter className="h-5 w-5" /> Filters
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-                        <Input placeholder="Filter by Customer..." value={filters.customerName} onChange={e => handleFilterChange('customerName', e.target.value)} />
-                        <Input placeholder="Filter by Board Type..." value={filters.boardType} onChange={e => handleFilterChange('boardType', e.target.value)} />
-                        <Input placeholder="Filter by Thickness..." value={filters.thickness} onChange={e => handleFilterChange('thickness', e.target.value)} />
-                        <Input placeholder="Filter by Size..." value={filters.size} onChange={e => handleFilterChange('size', e.target.value)} />
-                        <Input placeholder="Filter by Design..." value={filters.design} onChange={e => handleFilterChange('design', e.target.value)} />
-                    </CardContent>
-                </Card>
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Item Summary</CardTitle>
+                        <div className="flex items-center justify-between">
+                            <CardTitle>Item Summary</CardTitle>
+                            <Button variant="outline" size="icon" onClick={() => setIsFilterVisible(!isFilterVisible)}>
+                                <Filter className="h-4 w-4" />
+                            </Button>
+                        </div>
+                         {isFilterVisible && (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 pt-4">
+                                <Input placeholder="Filter by Customer..." value={filters.customerName} onChange={e => handleFilterChange('customerName', e.target.value)} />
+                                <Input placeholder="Filter by Board Type..." value={filters.boardType} onChange={e => handleFilterChange('boardType', e.target.value)} />
+                                <Input placeholder="Filter by Thickness..." value={filters.thickness} onChange={e => handleFilterChange('thickness', e.target.value)} />
+                                <Input placeholder="Filter by Size..." value={filters.size} onChange={e => handleFilterChange('size', e.target.value)} />
+                                <Input placeholder="Filter by Design..." value={filters.design} onChange={e => handleFilterChange('design', e.target.value)} />
+                            </div>
+                        )}
                     </CardHeader>
                     <CardContent>
                         {loading ? (
