@@ -1,4 +1,5 @@
 
+
 import { db, storage } from "@/lib/firebase";
 import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem, BoardPhoto, StockAllocation, OrderItem, FulfillInventoryMapping, Notification, Certificate, DailyCashExpense, CashExpenseTotals } from "@/lib/types";
 import { get, ref, remove, set, update, push, increment, query, orderByChild, equalTo } from "firebase/database";
@@ -368,6 +369,28 @@ export async function deleteCustomerFirebase(customerId: string): Promise<void> 
     return remove(customerRef);
 }
 
+export async function mergeCustomers(sourceCustomerId: string, targetCustomer: Customer): Promise<void> {
+    const allOrders = await getOrdersFirebase();
+    const ordersToUpdate = allOrders.filter(order => order.customerId === sourceCustomerId);
+
+    if (ordersToUpdate.length === 0) {
+        // No orders to update, just delete the source customer
+        await deleteCustomerFirebase(sourceCustomerId);
+        return;
+    }
+
+    const updates: Record<string, any> = {};
+
+    for (const order of ordersToUpdate) {
+        updates[`orders/${order.id}/customerId`] = targetCustomer.id;
+        updates[`orders/${order.id}/customerName`] = targetCustomer.name;
+    }
+
+    // After re-assigning orders, delete the old customer
+    updates[`customers/${sourceCustomerId}`] = null;
+
+    await update(ref(db), updates);
+}
 
 // --- Product Config ---
 export async function getProductConfig(): Promise<ProductConfig> {
