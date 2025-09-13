@@ -949,19 +949,28 @@ export function OrderForm({ order }: OrderFormProps) {
                         <Popover open={isCustomerPopoverOpen} onOpenChange={setIsCustomerPopoverOpen}>
                           <PopoverTrigger asChild>
                             <FormControl>
-                               <Command>
-                                    <CommandInput 
-                                        placeholder="Select or create customer..." 
-                                        value={customerSearch}
-                                        onValueChange={setCustomerSearch}
-                                        disabled={isEditMode}
-                                        onFocus={() => setIsCustomerPopoverOpen(true)}
-                                    />
-                               </Command>
+                              <Button
+                                variant="outline"
+                                role="combobox"
+                                disabled={isEditMode}
+                                className={cn(
+                                  "w-full justify-between",
+                                  !field.value && "text-muted-foreground"
+                                )}
+                              >
+                                {field.value || "Select or create customer..."}
+                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                              </Button>
                             </FormControl>
                           </PopoverTrigger>
                           <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                            <CommandList>
+                            <Command>
+                               <CommandInput 
+                                    placeholder="Search customer..." 
+                                    value={customerSearch}
+                                    onValueChange={setCustomerSearch}
+                                />
+                              <CommandList>
                                 <CommandEmpty
                                     onSelect={() => {
                                         field.onChange(customerSearch);
@@ -993,7 +1002,8 @@ export function OrderForm({ order }: OrderFormProps) {
                                         </CommandItem>
                                     ))}
                                 </CommandGroup>
-                            </CommandList>
+                              </CommandList>
+                            </Command>
                           </PopoverContent>
                         </Popover>
                         <FormMessage />
@@ -1185,6 +1195,8 @@ export function OrderForm({ order }: OrderFormProps) {
     </>
   );
 }
+
+    
 
     
 
