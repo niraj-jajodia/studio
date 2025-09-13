@@ -157,8 +157,8 @@ export async function deleteReadyBoardStockByOrderItem(orderId: string, item: Or
             const fulfillmentKey = Object.keys(allMappings).find(key => allMappings[key].orderId === orderId);
             if (fulfillmentKey) {
                 const mapping = allMappings[fulfillmentKey];
-                if (mapping.fulfilledRecord?.id) {
-                    updates[`inventory/readyBoardStock/${mapping.fulfilledRecord.id}`] = null;
+                if (mapping.fulfilledRecordId) {
+                    updates[`inventory/readyBoardStock/${mapping.fulfilledRecordId}`] = null;
                 }
             }
         }
@@ -327,8 +327,10 @@ export async function revertReadyBoardStockQuantity(orderId: string, orderItemId
                     console.error("Incomplete fulfillment mapping record:", mapping);
                     throw new Error("Cannot revert stock due to incomplete mapping data.");
                 }
+                
+                const stockIdToUpdate = await findOrCreateGenericReadyStock(sourceStockItem);
 
-                updates[`inventory/readyBoardStock/${sourceStockItem.id}/readyQuantity`] = increment(fulfilledQuantity);
+                updates[`inventory/readyBoardStock/${stockIdToUpdate}/readyQuantity`] = increment(fulfilledQuantity);
                 updates[`inventory/readyBoardStock/${fulfilledRecordId}`] = null;
                 updates[`fulfillInventoryMapping/${key}`] = null;
             }
@@ -375,21 +377,31 @@ export async function moveFulfilledToStock(itemToMove: ReadyBoardStockItem): Pro
 
     // 3. Delete the original order-specific stock item
     updates[`inventory/readyBoardStock/${itemToMove.id}`] = null;
-    
+
     // 4. Update the original order item to reflect it's no longer fulfilled.
-    const order = await getOrderByIdFirebase(itemToMove.orderId);
-    if(order) {
-        const itemIndex = order.items.findIndex(i => i.id === itemToMove.orderItemId);
-        if(itemIndex > -1) {
-            updates[`orders/${order.id}/items/${itemIndex}/isFulfilledFromStock`] = false;
-            updates[`orders/${order.id}/items/${itemIndex}/fulfilledFromStockId`] = '';
-            // If the item status was "Fulfilled from Ready Stock", it needs a new status.
-            // This is a complex decision - for now, we'll revert it to 'Draft'.
-            if(order.items[itemIndex].orderItemStatus === 'Fulfilled from Ready Stock') {
-                updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = 'Draft';
+    if (itemToMove.orderId && itemToMove.orderItemId) {
+        const order = await getOrderByIdFirebase(itemToMove.orderId);
+        if (order) {
+            const itemIndex = order.items.findIndex(i => i.id === itemToMove.orderItemId);
+            if(itemIndex > -1) {
+                updates[`orders/${order.id}/items/${itemIndex}/isFulfilledFromStock`] = false;
+                updates[`orders/${order.id}/items/${itemIndex}/fulfilledFromStockId`] = '';
+                // The status will be handled by the production flow now.
             }
         }
+        
+        // 5. Delete the mapping record
+        const mappingQuery = query(fulfillInventoryMappingRef, orderByChild('orderItemId'), equalTo(itemToMove.orderItemId));
+        const mappingSnapshot = await get(mappingQuery);
+        if (mappingSnapshot.exists()) {
+             const allMappings = mappingSnapshot.val() as Record<string, FulfillInventoryMapping>;
+             const keyToDelete = Object.keys(allMappings).find(key => allMappings[key].orderId === itemToMove.orderId);
+             if (keyToDelete) {
+                updates[`fulfillInventoryMapping/${keyToDelete}`] = null;
+             }
+        }
     }
+
 
     // Execute all updates atomically
     return update(ref(db), updates);
@@ -1223,6 +1235,7 @@ export async function migratePackingQuantities(): Promise<{ processed: number, u
 
     return { processed: processedCount, updated: updatedCount };
 }
+
 
 
 
