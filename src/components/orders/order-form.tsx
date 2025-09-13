@@ -297,7 +297,7 @@ export function OrderForm({ order }: OrderFormProps) {
     });
 
     React.useEffect(() => {
-        if (!isEditMode && (!order || order.items.length === 0)) {
+        if (!isEditMode && (!order || !order.items || order.items.length === 0)) {
             setShowNewItemForm(true);
         }
     }, [isEditMode, order]);
