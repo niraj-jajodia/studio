@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -93,7 +94,7 @@ export default function AccountsDashboardPage() {
                     <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
                         <Link href="/">
                             <ArrowLeft className="mr-2 h-4 w-4" />
-                            Back
+                            Back to Home
                         </Link>
                     </Button>
                 </div>

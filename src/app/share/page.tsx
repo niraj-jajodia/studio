@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -157,9 +158,9 @@ export default function SharePage() {
                 <div className="flex items-start justify-between flex-wrap gap-4">
                     <PageHeader title="Share Documents" description="Easily share documents and photos with your customers via WhatsApp." />
                     <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
-                        <Link href="/accounts/dashboard">
+                        <Link href="/">
                             <ArrowLeft className="mr-2 h-4 w-4" />
-                            Back
+                            Back to Home
                         </Link>
                     </Button>
                 </div>

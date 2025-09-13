@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -112,7 +113,7 @@ function CustomerOrderDetailsModal({ order, onClose }: { order: Order | null, on
                                             {item.side1Design}{item.side2Design && ` / ${item.side2Design}`}
                                         </div>
                                     </TableCell>
-                                    <TableCell>{item.quantity}</TableCell>
+                                    <TableCell>{item.quantity.toLocaleString('en-IN')}</TableCell>
                                     <TableCell><Badge variant="secondary">{item.orderItemStatus || "N/A"}</Badge></TableCell>
                                 </TableRow>
                             ))}
@@ -231,7 +232,7 @@ export default function ManageCustomersPage() {
                         <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
                             <Link href="/">
                                 <ArrowLeft className="mr-2 h-4 w-4" />
-                                Back
+                                Back to Home
                             </Link>
                         </Button>
                         <Button asChild onClick={() => setIsNavigating(true)}>

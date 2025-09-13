@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -403,7 +404,7 @@ export default function DashboardPage() {
                 <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
                     <Link href="/">
                         <ArrowLeft className="mr-2 h-4 w-4" />
-                        Back
+                        Back to Home
                     </Link>
                 </Button>
                  <input
@@ -446,25 +447,25 @@ export default function DashboardPage() {
                 <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-4">
                   <StatCard 
                     title="Total Active Orders" 
-                    value={stats.activeOrders} 
+                    value={stats.activeOrders.toLocaleString('en-IN')} 
                     icon={Boxes}
                     link="/orders"
                   />
                   <StatCard
                     title="Total Active Quantity"
-                    value={`${stats.activeQuantity.toLocaleString()} pcs`}
+                    value={`${stats.activeQuantity.toLocaleString('en-IN')} pcs`}
                     icon={AreaChart}
                     link="/breakdown/active-orders"
                   />
                   <StatCard
                     title="Orders Dispatched This Month"
-                    value={stats.completedMonth}
+                    value={stats.completedMonth.toLocaleString('en-IN')}
                     icon={CalendarCheck2}
                     link="/breakdown/completed-month"
                   />
                   <StatCard
                     title="Orders Dispatched This Year"
-                    value={stats.completedYear}
+                    value={stats.completedYear.toLocaleString('en-IN')}
                     icon={TrendingUp}
                     link="/breakdown/completed-year"
                   />

@@ -300,7 +300,7 @@ export default function GoodsReturnsPage() {
                             <div className="p-2 rounded-md bg-muted text-muted-foreground text-sm font-semibold">
                                 Dispatched Quantity: {isEditMode && returnToEdit 
                                     ? (returnToEdit.aGradeQuantity || 0) + (returnToEdit.bGradeQuantity || 0) + (selectedItem.remainingqty ?? 0)
-                                    : selectedItem.quantity.toLocaleString()} pcs
+                                    : item.quantity.toLocaleString('en-IN')} pcs
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="grid gap-2">
@@ -354,9 +354,9 @@ export default function GoodsReturnsPage() {
           />
           <div className="flex gap-2">
             <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
-              <Link href="/production/dashboard">
+              <Link href="/">
                 <ArrowLeft className="mr-2 h-4 w-4" />
-                Back
+                Back to Home
               </Link>
             </Button>
              <Button onClick={() => handleOpenModal(null)}>
@@ -407,8 +407,8 @@ export default function GoodsReturnsPage() {
                            <div className="font-medium">{r.item.boardType} {r.item.thickness}mm {r.item.size}ft</div>
                            {details && <div className="text-xs text-muted-foreground">{details}</div>}
                         </TableCell>
-                        <TableCell className="text-right font-medium">{r.aGradeQuantity || 0}</TableCell>
-                        <TableCell className="text-right font-medium text-destructive">{r.bGradeQuantity || 0}</TableCell>
+                        <TableCell className="text-right font-medium">{(r.aGradeQuantity || 0).toLocaleString('en-IN')}</TableCell>
+                        <TableCell className="text-right font-medium text-destructive">{(r.bGradeQuantity || 0).toLocaleString('en-IN')}</TableCell>
                         <TableCell className="text-right">
                              {r.slipUrl && (
                                 <a href={r.slipUrl} target="_blank" rel="noopener noreferrer">

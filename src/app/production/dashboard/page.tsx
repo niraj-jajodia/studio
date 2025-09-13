@@ -1,7 +1,9 @@
 
+
 "use client";
 
 import * as React from "react";
+import { format, isAfter, startOfTomorrow } from "date-fns";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,7 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFoo
 import { DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, ProductionReportEntry, PackingPlanEntry } from "@/lib/types";
 import { getDryerPlanEntries, getPress1PlanEntries, getPress2PlanEntries, getPackingPlanEntries } from "@/data/production-plan-data";
 import { useToast } from "@/hooks/use-toast";
-import { format } from "date-fns";
+import { format as formatNumber } from "date-fns";
 import { Loader2, Flame, Layers, Package, ArrowLeft } from "lucide-react";
 import { getProductionReports, getProductionReportsForMachine } from "@/data/production-reports-data";
 import { ProductionPlanVsReportChart } from "@/components/production/dashboard/production-plan-vs-report-chart";
@@ -132,7 +134,7 @@ export default function ProductionDashboardPage() {
            <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
                 <Link href="/">
                     <ArrowLeft className="mr-2 h-4 w-4" />
-                    Back
+                    Back to Home
                 </Link>
             </Button>
         </div>
@@ -147,9 +149,9 @@ export default function ProductionDashboardPage() {
                         <CardContent className="p-4 pt-0">
                              <Progress value={dryerProgressPercentage} className="h-2" />
                              <div className="flex justify-between text-xs text-muted-foreground mt-1.5">
-                                <span>{dryerReportTotals.produced.toLocaleString()} pcs</span>
+                                <span>{dryerReportTotals.produced.toLocaleString('en-IN')} pcs</span>
                                 <span className="font-semibold">{dryerProgressPercentage.toFixed(1)}%</span>
-                                <span>{dryerPlanTotal.toLocaleString()} pcs</span>
+                                <span>{dryerPlanTotal.toLocaleString('en-IN')} pcs</span>
                              </div>
                         </CardContent>
                     </Card>
@@ -158,9 +160,9 @@ export default function ProductionDashboardPage() {
                         <CardContent className="p-4 pt-0">
                              <Progress value={pressProgressPercentage} className="h-2" />
                              <div className="flex justify-between text-xs text-muted-foreground mt-1.5">
-                                <span>{totalPressProduced.toLocaleString()} pcs</span>
+                                <span>{totalPressProduced.toLocaleString('en-IN')} pcs</span>
                                  <span className="font-semibold">{pressProgressPercentage.toFixed(1)}%</span>
-                                <span>{totalPressPlan.toLocaleString()} pcs</span>
+                                <span>{totalPressPlan.toLocaleString('en-IN')} pcs</span>
                              </div>
                         </CardContent>
                     </Card>
@@ -169,9 +171,9 @@ export default function ProductionDashboardPage() {
                         <CardContent className="p-4 pt-0">
                              <Progress value={packingProgressPercentage} className="h-2" />
                              <div className="flex justify-between text-xs text-muted-foreground mt-1.5">
-                                <span>{packingReportTotals.produced.toLocaleString()} pcs</span>
+                                <span>{packingReportTotals.produced.toLocaleString('en-IN')} pcs</span>
                                  <span className="font-semibold">{packingProgressPercentage.toFixed(1)}%</span>
-                                <span>{packingPlanTotal.toLocaleString()} pcs</span>
+                                <span>{packingPlanTotal.toLocaleString('en-IN')} pcs</span>
                              </div>
                         </CardContent>
                     </Card>
@@ -200,7 +202,7 @@ export default function ProductionDashboardPage() {
                             <CardHeader><div className="flex items-center gap-2"><Flame className="h-5 w-5 text-primary" /><CardTitle>Dryer Plan</CardTitle></div></CardHeader>
                             <CardContent>
                             {dryerPlan.length > 0 ? (
-                                <Table><TableBody><TableRow><TableCell>Total Items</TableCell><TableCell className="text-right font-bold">{dryerPlan.length}</TableCell></TableRow><TableRow><TableCell>Total Quantity</TableCell><TableCell className="text-right font-bold">{dryerPlanTotal.toLocaleString()} pcs</TableCell></TableRow></TableBody></Table>
+                                <Table><TableBody><TableRow><TableCell>Total Items</TableCell><TableCell className="text-right font-bold">{dryerPlan.length.toLocaleString('en-IN')}</TableCell></TableRow><TableRow><TableCell>Total Quantity</TableCell><TableCell className="text-right font-bold">{dryerPlanTotal.toLocaleString('en-IN')} pcs</TableCell></TableRow></TableBody></Table>
                             ) : (
                                 <div className="flex flex-col items-center justify-center text-center gap-1 p-4 rounded-lg border border-dashed h-full"><h3 className="text-sm font-bold tracking-tight">No Plan</h3></div>
                             )}
@@ -214,7 +216,7 @@ export default function ProductionDashboardPage() {
                             <CardHeader><div className="flex items-center gap-2"><Layers className="h-5 w-5 text-primary" /><CardTitle>Press 1 Plan</CardTitle></div></CardHeader>
                             <CardContent>
                             {Object.keys(press1Plan).length > 0 ? (
-                                <Table><TableBody><TableRow><TableCell>Total Items</TableCell><TableCell className="text-right font-bold">{Object.keys(press1Plan).length}</TableCell></TableRow><TableRow><TableCell>Total Quantity</TableCell><TableCell className="text-right font-bold">{press1PlanTotal.toLocaleString()} pcs</TableCell></TableRow></TableBody></Table>
+                                <Table><TableBody><TableRow><TableCell>Total Items</TableCell><TableCell className="text-right font-bold">{Object.keys(press1Plan).length.toLocaleString('en-IN')}</TableCell></TableRow><TableRow><TableCell>Total Quantity</TableCell><TableCell className="text-right font-bold">{press1PlanTotal.toLocaleString('en-IN')} pcs</TableCell></TableRow></TableBody></Table>
                             ) : (
                                 <div className="flex flex-col items-center justify-center text-center gap-1 p-4 rounded-lg border border-dashed h-full"><h3 className="text-sm font-bold tracking-tight">No Plan</h3></div>
                             )}
@@ -228,7 +230,7 @@ export default function ProductionDashboardPage() {
                             <CardHeader><div className="flex items-center gap-2"><Layers className="h-5 w-5 text-primary" /><CardTitle>Press 2 Plan</CardTitle></div></CardHeader>
                             <CardContent>
                             {Object.keys(press2Plan).length > 0 ? (
-                                <Table><TableBody><TableRow><TableCell>Total Items</TableCell><TableCell className="text-right font-bold">{Object.keys(press2Plan).length}</TableCell></TableRow><TableRow><TableCell>Total Quantity</TableCell><TableCell className="text-right font-bold">{press2PlanTotal.toLocaleString()} pcs</TableCell></TableRow></TableBody></Table>
+                                <Table><TableBody><TableRow><TableCell>Total Items</TableCell><TableCell className="text-right font-bold">{Object.keys(press2Plan).length.toLocaleString('en-IN')}</TableCell></TableRow><TableRow><TableCell>Total Quantity</TableCell><TableCell className="text-right font-bold">{press2PlanTotal.toLocaleString('en-IN')} pcs</TableCell></TableRow></TableBody></Table>
                             ) : (
                                 <div className="flex flex-col items-center justify-center text-center gap-1 p-4 rounded-lg border border-dashed h-full"><h3 className="text-sm font-bold tracking-tight">No Plan</h3></div>
                             )}
@@ -242,7 +244,7 @@ export default function ProductionDashboardPage() {
                             <CardHeader><div className="flex items-center gap-2"><Package className="h-5 w-5 text-primary" /><CardTitle>Packing Plan</CardTitle></div></CardHeader>
                             <CardContent>
                             {packingPlan.length > 0 ? (
-                                <Table><TableBody><TableRow><TableCell>Total Items</TableCell><TableCell className="text-right font-bold">{packingPlan.length}</TableCell></TableRow><TableRow><TableCell>Total Quantity</TableCell><TableCell className="text-right font-bold">{packingPlanTotal.toLocaleString()} pcs</TableCell></TableRow></TableBody></Table>
+                                <Table><TableBody><TableRow><TableCell>Total Items</TableCell><TableCell className="text-right font-bold">{packingPlan.length.toLocaleString('en-IN')}</TableCell></TableRow><TableRow><TableCell>Total Quantity</TableCell><TableCell className="text-right font-bold">{packingPlanTotal.toLocaleString('en-IN')} pcs</TableCell></TableRow></TableBody></Table>
                             ) : (
                                 <div className="flex flex-col items-center justify-center text-center gap-1 p-4 rounded-lg border border-dashed h-full"><h3 className="text-sm font-bold tracking-tight">No Plan</h3></div>
                             )}
@@ -262,7 +264,7 @@ export default function ProductionDashboardPage() {
                                 <CardHeader><div className="flex items-center gap-2"><Flame className="h-5 w-5 text-primary" /><CardTitle>Dryer Report</CardTitle></div></CardHeader>
                                 <CardContent>
                                     {dryerReports.length > 0 ? (
-                                        <Table><TableBody><TableRow><TableCell>Production</TableCell><TableCell className="text-right font-bold">{dryerReportTotals.produced.toLocaleString()} pcs</TableCell></TableRow><TableRow><TableCell>Paper Used</TableCell><TableCell className="text-right">{dryerReportTotals.paperUsed.toFixed(2)} kgs</TableCell></TableRow><TableRow><TableCell>Wastage</TableCell><TableCell className="text-right">{dryerReportTotals.paperWastage.toFixed(2)} kgs</TableCell></TableRow></TableBody></Table>
+                                        <Table><TableBody><TableRow><TableCell>Production</TableCell><TableCell className="text-right font-bold">{dryerReportTotals.produced.toLocaleString('en-IN')} pcs</TableCell></TableRow><TableRow><TableCell>Paper Used</TableCell><TableCell className="text-right">{dryerReportTotals.paperUsed.toFixed(2)} kgs</TableCell></TableRow><TableRow><TableCell>Wastage</TableCell><TableCell className="text-right">{dryerReportTotals.paperWastage.toFixed(2)} kgs</TableCell></TableRow></TableBody></Table>
                                     ) : (
                                         <div className="flex flex-col items-center justify-center text-center gap-1 p-4 rounded-lg border border-dashed h-full"><h3 className="text-sm font-bold tracking-tight">No Report</h3></div>
                                     )}
@@ -276,7 +278,7 @@ export default function ProductionDashboardPage() {
                                 <CardHeader><div className="flex items-center gap-2"><Layers className="h-5 w-5 text-primary" /><CardTitle>Press 1 Report</CardTitle></div></CardHeader>
                                 <CardContent>
                                     {press1Reports.length > 0 ? (
-                                        <Table><TableBody><TableRow><TableCell>Production</TableCell><TableCell className="text-right font-bold">{press1ReportTotals.produced.toLocaleString()} pcs</TableCell></TableRow><TableRow><TableCell>B-Grade</TableCell><TableCell className="text-right text-destructive">{press1ReportTotals.bGrade.toLocaleString()} pcs</TableCell></TableRow></TableBody></Table>
+                                        <Table><TableBody><TableRow><TableCell>Production</TableCell><TableCell className="text-right font-bold">{press1ReportTotals.produced.toLocaleString('en-IN')} pcs</TableCell></TableRow><TableRow><TableCell>B-Grade</TableCell><TableCell className="text-right text-destructive">{press1ReportTotals.bGrade.toLocaleString('en-IN')} pcs</TableCell></TableRow></TableBody></Table>
                                     ) : (
                                         <div className="flex flex-col items-center justify-center text-center gap-1 p-4 rounded-lg border border-dashed h-full"><h3 className="text-sm font-bold tracking-tight">No Report</h3></div>
                                     )}
@@ -290,7 +292,7 @@ export default function ProductionDashboardPage() {
                                 <CardHeader><div className="flex items-center gap-2"><Layers className="h-5 w-5 text-primary" /><CardTitle>Press 2 Report</CardTitle></div></CardHeader>
                                 <CardContent>
                                     {press2Reports.length > 0 ? (
-                                        <Table><TableBody><TableRow><TableCell>Production</TableCell><TableCell className="text-right font-bold">{press2ReportTotals.produced.toLocaleString()} pcs</TableCell></TableRow><TableRow><TableCell>B-Grade</TableCell><TableCell className="text-right text-destructive">{press2ReportTotals.bGrade.toLocaleString()} pcs</TableCell></TableRow></TableBody></Table>
+                                        <Table><TableBody><TableRow><TableCell>Production</TableCell><TableCell className="text-right font-bold">{press2ReportTotals.produced.toLocaleString('en-IN')} pcs</TableCell></TableRow><TableRow><TableCell>B-Grade</TableCell><TableCell className="text-right text-destructive">{press2ReportTotals.bGrade.toLocaleString('en-IN')} pcs</TableCell></TableRow></TableBody></Table>
                                     ) : (
                                         <div className="flex flex-col items-center justify-center text-center gap-1 p-4 rounded-lg border border-dashed h-full"><h3 className="text-sm font-bold tracking-tight">No Report</h3></div>
                                     )}
@@ -304,7 +306,7 @@ export default function ProductionDashboardPage() {
                                 <CardHeader><div className="flex items-center gap-2"><Package className="h-5 w-5 text-primary" /><CardTitle>Packing Report</CardTitle></div></CardHeader>
                                 <CardContent>
                                     {packingReports.length > 0 ? (
-                                        <Table><TableBody><TableRow><TableCell>Production</TableCell><TableCell className="text-right font-bold">{packingReportTotals.produced.toLocaleString()} pcs</TableCell></TableRow><TableRow><TableCell>B-Grade</TableCell><TableCell className="text-right text-destructive">{packingReportTotals.bGrade.toLocaleString()} pcs</TableCell></TableRow></TableBody></Table>
+                                        <Table><TableBody><TableRow><TableCell>Production</TableCell><TableCell className="text-right font-bold">{packingReportTotals.produced.toLocaleString('en-IN')} pcs</TableCell></TableRow><TableRow><TableCell>B-Grade</TableCell><TableCell className="text-right text-destructive">{packingReportTotals.bGrade.toLocaleString('en-IN')} pcs</TableCell></TableRow></TableBody></Table>
                                     ) : (
                                         <div className="flex flex-col items-center justify-center text-center gap-1 p-4 rounded-lg border border-dashed h-full"><h3 className="text-sm font-bold tracking-tight">No Report</h3></div>
                                     )}
