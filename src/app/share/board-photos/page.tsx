@@ -5,7 +5,7 @@ import * as React from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, Upload, Trash2, Check, ChevronsUpDown, Eye, AlertTriangle, Images, Filter } from "lucide-react";
+import { ArrowLeft, Loader2, Upload, Trash2, Check, ChevronsUpDown, Eye, AlertTriangle, Images } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { Dialog, DialogClose, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogContent } from "@/components/ui/dialog";
 import { getBoardPhotos, uploadBoardPhoto, deleteBoardPhoto, getProductConfig } from "@/data/firebase-data";
 
 const MAX_PHOTOS = 10;
@@ -30,13 +30,11 @@ export default function BoardPhotosPage() {
 
     const [loading, setLoading] = React.useState(true);
     const [uploading, setUploading] = React.useState(false);
-    const [photos, setPhotos] = React.useState<Record<string, BoardPhoto[]>>({});
+    const [photos, setPhotos] = React.useState<BoardPhoto[]>([]);
     const [selectedDesign, setSelectedDesign] = React.useState<string | null>(null);
     const [filesToUpload, setFilesToUpload] = React.useState<File[]>([]);
     const [isPopoverOpen, setIsPopoverOpen] = React.useState(false);
     const [photoToDelete, setPhotoToDelete] = React.useState<BoardPhoto | null>(null);
-    const [isFilterVisible, setIsFilterVisible] = React.useState(false);
-    const [designFilter, setDesignFilter] = React.useState("");
     const [error, setError] = React.useState<string | null>(null);
 
     const fetchPhotosAndConfig = React.useCallback(async () => {
@@ -46,17 +44,7 @@ export default function BoardPhotosPage() {
                 getBoardPhotos(),
                 getProductConfig()
             ]);
-
-            const groupedPhotos = allPhotos.reduce((acc, photo) => {
-                const { designName } = photo;
-                if (!acc[designName]) {
-                    acc[designName] = [];
-                }
-                acc[designName].push(photo);
-                return acc;
-            }, {} as Record<string, BoardPhoto[]>);
-
-            setPhotos(groupedPhotos);
+            setPhotos(allPhotos.sort((a,b) => a.designName.localeCompare(b.designName)));
             setDesignOptions(pConfig.designOptions || []);
         } catch (error: any) {
             setError(error.message || "Failed to load photos or design data.");
@@ -68,21 +56,7 @@ export default function BoardPhotosPage() {
     React.useEffect(() => {
         fetchPhotosAndConfig();
     }, [fetchPhotosAndConfig]);
-
-    const filteredPhotos = React.useMemo(() => {
-        if (!designFilter) {
-            return photos;
-        }
-        const lowercasedFilter = designFilter.toLowerCase();
-        return Object.entries(photos).reduce((acc, [designName, photoList]) => {
-            if (designName.toLowerCase().includes(lowercasedFilter)) {
-                acc[designName] = photoList;
-            }
-            return acc;
-        }, {} as Record<string, BoardPhoto[]>);
-    }, [photos, designFilter]);
-
-
+    
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (!e.target.files) return;
         const newFiles = Array.from(e.target.files);
@@ -190,9 +164,6 @@ export default function BoardPhotosPage() {
                         <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
                             <Link href="/share"><ArrowLeft className="mr-2 h-4 w-4" />Back</Link>
                         </Button>
-                        <Button variant="outline" size="icon" onClick={() => setIsFilterVisible(!isFilterVisible)}>
-                            <Filter className="h-4 w-4" />
-                        </Button>
                     </div>
                 </div>
 
@@ -236,51 +207,38 @@ export default function BoardPhotosPage() {
                 </Card>
 
                 <div className="space-y-4">
-                     {isFilterVisible && (
-                        <div className="flex gap-4 pt-4 items-center">
-                            <Input
-                                placeholder="Filter by design name..."
-                                value={designFilter}
-                                onChange={(e) => setDesignFilter(e.target.value)}
-                                className="flex-1"
-                            />
-                            <Button variant="ghost" onClick={() => setDesignFilter("")}>
-                                Reset
-                            </Button>
-                        </div>
-                    )}
-                    
                      {loading ? (
                          <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-                     ) : Object.keys(filteredPhotos).length === 0 ? (
+                     ) : photos.length === 0 ? (
                           <div className="p-8 text-center text-muted-foreground flex flex-col items-center gap-4">
                              <Images className="h-10 w-10 text-primary" />
                              <h3 className="font-semibold">No Photos Found</h3>
-                             <p className="text-sm">No photos match your filter, or no photos have been uploaded yet.</p>
+                             <p className="text-sm">No photos have been uploaded yet.</p>
                          </div>
                      ) : (
-                        Object.entries(filteredPhotos).map(([designName, photoList]) => (
-                             <Card key={designName}>
-                                 <CardHeader><CardTitle>{designName}</CardTitle></CardHeader>
-                                 <CardContent className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                                     {photoList.map(photo => (
-                                         <div key={photo.id} className="relative group border rounded-lg overflow-hidden">
-                                            <img src={photo.url} alt={photo.designName} className="aspect-square w-full object-cover"/>
-                                            <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center p-2 gap-2">
-                                                <Button size="sm" className="w-full" onClick={() => handleView(photo)}>
-                                                    <Eye className="mr-2 h-4 w-4"/>
-                                                    VIEW
-                                                </Button>
-                                                 <Button variant="destructive" size="sm" className="w-full" onClick={() => setPhotoToDelete(photo)}>
-                                                    <Trash2 className="mr-2 h-4 w-4"/>
-                                                    Delete
-                                                </Button>
-                                            </div>
-                                         </div>
-                                     ))}
-                                 </CardContent>
-                             </Card>
-                         ))
+                         <Card>
+                             <CardHeader><CardTitle>All Photos</CardTitle></CardHeader>
+                             <CardContent className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                                 {photos.map(photo => (
+                                     <div key={photo.id} className="relative group border rounded-lg overflow-hidden">
+                                        <div className="absolute top-1 left-1 bg-black/50 text-white text-[10px] px-1.5 py-0.5 rounded-full z-10">
+                                            {photo.designName}
+                                        </div>
+                                        <img src={photo.url} alt={photo.designName} className="aspect-square w-full object-cover"/>
+                                        <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center p-2 gap-2">
+                                            <Button size="sm" className="w-full" onClick={() => handleView(photo)}>
+                                                <Eye className="mr-2 h-4 w-4"/>
+                                                VIEW
+                                            </Button>
+                                             <Button variant="destructive" size="sm" className="w-full" onClick={() => setPhotoToDelete(photo)}>
+                                                <Trash2 className="mr-2 h-4 w-4"/>
+                                                Delete
+                                            </Button>
+                                        </div>
+                                     </div>
+                                 ))}
+                             </CardContent>
+                         </Card>
                      )}
                  </div>
 
