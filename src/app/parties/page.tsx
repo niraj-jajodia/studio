@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { PlusCircle, Loader2, Pencil, Trash2, Eye, ArrowLeft, Filter } from "lucide-react";
 import Link from "next/link";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Customer, Order, OrderStatus } from "@/lib/types";
 import { getCustomersFirebase, deleteCustomerFirebase, getOrdersByCustomerId } from "@/data/firebase-data";
 import { useToast } from "@/hooks/use-toast";
@@ -268,22 +268,25 @@ export default function ManageCustomersPage() {
                     </div>
                 </div>
 
-                {isFilterVisible && (
-                    <Input
-                        placeholder="Filter by party name..."
-                        value={filterText}
-                        onChange={(e) => setFilterText(e.target.value)}
-                        className="mb-4"
-                    />
-                )}
-
                 {loading ? (
                     <div className="flex items-center justify-center p-8">
                         <Loader2 className="h-8 w-8 animate-spin text-primary" />
                     </div>
                 ) : (
                     <Card>
+                        <CardHeader>
+                            <CardTitle>Customer List</CardTitle>
+                        </CardHeader>
                         <CardContent className="p-0">
+                             {isFilterVisible && (
+                                <div className="px-4 pb-4 border-b">
+                                    <Input
+                                        placeholder="Filter by party name..."
+                                        value={filterText}
+                                        onChange={(e) => setFilterText(e.target.value)}
+                                    />
+                                </div>
+                            )}
                              {filteredCustomers.length > 0 ? (
                                 <div className="space-y-2 p-4">
                                     {filteredCustomers.map(customer => (
