@@ -9,10 +9,12 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { ArrowLeft, Loader2, Filter } from "lucide-react";
-import { getOrdersFirebase } from "@/data/firebase-data";
+import { getOrdersFirebase, getOrderByIdFirebase } from "@/data/firebase-data";
 import { MainLayout } from "@/components/layout/main-layout";
 import { Order, OrderItem } from "@/lib/types";
 import { Input } from "@/components/ui/input";
+import { OrderDetailsModal } from "@/components/orders/order-details-modal";
+import { useToast } from "@/hooks/use-toast";
 
 type BreakdownRow = OrderItem & {
     customerName: string;
@@ -20,6 +22,7 @@ type BreakdownRow = OrderItem & {
 }
 
 export default function ActiveOrdersBreakdownPage() {
+    const { toast } = useToast();
     const [orders, setOrders] = React.useState<Order[]>([]);
     const [loading, setLoading] = React.useState(true);
     const [isFilterVisible, setIsFilterVisible] = React.useState(false);
@@ -30,6 +33,8 @@ export default function ActiveOrdersBreakdownPage() {
         size: "",
         design: "",
     });
+    const [isModalOpen, setIsModalOpen] = React.useState(false);
+    const [selectedOrder, setSelectedOrder] = React.useState<Order | null>(null);
 
     React.useEffect(() => {
         const fetchOrders = async () => {
@@ -96,8 +101,30 @@ export default function ActiveOrdersBreakdownPage() {
 
     const grandTotal = filteredItems.reduce((sum, row) => sum + row.quantity, 0);
 
+    const handleOrderIdClick = async (orderId: string) => {
+        try {
+            const order = await getOrderByIdFirebase(orderId);
+            if (order) {
+                setSelectedOrder(order);
+                setIsModalOpen(true);
+            } else {
+                toast({ title: "Error", description: "Could not find the order details.", variant: "destructive" });
+            }
+        } catch (error) {
+            toast({ title: "Error", description: "Failed to fetch order details.", variant: "destructive" });
+        }
+    };
+
+
     return (
         <MainLayout>
+             {selectedOrder && (
+                 <OrderDetailsModal 
+                    order={selectedOrder}
+                    isOpen={isModalOpen}
+                    onClose={() => setIsModalOpen(false)}
+                />
+            )}
             <div className="flex flex-col gap-8">
                 <div className="flex items-center justify-between">
                     <PageHeader
@@ -171,10 +198,10 @@ export default function ActiveOrdersBreakdownPage() {
                                                                 return (
                                                                 <TableRow key={`${row.orderId}-${row.id}`}>
                                                                     <TableCell className="w-[150px]">{row.customerName}</TableCell>
-                                                                    <TableCell className="w-[100px] text-xs">
-                                                                        <Link href={`/orders/${row.orderId}/edit`} className="text-primary hover:underline">
+                                                                     <TableCell className="w-[100px] text-xs">
+                                                                        <Button variant="link" className="p-0 h-auto text-xs" onClick={() => handleOrderIdClick(row.orderId)}>
                                                                             #{row.orderId.substring(0, 6)}...
-                                                                        </Link>
+                                                                        </Button>
                                                                     </TableCell>
                                                                     <TableCell>
                                                                         <div className="font-medium">{row.boardType} {row.thickness}mm {row.size}ft</div>
