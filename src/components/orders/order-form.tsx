@@ -62,6 +62,7 @@ import { getRawBoardStock, revertReadyBoardStockQuantity } from "@/data/inventor
 import { ReadyStockSuggestionModal, SuggestedMatch } from "./ready-stock-suggestion-modal";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell, TableFooter } from "../ui/table";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
+import { ConfirmItemUpdateModal } from "./confirm-item-update-modal";
 import { useAuth } from "@/context/auth-context";
 
 
@@ -174,7 +175,7 @@ export function OrderForm({ order }: OrderFormProps) {
     const [showNewItemForm, setShowNewItemForm] = React.useState(false);
     const [isDatePickerOpen, setIsDatePickerOpen] = React.useState(false);
     const [isCustomerPopoverOpen, setIsCustomerPopoverOpen] = React.useState(false);
-    const [itemToUpdate, setItemToUpdate] = React.useState<{index: number, data: OrderItemFormValues} | null>(null);
+    const [itemToUpdate, setItemToUpdate] = React.useState<{index: number, data: z.infer<typeof orderItemSchema>} | null>(null);
     const [formDataToSubmit, setFormDataToSubmit] = React.useState<OrderFormValues | null>(null);
     const [statusToSubmit, setStatusToSubmit] = React.useState<OrderStatus>('active');
     const [isStockAlertOpen, setIsStockAlertOpen] = React.useState(false);
@@ -802,6 +803,21 @@ export function OrderForm({ order }: OrderFormProps) {
     setShowNewItemForm(false);
   };
 
+  const onUpdateClicked = (data: z.infer<typeof orderItemSchema>) => {
+    if (editingItemIndex !== null) {
+      const originalItem = fields[editingItemIndex];
+      const isProductionStarted = originalItem.orderItemStatus && 
+                                  originalItem.orderItemStatus !== 'Draft' && 
+                                  originalItem.orderItemStatus !== 'On Hold';
+      
+      if (isProductionStarted) {
+        setItemToUpdate({ index: editingItemIndex, data });
+      } else {
+        handleUpdateItem(data);
+      }
+    }
+  };
+
 
   const handleEditItem = (index: number) => {
     setShowNewItemForm(true);
@@ -925,6 +941,17 @@ export function OrderForm({ order }: OrderFormProps) {
         onSubmit={handleSubmitFromModal}
         isSubmitting={isSubmitting}
       />
+      
+      {itemToUpdate && (
+          <ConfirmItemUpdateModal
+            isOpen={!!itemToUpdate}
+            onClose={() => setItemToUpdate(null)}
+            onConfirm={() => {
+                if(itemToUpdate) handleUpdateItem(itemToUpdate.data);
+                setItemToUpdate(null);
+            }}
+          />
+      )}
       
       <Form {...form}>
         <form className="space-y-4">
@@ -1092,7 +1119,8 @@ export function OrderForm({ order }: OrderFormProps) {
           {(showNewItemForm) && productConfig && (
               <OrderItemForm 
                   key={editingItemIndex !== null ? fields[editingItemIndex]?.id : (itemToDuplicate?.id ?? 'new')}
-                  onSave={editingItemIndex !== null ? handleUpdateItem : handleAddNewItem}
+                  onSave={handleAddNewItem}
+                  onUpdateClicked={onUpdateClicked}
                   onCancel={() => {
                       setShowNewItemForm(false);
                       setEditingItemIndex(null);
@@ -1189,5 +1217,3 @@ export function OrderForm({ order }: OrderFormProps) {
     </>
   );
 }
-
-    
