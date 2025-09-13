@@ -15,11 +15,20 @@ import { Order, OrderItem } from "@/lib/types";
 import { Input } from "@/components/ui/input";
 import { OrderDetailsModal } from "@/components/orders/order-details-modal";
 import { useToast } from "@/hooks/use-toast";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 type BreakdownRow = OrderItem & {
     customerName: string;
     orderId: string;
 }
+
+type GroupingOption = "boardType" | "customerName" | "boardType-thickness" | "boardType-thickness-size";
 
 export default function ActiveOrdersBreakdownPage() {
     const { toast } = useToast();
@@ -35,6 +44,7 @@ export default function ActiveOrdersBreakdownPage() {
     });
     const [isModalOpen, setIsModalOpen] = React.useState(false);
     const [selectedOrder, setSelectedOrder] = React.useState<Order | null>(null);
+    const [grouping, setGrouping] = React.useState<GroupingOption>("boardType");
 
     React.useEffect(() => {
         const fetchOrders = async () => {
@@ -93,24 +103,31 @@ export default function ActiveOrdersBreakdownPage() {
 
 
     const groupedData = React.useMemo(() => {
-        const result = filteredItems.reduce<Record<string, { subtotal: number, rows: BreakdownRow[] }>>((acc, row) => {
-            if (!acc[row.boardType]) {
-                acc[row.boardType] = { subtotal: 0, rows: [] };
+        return filteredItems.reduce<Record<string, { subtotal: number, rows: BreakdownRow[] }>>((acc, row) => {
+            let key: string;
+            switch (grouping) {
+                case "customerName":
+                    key = row.customerName;
+                    break;
+                case "boardType-thickness":
+                    key = `${row.boardType}-${row.thickness}mm`;
+                    break;
+                case "boardType-thickness-size":
+                    key = `${row.boardType}-${row.thickness}mm-${row.size}ft`;
+                    break;
+                case "boardType":
+                default:
+                    key = row.boardType;
             }
-            acc[row.boardType].rows.push(row);
-            acc[row.boardType].subtotal += row.quantity;
+
+            if (!acc[key]) {
+                acc[key] = { subtotal: 0, rows: [] };
+            }
+            acc[key].rows.push(row);
+            acc[key].subtotal += row.quantity;
             return acc;
         }, {});
-        
-        Object.values(result).forEach(group => {
-            group.rows.sort((a, b) => {
-                if (a.customerName !== b.customerName) return a.customerName.localeCompare(b.customerName);
-                if (a.thickness !== b.thickness) return a.thickness - b.thickness;
-                return a.size.localeCompare(b.size);
-            });
-        });
-        return result;
-    }, [filteredItems]);
+    }, [filteredItems, grouping]);
 
 
     const grandTotal = filteredItems.reduce((sum, row) => sum + row.quantity, 0);
@@ -156,9 +173,22 @@ export default function ActiveOrdersBreakdownPage() {
                     <CardHeader>
                         <div className="flex items-center justify-between">
                             <CardTitle>Item Summary</CardTitle>
-                            <Button variant="outline" size="icon" onClick={handleToggleFilter}>
-                                <Filter className="h-4 w-4" />
-                            </Button>
+                             <div className="flex items-center gap-2">
+                                <Select value={grouping} onValueChange={(value) => setGrouping(value as GroupingOption)}>
+                                    <SelectTrigger className="w-[180px]">
+                                        <SelectValue placeholder="Group by..." />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="boardType">Board Type</SelectItem>
+                                        <SelectItem value="customerName">Customer Name</SelectItem>
+                                        <SelectItem value="boardType-thickness">Board Type + Thickness</SelectItem>
+                                        <SelectItem value="boardType-thickness-size">Board Type + Thickness + Size</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                                <Button variant="outline" size="icon" onClick={handleToggleFilter}>
+                                    <Filter className="h-4 w-4" />
+                                </Button>
+                            </div>
                         </div>
                          {isFilterVisible && (
                             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 pt-4">
@@ -187,10 +217,10 @@ export default function ActiveOrdersBreakdownPage() {
                                 </Table>
                                 {Object.keys(groupedData).length > 0 ? (
                                     <Accordion type="multiple" defaultValue={Object.keys(groupedData)} className="w-full">
-                                        {Object.entries(groupedData).sort((a,b) => a[0].localeCompare(b[0])).map(([boardType, { subtotal, rows }]) => (
-                                            <AccordionItem value={boardType} key={boardType}>
+                                        {Object.entries(groupedData).sort((a,b) => a[0].localeCompare(b[0])).map(([groupTitle, { subtotal, rows }]) => (
+                                            <AccordionItem value={groupTitle} key={groupTitle}>
                                                 <AccordionTrigger className="flex w-full items-center justify-between p-2 font-bold hover:no-underline text-xs bg-muted/80 hover:bg-muted">
-                                                    <div className="flex-1 text-left">{boardType}</div>
+                                                    <div className="flex-1 text-left">{groupTitle}</div>
                                                     <div className="w-24 text-right pr-12 font-bold">{subtotal.toLocaleString('en-IN')}</div>
                                                 </AccordionTrigger>
                                                 <AccordionContent>
