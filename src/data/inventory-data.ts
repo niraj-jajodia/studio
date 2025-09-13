@@ -243,22 +243,37 @@ export async function updateReadyBoardStockForFulfillment(
     // 1. Decrement the source stock item
     updates[`inventory/readyBoardStock/${fulfilledFromStockId}/readyQuantity`] = increment(-quantity);
 
-    // 2. Create the new fulfilled record
-    const newFulfilledRef = push(readyBoardStockRef);
-    const newFulfilledId = newFulfilledRef.key;
-    if (!newFulfilledId) throw new Error("Could not generate a new ID for fulfilled stock record.");
+    // 2. Check if a record for this exact order item already exists in ready stock
+    const q = query(readyBoardStockRef, orderByChild('orderItemId'), equalTo(orderItem.id));
+    const existingSnapshot = await get(q);
     
-    const fulfilledRecord: ReadyBoardStockItem = {
-        ...orderItem, 
-        id: newFulfilledId,
-        orderId: order.id,
-        customerName: order.customerName,
-        orderItemId: orderItem.id,
-        readyQuantity: quantity, 
-        orderQuantity: orderItem.quantity,
-        createdAt: new Date().toISOString(),
-    };
-    updates[`inventory/readyBoardStock/${newFulfilledId}`] = fulfilledRecord;
+    let existingFulfilledId: string | null = null;
+    if(existingSnapshot.exists()) {
+        const results = existingSnapshot.val();
+        existingFulfilledId = Object.keys(results).find(key => results[key].orderId === order.id) || null;
+    }
+
+    if (existingFulfilledId) {
+        // If it exists, increment its quantity
+        updates[`inventory/readyBoardStock/${existingFulfilledId}/readyQuantity`] = increment(quantity);
+    } else {
+        // Create the new fulfilled record
+        const newFulfilledRef = push(readyBoardStockRef);
+        const newFulfilledId = newFulfilledRef.key;
+        if (!newFulfilledId) throw new Error("Could not generate a new ID for fulfilled stock record.");
+        
+        const fulfilledRecord: ReadyBoardStockItem = {
+            ...orderItem, 
+            id: newFulfilledId,
+            orderId: order.id,
+            customerName: order.customerName,
+            orderItemId: orderItem.id,
+            readyQuantity: quantity, 
+            orderQuantity: orderItem.quantity,
+            createdAt: new Date().toISOString(),
+        };
+        updates[`inventory/readyBoardStock/${newFulfilledId}`] = fulfilledRecord;
+    }
     
     // 3. Create the fulfillment mapping record
     const newMappingRef = push(fulfillInventoryMappingRef);
@@ -272,13 +287,22 @@ export async function updateReadyBoardStockForFulfillment(
         timestamp: new Date().toISOString(),
         fulfilledQuantity: quantity,
         sourceStockItem: sourceStockItem,
-        fulfilledRecord: fulfilledRecord,
+        fulfilledRecordId: existingFulfilledId || newFulfilledRef.key!,
     };
     updates[`fulfillInventoryMapping/${fulfillmentId}`] = mappingRecord;
 
     return updates;
 }
 
+
+export async function findFulfilledReadyStockByOrderItem(orderId: string, orderItemId: string): Promise<ReadyBoardStockItem[]> {
+  const q = query(readyBoardStockRef, orderByChild('orderItemId'), equalTo(orderItemId));
+  const snapshot = await get(q);
+  if (!snapshot.exists()) return [];
+
+  const stockItems = snapshot.val() as Record<string, ReadyBoardStockItem>;
+  return Object.values(stockItems).filter(item => item.orderId === orderId && item.isFulfilledFromStock);
+}
 
 export async function revertReadyBoardStockQuantity(orderId: string, orderItemId: string): Promise<void> {
     if (!orderId || !orderItemId) {
@@ -290,7 +314,18 @@ export async function revertReadyBoardStockQuantity(orderId: string, orderItemId
     const mappingSnapshot = await get(mappingQuery);
 
     if (!mappingSnapshot.exists()) {
-        console.warn(`No fulfillment mapping found for orderItemId: ${orderItemId}. Stock may have been reverted already.`);
+        // This can happen if an item was edited before fulfillment mapping was implemented
+        // Or if it was never fulfilled from stock in the first place.
+        // We still need to handle the production stock.
+        const q = query(readyBoardStockRef, orderByChild('orderItemId'), equalTo(orderItemId));
+        const stockSnapshot = await get(q);
+        if (stockSnapshot.exists()) {
+            const stockItems = stockSnapshot.val() as Record<string, ReadyBoardStockItem>;
+            const keyToDelete = Object.keys(stockItems).find(k => stockItems[k].orderId === orderId);
+            if (keyToDelete) {
+                await remove(ref(db, `inventory/readyBoardStock/${keyToDelete}`));
+            }
+        }
         return;
     }
 
@@ -300,18 +335,18 @@ export async function revertReadyBoardStockQuantity(orderId: string, orderItemId
     for (const key in allMappings) {
         const mapping = allMappings[key];
         if (mapping.orderId === orderId) {
-            const { sourceStockItem, fulfilledRecord, fulfilledQuantity } = mapping;
+            const { sourceStockItem, fulfilledRecordId, fulfilledQuantity } = mapping;
 
-            if (!sourceStockItem?.id || !fulfilledRecord?.id || !fulfilledQuantity) {
+            if (!sourceStockItem?.id || !fulfilledRecordId || !fulfilledQuantity) {
                 console.error("Incomplete fulfillment mapping record:", mapping);
                 throw new Error("Cannot revert stock due to incomplete mapping data.");
             }
 
-            // 1. Increment the source stock item's quantity
+            // 1. Re-add quantity to the source stock item
             updates[`inventory/readyBoardStock/${sourceStockItem.id}/readyQuantity`] = increment(fulfilledQuantity);
             
             // 2. Delete the record representing the fulfilled item.
-            updates[`inventory/readyBoardStock/${fulfilledRecord.id}`] = null;
+            updates[`inventory/readyBoardStock/${fulfilledRecordId}`] = null;
             
             // 3. Delete the fulfillment mapping record itself
             updates[`fulfillInventoryMapping/${key}`] = null;
@@ -1162,4 +1197,5 @@ export async function migratePackingQuantities(): Promise<{ processed: number, u
 
     return { processed: processedCount, updated: updatedCount };
 }
+
 

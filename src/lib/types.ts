@@ -618,8 +618,9 @@ export type FulfillInventoryMapping = {
     timestamp: string;
     fulfilledQuantity: number;
     sourceStockItem: ReadyBoardStockItem;
-    fulfilledRecord: ReadyBoardStockItem;
-}
+    fulfilledRecordId: string;
+};
+
 
 export type FulfillPaperInventoryMapping = {
     mappingId: string;

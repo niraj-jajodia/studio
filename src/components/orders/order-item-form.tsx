@@ -26,9 +26,9 @@ import { Check, ChevronsUpDown, Loader2, Pencil, AlertTriangle } from "lucide-re
 import { orderItemSchema } from "./order-form";
 import { cn } from "@/lib/utils";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '../ui/card';
-import { ProductConfig, ThicknessOption, ProductVariable, RawBoardStockItem, Order, OrderItem } from '@/lib/types';
+import { ProductConfig, ThicknessOption, ProductVariable, RawBoardStockItem, Order, OrderItem, ReadyBoardStockItem } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
-import { getRawBoardStock, revertReadyBoardStockQuantity } from '@/data/inventory-data';
+import { getRawBoardStock, revertReadyBoardStockQuantity, findFulfilledReadyStockByOrderItem } from '@/data/inventory-data';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -39,6 +39,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Table, TableHead, TableRow, TableBody, TableCell, TableHeader } from '../ui/table';
+
 
 interface OrderItemFormProps {
     onSave: (data: z.infer<typeof orderItemSchema>) => void;
@@ -66,6 +68,8 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
     const [isStockAlertOpen, setIsStockAlertOpen] = React.useState(false);
     const [itemDataForAlert, setItemDataForAlert] = React.useState<z.infer<typeof orderItemSchema> | null>(null);
     const [stockInfoForAlert, setStockInfoForAlert] = React.useState<{ netQuantity: number } | null>(null);
+    const [revertConfirmState, setRevertConfirmState] = React.useState<{ isOpen: boolean, records: ReadyBoardStockItem[], onConfirm: () => void }>({ isOpen: false, records: [], onConfirm: () => {} });
+
     
     const [openPopovers, setOpenPopovers] = React.useState<PopoverState>({
         boardType: false, thickness: false, size: false, lamination: false,
@@ -178,7 +182,42 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
     };
 
 
+    const onUpdateClicked = async (data: z.infer<typeof orderItemSchema>) => {
+        if (!isEditing || !initialData) {
+            onSave(data); // This is for new items
+            return;
+        }
+
+        const hasProductionStarted = ['In Production', 'Pending Packing', 'Completed'].includes(initialData.orderItemStatus || '');
+        if (!hasProductionStarted) {
+            handleUpdateItem(data);
+            return;
+        }
+        
+        // If production has started, we need to show a confirmation
+        const relatedStockRecords = await findFulfilledReadyStockByOrderItem(order!.id, initialData.id!);
+        
+        if (relatedStockRecords.length > 0) {
+            setRevertConfirmState({
+                isOpen: true,
+                records: relatedStockRecords,
+                onConfirm: () => {
+                    setRevertConfirmState({ isOpen: false, records: [], onConfirm: () => {} });
+                    handleUpdateItem(data);
+                }
+            });
+        } else {
+            handleUpdateItem(data);
+        }
+    };
+
+
     const handleSave = form.handleSubmit(async (data) => {
+        if (isEditing) {
+            await onUpdateClicked(data);
+            return;
+        }
+        
         if (data.isFulfilledFromStock) {
             proceedWithSave(data);
             return;
@@ -286,14 +325,15 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
             return;
         }
 
-        // If the item was fulfilled from stock and is now being changed,
+        // If the item was fulfilled from stock or in production, and is now being changed,
         // we need to revert the stock quantities.
         if (originalItem.isFulfilledFromStock && originalItem.fulfilledFromStockId && originalItem.orderId) {
             await revertReadyBoardStockQuantity(originalItem.orderId, originalItem.id!);
         }
         
         // Default behavior: just save the updated data.
-        onSave(data);
+        const updatedData = { ...data, remainingqty: data.quantity, remainingPackingQuantity: (data.pvc && data.pvc !== 'No PVC') ? data.quantity : data.remainingPackingQuantity };
+        onSave(updatedData);
     };
     
     if (!productConfig) {
@@ -338,6 +378,42 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
                 </AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>
+
+        <AlertDialog open={revertConfirmState.isOpen} onOpenChange={(open) => !open && setRevertConfirmState(prev => ({...prev, isOpen: false}))}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>Confirm Item Update</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        This item has already been partially or fully produced. Updating it will revert the inventory changes and reset its status to Draft. The following ready stock records will be affected. Are you sure you want to continue?
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <div className="max-h-60 overflow-y-auto border rounded-md">
+                     <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Item</TableHead>
+                                <TableHead className="text-right">Quantity</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {revertConfirmState.records.map(record => (
+                                <TableRow key={record.id}>
+                                    <TableCell>{record.boardType} {record.thickness}mm {record.size}ft</TableCell>
+                                    <TableCell className="text-right">{record.readyQuantity}</TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </div>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={revertConfirmState.onConfirm}>
+                        Yes, Update & Revert
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+
 
         <Card>
             <CardHeader>
