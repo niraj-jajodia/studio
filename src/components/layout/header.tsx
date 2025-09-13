@@ -4,7 +4,7 @@
 import { Logo } from "@/components/logo";
 import { NavMenu } from "./nav-menu";
 import { Button } from "../ui/button";
-import { LogOut, Settings, Sun, Moon, Laptop, Bell, Trash2, Menu, RefreshCw } from "lucide-react";
+import { LogOut, Settings, Sun, Moon, Laptop, Bell, Trash2, Menu, RefreshCw, Calculator } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,6 +39,7 @@ import { cn } from "@/lib/utils";
 import { NotificationsPopover } from "../notifications/notifications-popover";
 import { useRouter } from "next/navigation";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip";
+import { CalculatorComponent } from "../calculator";
 
 export function Header() {
   const { user, userDetails, logout } = useAuth();
@@ -46,6 +47,7 @@ export function Header() {
   const { toast } = useToast();
   const router = useRouter();
   const [isResetAlertOpen, setIsResetAlertOpen] = React.useState(false);
+  const [isCalculatorOpen, setIsCalculatorOpen] = React.useState(false);
   const isAdmin = userDetails?.role === 'Admin';
   const isManager = userDetails?.role === 'Manager';
   const isManagerOrAdmin = isAdmin || isManager;
@@ -116,6 +118,8 @@ export function Header() {
         </AlertDialogContent>
       </AlertDialog>
 
+      <CalculatorComponent isOpen={isCalculatorOpen} onClose={() => setIsCalculatorOpen(false)} />
+
       <header className="sticky top-0 z-40 w-full border-b bg-header-background">
         <div className="container flex h-20 items-center justify-between">
           <div className="flex items-center space-x-2 md:space-x-6">
@@ -142,6 +146,17 @@ export function Header() {
           
           <div className="flex items-center space-x-2 rounded-full bg-primary/20 p-1 text-primary-foreground">
                 <TooltipProvider>
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                             <Button variant="ghost" size="icon" className="relative text-black dark:text-white" onClick={() => setIsCalculatorOpen(true)}>
+                                <Calculator />
+                                <span className="sr-only">Calculator</span>
+                            </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                            <p>Calculator</p>
+                        </TooltipContent>
+                    </Tooltip>
                     <Tooltip>
                         <TooltipTrigger asChild>
                             <Button variant="ghost" size="icon" className="relative text-black dark:text-white" onClick={handleRefresh}>
