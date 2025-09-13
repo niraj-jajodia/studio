@@ -147,7 +147,7 @@ export function PaperSelectionModal({ isOpen, onClose, requirement, onConfirm, i
                                         />
                                     </TableCell>
                                     <TableCell className="font-medium text-sm">{designName.replace(/_/g, '.')}</TableCell>
-                                    <TableCell>{size.replace(/x/g, '*')}</TableCell>
+                                    <TableCell>{size}</TableCell>
                                     <TableCell>{availableQty}</TableCell>
                                     <TableCell>
                                         <Input
