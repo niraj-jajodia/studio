@@ -59,7 +59,7 @@ import {
 } from "@/components/ui/dialog";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
-import { getRawBoardStock, revertReadyBoardStockQuantity } from "@/data/inventory-data";
+import { getRawBoardStock, revertReadyBoardStockQuantity, updateReadyBoardStockForFulfillment, deleteReadyBoardStockByOrderItem } from "@/data/inventory-data";
 import { ReadyStockSuggestionModal, SuggestedMatch } from "./ready-stock-suggestion-modal";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell, TableFooter } from "../ui/table";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
@@ -390,44 +390,10 @@ export function OrderForm({ order }: OrderFormProps) {
         });
     }
   };
-
-  const handleFinalSubmit = async () => {
+  
+  const executeDatabaseOperations = async (data: OrderFormValues, status: OrderStatus, itemsToPutOnHold: string[] = []) => {
     setIsSubmitting(true);
     try {
-      await executeDatabaseOperations();
-    } catch (e) {
-      // Error handling is inside proceedWithSubmit
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
-
-
-  const proceedWithSubmit = async (data: OrderFormValues, status: OrderStatus, itemsToPutOnHold: string[] = []) => {
-      setFormDataToSubmit(data);
-      setStatusToSubmit(status);
-      setFailingItems(itemsToPutOnHold.map(f => {
-          const item = data.items.find(i => i.id === f)!;
-          return {
-              itemId: f,
-              boardType: item.boardType,
-              thickness: item.thickness,
-              size: item.size,
-              orderQuantity: item.quantity,
-              netQuantity: failingItems.find(fi => fi.itemId === f)?.netQuantity ?? 0,
-          }
-      }));
-      await executeDatabaseOperations();
-  };
-
-  const executeDatabaseOperations = async () => {
-    if (!formDataToSubmit) return;
-    setIsSubmitting(true);
-    try {
-      const data = formDataToSubmit;
-      const status = statusToSubmit;
-      const itemsToPutOnHold = failingItems.map(f => f.itemId);
-      
       let customerId = data.customerId;
         const localCustomerMap = new Map(customers.map(c => [c.name.toLowerCase(), c]));
         let existingCustomer = localCustomerMap.get(data.customerName.toLowerCase().trim());
@@ -540,16 +506,17 @@ export function OrderForm({ order }: OrderFormProps) {
         return;
     }
     
-    await proceedWithSubmit(data, status);
+    await executeDatabaseOperations(data, status);
   };
 
   const handleSubmitFromModal = async () => {
     setIsSuggestionModalOpen(false); // Close modal first
     const data = getValues();
+    setStatusToSubmit('active'); // When submitting from modal, it's always to active
     // Re-trigger validation for safety
     const isValid = await form.trigger();
     if (isValid) {
-      await continueSubmissionAfterSuggestions(data, statusToSubmit);
+      await continueSubmissionAfterSuggestions(data, 'active');
     } else {
         toast({
             title: "Invalid Order",
@@ -614,9 +581,7 @@ export function OrderForm({ order }: OrderFormProps) {
     setIsSubmitting(true);
     // Don't show suggestion modal for drafts
     if (status === 'draft') {
-        setFormDataToSubmit(data);
-        setStatusToSubmit(status);
-        await proceedWithSubmit(data, status);
+        await executeDatabaseOperations(data, status);
         return;
     }
 
@@ -764,7 +729,7 @@ export function OrderForm({ order }: OrderFormProps) {
     const originalItem = fields[editingItemIndex];
     if (!originalItem) return;
     
-    const isProductionStatus = isEditMode && order && ['In Production', 'Pending Packing', 'Completed'].includes(originalItem.orderItemStatus || '');
+    const isProductionStatus = isEditMode && order && ['In Production', 'Pending Packing', 'Completed', 'Fulfilled from Ready Stock'].includes(originalItem.orderItemStatus || '');
 
     const proceedWithUpdate = async () => {
         // Revert inventory if the item was fulfilled from stock
@@ -875,7 +840,7 @@ export function OrderForm({ order }: OrderFormProps) {
   const handleProceedWithStockWarning = () => {
     if (formDataToSubmit) {
         const itemsToHold = failingItems.map(f => f.itemId);
-        proceedWithSubmit(formDataToSubmit, statusToSubmit, itemsToHold);
+        executeDatabaseOperations(formDataToSubmit, statusToSubmit, itemsToHold);
     }
     setIsStockAlertOpen(false);
   };
@@ -1237,3 +1202,4 @@ export function OrderForm({ order }: OrderFormProps) {
     
 
     
+

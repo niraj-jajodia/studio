@@ -317,45 +317,39 @@ export async function revertReadyBoardStockQuantity(orderId: string, orderItemId
 
     const mappingQuery = query(fulfillInventoryMappingRef, orderByChild('orderItemId'), equalTo(orderItemId));
     const mappingSnapshot = await get(mappingQuery);
+
+    if (!mappingSnapshot.exists()) {
+        console.warn(`No fulfillment mapping found for order item ${orderItemId} in order ${orderId}. Cannot revert stock.`);
+        return;
+    }
     
     const updates: Record<string, any> = {};
+    const allMappings = mappingSnapshot.val() as Record<string, FulfillInventoryMapping>;
+    const keyToDelete = Object.keys(allMappings).find(key => allMappings[key].orderId === orderId);
 
-    if (mappingSnapshot.exists()) {
-        const allMappings = mappingSnapshot.val() as Record<string, FulfillInventoryMapping>;
-        const keyToDelete = Object.keys(allMappings).find(key => allMappings[key].orderId === orderId);
-        
-        if (keyToDelete) {
-            const mapping = allMappings[keyToDelete];
-            const { sourceStockItem, fulfilledRecordId, fulfilledQuantity } = mapping;
-
-            if (!sourceStockItem?.id || !fulfilledRecordId || !fulfilledQuantity) {
-                console.error("Incomplete fulfillment mapping record:", mapping);
-                throw new Error("Cannot revert stock due to incomplete mapping data.");
-            }
-            
-            const stockIdToUpdate = await findOrCreateGenericReadyStock(sourceStockItem);
-
-            updates[`inventory/readyBoardStock/${stockIdToUpdate}/readyQuantity`] = increment(fulfilledQuantity);
-            updates[`inventory/readyBoardStock/${fulfilledRecordId}`] = null;
-            updates[`fulfillInventoryMapping/${keyToDelete}`] = null;
-        }
-    } else {
-        // Fallback for older items that might not have a mapping record
-        const q = query(readyBoardStockRef, orderByChild('orderItemId'), equalTo(orderItemId));
-        const stockSnapshot = await get(q);
-        if (stockSnapshot.exists()) {
-            const stockItems = stockSnapshot.val() as Record<string, ReadyBoardStockItem>;
-            const keyToDelete = Object.keys(stockItems).find(k => stockItems[k].orderId === orderId);
-            if (keyToDelete) {
-                updates[`inventory/readyBoardStock/${keyToDelete}`] = null;
-            }
-        }
+    if (!keyToDelete) {
+         console.warn(`Specific fulfillment mapping for order ${orderId} not found.`);
+        return;
     }
+
+    const mapping = allMappings[keyToDelete];
+    const { sourceStockItem, fulfilledRecordId, fulfilledQuantity } = mapping;
+
+    if (!sourceStockItem?.id || !fulfilledRecordId || !fulfilledQuantity) {
+        throw new Error("Cannot revert stock: fulfillment mapping record is incomplete.");
+    }
+    
+    const stockIdToUpdate = await findOrCreateGenericReadyStock(sourceStockItem);
+
+    updates[`inventory/readyBoardStock/${stockIdToUpdate}/readyQuantity`] = increment(fulfilledQuantity);
+    updates[`inventory/readyBoardStock/${fulfilledRecordId}`] = null;
+    updates[`fulfillInventoryMapping/${keyToDelete}`] = null;
     
     if (Object.keys(updates).length > 0) {
         await update(ref(db), updates);
     }
 }
+
 
 
 export async function setReadyBoardStock(items: ReadyBoardStockItem[]): Promise<void> {
@@ -1240,6 +1234,7 @@ export async function migratePackingQuantities(): Promise<{ processed: number, u
 
     return { processed: processedCount, updated: updatedCount };
 }
+
 
 
 
