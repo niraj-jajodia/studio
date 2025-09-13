@@ -20,7 +20,6 @@ import { useAuth } from "@/context/auth-context";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 const createStockKey = (design: string, size: string) => {
-    // Firebase keys can't contain ., $, #, [, ], /, or ASCII control characters.
     const safeDesign = design.replace(/[.$#[\]/]/g, '_');
     const safeSize = size.replace(/\*/g, 'x');
     return `${safeDesign}-${safeSize}`;
@@ -66,14 +65,15 @@ export default function AcRoomPaperStockPage() {
         if (!productConfig) return [];
         const allCombinations: AcRoomPaperStockItem[] = [];
 
-        productConfig.designOptions.forEach(design => {
-            productConfig.paperSizeOptions.forEach(size => {
-                const key = createStockKey(design.value, size.value);
-                allCombinations.push({
-                    key,
-                    designName: design.value,
-                    size: size.value,
-                });
+        Object.keys(stockData).forEach(key => {
+            const lastDashIndex = key.lastIndexOf('-');
+            const designName = key.substring(0, lastDashIndex);
+            const size = key.substring(lastDashIndex + 1);
+            
+            allCombinations.push({
+                key,
+                designName: designName.replace(/_/g, '.'), // Revert safe characters
+                size: size.replace(/x/g, '*'),
             });
         });
         
@@ -89,7 +89,7 @@ export default function AcRoomPaperStockPage() {
                 netQuantity: quantity - blocked,
             };
         }).filter(item => (item.quantity && item.quantity > 0) || (item.blocked && item.blocked > 0))
-          .filter(item => designFilter ? item.designName.toLowerCase().includes(designFilter.toLowerCase()) : true);
+          .filter(item => designFilter ? item.designName?.toLowerCase().includes(designFilter.toLowerCase()) : true);
 
     }, [productConfig, stockData, designFilter]);
     
@@ -211,8 +211,6 @@ export default function AcRoomPaperStockPage() {
 
                     newStockData[key] = {
                         key,
-                        designName,
-                        size: size,
                         quantity: numericQuantity,
                         blocked: numericBlocked,
                     };

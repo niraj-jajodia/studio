@@ -40,7 +40,7 @@ export function PaperSelectionModal({ isOpen, onClose, requirement, onConfirm, i
         if (requirement?.availableStock) {
             requirement.availableStock.forEach(stock => {
                 if (stock && stock.key) { // Safeguard against missing key
-                    const safeKey = stock.key.replace(/[.$#\[\]\/]/g, '_');
+                    const safeKey = stock.key.replace(/[.$#[\]/]/g, '_');
                     initialState[safeKey] = {
                         selected: initialSelections[safeKey] !== undefined,
                         qty: initialSelections[safeKey] || 0
@@ -63,7 +63,7 @@ export function PaperSelectionModal({ isOpen, onClose, requirement, onConfirm, i
 
             if (isNowSelected) {
                 const remainingRequired = requirement.requiredQty - totalSelected;
-                const stockItem = requirement.availableStock.find(s => s.key && s.key.replace(/[.$#\[\]\/]/g, '_') === key);
+                const stockItem = requirement.availableStock.find(s => s.key && s.key.replace(/[.$#[\]/]/g, '_') === key);
                 const availableInStock = (stockItem?.quantity || 0) - (stockItem?.blocked || 0);
                 newQty = Math.min(remainingRequired, availableInStock);
             }
@@ -77,7 +77,7 @@ export function PaperSelectionModal({ isOpen, onClose, requirement, onConfirm, i
     
     const handleQuantityChange = (key: string, value: string) => {
         const qty = value === '' ? 0 : Number(value);
-        const stockItem = requirement.availableStock.find(s => s.key && s.key.replace(/[.$#\[\]\/]/g, '_') === key);
+        const stockItem = requirement.availableStock.find(s => s.key && s.key.replace(/[.$#[\]/]/g, '_') === key);
         const maxQty = (stockItem?.quantity || 0) - (stockItem?.blocked || 0);
         
         if (qty > maxQty) {
@@ -99,7 +99,7 @@ export function PaperSelectionModal({ isOpen, onClose, requirement, onConfirm, i
                 confirmedQuantities[key] = selectedStocks[key].qty;
             }
         }
-        onConfirm(requirement.designName.replace(/[.$#\[\]\/]/g, '_'), confirmedQuantities);
+        onConfirm(requirement.designName.replace(/[.$#[\]/]/g, '_'), confirmedQuantities);
     }
     
     if (!isOpen || !requirement) return null;
@@ -131,8 +131,13 @@ export function PaperSelectionModal({ isOpen, onClose, requirement, onConfirm, i
                         <TableBody>
                             {requirement.availableStock.map(stock => {
                                 if (!stock || !stock.key) return null; // Safeguard against missing key
-                                const safeKey = stock.key.replace(/[.$#\[\]\/]/g, '_');
+                                const safeKey = stock.key.replace(/[.$#[\]/]/g, '_');
                                 const availableQty = (stock.quantity || 0) - (stock.blocked || 0);
+
+                                const lastDashIndex = stock.key.lastIndexOf('-');
+                                const designName = lastDashIndex !== -1 ? stock.key.substring(0, lastDashIndex) : stock.key;
+                                const size = lastDashIndex !== -1 ? stock.key.substring(lastDashIndex + 1) : '';
+
                                 return (
                                 <TableRow key={stock.key}>
                                     <TableCell>
@@ -141,8 +146,8 @@ export function PaperSelectionModal({ isOpen, onClose, requirement, onConfirm, i
                                             onCheckedChange={() => handleToggleSelect(safeKey)}
                                         />
                                     </TableCell>
-                                    <TableCell className="font-medium text-sm">{stock.designName}</TableCell>
-                                    <TableCell>{stock.size}</TableCell>
+                                    <TableCell className="font-medium text-sm">{designName.replace(/_/g, '.')}</TableCell>
+                                    <TableCell>{size.replace(/x/g, '*')}</TableCell>
                                     <TableCell>{availableQty}</TableCell>
                                     <TableCell>
                                         <Input

@@ -209,8 +209,8 @@ export type ReadyBoardStockItem = {
 
 export type AcRoomPaperStockItem = {
     key: string;
-    designName: string;
-    size: string;
+    designName?: string;
+    size?: string;
     quantity?: number;
     blocked?: number;
 };
