@@ -348,27 +348,38 @@ export async function addProductionReportEntry(
         thickness: pressOrPackingItem.item.thickness,
         size: pressOrPackingItem.item.size,
     };
+    
+    if (producedForOrder > 0) {
+        const q = query(ref(db, 'inventory/readyBoardStock'), orderByChild('orderItemId'), equalTo(pressOrPackingItem.item.id));
+        const snapshot = await get(q);
+        
+        let existingStockId: string | null = null;
+        if (snapshot.exists()) {
+            const stockItems = snapshot.val();
+            existingStockId = Object.keys(stockItems).find(key => stockItems[key].orderId === pressOrPackingItem.orderId) || null;
+        }
 
-    if (existingReport && existingReport.readyBoardStockId && !isGenericStockProd) {
-        updates[`inventory/readyBoardStock/${existingReport.readyBoardStockId}/readyQuantity`] = producedForOrder;
-        baseReportData.readyBoardStockId = existingReport.readyBoardStockId;
-    } else if (producedForOrder > 0) {
-        const newStockItem = await addReadyBoardStock({
-            orderId: pressOrPackingItem.orderId,
-            orderItemId: pressOrPackingItem.item.id,
-            customerName: pressOrPackingItem.customerName,
-            boardType: pressOrPackingItem.item.boardType,
-            thickness: pressOrPackingItem.item.thickness,
-            size: pressOrPackingItem.item.size,
-            lamination: pressOrPackingItem.item.lamination,
-            side1Design: pressOrPackingItem.item.side1Design,
-            side2Design: pressOrPackingItem.item.side2Design,
-            laminateFinish: pressOrPackingItem.item.laminateFinish,
-            pvc: "No PVC",
-            readyQuantity: producedForOrder,
-            orderQuantity: pressOrPackingItem.item.quantity
-        });
-        baseReportData.readyBoardStockId = newStockItem.id;
+        if (existingStockId) {
+            updates[`inventory/readyBoardStock/${existingStockId}/readyQuantity`] = increment(producedForOrder);
+            baseReportData.readyBoardStockId = existingStockId;
+        } else {
+            const newStockItem = await addReadyBoardStock({
+                orderId: pressOrPackingItem.orderId,
+                orderItemId: pressOrPackingItem.item.id,
+                customerName: pressOrPackingItem.customerName,
+                boardType: pressOrPackingItem.item.boardType,
+                thickness: pressOrPackingItem.item.thickness,
+                size: pressOrPackingItem.item.size,
+                lamination: pressOrPackingItem.item.lamination,
+                side1Design: pressOrPackingItem.item.side1Design,
+                side2Design: pressOrPackingItem.item.side2Design,
+                laminateFinish: pressOrPackingItem.item.laminateFinish,
+                pvc: "No PVC",
+                readyQuantity: producedForOrder,
+                orderQuantity: pressOrPackingItem.item.quantity
+            });
+            baseReportData.readyBoardStockId = newStockItem.id;
+        }
     }
     
     if (excessQuantity > 0) {
@@ -575,7 +586,7 @@ export async function deleteProductionReportEntry(
             }
         }
          // Re-block AC room paper stock on deletion
-        if (machine === 'press1' || machine === 'press2') {
+        if ((machine === 'press1' || machine === 'press2')) {
             const mappingResult = await findMappingByPlanId(planId);
             if (mappingResult && mappingResult.mapping.paperAllocations) {
                 for (const designName in mappingResult.mapping.paperAllocations) {
@@ -610,3 +621,4 @@ export async function deleteProductionReportEntry(
 
 
     
+
