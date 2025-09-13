@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -761,9 +762,9 @@ export function OrderForm({ order }: OrderFormProps) {
     if (editingItemIndex === null) return;
     
     const originalItem = fields[editingItemIndex];
-    if (!originalItem || !order) return;
+    if (!originalItem) return;
     
-    const isProductionStatus = isEditMode && ['In Production', 'Pending Packing', 'Completed'].includes(originalItem.orderItemStatus || '');
+    const isProductionStatus = isEditMode && order && ['In Production', 'Pending Packing', 'Completed'].includes(originalItem.orderItemStatus || '');
 
     const proceedWithUpdate = async () => {
         // Revert inventory if the item was fulfilled from stock
@@ -1260,3 +1261,4 @@ export function OrderForm({ order }: OrderFormProps) {
     
 
     
+
