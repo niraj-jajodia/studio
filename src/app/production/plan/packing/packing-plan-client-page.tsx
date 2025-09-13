@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -12,7 +11,7 @@ import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { Order, OrderItem, PackingPlanEntry, ProductConfig, ReadyBoardStockItem } from "@/lib/types";
 import { getOrdersFirebase, getProductConfig } from "@/data/firebase-data";
-import { addPackingPlanEntry, getPackingPlanEntries, deletePackingPlanEntry, getPress1PlanEntries, getPress2PlanEntries } from "@/data/production-plan-data";
+import { addPackingPlanEntry, getPackingPlanEntries, deletePackingPlanEntry } from "@/data/production-plan-data";
 import { getProductionReports } from "@/data/production-reports-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -21,22 +20,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
-import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
-import { OrderDetailsModal } from "@/components/orders/order-details-modal";
-import { getOrderByIdFirebase } from "@/data/firebase-data";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { ImportProgressBar } from "@/components/orders/import-progress-bar";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { OrderItemForm } from "@/components/orders/order-item-form";
-import { orderItemSchema } from "@/components/orders/order-form";
 import { PackingItemSelectionCard } from "@/components/production/packing/packing-item-selection-card";
 import { getReadyBoardStock } from "@/data/inventory-data";
 import jsPDF from "jspdf";
@@ -160,7 +145,10 @@ export default function PackingPlanClientPage() {
         if (!refreshedOrder) return [];
 
         return refreshedOrder.items
-            .filter(item => (item.remainingPackingQuantity ?? 0) > 0);
+            .filter(item => 
+                (item.pvc && item.pvc !== 'No PVC') &&
+                (item.remainingPackingQuantity ?? 0) > 0
+            );
     }, [selectedOrder, orders]);
 
     

@@ -29,11 +29,12 @@ interface PackingItemSelectionCardProps {
 export function PackingItemSelectionCard({ order, item, pvcTypeOptions, onAddItem, disabled }: PackingItemSelectionCardProps) {
     const { toast } = useToast();
     const [isSubmitting, setIsSubmitting] = React.useState(false);
-    const [plannedQuantity, setPlannedQuantity] = React.useState(item.remainingqty ?? item.quantity);
+    const [plannedQuantity, setPlannedQuantity] = React.useState(item.remainingPackingQuantity ?? item.quantity);
     const [side1Pvc, setSide1Pvc] = React.useState(item.side1Pvc || "");
     const [side2Pvc, setSide2Pvc] = React.useState(item.side2Pvc || "");
     
     const needsPvc = item.pvc && item.pvc !== 'No PVC';
+    const remainingPackingQuantity = item.remainingPackingQuantity ?? 0;
     
     const handleAdd = async () => {
         if (!plannedQuantity || plannedQuantity <= 0) {
@@ -77,7 +78,7 @@ export function PackingItemSelectionCard({ order, item, pvcTypeOptions, onAddIte
                         <p className="text-sm text-muted-foreground">{details}</p>
                         <div className="flex items-center gap-2 pt-1">
                             <Badge variant="secondary">Order Qty: {item.quantity} pcs</Badge>
-                            <Badge variant="destructive">Remaining: {item.remainingqty ?? item.quantity}</Badge>
+                            <Badge variant="destructive">Remaining for Packing: {remainingPackingQuantity}</Badge>
                         </div>
                     </div>
                 </div>
@@ -90,7 +91,7 @@ export function PackingItemSelectionCard({ order, item, pvcTypeOptions, onAddIte
                             type="number"
                             value={plannedQuantity}
                             onChange={(e) => setPlannedQuantity(Number(e.target.value))}
-                            max={item.remainingqty ?? item.quantity}
+                            max={remainingPackingQuantity}
                             min={1}
                         />
                     </div>
@@ -121,7 +122,7 @@ export function PackingItemSelectionCard({ order, item, pvcTypeOptions, onAddIte
             <CardFooter className="flex justify-end">
                 <Button 
                     onClick={handleAdd} 
-                    disabled={isSubmitting || disabled || plannedQuantity <= 0 || plannedQuantity > (item.remainingqty ?? item.quantity) || (needsPvc && (!side1Pvc || !side2Pvc))}
+                    disabled={isSubmitting || disabled || plannedQuantity <= 0 || plannedQuantity > remainingPackingQuantity || (needsPvc && (!side1Pvc || !side2Pvc))}
                 >
                     {isSubmitting ? <Loader2 className="animate-spin" /> : <PlusCircle className="mr-2" />}
                     Add to Packing Plan
