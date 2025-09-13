@@ -49,6 +49,20 @@ export default function ActiveOrdersBreakdownPage() {
     const handleFilterChange = (field: keyof typeof filters, value: string) => {
         setFilters(prev => ({...prev, [field]: value}));
     }
+    
+    const handleToggleFilter = () => {
+        const newVisibility = !isFilterVisible;
+        if (!newVisibility) { // When hiding the filters
+            setFilters({
+                customerName: "",
+                boardType: "",
+                thickness: "",
+                size: "",
+                design: "",
+            });
+        }
+        setIsFilterVisible(newVisibility);
+    };
 
     const filteredItems = React.useMemo(() => {
         const activeItems: BreakdownRow[] = orders
@@ -142,7 +156,7 @@ export default function ActiveOrdersBreakdownPage() {
                     <CardHeader>
                         <div className="flex items-center justify-between">
                             <CardTitle>Item Summary</CardTitle>
-                            <Button variant="outline" size="icon" onClick={() => setIsFilterVisible(!isFilterVisible)}>
+                            <Button variant="outline" size="icon" onClick={handleToggleFilter}>
                                 <Filter className="h-4 w-4" />
                             </Button>
                         </div>
@@ -189,6 +203,7 @@ export default function ActiveOrdersBreakdownPage() {
                                                                 ].filter(Boolean).join(' / ');
 
                                                                 const details = [
+                                                                    `${row.boardType} ${row.thickness}mm ${row.size}ft`,
                                                                     row.lamination,
                                                                     designString,
                                                                     row.laminateFinish,
@@ -204,8 +219,7 @@ export default function ActiveOrdersBreakdownPage() {
                                                                         </Button>
                                                                     </TableCell>
                                                                     <TableCell>
-                                                                        <div className="font-medium">{row.boardType} {row.thickness}mm {row.size}ft</div>
-                                                                        <div className="text-muted-foreground text-xs">{details}</div>
+                                                                        <div className="font-medium">{details}</div>
                                                                     </TableCell>
                                                                     <TableCell className="text-right font-medium">{row.quantity.toLocaleString('en-IN')}</TableCell>
                                                                 </TableRow>
