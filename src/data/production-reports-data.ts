@@ -409,16 +409,20 @@ export async function addProductionReportEntry(
                 const currentItem = order.items[itemIndex];
                 const productionDifference = newProducedQty - oldProducedQty;
                 
-                const currentRemaining = currentItem.remainingqty ?? currentItem.quantity;
-                const newRemaining = currentRemaining - productionDifference;
-
-                updates[`orders/${order.id}/items/${itemIndex}/remainingqty`] = Math.max(0, newRemaining);
-                
-                if (newRemaining <= 0) {
-                    const newStatus = machine === 'packing' ? 'Completed' : (currentItem.pvc === 'No PVC' || !currentItem.pvc) ? 'Completed' : 'Pending Packing';
-                    updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = newStatus;
-                } else {
+                if (machine === 'packing') {
+                    const currentPackingRemaining = currentItem.remainingPackingQuantity ?? 0;
+                    const newPackingRemaining = currentPackingRemaining - productionDifference;
+                    updates[`orders/${order.id}/items/${itemIndex}/remainingPackingQuantity`] = Math.max(0, newPackingRemaining);
+                } else { // press1 or press2
+                    const currentRemaining = currentItem.remainingqty ?? currentItem.quantity;
+                    const newRemaining = currentRemaining - productionDifference;
+                    updates[`orders/${order.id}/items/${itemIndex}/remainingqty`] = Math.max(0, newRemaining);
+                     if (newRemaining <= 0) {
+                        const newStatus = (currentItem.pvc && currentItem.pvc !== 'No PVC') ? 'Pending Packing' : 'Completed';
+                        updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = newStatus;
+                    } else {
                         updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = 'In Production';
+                    }
                 }
             }
         }
@@ -573,14 +577,21 @@ export async function deleteProductionReportEntry(
                     const currentItem = order.items[itemIndex];
                     const productionToRevert = reportData.producedQty || 0;
                     
-                    const newRemainingQty = (currentItem.remainingqty ?? 0) + productionToRevert;
-                    updates[`orders/${order.id}/items/${itemIndex}/remainingqty`] = Math.min(currentItem.quantity, newRemainingQty);
-
-                    if (newRemainingQty <= 0) {
-                        const newStatus = (currentItem.pvc === 'No PVC' || !currentItem.pvc) ? 'Completed' : 'Pending Packing';
-                        updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = newStatus;
+                    if(machine === 'packing') {
+                        const currentPackingRemaining = currentItem.remainingPackingQuantity ?? 0;
+                        const newPackingRemaining = currentPackingRemaining + productionToRevert;
+                        updates[`orders/${order.id}/items/${itemIndex}/remainingPackingQuantity`] = newPackingRemaining;
                     } else {
-                        updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = 'In Production';
+                        const currentRemaining = currentItem.remainingqty ?? 0;
+                        const newRemaining = currentRemaining + productionToRevert;
+                        updates[`orders/${order.id}/items/${itemIndex}/remainingqty`] = Math.min(currentItem.quantity, newRemaining);
+
+                        if (newRemaining <= 0) {
+                            const newStatus = (currentItem.pvc && currentItem.pvc !== 'No PVC') ? 'Pending Packing' : 'Completed';
+                            updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = newStatus;
+                        } else {
+                            updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = 'In Production';
+                        }
                     }
                 }
             }
@@ -621,4 +632,5 @@ export async function deleteProductionReportEntry(
 
 
     
+
 

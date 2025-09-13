@@ -5,7 +5,7 @@ import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType
 import { get, ref, remove, set, update, push, increment, query, orderByChild, equalTo } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, listAll, deleteObject } from "firebase/storage";
 import { designOptions as defaultDesignOptions } from "./design-options";
-import { updateRawBoardStockForOrderEdit, revertReadyBoardStockQuantity, updateReadyBoardStockForFulfillment, getDailyCashExpenses } from "./inventory-data";
+import { updateRawBoardStockForOrderEdit, revertReadyBoardStockQuantity, updateReadyBoardStockForFulfillment, getDailyCashExpenses, migratePackingQuantities } from "./inventory-data";
 import { differenceInDays, isBefore, isAfter, subDays, startOfToday, format, isSameDay } from "date-fns";
 import { getProductionReports } from "./production-reports-data";
 
@@ -855,4 +855,43 @@ export async function resetAllData(): Promise<void> {
     ];
     
     await Promise.all(promises);
+}
+
+// --- ONE TIME MIGRATIONS ---
+export async function runPackingQuantityMigration(): Promise<{ processed: number; updated: number }> {
+    const ordersSnapshot = await get(query(ordersRef, orderByChild('status'), equalTo('active')));
+    if (!ordersSnapshot.exists()) {
+        return { processed: 0, updated: 0 };
+    }
+
+    const updates: Record<string, any> = {};
+    const orders = ordersSnapshot.val();
+    let processedCount = 0;
+    let updatedCount = 0;
+
+    for (const orderId in orders) {
+        processedCount++;
+        const order = orders[orderId] as Order;
+        let orderNeedsUpdate = false;
+        
+        const updatedItems = (order.items || []).map(item => {
+            const needsPacking = item.pvc && item.pvc !== 'No PVC';
+            if (needsPacking && typeof item.remainingPackingQuantity !== 'number') {
+                orderNeedsUpdate = true;
+                return { ...item, remainingPackingQuantity: item.quantity };
+            }
+            return item;
+        });
+
+        if (orderNeedsUpdate) {
+            updates[`orders/${orderId}/items`] = updatedItems;
+            updatedCount++;
+        }
+    }
+    
+    if(Object.keys(updates).length > 0) {
+        await update(ref(db), updates);
+    }
+    
+    return { processed: processedCount, updated: updatedCount };
 }

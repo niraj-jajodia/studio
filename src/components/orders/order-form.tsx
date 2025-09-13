@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -80,6 +81,7 @@ export const orderItemSchema = z.object({
   orderItemStatus: z.string().optional(),
   weight: z.number().optional(),
   remainingqty: z.number().optional(),
+  remainingPackingQuantity: z.number().optional(),
   isFulfilledFromStock: z.boolean().optional(),
   fulfilledFromStockId: z.string().optional(),
   side1Pvc: z.string().optional(),
@@ -151,7 +153,7 @@ function ErrorDetailModal({ error, onClose }: { error: string | null; onClose: (
                         There was a problem saving the order. Please review the details below.
                     </DialogDescription>
                 </AlertDialogHeader>
-                <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm overflow-y-auto max-h-60">
+                <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm font-mono overflow-y-auto max-h-60">
                     <p className="font-bold text-foreground">Error Details:</p>
                     <p>{error}</p>
                 </div>
@@ -225,6 +227,7 @@ export function OrderForm({ order }: OrderFormProps) {
                 orderItemStatus: item.orderItemStatus || "",
                 weight: item.weight || 0,
                 remainingqty: item.remainingqty ?? item.quantity,
+                remainingPackingQuantity: item.remainingPackingQuantity ?? undefined,
                 isFulfilledFromStock: item.isFulfilledFromStock || false,
                 fulfilledFromStockId: item.fulfilledFromStockId || '',
                 side1Pvc: item.side1Pvc || '',
@@ -454,6 +457,7 @@ export function OrderForm({ order }: OrderFormProps) {
           ...item,
           id: itemId,
           orderItemStatus: isOnHold ? "On Hold" : (item.orderItemStatus || ""),
+          remainingPackingQuantity: (item.pvc && item.pvc !== 'No PVC') ? item.quantity : item.remainingPackingQuantity,
         };
       });
 
@@ -782,7 +786,7 @@ export function OrderForm({ order }: OrderFormProps) {
             ));
         }
         
-        const updatedData = { ...data, remainingqty: data.quantity };
+        const updatedData = { ...data, remainingqty: data.quantity, remainingPackingQuantity: (data.pvc && data.pvc !== 'No PVC') ? data.quantity : data.remainingPackingQuantity };
         update(editingItemIndex, updatedData);
     }
 

@@ -24,6 +24,7 @@ export type OrderItem = {
   orderItemStatus?: string;
   weight?: number;
   remainingqty?: number;
+  remainingPackingQuantity?: number;
   isFulfilledFromStock?: boolean;
   fulfilledFromStockId?: string;
   plannedQuantity?: number;

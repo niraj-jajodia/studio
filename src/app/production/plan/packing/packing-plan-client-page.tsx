@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -9,7 +10,7 @@ import { ArrowLeft, Loader2, PlusCircle, ChevronsUpDown, Check, Undo2, Pencil, T
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
-import { Order, OrderItem, PackingPlanEntry, ProductConfig } from "@/lib/types";
+import { Order, OrderItem, PackingPlanEntry, ProductConfig, ReadyBoardStockItem } from "@/lib/types";
 import { getOrdersFirebase, getProductConfig } from "@/data/firebase-data";
 import { addPackingPlanEntry, getPackingPlanEntries, deletePackingPlanEntry, getPress1PlanEntries, getPress2PlanEntries } from "@/data/production-plan-data";
 import { getProductionReports } from "@/data/production-reports-data";
@@ -155,15 +156,11 @@ export default function PackingPlanClientPage() {
     
      const itemsForSelectedOrder = React.useMemo(() => {
         if (!selectedOrder) return [];
-        // Use the latest version of the order from the state
         const refreshedOrder = orders.find(o => o.id === selectedOrder.id);
         if (!refreshedOrder) return [];
 
         return refreshedOrder.items
-            .filter(item => 
-                (item.remainingqty ?? 0) > 0 &&
-                (item.orderItemStatus === 'Completed' || (item.pvc && item.pvc !== 'No PVC'))
-            );
+            .filter(item => (item.remainingPackingQuantity ?? 0) > 0);
     }, [selectedOrder, orders]);
 
     
