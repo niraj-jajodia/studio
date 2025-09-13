@@ -5,7 +5,7 @@ import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType
 import { get, ref, remove, set, update, push, increment, query, orderByChild, equalTo } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, listAll, deleteObject } from "firebase/storage";
 import { designOptions as defaultDesignOptions } from "./design-options";
-import { updateRawBoardStockForOrderEdit, revertReadyBoardStockQuantity, updateReadyBoardStockForFulfillment, getDailyCashExpenses, migratePackingQuantities } from "./inventory-data";
+import { updateRawBoardStockForOrderEdit, revertReadyBoardStockQuantity, updateReadyBoardStockForFulfillment, getDailyCashExpenses, migratePackingQuantities, deleteReadyBoardStockByOrderItem } from "./inventory-data";
 import { differenceInDays, isBefore, isAfter, subDays, startOfToday, format, isSameDay } from "date-fns";
 import { getProductionReports } from "./production-reports-data";
 
@@ -213,7 +213,17 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
     if (updates.status === 'cancelled' && oldOrderSafe) {
         for (const item of oldOrderSafe.items) {
             if (item.isFulfilledFromStock) {
+                // This now returns the quantity back to the general stock pool
                 await revertReadyBoardStockQuantity(orderId, item.id);
+            }
+            const mappingQuery = query(fulfillInventoryMappingRef, orderByChild('orderItemId'), equalTo(item.id));
+            const mappingSnapshot = await get(mappingQuery);
+            if (mappingSnapshot.exists()) {
+                const allMappings = mappingSnapshot.val();
+                const keyToDelete = Object.keys(allMappings).find(key => allMappings[key].orderId === orderId);
+                if (keyToDelete) {
+                    inventoryUpdates[`fulfillInventoryMapping/${keyToDelete}`] = null;
+                }
             }
         }
     }
@@ -867,7 +877,7 @@ export async function resetAllData(): Promise<void> {
 }
 
 // --- ONE TIME MIGRATIONS ---
-export async function runPackingQuantityMigration(): Promise<{ processed: number; updated: number }> {
+export async function runPackingQuantityMigration(): Promise<{ processed: number, updated: number }> {
     const activeOrdersQuery = query(ref(db, 'orders'), orderByChild('status'), equalTo('active'));
     const snapshot = await get(activeOrdersQuery);
     if (!snapshot.exists()) {
@@ -904,5 +914,6 @@ export async function runPackingQuantityMigration(): Promise<{ processed: number
 
     return { processed: processedCount, updated: updatedCount };
 }
+
 
 

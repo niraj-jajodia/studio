@@ -24,7 +24,7 @@ const fulfillInventoryMappingRef = ref(db, 'fulfillInventoryMapping');
 
 export const createStockKey = (design: string, size: string) => {
     // Firebase keys can't contain ., $, #, [, ], /, or ASCII control characters.
-    const safeDesign = design.replace(/[.#$[\]/]/g, '_');
+    const safeDesign = design.replace(/[.$#[\]/]/g, '_');
     const safeSize = size.replace(/\*/g, 'x');
     return `${safeDesign}-${safeSize}`;
 }
@@ -160,7 +160,7 @@ export async function deleteReadyBoardStockByOrderItem(orderId: string, item: Or
                 if (mapping.fulfilledRecordId) {
                     updates[`inventory/readyBoardStock/${mapping.fulfilledRecordId}`] = null;
                 }
-                // Also delete the mapping record
+                // Also delete the mapping record upon dispatch
                 updates[`fulfillInventoryMapping/${fulfillmentKey}`] = null;
             }
         }
@@ -1234,6 +1234,7 @@ export async function migratePackingQuantities(): Promise<{ processed: number, u
 
     return { processed: processedCount, updated: updatedCount };
 }
+
 
 
 
