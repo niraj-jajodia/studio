@@ -455,6 +455,9 @@ export async function mergeCustomers(sourceCustomerId: string, targetCustomer: C
         for(const mappingId in allMappings) {
             if (sourceCustomerOrders.has(allMappings[mappingId].orderId)) {
                 updates[`fulfillInventoryMapping/${mappingId}/fulfilledRecord/customerName`] = targetCustomer.name;
+                if(allMappings[mappingId].sourceStockItem?.customerName){
+                     updates[`fulfillInventoryMapping/${mappingId}/sourceStockItem/customerName`] = targetCustomer.name;
+                }
             }
         }
     }
