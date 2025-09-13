@@ -148,31 +148,13 @@ export async function deleteReadyBoardStock(stockId: string): Promise<void> {
 
 export async function deleteReadyBoardStockByOrderItem(orderId: string, item: OrderItem): Promise<Record<string, any>> {
     const updates: Record<string, any> = {};
-    if (item.isFulfilledFromStock) {
-        const mappingQuery = query(fulfillInventoryMappingRef, orderByChild('orderItemId'), equalTo(item.id));
-        const mappingSnapshot = await get(mappingQuery);
-
-        if (mappingSnapshot.exists()) {
-            const allMappings = mappingSnapshot.val() as Record<string, FulfillInventoryMapping>;
-            const fulfillmentKey = Object.keys(allMappings).find(key => allMappings[key].orderId === orderId);
-            if (fulfillmentKey) {
-                const mapping = allMappings[fulfillmentKey];
-                if (mapping.fulfilledRecordId) {
-                    updates[`inventory/readyBoardStock/${mapping.fulfilledRecordId}`] = null;
-                }
-                // Also delete the mapping record upon dispatch
-                updates[`fulfillInventoryMapping/${fulfillmentKey}`] = null;
-            }
-        }
-    } else {
-        const q = query(readyBoardStockRef, orderByChild('orderItemId'), equalTo(item.id));
-        const snapshot = await get(q);
-        if (snapshot.exists()) {
-            const stockItems = snapshot.val();
-            const keyToDelete = Object.keys(stockItems).find(key => stockItems[key].orderId === orderId);
-            if (keyToDelete) {
-                updates[`inventory/readyBoardStock/${keyToDelete}`] = null;
-            }
+    const q = query(readyBoardStockRef, orderByChild('orderItemId'), equalTo(item.id));
+    const snapshot = await get(q);
+    if (snapshot.exists()) {
+        const stockItems = snapshot.val();
+        const keyToDelete = Object.keys(stockItems).find(key => stockItems[key].orderId === orderId);
+        if (keyToDelete) {
+            updates[`inventory/readyBoardStock/${keyToDelete}`] = null;
         }
     }
     return updates;
@@ -258,11 +240,9 @@ export async function updateReadyBoardStockForFulfillment(
     let fulfilledRecordId: string;
 
     if (existingFulfilledId) {
-        // If it exists, increment its quantity
         updates[`inventory/readyBoardStock/${existingFulfilledId}/readyQuantity`] = increment(quantity);
         fulfilledRecordId = existingFulfilledId;
     } else {
-        // Create the new fulfilled record
         const newFulfilledRef = push(readyBoardStockRef);
         fulfilledRecordId = newFulfilledRef.key!;
         if (!fulfilledRecordId) throw new Error("Could not generate a new ID for fulfilled stock record.");
@@ -339,9 +319,10 @@ export async function revertReadyBoardStockQuantity(orderId: string, orderItemId
         throw new Error("Cannot revert stock: fulfillment mapping record is incomplete.");
     }
     
-    const stockIdToUpdate = await findOrCreateGenericReadyStock(sourceStockItem);
-
-    updates[`inventory/readyBoardStock/${stockIdToUpdate}/readyQuantity`] = increment(fulfilledQuantity);
+    // Increment the source stock item's quantity back
+    updates[`inventory/readyBoardStock/${sourceStockItem.id}/readyQuantity`] = increment(fulfilledQuantity);
+    
+    // Delete the order-specific fulfilled item and the mapping record.
     updates[`inventory/readyBoardStock/${fulfilledRecordId}`] = null;
     updates[`fulfillInventoryMapping/${keyToDelete}`] = null;
     
@@ -349,7 +330,6 @@ export async function revertReadyBoardStockQuantity(orderId: string, orderItemId
         await update(ref(db), updates);
     }
 }
-
 
 
 export async function setReadyBoardStock(items: ReadyBoardStockItem[]): Promise<void> {
@@ -405,6 +385,52 @@ export async function moveFulfilledToStock(itemToMove: ReadyBoardStockItem): Pro
     // Execute all updates atomically
     return update(ref(db), updates);
 }
+
+export async function finalizeFulfilledItemAndMoveToStock(orderId: string, orderItemId: string, justDeleteRecord: boolean = false): Promise<Record<string, any>> {
+    const updates: Record<string, any> = {};
+
+    const mappingQuery = query(fulfillInventoryMappingRef, orderByChild('orderItemId'), equalTo(orderItemId));
+    const mappingSnapshot = await get(mappingQuery);
+    if (!mappingSnapshot.exists()) {
+        if(justDeleteRecord) {
+            const stockDeletionUpdates = await deleteReadyBoardStockByOrderItem(orderId, { id: orderItemId } as OrderItem);
+            Object.assign(updates, stockDeletionUpdates);
+        }
+        return updates;
+    }
+    
+    const allMappings = mappingSnapshot.val() as Record<string, FulfillInventoryMapping>;
+    const fulfillmentKey = Object.keys(allMappings).find(key => allMappings[key].orderId === orderId);
+
+    if (!fulfillmentKey) return updates;
+
+    const mapping = allMappings[fulfillmentKey];
+    const { sourceStockItem, fulfilledRecordId, fulfilledQuantity } = mapping;
+
+    if (justDeleteRecord) {
+        // Just delete the order-specific ready board stock item
+        if (fulfilledRecordId) {
+            updates[`inventory/readyBoardStock/${fulfilledRecordId}`] = null;
+        }
+    } else {
+        // Full finalization: move quantity to generic stock
+        if (sourceStockItem && fulfilledQuantity > 0) {
+            // Find or create a generic stock item matching the source item's specs
+            const genericStockId = await findOrCreateGenericReadyStock(sourceStockItem);
+            updates[`inventory/readyBoardStock/${genericStockId}/readyQuantity`] = increment(fulfilledQuantity);
+        }
+        // Delete the fulfilled record
+        if (fulfilledRecordId) {
+            updates[`inventory/readyBoardStock/${fulfilledRecordId}`] = null;
+        }
+    }
+    
+    // Always delete the mapping record
+    updates[`fulfillInventoryMapping/${fulfillmentKey}`] = null;
+
+    return updates;
+}
+
 
 export async function getAcRoomPaperStock(): Promise<Record<string, AcRoomPaperStockItem>> {
     try {
@@ -1234,6 +1260,7 @@ export async function migratePackingQuantities(): Promise<{ processed: number, u
 
     return { processed: processedCount, updated: updatedCount };
 }
+
 
 
 

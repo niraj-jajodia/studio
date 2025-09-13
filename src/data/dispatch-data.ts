@@ -7,7 +7,7 @@ import { format } from "date-fns";
 import { addOrUpdateVehicle, addPendingPaymentToVehicle } from "./vehicle-data";
 import { uploadBytes, ref as storageRef, getDownloadURL } from "firebase/storage";
 import { getOrderByIdFirebase, updateOrderFirebase } from "./firebase-data";
-import { deleteReadyBoardStockByOrderItem } from "./inventory-data";
+import { finalizeFulfilledItemAndMoveToStock } from "./inventory-data";
 
 
 const dispatchPlansRef = ref(db, 'dispatchPlans');
@@ -207,10 +207,16 @@ export async function updateDispatchPlanAttachments(plan: DispatchPlan, updates:
 
         const dispatchedItemsFromThisOrder = orderToItemMap[orderId];
         
-        // Delete ready board stock for dispatched items
         for (const item of dispatchedItemsFromThisOrder) {
-            const stockUpdates = await deleteReadyBoardStockByOrderItem(orderId, item);
-            Object.assign(combinedUpdates, stockUpdates);
+            if (item.isFulfilledFromStock) {
+                // If dispatched from ready stock, finalize it.
+                const finalizationUpdates = await finalizeFulfilledItemAndMoveToStock(orderId, item.id!);
+                Object.assign(combinedUpdates, finalizationUpdates);
+            } else {
+                // If dispatched from production, just delete the ready board stock record
+                const stockDeletionUpdates = await finalizeFulfilledItemAndMoveToStock(orderId, item.id!, true);
+                Object.assign(combinedUpdates, stockDeletionUpdates);
+            }
         }
 
         const updatedItems = order.items.map(item => {

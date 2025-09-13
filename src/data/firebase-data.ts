@@ -5,7 +5,7 @@ import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType
 import { get, ref, remove, set, update, push, increment, query, orderByChild, equalTo } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, listAll, deleteObject } from "firebase/storage";
 import { designOptions as defaultDesignOptions } from "./design-options";
-import { updateRawBoardStockForOrderEdit, revertReadyBoardStockQuantity, updateReadyBoardStockForFulfillment, getDailyCashExpenses, migratePackingQuantities, deleteReadyBoardStockByOrderItem } from "./inventory-data";
+import { updateRawBoardStockForOrderEdit, revertReadyBoardStockQuantity, updateReadyBoardStockForFulfillment, getDailyCashExpenses, migratePackingQuantities, deleteReadyBoardStockByOrderItem, finalizeFulfilledItemAndMoveToStock } from "./inventory-data";
 import { differenceInDays, isBefore, isAfter, subDays, startOfToday, format, isSameDay } from "date-fns";
 import { getProductionReports } from "./production-reports-data";
 
@@ -136,7 +136,6 @@ export async function addOrderFirebase(order: Omit<Order, 'id'>): Promise<Order>
     if (!newId) throw new Error("Failed to generate a new order ID.");
 
     const now = new Date();
-    // Use the provided createdAt if it exists (for imports), otherwise use the current date
     const newOrder: Order = {
         ...order,
         id: newId,
@@ -144,7 +143,6 @@ export async function addOrderFirebase(order: Omit<Order, 'id'>): Promise<Order>
         updatedAt: now,
     };
 
-    // Firebase expects plain objects, so convert dates to ISO strings for storing
     const savableOrder = {
         ...newOrder,
         expectedDispatchDate: newOrder.expectedDispatchDate.toISOString(),
@@ -156,14 +154,12 @@ export async function addOrderFirebase(order: Omit<Order, 'id'>): Promise<Order>
     const updates: Record<string, any> = {};
     updates[`orders/${newId}`] = savableObject(savableOrder);
 
-    // Update raw board stock for draft items that are not fulfilled from stock
     const draftItems = savableOrder.items.filter(item => !item.isFulfilledFromStock && (item.orderItemStatus === 'Draft' || !item.orderItemStatus));
     if(draftItems.length > 0) {
         const stockUpdates = await updateRawBoardStockForOrderEdit([], draftItems);
         Object.assign(updates, stockUpdates);
     }
-
-    // Process fulfilled items now that we have the order ID.
+    
     const fulfilledItems = newOrder.items.filter(i => i.isFulfilledFromStock && i.fulfilledFromStockId);
     if (fulfilledItems.length > 0) {
         for (const item of fulfilledItems) {
@@ -175,7 +171,6 @@ export async function addOrderFirebase(order: Omit<Order, 'id'>): Promise<Order>
 
     await update(ref(db), updates);
 
-    // Send notifications if the order is not a draft
     if (newOrder.status !== 'draft') {
         await sendNewOrderNotification(newOrder);
     }
@@ -201,34 +196,22 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
         updatedAt: typeof oldOrder.updatedAt === 'string' ? new Date(oldOrder.updatedAt) : oldOrder.updatedAt,
     } : null;
 
-    const inventoryUpdates: Record<string, any> = {};
+    const finalUpdates: Record<string, any> = {};
     
-    // Update raw board stock only if items have changed
     if (updates.items && oldOrderSafe) {
         const stockUpdates = await updateRawBoardStockForOrderEdit(oldOrderSafe.items, updates.items);
-        Object.assign(inventoryUpdates, stockUpdates);
+        Object.assign(finalUpdates, stockUpdates);
     }
-
-    // If order is cancelled, revert any fulfilled stock items
+    
     if (updates.status === 'cancelled' && oldOrderSafe) {
         for (const item of oldOrderSafe.items) {
             if (item.isFulfilledFromStock) {
-                // This now returns the quantity back to the general stock pool
-                await revertReadyBoardStockQuantity(orderId, item.id);
-            }
-            const mappingQuery = query(fulfillInventoryMappingRef, orderByChild('orderItemId'), equalTo(item.id));
-            const mappingSnapshot = await get(mappingQuery);
-            if (mappingSnapshot.exists()) {
-                const allMappings = mappingSnapshot.val();
-                const keyToDelete = Object.keys(allMappings).find(key => allMappings[key].orderId === orderId);
-                if (keyToDelete) {
-                    inventoryUpdates[`fulfillInventoryMapping/${keyToDelete}`] = null;
-                }
+                const finalizationUpdates = await finalizeFulfilledItemAndMoveToStock(orderId, item.id);
+                Object.assign(finalUpdates, finalizationUpdates);
             }
         }
     }
 
-    // Process newly fulfilled items
     if (updates.items && oldOrderSafe) {
         const oldFulfilledIds = new Set(oldOrderSafe.items.filter(i => i.isFulfilledFromStock).map(i => i.id));
         const newFulfilledItems = updates.items.filter(i => i.isFulfilledFromStock && i.fulfilledFromStockId && !oldFulfilledIds.has(i.id));
@@ -247,21 +230,17 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
         if (newFulfilledItems.length > 0) {
             for (const item of newFulfilledItems) {
                 const fulfillmentUpdates = await updateReadyBoardStockForFulfillment(item, updatedOrderForFulfillment);
-                Object.assign(inventoryUpdates, fulfillmentUpdates);
+                Object.assign(finalUpdates, fulfillmentUpdates);
             }
         }
     }
     
-    // Combine existing order data with new updates to prevent data loss
     const finalDataForUpdate = { ...oldOrderSafe, ...updatesWithTimestamp };
-
-    const finalUpdates: Record<string, any> = { ...inventoryUpdates };
     finalUpdates[`orders/${orderId}`] = savableObject(finalDataForUpdate);
 
 
     await update(ref(db), finalUpdates);
 
-    // Send update notification if status changed and it's not a draft
     if (updates.status && updates.status !== oldOrder?.status && updates.status !== 'draft') {
         const fullOrder = await getOrderByIdFirebase(orderId);
         if (fullOrder) {
@@ -271,7 +250,6 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
     }
 }
 
-// Helper to remove undefined values from objects before saving to Firebase
 const savableObject = (obj: any) => JSON.parse(JSON.stringify(obj));
 
 
@@ -283,7 +261,6 @@ export async function deleteOrderFirebase(orderId: string): Promise<void> {
     if (snapshot.exists()) {
         const orderData: Order = toOrder(orderId, snapshot.val());
         
-        // Revert inventory before deleting
         const stockUpdates = await updateRawBoardStockForOrderEdit(orderData.items, []);
         Object.assign(updates, stockUpdates);
         
@@ -914,6 +891,7 @@ export async function runPackingQuantityMigration(): Promise<{ processed: number
 
     return { processed: processedCount, updated: updatedCount };
 }
+
 
 
 
