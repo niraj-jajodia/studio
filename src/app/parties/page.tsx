@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -144,7 +143,8 @@ export default function ManageCustomersPage() {
         try {
             setLoading(true);
             const data = await getCustomersFirebase();
-            const sortedData = data.sort((a, b) => a.name.localeCompare(b.name));
+            const filteredData = data.filter(c => c.name.toLowerCase() !== 'stock');
+            const sortedData = filteredData.sort((a, b) => a.name.localeCompare(b.name));
             setCustomers(sortedData);
         } catch (error) {
             toast({
@@ -279,3 +279,5 @@ export default function ManageCustomersPage() {
         </MainLayout>
     );
 }
+
+    
