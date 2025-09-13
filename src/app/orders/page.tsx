@@ -6,7 +6,7 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/layout/page-header";
 import Link from "next/link";
-import { PlusCircle, Filter, Loader2 } from "lucide-react";
+import { PlusCircle, Filter, Loader2, ArrowLeft } from "lucide-react";
 import { OrdersList } from "@/components/orders/orders-list";
 import { MainLayout } from "@/components/layout/main-layout";
 import { getOrdersFirebase } from "@/data/firebase-data";
@@ -151,6 +151,12 @@ export default function OrdersPage() {
                 <div className="flex items-center justify-between">
                     <PageHeader title="Active Orders" description={description} />
                     <div className="flex items-center gap-2">
+                        <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
+                            <Link href="/orders/dashboard">
+                                <ArrowLeft className="mr-2 h-4 w-4" />
+                                Back to Dashboard
+                            </Link>
+                        </Button>
                          <Dialog open={isFilterModalOpen} onOpenChange={setIsFilterModalOpen}>
                             <DialogTrigger asChild>
                                 <TooltipProvider>

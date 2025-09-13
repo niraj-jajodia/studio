@@ -10,16 +10,17 @@ import { Order, OrderStatus } from "@/lib/types";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { OrderFilters } from "@/components/orders/order-filters";
 import { Button } from "@/components/ui/button";
-import { Filter, Loader2 } from "lucide-react";
+import { Filter, Loader2, ArrowLeft } from "lucide-react";
 import { isSameDay } from "date-fns";
 import { useAuth } from "@/context/auth-context";
 import { FilterValues, SortOption } from "@/lib/types-ui";
+import Link from "next/link";
 
 const relevantStatuses: OrderStatus[] = ['draft'];
 const PAGE_SIZE = 10;
 
 export default function DraftOrdersPage() {
-    const { userDetails, updateUser } = useAuth();
+    const { userDetails, updateUser, setIsNavigating } = useAuth();
     const [allOrders, setAllOrders] = React.useState<Order[]>([]);
     const [loading, setLoading] = React.useState(true);
     const [visibleOrders, setVisibleOrders] = React.useState<Order[]>([]);
@@ -118,25 +119,33 @@ export default function DraftOrdersPage() {
             <div className="flex flex-col gap-8">
                 <div className="flex items-center justify-between">
                     <PageHeader title="Draft Orders" description={description} />
-                    <Dialog open={isFilterModalOpen} onOpenChange={setIsFilterModalOpen}>
-                        <DialogTrigger asChild>
-                            <Button variant="outline" size="icon">
-                                <Filter className="h-4 w-4"/>
-                                <span className="sr-only">Filter / Sort</span>
-                            </Button>
-                        </DialogTrigger>
-                        <DialogContent>
-                            <DialogHeader><DialogTitle>Filter & Sort Orders</DialogTitle></DialogHeader>
-                            <OrderFilters 
-                                availableStatuses={[]}
-                                initialFilters={filters}
-                                initialSort={sort}
-                                onApply={handleApplyFilters}
-                                onReset={handleResetFilters}
-                                onCancel={() => setIsFilterModalOpen(false)}
-                            />
-                        </DialogContent>
-                    </Dialog>
+                    <div className="flex items-center gap-2">
+                         <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
+                            <Link href="/orders/dashboard">
+                                <ArrowLeft className="mr-2 h-4 w-4" />
+                                Back to Dashboard
+                            </Link>
+                        </Button>
+                        <Dialog open={isFilterModalOpen} onOpenChange={setIsFilterModalOpen}>
+                            <DialogTrigger asChild>
+                                <Button variant="outline" size="icon">
+                                    <Filter className="h-4 w-4"/>
+                                    <span className="sr-only">Filter / Sort</span>
+                                </Button>
+                            </DialogTrigger>
+                            <DialogContent>
+                                <DialogHeader><DialogTitle>Filter & Sort Orders</DialogTitle></DialogHeader>
+                                <OrderFilters 
+                                    availableStatuses={[]}
+                                    initialFilters={filters}
+                                    initialSort={sort}
+                                    onApply={handleApplyFilters}
+                                    onReset={handleResetFilters}
+                                    onCancel={() => setIsFilterModalOpen(false)}
+                                />
+                            </DialogContent>
+                        </Dialog>
+                    </div>
                 </div>
                 {loading ? (
                     <div className="flex items-center justify-center p-8">
