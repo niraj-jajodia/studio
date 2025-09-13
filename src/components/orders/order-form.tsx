@@ -761,7 +761,7 @@ export function OrderForm({ order }: OrderFormProps) {
     if (editingItemIndex === null) return;
     
     const originalItem = fields[editingItemIndex];
-    if (!originalItem) return;
+    if (!originalItem || !order) return;
     
     const isProductionStatus = isEditMode && ['In Production', 'Pending Packing', 'Completed'].includes(originalItem.orderItemStatus || '');
 

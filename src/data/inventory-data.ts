@@ -306,15 +306,16 @@ export async function findFulfilledReadyStockByOrderItem(orderId: string, orderI
   return Object.values(stockItems).filter(item => item.orderId === orderId && item.isFulfilledFromStock);
 }
 
-export async function revertReadyBoardStockQuantity(orderId: string, orderItemId: string): Promise<void> {
+export async function revertReadyBoardStockQuantity(orderId: string, orderItemId: string): Promise<ReadyBoardStockItem[]> {
     if (!orderId || !orderItemId) {
         console.warn("Skipping stock reversion due to missing IDs.");
-        return;
+        return [];
     }
 
     const mappingQuery = query(fulfillInventoryMappingRef, orderByChild('orderItemId'), equalTo(orderItemId));
     const mappingSnapshot = await get(mappingQuery);
-
+    
+    const recordsToRevert: ReadyBoardStockItem[] = [];
     const updates: Record<string, any> = {};
 
     if (mappingSnapshot.exists()) {
@@ -335,15 +336,20 @@ export async function revertReadyBoardStockQuantity(orderId: string, orderItemId
             updates[`inventory/readyBoardStock/${stockIdToUpdate}/readyQuantity`] = increment(fulfilledQuantity);
             updates[`inventory/readyBoardStock/${fulfilledRecordId}`] = null;
             updates[`fulfillInventoryMapping/${keyToDelete}`] = null;
+
+            // Find the record to add to the return array
+            const fulfilledSnap = await get(ref(db, `inventory/readyBoardStock/${fulfilledRecordId}`));
+            if(fulfilledSnap.exists()) recordsToRevert.push(fulfilledSnap.val());
+
         }
     } else {
-        // Fallback for items that might have been fulfilled before mapping was implemented.
         const q = query(readyBoardStockRef, orderByChild('orderItemId'), equalTo(orderItemId));
         const stockSnapshot = await get(q);
         if (stockSnapshot.exists()) {
             const stockItems = stockSnapshot.val() as Record<string, ReadyBoardStockItem>;
             const keyToDelete = Object.keys(stockItems).find(k => stockItems[k].orderId === orderId);
             if (keyToDelete) {
+                recordsToRevert.push(stockItems[keyToDelete]);
                 updates[`inventory/readyBoardStock/${keyToDelete}`] = null;
             }
         }
@@ -352,6 +358,8 @@ export async function revertReadyBoardStockQuantity(orderId: string, orderItemId
     if (Object.keys(updates).length > 0) {
         await update(ref(db), updates);
     }
+    
+    return recordsToRevert;
 }
 
 
@@ -1237,6 +1245,7 @@ export async function migratePackingQuantities(): Promise<{ processed: number, u
 
     return { processed: processedCount, updated: updatedCount };
 }
+
 
 
 
