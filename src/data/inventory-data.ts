@@ -264,12 +264,12 @@ export async function updateReadyBoardStockForFulfillment(
     } else {
         // Create the new fulfilled record
         const newFulfilledRef = push(readyBoardStockRef);
-        const newFulfilledId = newFulfilledRef.key;
-        if (!newFulfilledId) throw new Error("Could not generate a new ID for fulfilled stock record.");
+        fulfilledRecordId = newFulfilledRef.key!;
+        if (!fulfilledRecordId) throw new Error("Could not generate a new ID for fulfilled stock record.");
         
         const fulfilledRecord: ReadyBoardStockItem = {
             ...orderItem, 
-            id: newFulfilledId,
+            id: fulfilledRecordId,
             orderId: order.id,
             customerName: order.customerName,
             orderItemId: orderItem.id,
@@ -277,8 +277,7 @@ export async function updateReadyBoardStockForFulfillment(
             orderQuantity: orderItem.quantity,
             createdAt: new Date().toISOString(),
         };
-        updates[`inventory/readyBoardStock/${newFulfilledId}`] = fulfilledRecord;
-        fulfilledRecordId = newFulfilledId;
+        updates[`inventory/readyBoardStock/${fulfilledRecordId}`] = fulfilledRecord;
     }
     
     // 3. Create the fulfillment mapping record
@@ -1249,6 +1248,7 @@ export async function migratePackingQuantities(): Promise<{ processed: number, u
 
     return { processed: processedCount, updated: updatedCount };
 }
+
 
 
 
