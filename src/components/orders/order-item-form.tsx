@@ -71,7 +71,7 @@ type OrderItemFormValues = z.infer<typeof orderItemSchema>;
 
 interface OrderItemFormProps {
     onSave: (data: OrderItemFormValues) => void;
-    onUpdateClicked: (data: OrderItemFormValues) => void;
+    onUpdate: (data: OrderItemFormValues) => void;
     onCancel: () => void;
     initialData?: Partial<OrderItemFormValues>;
     order?: Order | null;
@@ -79,7 +79,7 @@ interface OrderItemFormProps {
     isEditing: boolean;
 }
 
-export function OrderItemForm({ onSave, onCancel, initialData, order, productConfig, isEditing, onUpdateClicked }: OrderItemFormProps) {
+export function OrderItemForm({ onSave, onCancel, initialData, order, productConfig, isEditing, onUpdate }: OrderItemFormProps) {
     const { toast } = useToast();
     const [openState, setOpenState] = React.useState({
         boardType: false,
@@ -150,7 +150,7 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
     const handleSaveClicked = (data: OrderItemFormValues) => {
         const finalData = { ...data, weight: itemWeight };
         if (isEditing) {
-            onUpdateClicked(finalData);
+            onUpdate(finalData);
         } else {
             onSave(finalData);
         }

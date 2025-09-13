@@ -1120,7 +1120,7 @@ export function OrderForm({ order }: OrderFormProps) {
               <OrderItemForm 
                   key={editingItemIndex !== null ? fields[editingItemIndex]?.id : (itemToDuplicate?.id ?? 'new')}
                   onSave={handleAddNewItem}
-                  onUpdateClicked={onUpdateClicked}
+                  onUpdate={onUpdateClicked}
                   onCancel={() => {
                       setShowNewItemForm(false);
                       setEditingItemIndex(null);
