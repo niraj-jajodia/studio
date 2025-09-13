@@ -14,8 +14,8 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import { Input } from "../ui/input";
+import { Button } from "../ui/button";
 import {
   Popover,
   PopoverContent,
@@ -105,6 +105,27 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
     
     const watchedValues = form.watch();
 
+    React.useEffect(() => {
+        const subscription = form.watch((value, { name, type }) => {
+            if (name === 'lamination') {
+                const currentQuantity = form.getValues('quantity');
+                if (value.lamination === 'Plain') {
+                    form.setValue('orderItemStatus', 'Completed');
+                    form.setValue('remainingqty', 0);
+                    form.setValue('laminateFinish', '');
+                    form.setValue('side1Design', '');
+                    form.setValue('side2Design', '');
+                } else {
+                    // Reset to default when not plain
+                    form.setValue('orderItemStatus', productConfig?.orderItemStatusOptions[0]?.value || "Draft");
+                    form.setValue('remainingqty', currentQuantity);
+                }
+            }
+        });
+        return () => subscription.unsubscribe();
+    }, [form, productConfig]);
+
+
     const calculateWeight = (item: z.infer<typeof orderItemSchema>): number => {
         if (!productConfig) return 0;
         const { boardType, thickness, size, quantity } = item;
@@ -152,7 +173,7 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
     }, [productConfig, watchedValues.lamination]);
 
     const proceedWithSave = (data: z.infer<typeof orderItemSchema>) => {
-        const itemWithWeight = { ...data, weight: calculateWeight(data), remainingqty: data.quantity };
+        const itemWithWeight = { ...data, weight: calculateWeight(data), remainingqty: data.lamination === 'Plain' ? 0 : data.quantity };
         onSave(itemWithWeight);
     };
 
@@ -172,7 +193,10 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
         const totalOrder = stockItem?.totalOrder || 0;
         const totalReady = stockItem?.totalReady || 0;
         const totalBGrade = stockItem?.totalBGrade || 0;
-        const netQuantity = totalProcured - totalOrder - totalReady - totalBGrade;
+        const totalDispatched = stockItem?.totalDispatched || 0;
+        const inventoryAdjustment = stockItem?.inventoryAdjustment || 0;
+
+        const netQuantity = totalProcured - totalOrder - totalReady - totalBGrade - totalDispatched - inventoryAdjustment;
 
         if (quantity > netQuantity) {
             setItemDataForAlert(data);
