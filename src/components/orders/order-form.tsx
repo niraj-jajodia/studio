@@ -144,10 +144,10 @@ function ErrorDetailModal({ error, onClose }: { error: string | null; onClose: (
         <AlertDialog open={!!error} onOpenChange={onClose}>
             <AlertDialogContent>
                 <AlertDialogHeader>
-                    <DialogTitle className="flex items-center gap-2">
+                    <AlertDialogTitle className="flex items-center gap-2">
                         <AlertTriangle className="text-destructive" />
                         An Error Occurred
-                    </DialogTitle>
+                    </AlertDialogTitle>
                     <DialogDescription>
                         There was a problem saving the order. Please review the details below.
                     </DialogDescription>
@@ -804,15 +804,6 @@ export function OrderForm({ order }: OrderFormProps) {
     setShowNewItemForm(false);
   };
 
-  const onUpdateClicked = async (data: z.infer<typeof orderItemSchema>) => {
-    if (editingItemIndex === null) return;
-    const initialData = fields[editingItemIndex];
-    if (!initialData) return;
-
-    // Just update if no production has started
-    await handleUpdateItem(data);
-};
-
   const handleEditItem = (index: number) => {
     setShowNewItemForm(true);
     setEditingItemIndex(index);
@@ -862,6 +853,10 @@ export function OrderForm({ order }: OrderFormProps) {
     }
     setIsStockAlertOpen(false);
   };
+
+  const onUpdateClicked = async (data: z.infer<typeof orderItemSchema>) => {
+    await handleUpdateItem(data);
+};
 
   const SubmitButton = () => {
     const text = isEditMode ? "Submit" : "Submit";
@@ -1219,3 +1214,11 @@ export function OrderForm({ order }: OrderFormProps) {
     </>
   );
 }
+
+    
+
+    
+
+    
+
+    
