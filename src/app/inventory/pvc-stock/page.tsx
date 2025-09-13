@@ -223,7 +223,7 @@ export default function PvcStockPage() {
                     <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
                         <Link href="/inventory" aria-label="Back to Inventory">
                             <ArrowLeft className="mr-2" />
-                            Back
+                            Back to Inventory
                         </Link>
                     </Button>
                 </div>

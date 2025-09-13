@@ -303,9 +303,9 @@ export default function RawBoardStockPage() {
                         description="Live inventory of raw materials. Update values via CSV import."
                     />
                      <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
-                        <Link href="/inventory" aria-label="Back">
+                        <Link href="/inventory" aria-label="Back to Inventory">
                             <ArrowLeft className="mr-2"/>
-                            Back
+                            Back to Inventory
                         </Link>
                     </Button>
                 </div>

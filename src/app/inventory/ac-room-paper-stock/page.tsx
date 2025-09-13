@@ -269,9 +269,9 @@ export default function AcRoomPaperStockPage() {
                         description="Live inventory of special paper stock by design and size."
                     />
                      <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
-                        <Link href="/inventory" aria-label="Back">
+                        <Link href="/inventory" aria-label="Back to Inventory">
                             <ArrowLeft className="mr-2" />
-                            Back
+                            Back to Inventory
                         </Link>
                     </Button>
                 </div>

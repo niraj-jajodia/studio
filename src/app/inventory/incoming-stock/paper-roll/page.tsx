@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -387,7 +388,7 @@ export default function PaperRollSupplyPage() {
                         <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
                             <Link href="/inventory/incoming-stock">
                                 <ArrowLeft className="mr-2 h-4 w-4" />
-                                Back
+                                Back to Inventory
                             </Link>
                         </Button>
                         <Button onClick={() => handleOpenModal(null)}>
