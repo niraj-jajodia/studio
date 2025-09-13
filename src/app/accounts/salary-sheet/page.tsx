@@ -149,8 +149,8 @@ export default function SalarySheetListPage() {
                                                      <p><span className="text-muted-foreground">Attendance:</span> {employee.presentDays}/{employee.currentMonthDays}</p>
                                                      <p><span className="text-muted-foreground">Pro-Rata:</span> ₹{employee.proRataSalary.toLocaleString('en-IN', {maximumFractionDigits: 0})}</p>
                                                      <p><span className="text-muted-foreground">OT Pay:</span> ₹{employee.overtimePay.toLocaleString('en-IN', {maximumFractionDigits: 0})}</p>
-                                                     <p><span className="text-muted-foreground">Advance:</span> ₹{employee.advanceTakenThisMonth.toLocaleString()}</p>
-                                                     {employee.prevBalance > 0 && <p className="text-destructive">Prev Bal: ₹{employee.prevBalance.toLocaleString()}</p>}
+                                                     <p><span className="text-muted-foreground">Advance:</span> ₹{employee.advanceTakenThisMonth.toLocaleString('en-IN')}</p>
+                                                     {employee.prevBalance > 0 && <p className="text-destructive">Prev Bal: ₹{employee.prevBalance.toLocaleString('en-IN')}</p>}
                                                 </div>
                                             </div>
                                         </Link>

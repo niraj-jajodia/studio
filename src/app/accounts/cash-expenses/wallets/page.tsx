@@ -136,7 +136,7 @@ export default function WalletsPage() {
                                     <div key={wallet.id} className="flex items-center justify-between p-4 border rounded-lg">
                                         <div className="font-semibold">{wallet.name}</div>
                                         <div className="flex items-center gap-4">
-                                            <Badge variant="outline">Balance: ₹{(wallet.balance || 0).toLocaleString()}</Badge>
+                                            <Badge variant="outline">Balance: ₹{(wallet.balance || 0).toLocaleString('en-IN')}</Badge>
                                             <Button variant="ghost" size="icon" onClick={() => setWalletToDelete(wallet)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                                         </div>
                                     </div>

@@ -306,10 +306,10 @@ export default function SalaryAdvanceDetailPage() {
                             </div>
                         </CardHeader>
                         <CardContent className="grid grid-cols-2 md:grid-cols-5 gap-4 text-sm">
-                             <div><span className="font-semibold">Salary:</span> ₹{employee.salary?.toLocaleString() || 'N/A'}</div>
+                             <div><span className="font-semibold">Salary:</span> ₹{employee.salary?.toLocaleString('en-IN') || 'N/A'}</div>
                              <div><span className="font-semibold">Pro-Rata (incl OT):</span> ₹{proRataSalary.toLocaleString('en-IN', {maximumFractionDigits: 0})}</div>
-                             <div><span className="font-semibold">Disbursed (This month):</span> ₹{totalDisbursedThisMonth.toLocaleString()}</div>
-                             <div><span className="font-semibold text-destructive">Prev. Month Balance:</span> ₹{previousMonthBalance.toLocaleString()}</div>
+                             <div><span className="font-semibold">Disbursed (This month):</span> ₹{totalDisbursedThisMonth.toLocaleString('en-IN')}</div>
+                             <div><span className="font-semibold text-destructive">Prev. Month Balance:</span> ₹{previousMonthBalance.toLocaleString('en-IN')}</div>
                              <div className="font-bold"><span className="font-semibold text-primary">Net Salary:</span> ₹{netSalary.toLocaleString('en-IN', {maximumFractionDigits: 0})}</div>
                         </CardContent>
                     </Card>
@@ -363,7 +363,7 @@ export default function SalaryAdvanceDetailPage() {
                                             return (
                                                 <TableRow key={req.id}>
                                                     <TableCell>{format(new Date(req.date), 'PPP')}</TableCell>
-                                                    <TableCell>₹{req.amount.toLocaleString()}</TableCell>
+                                                    <TableCell>₹{req.amount.toLocaleString('en-IN')}</TableCell>
                                                     <TableCell>
                                                         <span className={cn("capitalize text-xs font-semibold px-2 py-1 rounded-full border", statusColors[req.status])}>
                                                             {req.status}

@@ -356,10 +356,10 @@ export default function SalarySheetDetailPage() {
                         </div>
                     </CardHeader>
                     <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-                         <div><span className="font-semibold">Salary:</span> ₹{employee.salary?.toLocaleString() || 'N/A'}</div>
+                         <div><span className="font-semibold">Salary:</span> ₹{employee.salary?.toLocaleString('en-IN') || 'N/A'}</div>
                          <div><span className="font-semibold">Pro-Rata (incl. OT):</span> ₹{((calculations?.proRataSalary || 0) + (calculations?.overtimePay || 0)).toLocaleString('en-IN', {maximumFractionDigits: 0}) || 0}</div>
-                         <div><span className="font-semibold text-destructive">Advance (Month):</span> ₹{calculations?.advanceTakenThisMonth.toLocaleString() || 0}</div>
-                         <div><span className="font-semibold text-destructive">Prev. Month Advance:</span> ₹{calculations?.previousMonthBalance.toLocaleString() || 0}</div>
+                         <div><span className="font-semibold text-destructive">Advance (Month):</span> ₹{calculations?.advanceTakenThisMonth.toLocaleString('en-IN') || 0}</div>
+                         <div><span className="font-semibold text-destructive">Prev. Month Advance:</span> ₹{calculations?.previousMonthBalance.toLocaleString('en-IN') || 0}</div>
                     </CardContent>
                 </Card>
                 
@@ -378,7 +378,7 @@ export default function SalarySheetDetailPage() {
                                             <FormField control={form.control} name="salaryBreakdown.basic" render={({ field }) => (<FormItem><FormLabel>Basic Salary</FormLabel><FormControl><Input type="number" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>)} />
                                             <FormField control={form.control} name="salaryBreakdown.hra" render={({ field }) => (<FormItem><FormLabel>House Rent Allowance</FormLabel><FormControl><Input type="number" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>)} />
                                             <FormField control={form.control} name="salaryBreakdown.travelling" render={({ field }) => (<FormItem><FormLabel>Travelling Allowance</FormLabel><FormControl><Input type="number" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>)} />
-                                            {breakdownMismatch && <p className="text-xs text-destructive">The sum of breakdown (₹{totalBreakdown.toLocaleString()}) does not match the total salary (₹{employee.salary?.toLocaleString()}).</p>}
+                                            {breakdownMismatch && <p className="text-xs text-destructive">The sum of breakdown (₹{totalBreakdown.toLocaleString('en-IN')}) does not match the total salary (₹{employee.salary?.toLocaleString('en-IN')}).</p>}
                                         </div>
                                         <div className="space-y-4 p-4 border rounded-lg">
                                             <div className="flex items-center justify-between"><h3 className="font-semibold text-sm">EPF Contribution</h3><FormField control={form.control} name="epf.enrolled" render={({ field }) => (<FormItem><FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl></FormItem>)} /></div>
@@ -438,7 +438,7 @@ export default function SalarySheetDetailPage() {
                                                         />
                                                     </FormControl>
                                                     <p className="text-xs text-muted-foreground">
-                                                        Total advance balance is ₹{totalAdvanceBalance.toLocaleString()}.
+                                                        Total advance balance is ₹{totalAdvanceBalance.toLocaleString('en-IN')}.
                                                     </p>
                                                     <FormMessage />
                                                 </FormItem>

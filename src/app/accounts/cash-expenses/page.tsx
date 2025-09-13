@@ -288,7 +288,7 @@ export default function CashExpensesPage() {
                             {wallets.map(wallet => (
                                 <TableRow key={wallet.id}>
                                     <TableCell className="font-medium">{wallet.name}</TableCell>
-                                    <TableCell className="text-right font-semibold">₹{(wallet.balance || 0).toLocaleString()}</TableCell>
+                                    <TableCell className="text-right font-semibold">₹{(wallet.balance || 0).toLocaleString('en-IN')}</TableCell>
                                 </TableRow>
                             ))}
                         </TableBody>
@@ -383,11 +383,11 @@ export default function CashExpensesPage() {
                 {wallets.length > 0 ? (
                     <>
                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                            <Card><CardHeader><CardTitle className="text-green-600 flex items-center gap-2"><ArrowDown/>Total Credit</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">₹{(totalCredit || 0).toLocaleString()}</p></CardContent></Card>
-                            <Card><CardHeader><CardTitle className="text-red-600 flex items-center gap-2"><ArrowUp/>Total Debit</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">₹{(totalDebit || 0).toLocaleString()}</p></CardContent></Card>
+                            <Card><CardHeader><CardTitle className="text-green-600 flex items-center gap-2"><ArrowDown/>Total Credit</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">₹{(totalCredit || 0).toLocaleString('en-IN')}</p></CardContent></Card>
+                            <Card><CardHeader><CardTitle className="text-red-600 flex items-center gap-2"><ArrowUp/>Total Debit</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">₹{(totalDebit || 0).toLocaleString('en-IN')}</p></CardContent></Card>
                             <Card className={cn("cursor-pointer transition-colors hover:border-primary", balance >= 0 ? "bg-green-50" : "bg-red-50")} onClick={() => setIsBalanceModalOpen(true)}>
                                 <CardHeader><CardTitle className="flex items-center gap-2"><Wallet/>Cash in Hand</CardTitle></CardHeader>
-                                <CardContent><p className="text-2xl font-bold">₹{balance.toLocaleString()}</p></CardContent>
+                                <CardContent><p className="text-2xl font-bold">₹{balance.toLocaleString('en-IN')}</p></CardContent>
                             </Card>
                         </div>
                          <Card className="mt-4">
@@ -424,8 +424,8 @@ export default function CashExpensesPage() {
                                                     <div key={exp.date} className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50">
                                                         <div className="font-semibold">{format(parseISO(exp.date), "PPP")}</div>
                                                         <div className="flex items-center gap-6 text-sm">
-                                                            <div className="text-green-600 font-medium">Credit: ₹{dailyCredit.toLocaleString()}</div>
-                                                            <div className="text-red-600 font-medium">Debit: ₹{dailyDebit.toLocaleString()}</div>
+                                                            <div className="text-green-600 font-medium">Credit: ₹{dailyCredit.toLocaleString('en-IN')}</div>
+                                                            <div className="text-red-600 font-medium">Debit: ₹{dailyDebit.toLocaleString('en-IN')}</div>
                                                         </div>
                                                         <div>
                                                             {exp.slipUrl && (

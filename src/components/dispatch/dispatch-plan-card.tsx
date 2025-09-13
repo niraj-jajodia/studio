@@ -150,7 +150,7 @@ export function DispatchPlanCard({ plan, onPlanChange }: DispatchPlanCardProps) 
                 </CardHeader>
                 <CardContent>
                     <div className="flex items-center justify-start gap-2 mb-2 flex-wrap">
-                         <Badge variant="secondary">{plan.items.length} item(s) - {totalQuantity.toLocaleString()} pcs</Badge>
+                         <Badge variant="secondary">{plan.items.length} item(s) - {totalQuantity.toLocaleString('en-IN')} pcs</Badge>
                         {plan.permittedWeight && (
                             <Badge variant="outline" className={cn(isOverweight && 'bg-destructive/10 text-destructive border-destructive/50')}>
                                 Permitted Wt: {plan.permittedWeight} MT
@@ -190,7 +190,7 @@ export function DispatchPlanCard({ plan, onPlanChange }: DispatchPlanCardProps) 
                                                             <div className="font-medium">{dispatchItem.item.boardType} {dispatchItem.item.thickness}mm {dispatchItem.item.size}ft</div>
                                                             <div className="text-muted-foreground text-xs">{details}</div>
                                                         </TableCell>
-                                                        <TableCell className="text-right">{dispatchItem.item.quantity}</TableCell>
+                                                        <TableCell className="text-right">{dispatchItem.item.quantity.toLocaleString('en-IN')}</TableCell>
                                                     </TableRow>
                                                 )
                                             })}
@@ -198,7 +198,7 @@ export function DispatchPlanCard({ plan, onPlanChange }: DispatchPlanCardProps) 
                                         <TableFooter>
                                             <TableRow>
                                                 <TableCell colSpan={2} className="text-right font-bold">Total Quantity</TableCell>
-                                                <TableCell className="text-right font-bold">{totalQuantity.toLocaleString()} pcs</TableCell>
+                                                <TableCell className="text-right font-bold">{totalQuantity.toLocaleString('en-IN')} pcs</TableCell>
                                             </TableRow>
                                         </TableFooter>
                                     </Table>

@@ -92,9 +92,9 @@ export default async function ActiveOrdersBreakdownPage() {
                             <Accordion type="multiple" defaultValue={Object.keys(groupedData)} className="w-full">
                                 {Object.entries(groupedData).map(([boardType, { subtotal, rows }]) => (
                                     <AccordionItem value={boardType} key={boardType}>
-                                        <AccordionTrigger className="flex w-full items-center justify-between p-2 font-bold hover:no-underline text-xs bg-muted hover:bg-muted/80">
+                                        <AccordionTrigger className="flex w-full items-center justify-between p-2 font-bold hover:no-underline text-xs bg-muted/80 hover:bg-muted">
                                             <div className="flex-1 text-left">{boardType}</div>
-                                            <div className="w-1/4 text-right pr-12 font-bold">{subtotal.toLocaleString()}</div>
+                                            <div className="w-1/4 text-right pr-12 font-bold">{subtotal.toLocaleString('en-IN')}</div>
                                         </AccordionTrigger>
                                         <AccordionContent>
                                             <Table className="bg-muted/30">
@@ -104,7 +104,7 @@ export default async function ActiveOrdersBreakdownPage() {
                                                             <TableCell className="w-1/3">{row.boardType}</TableCell>
                                                             <TableCell className="w-1/3">{row.thickness}</TableCell>
                                                             <TableCell className="w-1/3">{row.size}</TableCell>
-                                                            <TableCell className="w-1/4 text-right font-medium">{row.quantity.toLocaleString()}</TableCell>
+                                                            <TableCell className="w-1/4 text-right font-medium">{row.quantity.toLocaleString('en-IN')}</TableCell>
                                                         </TableRow>
                                                     ))}
                                                 </TableBody>
@@ -128,7 +128,7 @@ export default async function ActiveOrdersBreakdownPage() {
                                 <TableFooter>
                                     <TableRow className="bg-primary/10 text-primary hover:bg-primary/20 text-xs font-bold">
                                         <TableCell colSpan={3} className="text-right">Grand Total</TableCell>
-                                        <TableCell className="text-right">{grandTotal.toLocaleString()}</TableCell>
+                                        <TableCell className="text-right">{grandTotal.toLocaleString('en-IN')}</TableCell>
                                     </TableRow>
                                 </TableFooter>
                             </Table>

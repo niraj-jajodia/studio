@@ -27,6 +27,8 @@ export function StatCard({ title, value, icon: Icon, link, className }: StatCard
       router.push(link);
     }
   }
+  
+  const displayValue = typeof value === 'number' ? value.toLocaleString('en-IN') : value;
 
   const content = (
     <Card 
@@ -39,7 +41,7 @@ export function StatCard({ title, value, icon: Icon, link, className }: StatCard
         </div>
         <div className="flex flex-col">
           <p className="text-xs text-muted-foreground">{title}</p>
-          <p className="font-headline text-lg font-bold">{value}</p>
+          <p className="font-headline text-lg font-bold">{displayValue}</p>
         </div>
       </CardContent>
     </Card>

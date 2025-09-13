@@ -302,7 +302,7 @@ export default function LoadingUnloadingJobPage() {
                                 <FormField control={form.control} name="totalWeight" render={({ field }) => (<FormItem><FormLabel>Total Weight (MT)</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>)} />
                                 <FormField control={form.control} name="costPerMt" render={({ field }) => (<FormItem><FormLabel>Cost per MT (₹)</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>)} />
                             </div>
-                            <div className="p-2 rounded-md bg-muted text-muted-foreground text-sm font-semibold">Total Cost: ₹{(watch('totalCost') || 0).toLocaleString()}</div>
+                            <div className="p-2 rounded-md bg-muted text-muted-foreground text-sm font-semibold">Total Cost: ₹{(watch('totalCost') || 0).toLocaleString('en-IN')}</div>
                             <FormField control={form.control} name="advancePaid" render={({ field }) => (<FormItem><FormLabel>Advance Paid (₹)</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>)} />
                             
                              {!isEditMode && (<FormField
@@ -388,10 +388,10 @@ export default function LoadingUnloadingJobPage() {
                                             <TableCell>{format(new Date(job.date), 'PPP')}</TableCell>
                                             <TableCell>{job.vendorName}</TableCell>
                                             <TableCell>{job.jobType}{job.jobType === 'Others' ? ` (${job.description})` : ''}</TableCell>
-                                            <TableCell className="text-right">{job.totalWeight.toLocaleString()}</TableCell>
-                                            <TableCell className="text-right">₹{job.totalCost.toLocaleString()}</TableCell>
+                                            <TableCell className="text-right">{job.totalWeight.toLocaleString('en-IN')}</TableCell>
+                                            <TableCell className="text-right">₹{job.totalCost.toLocaleString('en-IN')}</TableCell>
                                             <TableCell className="text-right font-semibold">
-                                                {job.pendingPayment > 0 ? `₹${job.pendingPayment.toLocaleString()}` : <Badge>Paid</Badge>}
+                                                {job.pendingPayment > 0 ? `₹${job.pendingPayment.toLocaleString('en-IN')}` : <Badge>Paid</Badge>}
                                             </TableCell>
                                             <TableCell className="text-right">
                                                 {job.paymentStatus === 'Pending' ? (

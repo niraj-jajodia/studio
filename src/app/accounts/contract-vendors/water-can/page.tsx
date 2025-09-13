@@ -270,7 +270,7 @@ export default function WaterCanSupplyPage() {
                                 <FormField control={form.control} name="totalCans" render={({ field }) => (<FormItem><FormLabel>Total Cans</FormLabel><FormControl><Input type="number" placeholder="0" {...field} /></FormControl><FormMessage /></FormItem>)} />
                                 <FormField control={form.control} name="costPerCan" render={({ field }) => (<FormItem><FormLabel>Cost per Can (₹)</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>)} />
                             </div>
-                            <div className="p-2 rounded-md bg-muted text-muted-foreground text-sm font-semibold">Total Cost: ₹{(watch('totalCost') || 0).toLocaleString()}</div>
+                            <div className="p-2 rounded-md bg-muted text-muted-foreground text-sm font-semibold">Total Cost: ₹{(watch('totalCost') || 0).toLocaleString('en-IN')}</div>
                             <FormField control={form.control} name="advancePaid" render={({ field }) => (<FormItem><FormLabel>Advance Paid (₹)</FormLabel><FormControl><Input type="number" placeholder="0.00" {...field} /></FormControl><FormMessage /></FormItem>)} />
                             
                              {!isEditMode && (<FormField
@@ -358,10 +358,10 @@ export default function WaterCanSupplyPage() {
                                         <TableRow key={supply.id}>
                                             <TableCell>{format(new Date(supply.date), 'PPP')}</TableCell>
                                             <TableCell>{supply.vendorName}</TableCell>
-                                            <TableCell className="text-right">{supply.totalCans.toLocaleString()}</TableCell>
-                                            <TableCell className="text-right">₹{supply.totalCost.toLocaleString()}</TableCell>
+                                            <TableCell className="text-right">{supply.totalCans.toLocaleString('en-IN')}</TableCell>
+                                            <TableCell className="text-right">₹{supply.totalCost.toLocaleString('en-IN')}</TableCell>
                                             <TableCell className="text-right font-semibold">
-                                                {supply.pendingPayment > 0 ? `₹${supply.pendingPayment.toLocaleString()}` : <Badge>Paid</Badge>}
+                                                {supply.pendingPayment > 0 ? `₹${supply.pendingPayment.toLocaleString('en-IN')}` : <Badge>Paid</Badge>}
                                             </TableCell>
                                              <TableCell className="text-right">
                                                 {supply.paymentStatus === 'Pending' ? (

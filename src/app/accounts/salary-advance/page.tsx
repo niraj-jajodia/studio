@@ -135,9 +135,9 @@ export default function SalaryAdvanceListPage() {
                                                         </div>
                                                     </div>
                                                     <div className="text-right">
-                                                         <p className="text-sm font-semibold">₹{advanceTakenThisMonth.toLocaleString()}</p>
+                                                         <p className="text-sm font-semibold">₹{advanceTakenThisMonth.toLocaleString('en-IN')}</p>
                                                          <p className="text-xs text-muted-foreground">Disbursed this month</p>
-                                                         {prevBalance > 0 && <p className="text-xs text-destructive">Prev Bal: ₹{prevBalance.toLocaleString()}</p>}
+                                                         {prevBalance > 0 && <p className="text-xs text-destructive">Prev Bal: ₹{prevBalance.toLocaleString('en-IN')}</p>}
                                                     </div>
                                                 </div>
                                             </Link>
