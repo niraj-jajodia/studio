@@ -174,7 +174,7 @@ export function OrderForm({ order }: OrderFormProps) {
     const [showNewItemForm, setShowNewItemForm] = React.useState(false);
     const [isDatePickerOpen, setIsDatePickerOpen] = React.useState(false);
     const [isCustomerPopoverOpen, setIsCustomerPopoverOpen] = React.useState(false);
-    const [isConfirmingUpdate, setIsConfirmingUpdate] = React.useState(false);
+    const [itemToUpdate, setItemToUpdate] = React.useState<{index: number, data: OrderItemFormValues} | null>(null);
     const [formDataToSubmit, setFormDataToSubmit] = React.useState<OrderFormValues | null>(null);
     const [statusToSubmit, setStatusToSubmit] = React.useState<OrderStatus>('active');
     const [isStockAlertOpen, setIsStockAlertOpen] = React.useState(false);
@@ -755,8 +755,15 @@ export function OrderForm({ order }: OrderFormProps) {
     if (editingItemIndex === null) return;
     
     const originalItem = fields[editingItemIndex];
-    if (!originalItem) return;
-
+    if (originalItem && originalItem.isFulfilledFromStock && originalItem.fulfilledFromStockId && originalItem.orderId) {
+        await revertReadyBoardStockQuantity(originalItem.orderId, originalItem.id!);
+        setReadyStock(prevStock => prevStock.map(rs => 
+            rs.id === originalItem.fulfilledFromStockId 
+                ? { ...rs, readyQuantity: (rs.readyQuantity || 0) + originalItem.quantity } 
+                : rs
+        ));
+    }
+    
     // Check if updating this item makes it a duplicate of another existing item
     const existingItems = getValues('items');
     const matchIndex = existingItems.findIndex((item, index) => 
@@ -787,15 +794,6 @@ export function OrderForm({ order }: OrderFormProps) {
         toast({ title: "Items Merged", description: "Your edit matched another item, so the quantities have been merged." });
     } else {
         // No match found, just update the item in place
-        if (originalItem.isFulfilledFromStock && originalItem.fulfilledFromStockId && originalItem.orderId) {
-            await revertReadyBoardStockQuantity(originalItem.orderId, originalItem.id!);
-            setReadyStock(prevStock => prevStock.map(rs => 
-                rs.id === originalItem.fulfilledFromStockId 
-                    ? { ...rs, readyQuantity: (rs.readyQuantity || 0) + originalItem.quantity } 
-                    : rs
-            ));
-        }
-        
         const updatedData = { ...data, remainingqty: data.quantity, remainingPackingQuantity: (data.pvc && data.pvc !== 'No PVC') ? data.quantity : data.remainingPackingQuantity };
         update(editingItemIndex, updatedData);
     }
@@ -803,6 +801,7 @@ export function OrderForm({ order }: OrderFormProps) {
     setEditingItemIndex(null);
     setShowNewItemForm(false);
   };
+
 
   const handleEditItem = (index: number) => {
     setShowNewItemForm(true);
@@ -876,26 +875,6 @@ export function OrderForm({ order }: OrderFormProps) {
   return (
     <>
       {UnsavedChangesConfirmationDialog}
-       <AlertDialog open={isConfirmingUpdate} onOpenChange={setIsConfirmingUpdate}>
-        <AlertDialogContent>
-            <AlertDialogHeader>
-                <AlertDialogTitle>Customer details changed</AlertDialogTitle>
-                <AlertDialogDescription>
-                    The contact number for this customer has been changed. Do you want to proceed and update the customer record?
-                </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-                <AlertDialogCancel onClick={() => setIsConfirmingUpdate(false)}>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={() => {
-                    if (formDataToSubmit) {
-                        proceedWithSubmit(formDataToSubmit, statusToSubmit);
-                    }
-                }}>
-                    Proceed & Update
-                </AlertDialogAction>
-            </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
       <ErrorDetailModal error={submissionError} onClose={() => setSubmissionError(null)} />
       <AlertDialog open={isStockAlertOpen} onOpenChange={setIsStockAlertOpen}>
         <AlertDialogContent>
@@ -1210,3 +1189,5 @@ export function OrderForm({ order }: OrderFormProps) {
     </>
   );
 }
+
+    
