@@ -164,7 +164,7 @@ export default function OrdersPage() {
                                 <Tooltip>
                                     <TooltipTrigger asChild>
                                         <DialogTrigger asChild>
-                                            <Button variant="outline" size="icon" className={cn(isFilterActive && "bg-secondary text-secondary-foreground")}>
+                                            <Button variant="outline" size="icon" className={cn(isFilterActive && "bg-accent text-accent-foreground")}>
                                                 <Filter className="h-4 w-4"/>
                                             </Button>
                                         </DialogTrigger>
