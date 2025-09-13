@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -83,17 +82,16 @@ function ErrorDetailModal({ error, onClose }: { error: string | null; onClose: (
     if (!error) return null;
     return (
         <AlertDialog open={!!error} onOpenChange={(open) => !open && onClose()}>
-            <AlertDialogContent>
-                <AlertDialogHeader>
+            <DialogContent>
+                <DialogHeader>
                     <DialogTitle className="flex items-center gap-2">
                         <AlertTriangle className="text-destructive" />
                         An Error Occurred
                     </DialogTitle>
                     <DialogDescription>
-                        The following error was encountered during the operation. This might be due to incomplete data or a problem connecting to the database.
-                        If a report was created before inventory mapping was implemented, it may need to be deleted and recreated.
+                        There was an issue saving the report. Please see the technical details below.
                     </DialogDescription>
-                </AlertDialogHeader>
+                </DialogHeader>
                 <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm font-mono overflow-y-auto max-h-60">
                     <p className="font-bold text-foreground">Error Details:</p>
                     <p>{error}</p>
@@ -101,7 +99,7 @@ function ErrorDetailModal({ error, onClose }: { error: string | null; onClose: (
                 <DialogFooter>
                     <Button variant="outline" onClick={onClose}>Close</Button>
                 </DialogFooter>
-            </AlertDialogContent>
+            </DialogContent>
         </AlertDialog>
     )
 }
@@ -152,50 +150,47 @@ export function ProductionReportCard({ item, machine, date, report: initialRepor
 
     const fetchReport = React.useCallback(async () => {
         setIsLoading(true);
-        const report = await getProductionReportEntry(dateString, machine, item.id);
-        if (report) {
-            setExistingReport(report);
-            reset({
-                machine: machine,
-                producedQty: report.producedQty || 0,
-                bGradeQty: report.bGradeQty || 0,
-                paperUsed: report.paperUsed || 0,
-                paperWastage: report.paperWastage || 0,
-                notes: report.notes || '',
-                chemicalsUsed: report.chemicalsUsed || [],
-                phValue: report.phValue || 0,
-                waterTolerance: report.waterTolerance || 0,
-                flowTime: report.flowTime || 0,
-            });
-        } else {
-            setExistingReport(null);
-            reset({ // Reset to default state for the specific machine
-                machine: machine,
-                producedQty: 0,
-                bGradeQty: 0,
-                paperUsed: 0,
-                paperWastage: 0,
-                notes: '',
-                chemicalsUsed: [],
-                phValue: 0,
-                waterTolerance: 0,
-                flowTime: 0,
-            });
-        }
-
-        if (machine === 'dryer') {
-            const dryerItem = item as DryerPlanEntry;
-            const stock = await getPaperRollStock();
-            const stockKey = `${dryerItem.design.replace(/[.$#[\]/]/g, '_')}-${dryerItem.width}`;
-            const paperStock = stock[stockKey];
-            if (paperStock) {
-                const gross = (paperStock.totalProcured || 0) - (paperStock.usedWeight || 0) - (paperStock.damagedWeight || 0) - (paperStock.inventoryAdjustment || 0);
-                setOpeningWeight(gross + (report?.paperUsed || 0) + (report?.paperWastage || 0)); 
+        try {
+            const report = await getProductionReportEntry(dateString, machine, item.id);
+            if (report) {
+                setExistingReport(report);
+                reset({
+                    machine: machine,
+                    producedQty: report.producedQty || 0,
+                    bGradeQty: report.bGradeQty || 0,
+                    paperUsed: report.paperUsed || 0,
+                    paperWastage: report.paperWastage || 0,
+                    notes: report.notes || '',
+                    chemicalsUsed: report.chemicalsUsed || [],
+                    phValue: report.phValue || 0,
+                    waterTolerance: report.waterTolerance || 0,
+                    flowTime: report.flowTime || 0,
+                });
             } else {
-                 setOpeningWeight(0);
+                setExistingReport(null);
+                reset({
+                    machine: machine, producedQty: 0, bGradeQty: 0, paperUsed: 0, paperWastage: 0,
+                    notes: '', chemicalsUsed: [], phValue: 0, waterTolerance: 0, flowTime: 0,
+                });
             }
+
+            if (machine === 'dryer') {
+                const dryerItem = item as DryerPlanEntry;
+                const stock = await getPaperRollStock();
+                const stockKey = `${dryerItem.design.replace(/[.$#\[\]/]/g, '_')}-${dryerItem.width}`;
+                const paperStock = stock[stockKey];
+                if (paperStock) {
+                    const gross = (paperStock.totalProcured || 0) - (paperStock.usedWeight || 0) - (paperStock.damagedWeight || 0) - (paperStock.inventoryAdjustment || 0);
+                    setOpeningWeight(gross + (report?.paperUsed || 0) + (report?.paperWastage || 0)); 
+                } else {
+                    setOpeningWeight(0);
+                }
+            }
+        } catch(e) {
+            console.error("Error fetching report data for card:", e);
+        } finally {
+            setIsLoading(false);
         }
-        setIsLoading(false);
     }, [dateString, machine, item, reset]);
 
 
@@ -230,7 +225,8 @@ export function ProductionReportCard({ item, machine, date, report: initialRepor
             await addProductionReportEntry(dateString, machine, item.id, reportDataWithWeights, existingReport, item);
             toast({ title: "Success", description: "Production report has been saved." });
             setIsModalOpen(false);
-            fetchReport(); // Refetch to update the card display
+            // After saving, update the existingReport state to reflect the new data in the card
+            fetchReport();
         } catch (error: any) {
             console.error("Failed to save production report", error);
             setError(error.message || "An unknown error occurred while saving.");
@@ -244,7 +240,8 @@ export function ProductionReportCard({ item, machine, date, report: initialRepor
         try {
             await deleteProductionReportEntry(dateString, machine, item.id);
             toast({ title: "Report Deleted", description: "The production entry has been removed." });
-            fetchReport(); // Refetch to reset the card
+            // After deleting, refetch to update the card state (existingReport will become null)
+            fetchReport();
         } catch(error: any) {
              console.error("Failed to delete report entry", error);
              setError(error.message || "An unknown error occurred during deletion.");
@@ -322,7 +319,9 @@ export function ProductionReportCard({ item, machine, date, report: initialRepor
                            <ScrollArea className="max-h-[70vh] -mx-6 px-6">
                             <Card className="border-none shadow-none">
                                 <CardContent className="pt-6 space-y-4">
-                                    {machine === 'kettle' ? (
+                                    {isLoading ? (
+                                        <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+                                    ) : machine === 'kettle' ? (
                                         <div className="space-y-4">
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                                 <FormField control={control} name="producedQty" render={({ field }) => (<FormItem><FormLabel>Production Quantity (MT)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
