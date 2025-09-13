@@ -59,6 +59,20 @@ export function Header() {
     }
   }, [isManagerOrAdmin]);
 
+  React.useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.shiftKey && event.key === 'C') {
+        event.preventDefault();
+        setIsCalculatorOpen(o => !o);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
+
   const getDisplayName = () => {
     if (userDetails?.firstName && userDetails?.lastName) {
       return `${userDetails.firstName} ${userDetails.lastName}`;
@@ -154,7 +168,7 @@ export function Header() {
                             </Button>
                         </TooltipTrigger>
                         <TooltipContent>
-                            <p>Calculator</p>
+                            <p>Calculator (Shift+C)</p>
                         </TooltipContent>
                     </Tooltip>
                     <Tooltip>
