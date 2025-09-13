@@ -373,7 +373,7 @@ export default function CashExpensesPage() {
                 <div className="flex items-center justify-between">
                     <PageHeader title="Cash Expenses" description="Manage day-to-day petty cash transactions." />
                     <div className="flex gap-2">
-                        <Button asChild variant="outline" onClick={() => setIsNavigating(true)}><Link href="/accounts/dashboard"><ArrowLeft className="mr-2 h-4 w-4" />Back</Link></Button>
+                        <Button asChild variant="outline" onClick={() => setIsNavigating(true)}><Link href="/accounts/dashboard"><ArrowLeft className="mr-2 h-4 w-4" />Back to Dashboard</Link></Button>
                         <Button asChild variant="outline" onClick={() => setIsNavigating(true)}><Link href="/accounts/cash-expenses/wallets"><Settings className="mr-2 h-4 w-4" />Manage Wallets</Link></Button>
                         <Button onClick={() => setIsCsvModalOpen(true)} variant="secondary"><Download className="mr-2 h-4 w-4" />Export CSV</Button>
                         <Button onClick={() => handleOpenModal(null)} disabled={wallets.length === 0}><PlusCircle className="mr-2 h-4 w-4" />Add Expenses</Button>

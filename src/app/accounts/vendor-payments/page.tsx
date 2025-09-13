@@ -202,7 +202,7 @@ export default function VendorPaymentsPage() {
                     <AccordionTrigger className="hover:no-underline">
                         <div className="flex justify-between items-center w-full">
                             <span className="font-semibold text-primary">{vendor.name}</span>
-                            <span className="font-bold text-destructive pr-4 text-right w-32">₹{totalPending.toLocaleString()}</span>
+                            <span className="font-bold text-destructive pr-4 text-right w-32">₹{totalPending.toLocaleString('en-IN')}</span>
                         </div>
                     </AccordionTrigger>
                     <AccordionContent>
@@ -234,13 +234,13 @@ export default function VendorPaymentsPage() {
                                             />
                                         </TableCell>}
                                         <TableCell>{format(new Date(payment.date), 'PPP')}</TableCell>
-                                        <TableCell>₹{payment.totalCost.toLocaleString()}</TableCell>
+                                        <TableCell>₹{payment.totalCost.toLocaleString('en-IN')}</TableCell>
                                         <TableCell>
                                             <Badge variant="outline" className={cn("capitalize text-xs", paymentStatusColors[payment.paymentStatus])}>
                                                 {payment.paymentStatus}
                                             </Badge>
                                         </TableCell>
-                                        <TableCell className="text-right font-medium">₹{payment.pendingPayment.toLocaleString()}</TableCell>
+                                        <TableCell className="text-right font-medium">₹{payment.pendingPayment.toLocaleString('en-IN')}</TableCell>
                                         {isAdmin && <TableCell className="text-right space-x-1">
                                             {payment.paymentStatus === 'Pending' && (
                                                 <Button size="icon" variant="ghost" onClick={() => handleFirewoodStatusUpdate(payment.id, 'Approved')}>
@@ -270,7 +270,7 @@ export default function VendorPaymentsPage() {
                     <AccordionTrigger className="hover:no-underline">
                         <div className="flex justify-between items-center w-full">
                             <span className="font-semibold text-primary">{vendor.name}</span>
-                            <span className="font-bold text-destructive pr-4 text-right w-32">₹{totalPending.toLocaleString()}</span>
+                            <span className="font-bold text-destructive pr-4 text-right w-32">₹{totalPending.toLocaleString('en-IN')}</span>
                         </div>
                     </AccordionTrigger>
                     <AccordionContent>
@@ -302,13 +302,13 @@ export default function VendorPaymentsPage() {
                                             />
                                         </TableCell>}
                                         <TableCell>{format(new Date(payment.date), 'PPP')}</TableCell>
-                                        <TableCell>₹{payment.totalCost.toLocaleString()}</TableCell>
+                                        <TableCell>₹{payment.totalCost.toLocaleString('en-IN')}</TableCell>
                                         <TableCell>
                                             <Badge variant="outline" className={cn("capitalize text-xs", paymentStatusColors[payment.paymentStatus])}>
                                                 {payment.paymentStatus}
                                             </Badge>
                                         </TableCell>
-                                        <TableCell className="text-right font-medium">₹{payment.pendingPayment.toLocaleString()}</TableCell>
+                                        <TableCell className="text-right font-medium">₹{payment.pendingPayment.toLocaleString('en-IN')}</TableCell>
                                         {isAdmin && <TableCell className="text-right space-x-1">
                                             {payment.paymentStatus === 'Pending' && (
                                                 <Button size="icon" variant="ghost" onClick={() => handleWaterCanStatusUpdate(payment.id, 'Approved')}>
@@ -338,7 +338,7 @@ export default function VendorPaymentsPage() {
                     <AccordionTrigger className="hover:no-underline">
                         <div className="flex justify-between items-center w-full">
                             <span className="font-semibold text-primary">{vendor.name}</span>
-                            <span className="font-bold text-destructive pr-4 text-right w-32">₹{totalPending.toLocaleString()}</span>
+                            <span className="font-bold text-destructive pr-4 text-right w-32">₹{totalPending.toLocaleString('en-IN')}</span>
                         </div>
                     </AccordionTrigger>
                     <AccordionContent>
@@ -370,13 +370,13 @@ export default function VendorPaymentsPage() {
                                             />
                                         </TableCell>}
                                         <TableCell>{format(new Date(payment.date), 'PPP')}</TableCell>
-                                        <TableCell>₹{payment.totalCost.toLocaleString()}</TableCell>
+                                        <TableCell>₹{payment.totalCost.toLocaleString('en-IN')}</TableCell>
                                         <TableCell>
                                             <Badge variant="outline" className={cn("capitalize text-xs", paymentStatusColors[payment.paymentStatus])}>
                                                 {payment.paymentStatus}
                                             </Badge>
                                         </TableCell>
-                                        <TableCell className="text-right font-medium">₹{payment.pendingPayment.toLocaleString()}</TableCell>
+                                        <TableCell className="text-right font-medium">₹{payment.pendingPayment.toLocaleString('en-IN')}</TableCell>
                                         {isAdmin && <TableCell className="text-right space-x-1">
                                             {payment.paymentStatus === 'Pending' && (
                                                 <Button size="icon" variant="ghost" onClick={() => handleLoadingUnloadingStatusUpdate(payment.id, 'Approved')}>
@@ -420,7 +420,7 @@ export default function VendorPaymentsPage() {
                     <Button asChild variant="outline">
                         <Link href="/accounts/dashboard">
                             <ArrowLeft className="mr-2 h-4 w-4" />
-                            Back
+                            Back to Dashboard
                         </Link>
                     </Button>
                 </div>

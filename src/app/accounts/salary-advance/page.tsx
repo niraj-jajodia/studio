@@ -92,7 +92,7 @@ export default function SalaryAdvanceListPage() {
                     <Button asChild variant="outline">
                         <Link href="/accounts/dashboard">
                             <ArrowLeft className="mr-2 h-4 w-4" />
-                            Back
+                            Back to Dashboard
                         </Link>
                     </Button>
                 </div>

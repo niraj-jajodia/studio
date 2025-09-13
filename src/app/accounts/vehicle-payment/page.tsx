@@ -179,7 +179,7 @@ export default function VehiclePaymentPage() {
                                         <TableRow key={item.item.id}>
                                             <TableCell>{item.customerName}</TableCell>
                                             <TableCell>{item.item.boardType} {item.item.thickness}mm {item.item.size}ft</TableCell>
-                                            <TableCell className="text-right">{item.item.quantity}</TableCell>
+                                            <TableCell className="text-right">{item.item.quantity.toLocaleString('en-IN')}</TableCell>
                                         </TableRow>
                                     ))}
                                 </TableBody>
@@ -187,7 +187,7 @@ export default function VehiclePaymentPage() {
                         </div>
                          <DialogFooter>
                             <Button variant="outline" onClick={() => setSelectedDispatch(null)}>Close</Button>
-                        </DialogFooter>
+                         </DialogFooter>
                     </DialogContent>
                 </Dialog>
             )}
@@ -200,7 +200,7 @@ export default function VehiclePaymentPage() {
                     <Button asChild variant="outline">
                         <Link href="/accounts/dashboard">
                             <ArrowLeft className="mr-2 h-4 w-4" />
-                            Back
+                            Back to Dashboard
                         </Link>
                     </Button>
                 </div>
@@ -238,7 +238,7 @@ export default function VehiclePaymentPage() {
                                                          </span>
                                                         <span className="text-sm text-muted-foreground">{vehicle.ownerName}</span>
                                                     </div>
-                                                    <span className="font-bold text-destructive pr-4 text-right w-32">₹{totalPending.toLocaleString()}</span>
+                                                    <span className="font-bold text-destructive pr-4 text-right w-32">₹{totalPending.toLocaleString('en-IN')}</span>
                                                 </div>
                                             </AccordionTrigger>
                                             <AccordionContent>
@@ -276,7 +276,7 @@ export default function VehiclePaymentPage() {
                                                                         {payment.status}
                                                                     </Badge>
                                                                 </TableCell>
-                                                                <TableCell className="text-right font-medium">₹{(payment.amount || 0).toLocaleString()}</TableCell>
+                                                                <TableCell className="text-right font-medium">₹{(payment.amount || 0).toLocaleString('en-IN')}</TableCell>
                                                                 {isAdmin && <TableCell className="text-right space-x-1">
                                                                      {payment.status === 'Pending' && (
                                                                         <Button size="icon" variant="ghost" onClick={() => handleStatusUpdate(vehicle, payment.id, 'Approved')}>
