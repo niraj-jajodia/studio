@@ -762,9 +762,8 @@ export function OrderForm({ order }: OrderFormProps) {
     
     const originalItem = fields[editingItemIndex];
     if (!originalItem) return;
-
-    // Check if the item is in production
-    const isProductionStatus = ['In Production', 'Pending Packing', 'Completed'].includes(originalItem.orderItemStatus || '');
+    
+    const isProductionStatus = isEditMode && ['In Production', 'Pending Packing', 'Completed'].includes(originalItem.orderItemStatus || '');
 
     const proceedWithUpdate = async () => {
         // Revert inventory if the item was fulfilled from stock
@@ -1136,7 +1135,7 @@ export function OrderForm({ order }: OrderFormProps) {
           </Card>
           
           <div id="order-items-section">
-            {fields.length > 0 && (
+            {fields && fields.length > 0 && (
              <Card>
                 <CardHeader>
                   <CardTitle>Order Items</CardTitle>
@@ -1242,7 +1241,7 @@ export function OrderForm({ order }: OrderFormProps) {
               )}
               
               {!isEditMode && (
-                <Button type="button" variant="outline" onClick={form.handleSubmit(onSubmit('draft'), onFormError)} disabled={showNewItemForm || editingItemIndex !== null || fields.length === 0 || isSubmitting}>
+                <Button type="button" variant="outline" onClick={form.handleSubmit(onSubmit('draft'), onFormError)} disabled={showNewItemForm || editingItemIndex !== null || (fields && fields.length === 0) || isSubmitting}>
                     {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Save as Draft
                 </Button>
@@ -1257,5 +1256,7 @@ export function OrderForm({ order }: OrderFormProps) {
     </>
   );
 }
+
+    
 
     
