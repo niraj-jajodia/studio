@@ -757,58 +757,80 @@ export function OrderForm({ order }: OrderFormProps) {
     const originalItem = fields[editingItemIndex];
     if (!originalItem) return;
 
-    // Check if updating this item makes it a duplicate of another existing item
-    const existingItems = getValues('items');
-    const matchIndex = existingItems.findIndex((item, index) => 
-        index !== editingItemIndex &&
-        item.orderItemStatus !== 'Fulfilled from Ready Stock' &&
-        item.boardType === data.boardType &&
-        item.thickness === data.thickness &&
-        item.size === data.size &&
-        item.lamination === data.lamination &&
-        item.laminateFinish === data.laminateFinish &&
-        item.pvc === data.pvc &&
-        item.side1Design === data.side1Design &&
-        item.side2Design === data.side2Design &&
-        item.orderItemStatus === data.orderItemStatus
-    );
+    // Check if the item is in production
+    const isProductionStatus = ['In Production', 'Pending Packing', 'Completed'].includes(originalItem.orderItemStatus || '');
 
-    if (matchIndex !== -1) {
-        const matchedItem = existingItems[matchIndex];
-        const newQuantity = matchedItem.quantity + data.quantity;
-        const mergedItem = {
-            ...matchedItem,
-            quantity: newQuantity,
-            remainingqty: newQuantity,
-            weight: calculateWeight({ ...matchedItem, quantity: newQuantity }, productConfig)
-        };
-        update(matchIndex, mergedItem);
-        remove(editingItemIndex); // Remove the item that was being edited
-        toast({ title: "Items Merged", description: "Your edit matched another item, so the quantities have been merged." });
-    } else {
-        // No match found, just update the item in place
-        if (originalItem.isFulfilledFromStock && originalItem.fulfilledFromStockId && originalItem.orderId) {
-            await revertReadyBoardStockQuantity(originalItem.orderId, originalItem.id!);
+    const proceedWithUpdate = async () => {
+        // Revert inventory if the item was fulfilled from stock
+        if (originalItem.isFulfilledFromStock && originalItem.fulfilledFromStockId && order?.id) {
+            await revertReadyBoardStockQuantity(order.id, originalItem.id!);
             setReadyStock(prevStock => prevStock.map(rs => 
                 rs.id === originalItem.fulfilledFromStockId 
                     ? { ...rs, readyQuantity: (rs.readyQuantity || 0) + originalItem.quantity } 
                     : rs
             ));
         }
-        
-        const updatedData = { ...data, remainingqty: data.quantity, remainingPackingQuantity: (data.pvc && data.pvc !== 'No PVC') ? data.quantity : data.remainingPackingQuantity };
-        update(editingItemIndex, updatedData);
+
+        // Check if updating this item makes it a duplicate of another existing item
+        const existingItems = getValues('items');
+        const matchIndex = existingItems.findIndex((item, index) => 
+            index !== editingItemIndex &&
+            !item.isFulfilledFromStock &&
+            item.boardType === data.boardType &&
+            item.thickness === data.thickness &&
+            item.size === data.size &&
+            item.lamination === data.lamination &&
+            item.laminateFinish === data.laminateFinish &&
+            item.pvc === data.pvc &&
+            item.side1Design === data.side1Design &&
+            item.side2Design === data.side2Design
+        );
+
+        if (matchIndex !== -1) {
+            // Merge with existing item
+            const matchedItem = existingItems[matchIndex];
+            const newQuantity = matchedItem.quantity + data.quantity;
+            const mergedItem = {
+                ...matchedItem,
+                quantity: newQuantity,
+                remainingqty: newQuantity,
+                weight: calculateWeight({ ...matchedItem, quantity: newQuantity }, productConfig),
+                orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || 'Draft',
+                remainingPackingQuantity: (data.pvc && data.pvc !== 'No PVC') ? newQuantity : 0,
+            };
+            update(matchIndex, mergedItem);
+            remove(editingItemIndex);
+            toast({ title: "Items Merged", description: "Your edit matched another item, so the quantities have been merged." });
+        } else {
+            // No match found, just update the item in place
+            const updatedData = { 
+                ...data, 
+                isFulfilledFromStock: false,
+                fulfilledFromStockId: '',
+                orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || 'Draft',
+                remainingqty: data.quantity, 
+                remainingPackingQuantity: (data.pvc && data.pvc !== 'No PVC') ? data.quantity : 0 
+            };
+            update(editingItemIndex, updatedData);
+        }
+        setEditingItemIndex(null);
+        setShowNewItemForm(false);
+    };
+
+    if (isProductionStatus && order?.id) {
+        const records = await revertReadyBoardStockQuantity(order.id, originalItem.id!);
+        setRevertConfirmState({ 
+            isOpen: true, 
+            records, 
+            onConfirm: () => {
+                setRevertConfirmState({ isOpen: false, records: [], onConfirm: () => {} });
+                proceedWithUpdate();
+            } 
+        });
+    } else {
+        proceedWithUpdate();
     }
-
-    setEditingItemIndex(null);
-    setShowNewItemForm(false);
-  };
-
-  const handleEditItem = (index: number) => {
-    setShowNewItemForm(true);
-    setEditingItemIndex(index);
-    setItemToDuplicate(null);
-  };
+};
 
 
   const handleDeleteItem = async (index: number) => {
@@ -853,31 +875,6 @@ export function OrderForm({ order }: OrderFormProps) {
     }
     setIsStockAlertOpen(false);
   };
-
-  const onUpdateClicked = async (data: z.infer<typeof orderItemSchema>) => {
-    if (!isEditing || !initialData) {
-        return;
-    }
-
-    const hasProductionStarted = ['In Production', 'Pending Packing', 'Completed'].includes(initialData.orderItemStatus || '');
-
-    if (!hasProductionStarted) {
-        handleUpdateItem(data);
-        return;
-    }
-
-    // If production has started, we need to show a confirmation
-    const relatedStockRecords = await findFulfilledReadyStockByOrderItem(order!.id, initialData.id!);
-    
-    setRevertConfirmState({
-        isOpen: true,
-        records: relatedStockRecords,
-        onConfirm: () => {
-            setRevertConfirmState({ isOpen: false, records: [], onConfirm: () => {} });
-            handleUpdateItem(data);
-        }
-    });
-};
 
   const SubmitButton = () => {
     const text = isEditMode ? "Submit" : "Submit";
@@ -952,6 +949,45 @@ export function OrderForm({ order }: OrderFormProps) {
         isSubmitting={isSubmitting}
       />
       
+       <AlertDialog open={revertConfirmState.isOpen} onOpenChange={(open) => !open && setRevertConfirmState(prev => ({...prev, isOpen: false}))}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>Confirm Item Update</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        This item is already in production. Updating it will revert any inventory changes and reset its status to Draft. The following ready stock records will be removed. Are you sure you want to continue?
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <div className="max-h-60 overflow-y-auto border rounded-md">
+                     <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Item</TableHead>
+                                <TableHead className="text-right">Quantity</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {revertConfirmState.records.length > 0 ? (
+                                revertConfirmState.records.map(record => (
+                                    <TableRow key={record.id}>
+                                        <TableCell>{record.boardType} {record.thickness}mm {record.size}ft</TableCell>
+                                        <TableCell className="text-right">{record.readyQuantity}</TableCell>
+                                    </TableRow>
+                                ))
+                            ) : (
+                                <TableRow><TableCell colSpan={2} className="text-center text-muted-foreground">No fulfillment records to revert.</TableCell></TableRow>
+                            )}
+                        </TableBody>
+                    </Table>
+                </div>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={revertConfirmState.onConfirm}>
+                        Yes, Update & Revert
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+
       <Form {...form}>
         <form className="space-y-4">
           <Card>

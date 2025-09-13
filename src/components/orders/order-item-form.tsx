@@ -25,7 +25,7 @@ import { Check, ChevronsUpDown, Loader2, Pencil, AlertTriangle } from "lucide-re
 import { orderItemSchema } from "./order-form";
 import { cn } from "@/lib/utils";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '../ui/card';
-import { ProductConfig, ThicknessOption, ProductVariable, RawBoardStockItem, Order, OrderItem, ReadyBoardStockItem } from '@/lib/types';
+import { ProductConfig, ThicknessOption, ProductVariable, RawBoardStockItem, Order, OrderItem } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { getRawBoardStock, revertReadyBoardStockQuantity, findFulfilledReadyStockByOrderItem } from '@/data/inventory-data';
 import {
@@ -67,8 +67,6 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
     const [isStockAlertOpen, setIsStockAlertOpen] = React.useState(false);
     const [itemDataForAlert, setItemDataForAlert] = React.useState<z.infer<typeof orderItemSchema> | null>(null);
     const [stockInfoForAlert, setStockInfoForAlert] = React.useState<{ netQuantity: number } | null>(null);
-    const [revertConfirmState, setRevertConfirmState] = React.useState<{ isOpen: boolean, records: ReadyBoardStockItem[], onConfirm: () => void }>({ isOpen: false, records: [], onConfirm: () => {} });
-
     
     const [openPopovers, setOpenPopovers] = React.useState<PopoverState>({
         boardType: false, thickness: false, size: false, lamination: false,
@@ -182,7 +180,7 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
 
     const handleSave = form.handleSubmit(async (data) => {
         if (isEditing) {
-            await onUpdateClicked(data);
+            onSave(data);
             return;
         }
         
@@ -231,38 +229,6 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
             remainingqty: 0,
         });
     }
-    
-    const onUpdateClicked = async (data: z.infer<typeof orderItemSchema>) => {
-        if (!isEditing || !initialData) {
-            return;
-        }
-
-        const hasProductionStarted = ['In Production', 'Pending Packing', 'Completed'].includes(initialData.orderItemStatus || '');
-
-        if (!hasProductionStarted) {
-            onSave(data);
-            return;
-        }
-
-        // If production has started, we need to show a confirmation
-        const relatedStockRecords = await findFulfilledReadyStockByOrderItem(order!.id, initialData.id!);
-        
-        setRevertConfirmState({
-            isOpen: true,
-            records: relatedStockRecords,
-            onConfirm: () => {
-                const finalData = {
-                    ...data,
-                    orderItemStatus: 'Draft',
-                    remainingqty: data.quantity,
-                    remainingPackingQuantity: data.pvc && data.pvc !== 'No PVC' ? data.quantity : 0,
-                };
-                onSave(finalData);
-                setRevertConfirmState({ isOpen: false, records: [], onConfirm: () => {} });
-            }
-        });
-    };
-
 
     if (!productConfig) {
         return (
@@ -306,46 +272,6 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
                 </AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>
-
-        <AlertDialog open={revertConfirmState.isOpen} onOpenChange={(open) => !open && setRevertConfirmState(prev => ({...prev, isOpen: false}))}>
-            <AlertDialogContent>
-                <AlertDialogHeader>
-                    <AlertDialogTitle>Confirm Item Update</AlertDialogTitle>
-                    <AlertDialogDescription>
-                        This item is already in production. Updating it will revert any inventory changes and reset its status to Draft. The following ready stock records will be removed. Are you sure you want to continue?
-                    </AlertDialogDescription>
-                </AlertDialogHeader>
-                <div className="max-h-60 overflow-y-auto border rounded-md">
-                     <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Item</TableHead>
-                                <TableHead className="text-right">Quantity</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {revertConfirmState.records.length > 0 ? (
-                                revertConfirmState.records.map(record => (
-                                    <TableRow key={record.id}>
-                                        <TableCell>{record.boardType} {record.thickness}mm {record.size}ft</TableCell>
-                                        <TableCell className="text-right">{record.readyQuantity}</TableCell>
-                                    </TableRow>
-                                ))
-                            ) : (
-                                <TableRow><TableCell colSpan={2} className="text-center text-muted-foreground">No fulfillment records to revert.</TableCell></TableRow>
-                            )}
-                        </TableBody>
-                    </Table>
-                </div>
-                <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction onClick={revertConfirmState.onConfirm}>
-                        Yes, Update & Revert
-                    </AlertDialogAction>
-                </AlertDialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
-
 
         <Card>
             <CardHeader>
