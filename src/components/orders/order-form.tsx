@@ -751,6 +751,12 @@ export function OrderForm({ order }: OrderFormProps) {
     setItemToDuplicate(null);
   };
   
+  const handleEditItem = (index: number) => {
+    setEditingItemIndex(index);
+    setShowNewItemForm(true);
+    setItemToDuplicate(null);
+  };
+
   const handleUpdateItem = async (data: z.infer<typeof orderItemSchema>) => {
     if (editingItemIndex === null) return;
     
@@ -1251,3 +1257,5 @@ export function OrderForm({ order }: OrderFormProps) {
     </>
   );
 }
+
+    
