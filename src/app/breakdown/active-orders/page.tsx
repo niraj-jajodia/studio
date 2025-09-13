@@ -97,9 +97,9 @@ export default function ActiveOrdersBreakdownPage() {
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
-                                            <TableHead className="w-1/3">Board Type</TableHead>
-                                            <TableHead className="w-1/3">Thickness (mm)</TableHead>
-                                            <TableHead className="w-1/3">Size (ft)</TableHead>
+                                            <TableHead className="w-1/2">Board Type</TableHead>
+                                            <TableHead className="w-1/4">Thickness (mm)</TableHead>
+                                            <TableHead className="w-1/4">Size (ft)</TableHead>
                                             <TableHead className="text-right">Total Quantity (pcs)</TableHead>
                                         </TableRow>
                                     </TableHeader>
@@ -117,10 +117,10 @@ export default function ActiveOrdersBreakdownPage() {
                                                         <TableBody>
                                                             {rows.map(row => (
                                                                 <TableRow key={`${row.boardType}-${row.thickness}-${row.size}`}>
-                                                                    <TableCell className="w-1/3">{row.boardType}</TableCell>
-                                                                    <TableCell className="w-1/3">{row.thickness}</TableCell>
-                                                                    <TableCell className="w-1/3">{row.size}</TableCell>
-                                                                    <TableCell className="w-1/4 text-right font-medium">{row.quantity.toLocaleString('en-IN')}</TableCell>
+                                                                    <TableCell className="w-1/2">{row.boardType}</TableCell>
+                                                                    <TableCell className="w-1/4">{row.thickness}</TableCell>
+                                                                    <TableCell className="w-1/4">{row.size}</TableCell>
+                                                                    <TableCell className="text-right font-medium">{row.quantity.toLocaleString('en-IN')}</TableCell>
                                                                 </TableRow>
                                                             ))}
                                                         </TableBody>

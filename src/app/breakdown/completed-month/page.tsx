@@ -155,9 +155,9 @@ export default function CompletedMonthBreakdownPage() {
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead className="w-1/3">Board Type</TableHead>
-                                    <TableHead className="w-1/3">Thickness (mm)</TableHead>
-                                    <TableHead className="w-1/3">Size (ft)</TableHead>
+                                    <TableHead className="w-1/2">Board Type</TableHead>
+                                    <TableHead className="w-1/4">Thickness (mm)</TableHead>
+                                    <TableHead className="w-1/4">Size (ft)</TableHead>
                                     <TableHead className="text-right">Total Quantity (pcs)</TableHead>
                                 </TableRow>
                             </TableHeader>
@@ -168,17 +168,17 @@ export default function CompletedMonthBreakdownPage() {
                                     <AccordionItem value={boardType} key={boardType}>
                                         <AccordionTrigger className="flex w-full items-center justify-between p-2 font-bold hover:no-underline text-xs bg-muted/80 hover:bg-muted">
                                             <div className="flex-1 text-left">{boardType}</div>
-                                            <div className="w-1/4 text-right pr-12 font-bold">{subtotal.toLocaleString('en-IN')}</div>
+                                            <div className="text-right pr-12 font-bold">{subtotal.toLocaleString('en-IN')}</div>
                                         </AccordionTrigger>
                                         <AccordionContent>
                                             <Table className="bg-muted/30">
                                                 <TableBody>
                                                     {rows.map(row => (
                                                         <TableRow key={`${row.boardType}-${row.thickness}-${row.size}`}>
-                                                            <TableCell className="w-1/3">{row.boardType}</TableCell>
-                                                            <TableCell className="w-1/3">{row.thickness}</TableCell>
-                                                            <TableCell className="w-1/3">{row.size}</TableCell>
-                                                            <TableCell className="w-1/4 text-right font-medium">{row.quantity.toLocaleString('en-IN')}</TableCell>
+                                                            <TableCell className="w-1/2">{row.boardType}</TableCell>
+                                                            <TableCell className="w-1/4">{row.thickness}</TableCell>
+                                                            <TableCell className="w-1/4">{row.size}</TableCell>
+                                                            <TableCell className="text-right font-medium">{row.quantity.toLocaleString('en-IN')}</TableCell>
                                                         </TableRow>
                                                     ))}
                                                 </TableBody>
