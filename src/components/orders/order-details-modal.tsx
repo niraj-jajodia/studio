@@ -12,10 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import type { Order, OrderItem } from "@/lib/types";
-import { generateWhatsAppMessage } from "@/lib/utils";
 import { format } from "date-fns";
-import { useToast } from "@/hooks/use-toast";
-import { Copy } from "lucide-react";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "../ui/table";
 import { Badge } from "../ui/badge";
 
@@ -26,17 +23,7 @@ interface OrderDetailsModalProps {
 }
 
 export function OrderDetailsModal({ order, isOpen, onClose }: OrderDetailsModalProps) {
-  const { toast } = useToast();
   if (!order) return null;
-
-  const handleCopy = () => {
-    const message = generateWhatsAppMessage(order, "Created");
-    navigator.clipboard.writeText(message);
-    toast({
-      title: "Order Copied",
-      description: "Order details copied to clipboard.",
-    });
-  };
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
@@ -77,10 +64,6 @@ export function OrderDetailsModal({ order, isOpen, onClose }: OrderDetailsModalP
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Close</Button>
-          <Button onClick={handleCopy}>
-            <Copy className="mr-2 h-4 w-4" />
-            <span>Copy for WhatsApp</span>
-          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
