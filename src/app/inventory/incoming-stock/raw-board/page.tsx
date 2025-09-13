@@ -230,8 +230,8 @@ export default function RawBoardSupplyPage() {
                                 {supply.items.map((item, index) => (
                                     <TableRow key={index}>
                                         <TableCell>{item.boardType} {item.thickness}mm {item.size}ft</TableCell>
-                                        <TableCell>{item.aGradeQuantity}</TableCell>
-                                        <TableCell>{item.bGradeQuantity}</TableCell>
+                                        <TableCell>{item.aGradeQuantity.toLocaleString('en-IN')}</TableCell>
+                                        <TableCell>{item.bGradeQuantity.toLocaleString('en-IN')}</TableCell>
                                     </TableRow>
                                 ))}
                             </TableBody>
@@ -361,7 +361,7 @@ export default function RawBoardSupplyPage() {
                         <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
                             <Link href="/inventory/incoming-stock">
                                 <ArrowLeft className="mr-2 h-4 w-4" />
-                                Back to Inventory
+                                Back
                             </Link>
                         </Button>
                         <Button onClick={() => handleOpenModal(null)}>
@@ -396,8 +396,8 @@ export default function RawBoardSupplyPage() {
                                                             {supply.items.map((i, index) => (
                                                                 <div key={index} className="flex gap-2">
                                                                     <span>&bull; {i.boardType} {i.thickness}mm {i.size}ft:</span>
-                                                                    <span className="font-medium text-foreground">A: {i.aGradeQuantity || 0}</span>
-                                                                    <span className="font-medium text-destructive">B: {i.bGradeQuantity || 0}</span>
+                                                                    <span className="font-medium text-foreground">A: {i.aGradeQuantity.toLocaleString('en-IN')}</span>
+                                                                    <span className="font-medium text-destructive">B: {i.bGradeQuantity.toLocaleString('en-IN')}</span>
                                                                 </div>
                                                             ))}
                                                         </div>

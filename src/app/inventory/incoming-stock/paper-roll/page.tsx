@@ -227,7 +227,7 @@ export default function PaperRollSupplyPage() {
                                     <TableRow key={index}>
                                         <TableCell>{item.designName}</TableCell>
                                         <TableCell>{item.width}</TableCell>
-                                        <TableCell className="text-right">{item.quantity.toLocaleString()}</TableCell>
+                                        <TableCell className="text-right">{item.quantity.toLocaleString('en-IN')}</TableCell>
                                     </TableRow>
                                 ))}
                             </TableBody>
@@ -388,7 +388,7 @@ export default function PaperRollSupplyPage() {
                         <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
                             <Link href="/inventory/incoming-stock">
                                 <ArrowLeft className="mr-2 h-4 w-4" />
-                                Back to Inventory
+                                Back
                             </Link>
                         </Button>
                         <Button onClick={() => handleOpenModal(null)}>
