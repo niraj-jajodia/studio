@@ -144,10 +144,10 @@ function ErrorDetailModal({ error, onClose }: { error: string | null; onClose: (
         <AlertDialog open={!!error} onOpenChange={onClose}>
             <AlertDialogContent>
                 <AlertDialogHeader>
-                    <AlertDialogTitle className="flex items-center gap-2">
+                    <DialogTitle className="flex items-center gap-2">
                         <AlertTriangle className="text-destructive" />
                         An Error Occurred
-                    </AlertDialogTitle>
+                    </DialogTitle>
                     <DialogDescription>
                         There was a problem saving the order. Please review the details below.
                     </DialogDescription>
@@ -809,24 +809,9 @@ export function OrderForm({ order }: OrderFormProps) {
     const initialData = fields[editingItemIndex];
     if (!initialData) return;
 
-    const hasProductionStarted = ['In Production', 'Pending Packing', 'Completed'].includes(initialData.orderItemStatus || '');
-
-    if (hasProductionStarted) {
-        // Revert stock and update the item
-        await handleUpdateItem({
-            ...data,
-            orderItemStatus: 'Draft',
-            remainingqty: data.quantity,
-            remainingPackingQuantity: (data.pvc && data.pvc !== 'No PVC') ? data.quantity : 0,
-            isFulfilledFromStock: false,
-            fulfilledFromStockId: '',
-        });
-    } else {
-        // Just update if no production has started
-        await handleUpdateItem(data);
-    }
-  };
-
+    // Just update if no production has started
+    await handleUpdateItem(data);
+};
 
   const handleEditItem = (index: number) => {
     setShowNewItemForm(true);
@@ -1234,5 +1219,3 @@ export function OrderForm({ order }: OrderFormProps) {
     </>
   );
 }
-
-    
