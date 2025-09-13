@@ -209,6 +209,15 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
         Object.assign(inventoryUpdates, stockUpdates);
     }
 
+    // If order is cancelled, revert any fulfilled stock items
+    if (updates.status === 'cancelled' && oldOrderSafe) {
+        for (const item of oldOrderSafe.items) {
+            if (item.isFulfilledFromStock) {
+                await revertReadyBoardStockQuantity(orderId, item.id!);
+            }
+        }
+    }
+
     // Process newly fulfilled items
     if (updates.items && oldOrderSafe) {
         const oldFulfilledIds = new Set(oldOrderSafe.items.filter(i => i.isFulfilledFromStock).map(i => i.id));
@@ -859,39 +868,40 @@ export async function resetAllData(): Promise<void> {
 
 // --- ONE TIME MIGRATIONS ---
 export async function runPackingQuantityMigration(): Promise<{ processed: number; updated: number }> {
-    const ordersSnapshot = await get(query(ordersRef, orderByChild('status'), equalTo('active')));
-    if (!ordersSnapshot.exists()) {
+    const activeOrdersQuery = query(ref(db, 'orders'), orderByChild('status'), equalTo('active'));
+    const snapshot = await get(activeOrdersQuery);
+    if (!snapshot.exists()) {
         return { processed: 0, updated: 0 };
     }
-
+    
     const updates: Record<string, any> = {};
-    const orders = ordersSnapshot.val();
     let processedCount = 0;
     let updatedCount = 0;
 
-    for (const orderId in orders) {
+    const orders = snapshot.val();
+    for(const orderId in orders) {
         processedCount++;
         const order = orders[orderId] as Order;
         let orderNeedsUpdate = false;
-        
         const updatedItems = (order.items || []).map(item => {
             const needsPacking = item.pvc && item.pvc !== 'No PVC';
-            if (needsPacking && typeof item.remainingPackingQuantity !== 'number') {
+            if(needsPacking && typeof item.remainingPackingQuantity !== 'number') {
                 orderNeedsUpdate = true;
-                return { ...item, remainingPackingQuantity: item.quantity };
+                return {...item, remainingPackingQuantity: item.quantity };
             }
             return item;
         });
 
-        if (orderNeedsUpdate) {
-            updates[`orders/${orderId}/items`] = updatedItems;
+        if(orderNeedsUpdate) {
+            updates[`/orders/${orderId}/items`] = updatedItems;
             updatedCount++;
         }
     }
-    
-    if(Object.keys(updates).length > 0) {
+
+    if (Object.keys(updates).length > 0) {
         await update(ref(db), updates);
     }
-    
+
     return { processed: processedCount, updated: updatedCount };
 }
+
