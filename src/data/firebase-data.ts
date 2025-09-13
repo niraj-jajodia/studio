@@ -156,8 +156,8 @@ export async function addOrderFirebase(order: Omit<Order, 'id'>): Promise<Order>
     const updates: Record<string, any> = {};
     updates[`orders/${newId}`] = savableObject(savableOrder);
 
-    // Update raw board stock for draft items
-    const draftItems = savableOrder.items.filter(item => item.orderItemStatus === 'Draft' || !item.orderItemStatus);
+    // Update raw board stock for draft items that are not fulfilled from stock
+    const draftItems = savableOrder.items.filter(item => !item.isFulfilledFromStock && (item.orderItemStatus === 'Draft' || !item.orderItemStatus));
     if(draftItems.length > 0) {
         const stockUpdates = await updateRawBoardStockForOrderEdit([], draftItems);
         Object.assign(updates, stockUpdates);
@@ -213,7 +213,7 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
     if (updates.status === 'cancelled' && oldOrderSafe) {
         for (const item of oldOrderSafe.items) {
             if (item.isFulfilledFromStock) {
-                await revertReadyBoardStockQuantity(orderId, item.id!);
+                await revertReadyBoardStockQuantity(orderId, item.id);
             }
         }
     }
@@ -904,4 +904,5 @@ export async function runPackingQuantityMigration(): Promise<{ processed: number
 
     return { processed: processedCount, updated: updatedCount };
 }
+
 

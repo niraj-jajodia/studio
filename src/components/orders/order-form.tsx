@@ -187,7 +187,7 @@ export function OrderForm({ order }: OrderFormProps) {
     const [oldOrder, setOldOrder] = React.useState<Order | null>(null);
     const [submissionError, setSubmissionError] = React.useState<string | null>(null);
     const [customerSearch, setCustomerSearch] = React.useState('');
-    const [revertConfirmState, setRevertConfirmState] = React.useState<{ isOpen: boolean, records: ReadyBoardStockItem[], onConfirm: () => void }>({ isOpen: false, records: [], onConfirm: () => {} });
+    const [revertConfirmState, setRevertConfirmState] = React.useState<{ isOpen: boolean, onConfirm: () => void }>({ isOpen: false, onConfirm: () => {} });
 
 
     React.useEffect(() => {
@@ -824,12 +824,10 @@ export function OrderForm({ order }: OrderFormProps) {
     };
 
     if (isProductionStatus && order?.id) {
-        const records = await revertReadyBoardStockQuantity(order.id, originalItem.id!);
         setRevertConfirmState({ 
             isOpen: true, 
-            records, 
             onConfirm: () => {
-                setRevertConfirmState({ isOpen: false, records: [], onConfirm: () => {} });
+                setRevertConfirmState({ isOpen: false, onConfirm: () => {} });
                 proceedWithUpdate();
             } 
         });
@@ -960,31 +958,9 @@ export function OrderForm({ order }: OrderFormProps) {
                 <AlertDialogHeader>
                     <AlertDialogTitle>Confirm Item Update</AlertDialogTitle>
                     <AlertDialogDescription>
-                        This item is already in production. Updating it will revert any inventory changes and reset its status to Draft. The following ready stock records will be removed. Are you sure you want to continue?
+                        This item may already be in production. Updating it will revert any inventory changes and reset its status to Draft. Are you sure you want to continue?
                     </AlertDialogDescription>
                 </AlertDialogHeader>
-                <div className="max-h-60 overflow-y-auto border rounded-md">
-                     <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Item</TableHead>
-                                <TableHead className="text-right">Quantity</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {revertConfirmState.records.length > 0 ? (
-                                revertConfirmState.records.map(record => (
-                                    <TableRow key={record.id}>
-                                        <TableCell>{record.boardType} {record.thickness}mm {record.size}ft</TableCell>
-                                        <TableCell className="text-right">{record.readyQuantity}</TableCell>
-                                    </TableRow>
-                                ))
-                            ) : (
-                                <TableRow><TableCell colSpan={2} className="text-center text-muted-foreground">No fulfillment records to revert.</TableCell></TableRow>
-                            )}
-                        </TableBody>
-                    </Table>
-                </div>
                 <AlertDialogFooter>
                     <AlertDialogCancel>Cancel</AlertDialogCancel>
                     <AlertDialogAction onClick={revertConfirmState.onConfirm}>
@@ -1261,4 +1237,3 @@ export function OrderForm({ order }: OrderFormProps) {
     
 
     
-
