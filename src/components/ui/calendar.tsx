@@ -83,7 +83,7 @@ function Calendar({
                   handleChange(value)
                 }}
               >
-                <SelectTrigger className="pr-1.5 focus:ring-0 h-7 text-xs">
+                <SelectTrigger className="pr-1.5 focus:ring-0 h-7 text-xs px-2">
                   <SelectValue>{selected?.props?.children}</SelectValue>
                 </SelectTrigger>
                 <SelectContent position="popper">
