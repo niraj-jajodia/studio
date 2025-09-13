@@ -941,80 +941,64 @@ export function OrderForm({ order }: OrderFormProps) {
             <CardContent className="space-y-4">
                <div className="grid md:grid-cols-2 gap-4">
                   <FormField
-                      control={form.control}
-                      name="customerName"
-                      render={({ field }) => (
+                    control={form.control}
+                    name="customerName"
+                    render={({ field }) => (
                       <FormItem>
-                          <FormLabel className="text-xs">Customer Name</FormLabel>
-                            <Popover open={isCustomerPopoverOpen} onOpenChange={setIsCustomerPopoverOpen}>
-                                <PopoverTrigger asChild>
-                                    <FormControl>
-                                        <Button
-                                            variant="outline"
-                                            role="combobox"
-                                            disabled={isEditMode}
-                                            className={cn(
-                                                "w-full justify-between",
-                                                !field.value && "text-muted-foreground"
-                                            )}
+                        <FormLabel className="text-xs">Customer Name</FormLabel>
+                        <Popover open={isCustomerPopoverOpen} onOpenChange={setIsCustomerPopoverOpen}>
+                          <PopoverTrigger asChild>
+                            <FormControl>
+                               <Command>
+                                    <CommandInput 
+                                        placeholder="Select or create customer..." 
+                                        value={customerSearch}
+                                        onValueChange={setCustomerSearch}
+                                        disabled={isEditMode}
+                                        onFocus={() => setIsCustomerPopoverOpen(true)}
+                                    />
+                               </Command>
+                            </FormControl>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                            <CommandList>
+                                <CommandEmpty
+                                    onSelect={() => {
+                                        field.onChange(customerSearch);
+                                        form.setValue('contactNumber', '');
+                                        setIsCustomerPopoverOpen(false);
+                                        contactNumberRef.current?.focus();
+                                    }}
+                                >
+                                    <div className="p-2 text-sm cursor-pointer hover:bg-accent">Create "{customerSearch}"</div>
+                                </CommandEmpty>
+                                <CommandGroup>
+                                    {customers
+                                        .filter(c => c.name.toLowerCase().includes(customerSearch.toLowerCase()))
+                                        .map((customer) => (
+                                        <CommandItem
+                                            value={customer.name}
+                                            key={customer.id}
+                                            onSelect={() => {
+                                                field.onChange(customer.name);
+                                                setCustomerSearch(customer.name);
+                                                form.setValue("contactNumber", customer.contactNumber);
+                                                form.setValue("customerId", customer.id);
+                                                setIsCustomerPopoverOpen(false);
+                                                contactNumberRef.current?.focus();
+                                            }}
                                         >
-                                            {field.value ? (
-                                                customers.find((c) => c.name.toLowerCase() === field.value.toLowerCase())?.name || "New: " + field.value
-                                            ) : (
-                                                "Select or create customer..."
-                                            )}
-                                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                        </Button>
-                                    </FormControl>
-                                </PopoverTrigger>
-                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                    <Command>
-                                        <CommandInput
-                                            placeholder="Search or type to create..."
-                                            value={customerSearch}
-                                            onValueChange={setCustomerSearch}
-                                        />
-                                        <CommandList>
-                                            <CommandEmpty>
-                                                 <CommandItem
-                                                    onSelect={() => {
-                                                        field.onChange(customerSearch);
-                                                        form.setValue('contactNumber', '');
-                                                        setIsCustomerPopoverOpen(false);
-                                                        contactNumberRef.current?.focus();
-                                                    }}
-                                                 >
-                                                    Create "{customerSearch}"
-                                                </CommandItem>
-                                            </CommandEmpty>
-                                            <CommandGroup>
-                                                {customers
-                                                    .filter(c => c.name.toLowerCase().includes(customerSearch.toLowerCase()))
-                                                    .map((customer) => (
-                                                    <CommandItem
-                                                        value={customer.name}
-                                                        key={customer.id}
-                                                        onSelect={() => {
-                                                            field.onChange(customer.name);
-                                                            setCustomerSearch(customer.name);
-                                                            form.setValue("contactNumber", customer.contactNumber);
-                                                            form.setValue("customerId", customer.id);
-                                                            setIsCustomerPopoverOpen(false);
-                                                            contactNumberRef.current?.focus();
-                                                        }}
-                                                    >
-                                                        <Check className={cn("mr-2 h-4 w-4", customer.name === field.value ? "opacity-100" : "opacity-0")} />
-                                                        {customer.name}
-                                                    </CommandItem>
-                                                ))}
-                                            </CommandGroup>
-                                        </CommandList>
-                                    </Command>
-                                </PopoverContent>
-                            </Popover>
-                          <FormMessage />
+                                            <Check className={cn("mr-2 h-4 w-4", customer.name === field.value ? "opacity-100" : "opacity-0")} />
+                                            {customer.name}
+                                        </CommandItem>
+                                    ))}
+                                </CommandGroup>
+                            </CommandList>
+                          </PopoverContent>
+                        </Popover>
+                        <FormMessage />
                       </FormItem>
-                      )}
+                    )}
                   />
                   <FormField
                       control={form.control}
@@ -1034,9 +1018,7 @@ export function OrderForm({ order }: OrderFormProps) {
                       name="expectedDispatchDate"
                       render={({ field }) => (
                       <FormItem className="flex flex-col"><FormLabel className="text-xs">Expected Dispatch Date</FormLabel>
-                          <Popover open={isDatePickerOpen} onOpenChange={setIsDatePickerOpen}>
-                          <PopoverTrigger asChild>
-                              <FormControl>
+                          <Popover open={isDatePickerOpen} onOpenChange={setIsDatePickerOpen}><PopoverTrigger asChild><FormControl>
                               <Button
                                   ref={dispatchDateRef}
                                   variant={"outline"}
@@ -1052,9 +1034,7 @@ export function OrderForm({ order }: OrderFormProps) {
                                   )}
                                   <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
                               </Button>
-                              </FormControl>
-                          </PopoverTrigger>
-                          <PopoverContent className="w-auto p-0" align="start">
+                              </FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start">
                               <Calendar
                               mode="single"
                               selected={field.value}
@@ -1066,8 +1046,7 @@ export function OrderForm({ order }: OrderFormProps) {
                               disabled={(date) => date < new Date(new Date().setHours(0,0,0,0))}
                               initialFocus
                               />
-                          </PopoverContent>
-                          </Popover>
+                          </PopoverContent></Popover>
                           <FormMessage />
                       </FormItem>
                       )}
@@ -1206,5 +1185,7 @@ export function OrderForm({ order }: OrderFormProps) {
     </>
   );
 }
+
+    
 
     
