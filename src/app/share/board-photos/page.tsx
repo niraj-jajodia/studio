@@ -213,7 +213,8 @@ export default function BoardPhotosPage() {
                                 <Command><CommandInput placeholder="Search design..." /><CommandList><CommandEmpty>No design found.</CommandEmpty><CommandGroup>
                                         {designOptions.map(d => (
                                             <CommandItem value={d.value} key={d.id} onSelect={() => { setSelectedDesign(d.value); setIsPopoverOpen(false); }}>
-                                                {d.value}<Check className={cn("mr-2 h-4 w-4", d.value === selectedDesign ? "opacity-100" : "opacity-0")} />
+                                                <Check className={cn("mr-2 h-4 w-4", d.value === selectedDesign ? "opacity-100" : "opacity-0")} />
+                                                {d.value}
                                             </CommandItem>
                                         ))}
                                     </CommandGroup></CommandList>
