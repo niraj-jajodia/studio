@@ -661,7 +661,7 @@ export async function getBoardPhotos(): Promise<BoardPhoto[]> {
         const snapshot = await get(boardPhotosRef);
         if (snapshot.exists()) {
             const data = snapshot.val();
-            return Object.values(data).flatMap(design => Object.values(design as object)) as BoardPhoto[];
+            return Object.values(data) as BoardPhoto[];
         }
         return [];
     } catch (e) {
@@ -671,9 +671,9 @@ export async function getBoardPhotos(): Promise<BoardPhoto[]> {
 }
 
 export async function uploadBoardPhoto(designName: string, file: File): Promise<BoardPhoto> {
-    const newPhotoRef = push(ref(db, `boardPhotos/${designName}`));
+    const newPhotoRef = push(boardPhotosRef);
     const newId = newPhotoRef.key!;
-    const filePath = `boardPhotos/${designName}/${newId}-${file.name}`;
+    const filePath = `boardPhotos/${newId}/${file.name}`;
     const fileStorageRef = storageRef(storage, filePath);
 
     await uploadBytes(fileStorageRef, file);
@@ -691,7 +691,7 @@ export async function uploadBoardPhoto(designName: string, file: File): Promise<
 }
 
 export async function deleteBoardPhoto(photo: BoardPhoto): Promise<void> {
-    const dbRef = ref(db, `boardPhotos/${photo.designName}/${photo.id}`);
+    const dbRef = ref(db, `boardPhotos/${photo.id}`);
     try {
         const fileRef = storageRef(storage, photo.url);
         await deleteObject(fileRef);

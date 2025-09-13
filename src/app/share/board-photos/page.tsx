@@ -39,12 +39,13 @@ export default function BoardPhotosPage() {
 
     const fetchPhotosAndConfig = React.useCallback(async () => {
         setLoading(true);
+        setError(null);
         try {
             const [allPhotos, pConfig] = await Promise.all([
                 getBoardPhotos(),
                 getProductConfig()
             ]);
-            setPhotos(allPhotos.sort((a,b) => a.designName.localeCompare(b.designName)));
+            setPhotos(allPhotos.sort((a,b) => b.uploadedAt.localeCompare(a.uploadedAt)));
             setDesignOptions(pConfig.designOptions || []);
         } catch (error: any) {
             setError(error.message || "Failed to load photos or design data.");
