@@ -174,7 +174,6 @@ export function OrderForm({ order }: OrderFormProps) {
     const [showNewItemForm, setShowNewItemForm] = React.useState(false);
     const [isDatePickerOpen, setIsDatePickerOpen] = React.useState(false);
     const [isCustomerPopoverOpen, setIsCustomerPopoverOpen] = React.useState(false);
-    const [itemToUpdate, setItemToUpdate] = React.useState<{index: number, data: z.infer<typeof orderItemSchema>} | null>(null);
     const [formDataToSubmit, setFormDataToSubmit] = React.useState<OrderFormValues | null>(null);
     const [statusToSubmit, setStatusToSubmit] = React.useState<OrderStatus>('active');
     const [isStockAlertOpen, setIsStockAlertOpen] = React.useState(false);
@@ -187,6 +186,7 @@ export function OrderForm({ order }: OrderFormProps) {
     const [oldOrder, setOldOrder] = React.useState<Order | null>(null);
     const [submissionError, setSubmissionError] = React.useState<string | null>(null);
     const [customerSearch, setCustomerSearch] = React.useState('');
+    const [revertConfirmState, setRevertConfirmState] = React.useState<{ isOpen: boolean, records: ReadyBoardStockItem[], onConfirm: () => void }>({ isOpen: false, records: [], onConfirm: () => {} });
 
 
     React.useEffect(() => {
@@ -755,15 +755,8 @@ export function OrderForm({ order }: OrderFormProps) {
     if (editingItemIndex === null) return;
     
     const originalItem = fields[editingItemIndex];
-    if (originalItem && originalItem.isFulfilledFromStock && originalItem.fulfilledFromStockId && originalItem.orderId) {
-        await revertReadyBoardStockQuantity(originalItem.orderId, originalItem.id!);
-        setReadyStock(prevStock => prevStock.map(rs => 
-            rs.id === originalItem.fulfilledFromStockId 
-                ? { ...rs, readyQuantity: (rs.readyQuantity || 0) + originalItem.quantity } 
-                : rs
-        ));
-    }
-    
+    if (!originalItem) return;
+
     // Check if updating this item makes it a duplicate of another existing item
     const existingItems = getValues('items');
     const matchIndex = existingItems.findIndex((item, index) => 
@@ -794,6 +787,15 @@ export function OrderForm({ order }: OrderFormProps) {
         toast({ title: "Items Merged", description: "Your edit matched another item, so the quantities have been merged." });
     } else {
         // No match found, just update the item in place
+        if (originalItem.isFulfilledFromStock && originalItem.fulfilledFromStockId && originalItem.orderId) {
+            await revertReadyBoardStockQuantity(originalItem.orderId, originalItem.id!);
+            setReadyStock(prevStock => prevStock.map(rs => 
+                rs.id === originalItem.fulfilledFromStockId 
+                    ? { ...rs, readyQuantity: (rs.readyQuantity || 0) + originalItem.quantity } 
+                    : rs
+            ));
+        }
+        
         const updatedData = { ...data, remainingqty: data.quantity, remainingPackingQuantity: (data.pvc && data.pvc !== 'No PVC') ? data.quantity : data.remainingPackingQuantity };
         update(editingItemIndex, updatedData);
     }
@@ -801,13 +803,6 @@ export function OrderForm({ order }: OrderFormProps) {
     setEditingItemIndex(null);
     setShowNewItemForm(false);
   };
-
-  const onUpdateClicked = (data: z.infer<typeof orderItemSchema>) => {
-    if (editingItemIndex !== null) {
-      handleUpdateItem(data);
-    }
-  };
-
 
   const handleEditItem = (index: number) => {
     setShowNewItemForm(true);
@@ -858,6 +853,31 @@ export function OrderForm({ order }: OrderFormProps) {
     }
     setIsStockAlertOpen(false);
   };
+
+  const onUpdateClicked = async (data: z.infer<typeof orderItemSchema>) => {
+    if (!isEditing || !initialData) {
+        return;
+    }
+
+    const hasProductionStarted = ['In Production', 'Pending Packing', 'Completed'].includes(initialData.orderItemStatus || '');
+
+    if (!hasProductionStarted) {
+        handleUpdateItem(data);
+        return;
+    }
+
+    // If production has started, we need to show a confirmation
+    const relatedStockRecords = await findFulfilledReadyStockByOrderItem(order!.id, initialData.id!);
+    
+    setRevertConfirmState({
+        isOpen: true,
+        records: relatedStockRecords,
+        onConfirm: () => {
+            setRevertConfirmState({ isOpen: false, records: [], onConfirm: () => {} });
+            handleUpdateItem(data);
+        }
+    });
+};
 
   const SubmitButton = () => {
     const text = isEditMode ? "Submit" : "Submit";
@@ -1098,7 +1118,7 @@ export function OrderForm({ order }: OrderFormProps) {
           {(showNewItemForm) && productConfig && (
               <OrderItemForm 
                   key={editingItemIndex !== null ? fields[editingItemIndex]?.id : (itemToDuplicate?.id ?? 'new')}
-                  onSave={isEditing ? onUpdateClicked : handleAddNewItem}
+                  onSave={editingItemIndex !== null ? handleUpdateItem : handleAddNewItem}
                   onCancel={() => {
                       setShowNewItemForm(false);
                       setEditingItemIndex(null);
