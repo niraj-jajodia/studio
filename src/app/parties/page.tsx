@@ -273,6 +273,7 @@ export default function ManageCustomersPage() {
                         placeholder="Filter by party name..."
                         value={filterText}
                         onChange={(e) => setFilterText(e.target.value)}
+                        className="mb-4"
                     />
                 )}
 
