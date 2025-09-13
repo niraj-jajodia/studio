@@ -13,7 +13,8 @@ import { Label } from "@/components/ui/label";
 import { Loader2, Trash2, Pencil, AlertTriangle, PlusCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { addProductionReportEntry, getProductionReportEntry, deleteProductionReportEntry } from "@/data/production-reports-data";
-import { getPaperRollStock, calculateWeight } from "@/data/production-plan-data";
+import { calculateWeight } from "@/data/production-plan-data";
+import { getPaperRollStock } from "@/data/inventory-data";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import {
   AlertDialog,
@@ -25,7 +26,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
+import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "../ui/tooltip";
 import { Textarea } from "@/components/ui/textarea";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
@@ -177,7 +178,7 @@ export function ProductionReportCard({ item, machine, date, report: initialRepor
             if (machine === 'dryer') {
                 const dryerItem = item as DryerPlanEntry;
                 const stock = await getPaperRollStock();
-                const stockKey = `${dryerItem.design.replace(/[.$#\[\]/]/g, '_')}-${dryerItem.width}`;
+                const stockKey = `${dryerItem.design.replace(/[.$#[\]/]/g, '_')}-${dryerItem.width}`;
                 const paperStock = stock[stockKey];
                 if (paperStock) {
                     const gross = (paperStock.totalProcured || 0) - (paperStock.usedWeight || 0) - (paperStock.damagedWeight || 0) - (paperStock.inventoryAdjustment || 0);
