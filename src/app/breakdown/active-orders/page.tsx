@@ -12,13 +12,11 @@ import { ArrowLeft, Loader2 } from "lucide-react";
 import { getOrdersFirebase } from "@/data/firebase-data";
 import { MainLayout } from "@/components/layout/main-layout";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Order } from "@/lib/types";
+import { Order, OrderItem } from "@/lib/types";
 
-type BreakdownRow = {
-    boardType: string;
-    thickness: number;
-    size: string;
-    quantity: number;
+type BreakdownRow = OrderItem & {
+    customerName: string;
+    orderId: string;
 }
 
 export default function ActiveOrdersBreakdownPage() {
@@ -35,31 +33,16 @@ export default function ActiveOrdersBreakdownPage() {
         fetchOrders();
     }, []);
 
-    const activeOrderItems = orders
+    const activeOrderItems: BreakdownRow[] = orders
         .filter((o) => o.status === "active" || o.status === "completed")
-        .flatMap((o) => o.items);
+        .flatMap((o) => o.items.map(item => ({
+            ...item,
+            customerName: o.customerName,
+            orderId: o.id,
+        })));
 
-    const breakdown = activeOrderItems.reduce<Record<string, BreakdownRow>>((acc, item) => {
-        const key = `${item.boardType}-${item.thickness}-${item.size}`;
-        if (!acc[key]) {
-            acc[key] = {
-                boardType: item.boardType,
-                thickness: item.thickness,
-                size: item.size,
-                quantity: 0,
-            };
-        }
-        acc[key].quantity += item.quantity;
-        return acc;
-    }, {});
 
-    const breakdownData = Object.values(breakdown).sort((a, b) => {
-        if (a.boardType !== b.boardType) return a.boardType.localeCompare(b.boardType);
-        if (a.thickness !== b.thickness) return a.thickness - b.thickness;
-        return a.size.localeCompare(b.size);
-    });
-
-    const groupedData = breakdownData.reduce<Record<string, { subtotal: number, rows: BreakdownRow[] }>>((acc, row) => {
+    const groupedData = activeOrderItems.reduce<Record<string, { subtotal: number, rows: BreakdownRow[] }>>((acc, row) => {
         if (!acc[row.boardType]) {
             acc[row.boardType] = { subtotal: 0, rows: [] };
         }
@@ -67,8 +50,17 @@ export default function ActiveOrdersBreakdownPage() {
         acc[row.boardType].subtotal += row.quantity;
         return acc;
     }, {});
+    
+    // Sort rows within each group
+    Object.values(groupedData).forEach(group => {
+        group.rows.sort((a, b) => {
+            if (a.customerName !== b.customerName) return a.customerName.localeCompare(b.customerName);
+            if (a.thickness !== b.thickness) return a.thickness - b.thickness;
+            return a.size.localeCompare(b.size);
+        });
+    });
 
-    const grandTotal = breakdownData.reduce((sum, row) => sum + row.quantity, 0);
+    const grandTotal = activeOrderItems.reduce((sum, row) => sum + row.quantity, 0);
 
     return (
         <MainLayout>
@@ -97,29 +89,37 @@ export default function ActiveOrdersBreakdownPage() {
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
-                                            <TableHead className="w-1/2">Board Type</TableHead>
-                                            <TableHead className="w-1/4">Thickness (mm)</TableHead>
-                                            <TableHead className="w-1/4">Size (ft)</TableHead>
-                                            <TableHead className="text-right">Total Quantity (pcs)</TableHead>
+                                            <TableHead className="w-[150px]">Customer</TableHead>
+                                            <TableHead className="w-[100px]">Order ID</TableHead>
+                                            <TableHead>Board</TableHead>
+                                            <TableHead>Design 1</TableHead>
+                                            <TableHead>Design 2</TableHead>
+                                            <TableHead className="text-right">Qty (pcs)</TableHead>
                                         </TableRow>
                                     </TableHeader>
                                 </Table>
                                 {Object.keys(groupedData).length > 0 ? (
                                     <Accordion type="multiple" defaultValue={Object.keys(groupedData)} className="w-full">
-                                        {Object.entries(groupedData).map(([boardType, { subtotal, rows }]) => (
+                                        {Object.entries(groupedData).sort((a,b) => a[0].localeCompare(b[0])).map(([boardType, { subtotal, rows }]) => (
                                             <AccordionItem value={boardType} key={boardType}>
                                                 <AccordionTrigger className="flex w-full items-center justify-between p-2 font-bold hover:no-underline text-xs bg-muted/80 hover:bg-muted">
                                                     <div className="flex-1 text-left">{boardType}</div>
-                                                    <div className="w-1/4 text-right pr-12 font-bold">{subtotal.toLocaleString('en-IN')}</div>
+                                                    <div className="w-24 text-right pr-12 font-bold">{subtotal.toLocaleString('en-IN')}</div>
                                                 </AccordionTrigger>
                                                 <AccordionContent>
                                                     <Table className="bg-muted/30">
                                                         <TableBody>
                                                             {rows.map(row => (
-                                                                <TableRow key={`${row.boardType}-${row.thickness}-${row.size}`}>
-                                                                    <TableCell className="w-1/2">{row.boardType}</TableCell>
-                                                                    <TableCell className="w-1/4">{row.thickness}</TableCell>
-                                                                    <TableCell className="w-1/4">{row.size}</TableCell>
+                                                                <TableRow key={`${row.orderId}-${row.id}`}>
+                                                                    <TableCell className="w-[150px]">{row.customerName}</TableCell>
+                                                                    <TableCell className="w-[100px] text-xs">
+                                                                        <Link href={`/orders/${row.orderId}/edit`} className="text-primary hover:underline">
+                                                                            #{row.orderId.substring(0, 6)}...
+                                                                        </Link>
+                                                                    </TableCell>
+                                                                    <TableCell>{row.thickness}mm {row.size}ft</TableCell>
+                                                                    <TableCell>{row.side1Design || 'N/A'}</TableCell>
+                                                                    <TableCell>{row.side2Design || 'N/A'}</TableCell>
                                                                     <TableCell className="text-right font-medium">{row.quantity.toLocaleString('en-IN')}</TableCell>
                                                                 </TableRow>
                                                             ))}
@@ -133,7 +133,7 @@ export default function ActiveOrdersBreakdownPage() {
                                     <Table>
                                         <TableBody>
                                             <TableRow>
-                                                <TableCell colSpan={4} className="text-center">No active orders found.</TableCell>
+                                                <TableCell colSpan={6} className="text-center">No active orders found.</TableCell>
                                             </TableRow>
                                         </TableBody>
                                     </Table>
@@ -143,7 +143,7 @@ export default function ActiveOrdersBreakdownPage() {
                                     <Table>
                                         <TableFooter>
                                             <TableRow className="bg-primary/10 text-primary hover:bg-primary/20 text-xs font-bold">
-                                                <TableCell colSpan={3} className="text-right">Grand Total</TableCell>
+                                                <TableCell colSpan={5} className="text-right">Grand Total</TableCell>
                                                 <TableCell className="text-right">{grandTotal.toLocaleString('en-IN')}</TableCell>
                                             </TableRow>
                                         </TableFooter>
@@ -157,3 +157,4 @@ export default function ActiveOrdersBreakdownPage() {
         </MainLayout>
     );
 }
+
