@@ -91,9 +91,7 @@ export default function ActiveOrdersBreakdownPage() {
                                         <TableRow>
                                             <TableHead className="w-[150px]">Customer</TableHead>
                                             <TableHead className="w-[100px]">Order ID</TableHead>
-                                            <TableHead>Board</TableHead>
-                                            <TableHead>Design 1</TableHead>
-                                            <TableHead>Design 2</TableHead>
+                                            <TableHead>Item Details</TableHead>
                                             <TableHead className="text-right">Qty (pcs)</TableHead>
                                         </TableRow>
                                     </TableHeader>
@@ -109,7 +107,20 @@ export default function ActiveOrdersBreakdownPage() {
                                                 <AccordionContent>
                                                     <Table className="bg-muted/30">
                                                         <TableBody>
-                                                            {rows.map(row => (
+                                                            {rows.map(row => {
+                                                                const designString = [
+                                                                    row.side1Design,
+                                                                    (row.side2Design && row.side1Design !== row.side2Design) ? row.side2Design : null
+                                                                ].filter(Boolean).join(' / ');
+
+                                                                const details = [
+                                                                    row.lamination,
+                                                                    designString,
+                                                                    row.laminateFinish,
+                                                                    row.pvc
+                                                                ].filter(Boolean).join(' - ');
+
+                                                                return (
                                                                 <TableRow key={`${row.orderId}-${row.id}`}>
                                                                     <TableCell className="w-[150px]">{row.customerName}</TableCell>
                                                                     <TableCell className="w-[100px] text-xs">
@@ -117,12 +128,13 @@ export default function ActiveOrdersBreakdownPage() {
                                                                             #{row.orderId.substring(0, 6)}...
                                                                         </Link>
                                                                     </TableCell>
-                                                                    <TableCell>{row.thickness}mm {row.size}ft</TableCell>
-                                                                    <TableCell>{row.side1Design || 'N/A'}</TableCell>
-                                                                    <TableCell>{row.side2Design || 'N/A'}</TableCell>
+                                                                    <TableCell>
+                                                                        <div className="font-medium">{row.boardType} {row.thickness}mm {row.size}ft</div>
+                                                                        <div className="text-muted-foreground text-xs">{details}</div>
+                                                                    </TableCell>
                                                                     <TableCell className="text-right font-medium">{row.quantity.toLocaleString('en-IN')}</TableCell>
                                                                 </TableRow>
-                                                            ))}
+                                                            )})}
                                                         </TableBody>
                                                     </Table>
                                                 </AccordionContent>
@@ -143,7 +155,7 @@ export default function ActiveOrdersBreakdownPage() {
                                     <Table>
                                         <TableFooter>
                                             <TableRow className="bg-primary/10 text-primary hover:bg-primary/20 text-xs font-bold">
-                                                <TableCell colSpan={5} className="text-right">Grand Total</TableCell>
+                                                <TableCell colSpan={3} className="text-right">Grand Total</TableCell>
                                                 <TableCell className="text-right">{grandTotal.toLocaleString('en-IN')}</TableCell>
                                             </TableRow>
                                         </TableFooter>
