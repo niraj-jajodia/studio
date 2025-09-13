@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -158,18 +157,18 @@ export default function OrdersPage() {
                             </Link>
                         </Button>
                          <Dialog open={isFilterModalOpen} onOpenChange={setIsFilterModalOpen}>
-                            <DialogTrigger asChild>
-                                <TooltipProvider>
-                                    <Tooltip>
-                                        <TooltipTrigger asChild>
+                            <TooltipProvider>
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <DialogTrigger asChild>
                                             <Button variant="outline" size="icon">
                                                 <Filter className="h-4 w-4"/>
                                             </Button>
-                                        </TooltipTrigger>
-                                        <TooltipContent><p>Filter & Sort</p></TooltipContent>
-                                    </Tooltip>
-                                </TooltipProvider>
-                            </DialogTrigger>
+                                        </DialogTrigger>
+                                    </TooltipTrigger>
+                                    <TooltipContent><p>Filter & Sort</p></TooltipContent>
+                                </Tooltip>
+                            </TooltipProvider>
                             <DialogContent>
                                 <DialogHeader>
                                     <DialogTitle>Filter & Sort Orders</DialogTitle>
