@@ -8,11 +8,11 @@ import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, Table
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2, Filter } from "lucide-react";
 import { getOrdersFirebase } from "@/data/firebase-data";
 import { MainLayout } from "@/components/layout/main-layout";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Order, OrderItem } from "@/lib/types";
+import { Input } from "@/components/ui/input";
 
 type BreakdownRow = OrderItem & {
     customerName: string;
@@ -22,6 +22,13 @@ type BreakdownRow = OrderItem & {
 export default function ActiveOrdersBreakdownPage() {
     const [orders, setOrders] = React.useState<Order[]>([]);
     const [loading, setLoading] = React.useState(true);
+    const [filters, setFilters] = React.useState({
+        customerName: "",
+        boardType: "",
+        thickness: "",
+        size: "",
+        design: "",
+    });
 
     React.useEffect(() => {
         const fetchOrders = async () => {
@@ -33,34 +40,60 @@ export default function ActiveOrdersBreakdownPage() {
         fetchOrders();
     }, []);
 
-    const activeOrderItems: BreakdownRow[] = orders
-        .filter((o) => o.status === "active" || o.status === "completed")
-        .flatMap((o) => o.items.map(item => ({
-            ...item,
-            customerName: o.customerName,
-            orderId: o.id,
-        })));
+    const handleFilterChange = (field: keyof typeof filters, value: string) => {
+        setFilters(prev => ({...prev, [field]: value}));
+    }
 
+    const filteredItems = React.useMemo(() => {
+        const activeItems: BreakdownRow[] = orders
+            .filter((o) => o.status === "active" || o.status === "completed")
+            .flatMap((o) => o.items.map(item => ({
+                ...item,
+                customerName: o.customerName,
+                orderId: o.id,
+            })));
 
-    const groupedData = activeOrderItems.reduce<Record<string, { subtotal: number, rows: BreakdownRow[] }>>((acc, row) => {
-        if (!acc[row.boardType]) {
-            acc[row.boardType] = { subtotal: 0, rows: [] };
+        if (Object.values(filters).every(f => f === "")) {
+            return activeItems;
         }
-        acc[row.boardType].rows.push(row);
-        acc[row.boardType].subtotal += row.quantity;
-        return acc;
-    }, {});
-    
-    // Sort rows within each group
-    Object.values(groupedData).forEach(group => {
-        group.rows.sort((a, b) => {
-            if (a.customerName !== b.customerName) return a.customerName.localeCompare(b.customerName);
-            if (a.thickness !== b.thickness) return a.thickness - b.thickness;
-            return a.size.localeCompare(b.size);
-        });
-    });
 
-    const grandTotal = activeOrderItems.reduce((sum, row) => sum + row.quantity, 0);
+        return activeItems.filter(item => {
+            const customerMatch = !filters.customerName || item.customerName.toLowerCase().includes(filters.customerName.toLowerCase());
+            const boardTypeMatch = !filters.boardType || item.boardType.toLowerCase().includes(filters.boardType.toLowerCase());
+            const thicknessMatch = !filters.thickness || String(item.thickness).includes(filters.thickness);
+            const sizeMatch = !filters.size || item.size.toLowerCase().includes(filters.size.toLowerCase());
+            const designMatch = !filters.design || 
+                (item.side1Design || '').toLowerCase().includes(filters.design.toLowerCase()) ||
+                (item.side2Design || '').toLowerCase().includes(filters.design.toLowerCase());
+            
+            return customerMatch && boardTypeMatch && thicknessMatch && sizeMatch && designMatch;
+        });
+
+    }, [orders, filters]);
+
+
+    const groupedData = React.useMemo(() => {
+        const result = filteredItems.reduce<Record<string, { subtotal: number, rows: BreakdownRow[] }>>((acc, row) => {
+            if (!acc[row.boardType]) {
+                acc[row.boardType] = { subtotal: 0, rows: [] };
+            }
+            acc[row.boardType].rows.push(row);
+            acc[row.boardType].subtotal += row.quantity;
+            return acc;
+        }, {});
+        
+        Object.values(result).forEach(group => {
+            group.rows.sort((a, b) => {
+                if (a.customerName !== b.customerName) return a.customerName.localeCompare(b.customerName);
+                if (a.thickness !== b.thickness) return a.thickness - b.thickness;
+                return a.size.localeCompare(b.size);
+            });
+        });
+        return result;
+    }, [filteredItems]);
+
+
+    const grandTotal = filteredItems.reduce((sum, row) => sum + row.quantity, 0);
 
     return (
         <MainLayout>
@@ -77,6 +110,20 @@ export default function ActiveOrdersBreakdownPage() {
                         </Link>
                     </Button>
                 </div>
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2">
+                            <Filter className="h-5 w-5" /> Filters
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+                        <Input placeholder="Filter by Customer..." value={filters.customerName} onChange={e => handleFilterChange('customerName', e.target.value)} />
+                        <Input placeholder="Filter by Board Type..." value={filters.boardType} onChange={e => handleFilterChange('boardType', e.target.value)} />
+                        <Input placeholder="Filter by Thickness..." value={filters.thickness} onChange={e => handleFilterChange('thickness', e.target.value)} />
+                        <Input placeholder="Filter by Size..." value={filters.size} onChange={e => handleFilterChange('size', e.target.value)} />
+                        <Input placeholder="Filter by Design..." value={filters.design} onChange={e => handleFilterChange('design', e.target.value)} />
+                    </CardContent>
+                </Card>
                 <Card>
                     <CardHeader>
                         <CardTitle>Item Summary</CardTitle>
@@ -145,7 +192,7 @@ export default function ActiveOrdersBreakdownPage() {
                                     <Table>
                                         <TableBody>
                                             <TableRow>
-                                                <TableCell colSpan={6} className="text-center">No active orders found.</TableCell>
+                                                <TableCell colSpan={6} className="text-center">No items found for the current filters.</TableCell>
                                             </TableRow>
                                         </TableBody>
                                     </Table>
@@ -169,4 +216,3 @@ export default function ActiveOrdersBreakdownPage() {
         </MainLayout>
     );
 }
-
