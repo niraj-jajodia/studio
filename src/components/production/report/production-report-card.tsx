@@ -149,6 +149,8 @@ export function ProductionReportCard({ item, machine, date, report: initialRepor
     
     const { paperUsed, paperWastage } = watch();
 
+    const totalPaperUsedInForm = (paperUsed || 0) + (paperWastage || 0);
+
     const fetchReport = React.useCallback(async () => {
         setIsLoading(true);
         try {
@@ -289,7 +291,7 @@ export function ProductionReportCard({ item, machine, date, report: initialRepor
     const plannedQty = 'plannedQuantity' in item ? item.plannedQuantity : ('quantity' in item ? item.quantity : (item as KettlePlanEntry).batchWeight);
     const isCompleted = existingReport && existingReport.producedQty >= plannedQty;
 
-    const totalPaperUsed = (existingReport?.paperUsed || 0) + (existingReport?.paperWastage || 0);
+    const totalPaperUsedReport = (existingReport?.paperUsed || 0) + (existingReport?.paperWastage || 0);
 
     return (
         <>
@@ -357,8 +359,9 @@ export function ProductionReportCard({ item, machine, date, report: initialRepor
                                                 <Table>
                                                     <TableBody>
                                                         <TableRow><TableCell className="font-medium">Opening Weight</TableCell><TableCell className="text-right">{openingWeight.toFixed(2)} kgs</TableCell></TableRow>
-                                                        <TableRow><TableCell className="font-medium text-blue-600">Approx Required Weight</TableCell><TableCell className="text-right text-blue-600">{watch('producedQty') ? (watch('producedQty') || 0) * 0.00625 * Number((item as DryerPlanEntry).paperSize.split('x')[0]) * Number((item as DryerPlanEntry).paperSize.split('x')[1]).toFixed(2) : 0} kgs</TableCell></TableRow>
+                                                        <TableRow><TableCell className="font-medium text-destructive">Total Used Weight</TableCell><TableCell className="text-right text-destructive">{totalPaperUsedInForm.toFixed(2)} kgs</TableCell></TableRow>
                                                         <TableRow><TableCell className="font-medium">Closing Weight</TableCell><TableCell className="text-right">{closingWeight.toFixed(2)} kgs</TableCell></TableRow>
+                                                        <TableRow><TableCell className="font-medium text-blue-600">Approx Required Weight</TableCell><TableCell className="text-right text-blue-600">{watch('producedQty') ? calculateWeight({quantity: watch('producedQty'), paperSize: (item as DryerPlanEntry).paperSize}).toFixed(2) : 0} kgs</TableCell></TableRow>
                                                     </TableBody>
                                                 </Table>
                                             )}
@@ -446,7 +449,7 @@ export function ProductionReportCard({ item, machine, date, report: initialRepor
                         
                         {machine === 'dryer' ? (
                             <Badge variant="outline" className="text-blue-600">
-                                Used: {totalPaperUsed.toFixed(1)}kg
+                                Used: {totalPaperUsedReport.toFixed(1)}kg
                             </Badge>
                         ) : machine !== 'kettle' ? (
                             <Badge variant="outline" className="text-destructive">
