@@ -12,8 +12,8 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import { Input } from "../ui/input";
+import { Button } from "../ui/button";
 import { PlusCircle, ChevronsUpDown, Check, Weight, Share2, Loader2, Pencil, AlertTriangle } from "lucide-react";
 import { Textarea } from "../ui/textarea";
 import {
@@ -200,7 +200,7 @@ export function OrderForm({ order }: OrderFormProps) {
 
     const isEditMode = !!order?.id;
     
-    const getDefaultValues = (orderForForm?: Order | null): OrderFormValues => {
+    const getDefaultValues = React.useCallback((orderForForm?: Order | null): OrderFormValues => {
         if (!orderForForm) {
             return {
                 customerName: "",
@@ -211,7 +211,6 @@ export function OrderForm({ order }: OrderFormProps) {
                 totalWeight: 0,
             };
         }
-        setCustomerSearch(orderForForm.customerName); // sync search with initial data
         return {
             ...orderForForm,
             expectedDispatchDate: orderForForm.expectedDispatchDate ? new Date(orderForForm.expectedDispatchDate) : new Date(),
@@ -234,7 +233,7 @@ export function OrderForm({ order }: OrderFormProps) {
             contactNumber: orderForForm.contactNumber || "",
             totalWeight: orderForForm.totalWeight || 0,
         };
-    };
+    }, []);
 
     const form = useForm<OrderFormValues>({
         resolver: zodResolver(orderFormSchema),
@@ -246,10 +245,12 @@ export function OrderForm({ order }: OrderFormProps) {
     
     React.useEffect(() => {
         if (order) {
-            reset(getDefaultValues(order));
+            const defaultVals = getDefaultValues(order);
+            reset(defaultVals);
+            setCustomerSearch(order.customerName);
             setOldOrder(JSON.parse(JSON.stringify(order))); // Deep copy
         }
-    }, [order, reset]);
+    }, [order, reset, getDefaultValues]);
 
     const watchedItems = watch('items');
 
@@ -402,15 +403,15 @@ export function OrderForm({ order }: OrderFormProps) {
   const proceedWithSubmit = async (data: OrderFormValues, status: OrderStatus, itemsToPutOnHold: string[] = []) => {
       setFormDataToSubmit(data);
       setStatusToSubmit(status);
-      setFailingItems(itemsToPutOnHold.map(itemId => {
-          const item = data.items.find(i => i.id === itemId)!;
+      setFailingItems(itemsToPutOnHold.map(f => {
+          const item = data.items.find(i => i.id === f)!;
           return {
-              itemId,
+              itemId: f,
               boardType: item.boardType,
               thickness: item.thickness,
               size: item.size,
               orderQuantity: item.quantity,
-              netQuantity: failingItems.find(f => f.itemId === itemId)?.netQuantity ?? 0,
+              netQuantity: failingItems.find(fi => fi.itemId === f)?.netQuantity ?? 0,
           }
       }));
       await executeDatabaseOperations();
