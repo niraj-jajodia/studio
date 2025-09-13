@@ -38,6 +38,8 @@ import { OrderItemForm } from "@/components/orders/order-item-form";
 import { orderItemSchema } from "@/components/orders/order-form";
 import { PackingItemSelectionCard } from "@/components/production/packing/packing-item-selection-card";
 import { getReadyBoardStock } from "@/data/inventory-data";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 
 
 function ErrorDetailModal({ error, onClose }: { error: string | null; onClose: () => void }) {
@@ -93,44 +95,18 @@ export default function PackingPlanClientPage() {
         setLoading(true);
         setError(null);
         try {
-            const [allOrders, allReports, pConfig, packingItems, press1ItemsData, press2ItemsData, readyStock] = await Promise.all([
+            const [allOrders, allReports, pConfig, packingItems] = await Promise.all([
                 getOrdersFirebase(),
                 getProductionReports(),
                 getProductConfig(),
                 getPackingPlanEntries(dateParam),
-                getPress1PlanEntries(dateParam),
-                getPress2PlanEntries(dateParam),
-                getReadyBoardStock(),
             ]);
 
             setIsFrozen(!!allReports[dateParam]?.isFrozen);
             setPlannedItems(packingItems);
             setProductConfig(pConfig);
 
-            const allPressItems = [...Object.values(press1ItemsData), ...Object.values(press2ItemsData)];
-            const allPlannedItems = [...allPressItems, ...packingItems];
-            
-            const plannedQtyMap = allPlannedItems.reduce((acc, entry) => {
-                acc[entry.item.id!] = (acc[entry.item.id!] || 0) + entry.plannedQuantity;
-                return acc;
-            }, {} as Record<string, number>);
-
-            const readyStockMap = readyStock.reduce((acc, stockItem) => {
-                if(stockItem.orderItemId) {
-                    acc[stockItem.orderItemId] = (acc[stockItem.orderItemId] || 0) + stockItem.readyQuantity;
-                }
-                return acc;
-            }, {} as Record<string, number>);
-
-            const activeOrders = allOrders
-                .filter(o => o.status === 'active' || o.status === 'completed')
-                .map(order => ({
-                    ...order,
-                    items: order.items.map(item => ({
-                        ...item,
-                        remainingqty: (readyStockMap[item.id!] || 0) - (plannedQtyMap[item.id!] || 0)
-                    }))
-                }));
+            const activeOrders = allOrders.filter(o => o.status === 'active' || o.status === 'completed');
             
             setOrders(activeOrders);
 
@@ -179,6 +155,7 @@ export default function PackingPlanClientPage() {
     
      const itemsForSelectedOrder = React.useMemo(() => {
         if (!selectedOrder) return [];
+        // Use the latest version of the order from the state
         const refreshedOrder = orders.find(o => o.id === selectedOrder.id);
         if (!refreshedOrder) return [];
 
