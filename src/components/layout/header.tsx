@@ -48,6 +48,8 @@ export function Header() {
   const router = useRouter();
   const [isResetAlertOpen, setIsResetAlertOpen] = React.useState(false);
   const [isCalculatorOpen, setIsCalculatorOpen] = React.useState(false);
+  const [isNotificationsOpen, setIsNotificationsOpen] = React.useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = React.useState(false);
   const isAdmin = userDetails?.role === 'Admin';
   const isManager = userDetails?.role === 'Manager';
   const isManagerOrAdmin = isAdmin || isManager;
@@ -59,11 +61,31 @@ export function Header() {
     }
   }, [isManagerOrAdmin]);
 
+  const handleRefresh = () => {
+    window.location.reload();
+  }
+
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.shiftKey && event.key === 'C') {
-        event.preventDefault();
-        setIsCalculatorOpen(o => !o);
+      if (event.shiftKey) {
+          switch(event.key.toUpperCase()) {
+            case 'C':
+              event.preventDefault();
+              setIsCalculatorOpen(o => !o);
+              break;
+            case 'R':
+              event.preventDefault();
+              handleRefresh();
+              break;
+            case 'N':
+              event.preventDefault();
+              setIsNotificationsOpen(o => !o);
+              break;
+            case 'S':
+              event.preventDefault();
+              setIsSettingsOpen(o => !o);
+              break;
+          }
       }
     };
 
@@ -107,11 +129,6 @@ export function Header() {
         setIsResetAlertOpen(false);
     }
   };
-
-  const handleRefresh = () => {
-    window.location.reload();
-  }
-
 
   return (
     <>
@@ -179,20 +196,27 @@ export function Header() {
                             </Button>
                         </TooltipTrigger>
                         <TooltipContent>
-                            <p>Refresh</p>
+                            <p>Refresh (Shift+R)</p>
                         </TooltipContent>
                     </Tooltip>
                 </TooltipProvider>
-              {(isAdmin || isManager) && <NotificationsPopover />}
+              {(isAdmin || isManager) && <NotificationsPopover isOpen={isNotificationsOpen} onOpenChange={setIsNotificationsOpen} />}
               {user && (
-                  <DropdownMenu>
+                  <DropdownMenu open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
                       <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" className="relative h-8 w-8 rounded-full text-black dark:text-white">
-                              <Avatar className="h-8 w-8">
-                                  <AvatarImage src={userDetails?.photoURL || user?.photoURL || ''} alt={getDisplayName() || 'User'} />
-                                  <AvatarFallback>{getFallback()}</AvatarFallback>
-                              </Avatar>
-                          </Button>
+                           <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button variant="ghost" className="relative h-8 w-8 rounded-full text-black dark:text-white">
+                                      <Avatar className="h-8 w-8">
+                                          <AvatarImage src={userDetails?.photoURL || user?.photoURL || ''} alt={getDisplayName() || 'User'} />
+                                          <AvatarFallback>{getFallback()}</AvatarFallback>
+                                      </Avatar>
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent><p>Settings (Shift+S)</p></TooltipContent>
+                              </Tooltip>
+                           </TooltipProvider>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" className="text-foreground">
                           <DropdownMenuLabel>

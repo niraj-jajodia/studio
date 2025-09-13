@@ -15,13 +15,16 @@ import { formatDistanceToNow } from "date-fns";
 import { useRouter } from "next/navigation";
 import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 
+interface NotificationsPopoverProps {
+    isOpen: boolean;
+    onOpenChange: (open: boolean) => void;
+}
 
-export function NotificationsPopover() {
+export function NotificationsPopover({ isOpen, onOpenChange }: NotificationsPopoverProps) {
     const { user, setIsNavigating } = useAuth();
     const router = useRouter();
     const [notifications, setNotifications] = React.useState<Notification[]>([]);
     const [loading, setLoading] = React.useState(true);
-    const [isOpen, setIsOpen] = React.useState(false);
 
     const unreadCount = React.useMemo(() => notifications.filter(n => !n.read).length, [notifications]);
 
@@ -55,7 +58,7 @@ export function NotificationsPopover() {
     const handleNotificationClick = async (notification: Notification) => {
         if (!user) return;
         setIsNavigating(true);
-        setIsOpen(false);
+        onOpenChange(false);
         if(notification.orderId) {
             router.push(`/orders/${notification.orderId}/edit`);
         }
@@ -78,7 +81,7 @@ export function NotificationsPopover() {
 
 
     return (
-         <Popover open={isOpen} onOpenChange={setIsOpen}>
+         <Popover open={isOpen} onOpenChange={onOpenChange}>
             <TooltipProvider>
                 <Tooltip>
                     <TooltipTrigger asChild>
@@ -89,7 +92,7 @@ export function NotificationsPopover() {
                         </PopoverTrigger>
                     </TooltipTrigger>
                     <TooltipContent>
-                        <p>Notifications</p>
+                        <p>Notifications (Shift+N)</p>
                     </TooltipContent>
                 </Tooltip>
             </TooltipProvider>
