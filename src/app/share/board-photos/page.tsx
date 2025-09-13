@@ -9,7 +9,6 @@ import { ArrowLeft, Loader2, Upload, Trash2, Check, ChevronsUpDown, Eye, AlertTr
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
-import { useOrderFormData } from "@/hooks/use-order-form-data";
 import { BoardPhoto, ProductConfig } from "@/lib/types";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
@@ -17,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { getBoardPhotos, uploadBoardPhoto, deleteBoardPhoto } from "@/data/firebase-data";
+import { getBoardPhotos, uploadBoardPhoto, deleteBoardPhoto, getProductConfig } from "@/data/firebase-data";
 import { format } from "date-fns";
 
 const MAX_PHOTOS = 10;
@@ -27,7 +26,7 @@ const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
 export default function BoardPhotosPage() {
     const { setIsNavigating } = useAuth();
     const { toast } = useToast();
-    const { productConfig } = useOrderFormData();
+    const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
 
     const [loading, setLoading] = React.useState(true);
     const [uploading, setUploading] = React.useState(false);
@@ -39,10 +38,14 @@ export default function BoardPhotosPage() {
     const [isFilterVisible, setIsFilterVisible] = React.useState(false);
     const [designFilter, setDesignFilter] = React.useState("");
 
-    const fetchPhotos = React.useCallback(async () => {
+    const fetchPhotosAndConfig = React.useCallback(async () => {
         setLoading(true);
         try {
-            const allPhotos = await getBoardPhotos();
+            const [allPhotos, pConfig] = await Promise.all([
+                getBoardPhotos(),
+                getProductConfig()
+            ]);
+
             const groupedPhotos = allPhotos.reduce((acc, photo) => {
                 const { designName } = photo;
                 if (!acc[designName]) {
@@ -53,16 +56,17 @@ export default function BoardPhotosPage() {
             }, {} as Record<string, BoardPhoto[]>);
 
             setPhotos(groupedPhotos);
+            setProductConfig(pConfig);
         } catch (error) {
-            toast({ title: "Error", description: "Failed to load photos.", variant: "destructive" });
+            toast({ title: "Error", description: "Failed to load photos or design data.", variant: "destructive" });
         } finally {
             setLoading(false);
         }
     }, [toast]);
 
     React.useEffect(() => {
-        fetchPhotos();
-    }, [fetchPhotos]);
+        fetchPhotosAndConfig();
+    }, [fetchPhotosAndConfig]);
 
     const filteredPhotos = React.useMemo(() => {
         if (!designFilter) {
@@ -107,7 +111,7 @@ export default function BoardPhotosPage() {
             toast({ title: "Upload Successful", description: `${filesToUpload.length} photo(s) uploaded.` });
             setFilesToUpload([]);
             setSelectedDesign(null);
-            fetchPhotos();
+            fetchPhotosAndConfig();
         } catch (error) {
             toast({ title: "Upload Failed", description: "Could not upload photos.", variant: "destructive" });
         } finally {
@@ -120,7 +124,7 @@ export default function BoardPhotosPage() {
         try {
             await deleteBoardPhoto(photoToDelete);
             toast({ title: "Photo Deleted", variant: "destructive" });
-            fetchPhotos();
+            fetchPhotosAndConfig();
         } catch (error) {
             toast({ title: "Error", description: "Could not delete photo.", variant: "destructive" });
         } finally {
