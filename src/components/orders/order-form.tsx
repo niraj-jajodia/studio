@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -188,7 +187,6 @@ export function OrderForm({ order }: OrderFormProps) {
     const [oldOrder, setOldOrder] = React.useState<Order | null>(null);
     const [submissionError, setSubmissionError] = React.useState<string | null>(null);
     const [customerSearch, setCustomerSearch] = React.useState('');
-    const [revertConfirmState, setRevertConfirmState] = React.useState<{ isOpen: boolean, records: ReadyBoardStockItem[], onConfirm: () => void }>({ isOpen: false, records: [], onConfirm: () => {} });
 
 
     React.useEffect(() => {
@@ -806,6 +804,30 @@ export function OrderForm({ order }: OrderFormProps) {
     setShowNewItemForm(false);
   };
 
+  const onUpdateClicked = async (data: z.infer<typeof orderItemSchema>) => {
+    if (editingItemIndex === null) return;
+    const initialData = fields[editingItemIndex];
+    if (!initialData) return;
+
+    const hasProductionStarted = ['In Production', 'Pending Packing', 'Completed'].includes(initialData.orderItemStatus || '');
+
+    if (hasProductionStarted) {
+        // Revert stock and update the item
+        await handleUpdateItem({
+            ...data,
+            orderItemStatus: 'Draft',
+            remainingqty: data.quantity,
+            remainingPackingQuantity: (data.pvc && data.pvc !== 'No PVC') ? data.quantity : 0,
+            isFulfilledFromStock: false,
+            fulfilledFromStockId: '',
+        });
+    } else {
+        // Just update if no production has started
+        await handleUpdateItem(data);
+    }
+  };
+
+
   const handleEditItem = (index: number) => {
     setShowNewItemForm(true);
     setEditingItemIndex(index);
@@ -855,31 +877,6 @@ export function OrderForm({ order }: OrderFormProps) {
     }
     setIsStockAlertOpen(false);
   };
-
-  const onUpdateClicked = async (data: z.infer<typeof orderItemSchema>) => {
-    if (!isEditing || !initialData) {
-        return;
-    }
-
-    const hasProductionStarted = ['In Production', 'Pending Packing', 'Completed'].includes(initialData.orderItemStatus || '');
-
-    if (!hasProductionStarted) {
-        handleUpdateItem(data);
-        return;
-    }
-
-    // If production has started, we need to show a confirmation
-    const relatedStockRecords = await findFulfilledReadyStockByOrderItem(order!.id, initialData.id!);
-    
-    setRevertConfirmState({
-        isOpen: true,
-        records: relatedStockRecords,
-        onConfirm: () => {
-            setRevertConfirmState({ isOpen: false, records: [], onConfirm: () => {} });
-            handleUpdateItem(data);
-        }
-    });
-};
 
   const SubmitButton = () => {
     const text = isEditMode ? "Submit" : "Submit";
@@ -1239,10 +1236,3 @@ export function OrderForm({ order }: OrderFormProps) {
 }
 
     
-
-    
-
-    
-
-    
-
