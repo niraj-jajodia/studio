@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -6,7 +7,7 @@ import * as z from "zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, PlusCircle, ChevronsUpDown, Check, Undo2, Pencil, Trash2, Upload, Eye, FileSpreadsheet, Filter, Save, RefreshCw, Download } from "lucide-react";
+import { ArrowLeft, Loader2, PlusCircle, ChevronsUpDown, Check, Undo2, Pencil, Trash2, Upload, Eye, FileSpreadsheet, Filter, Save, RefreshCw, Download, DatabaseZap } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
@@ -67,6 +68,8 @@ export default function ReadyBoardStockPage() {
     const [itemToDelete, setItemToDelete] = React.useState<ReadyBoardStockItem | null>(null);
     const [itemToMove, setItemToMove] = React.useState<ReadyBoardStockItem | null>(null);
     const importInputRef = React.useRef<HTMLInputElement>(null);
+    const [isConsolidateAlertOpen, setIsConsolidateAlertOpen] = React.useState(false);
+
     
     const [filters, setFilters] = React.useState({
         text: "",
@@ -337,8 +340,8 @@ export default function ReadyBoardStockPage() {
                 ...data,
                 readyQuantity: data.quantity, // Map quantity to readyQuantity
                 orderId: 'Stock',
-                orderItemId: 'Stock',
-                customerName: 'Stock',
+                orderItemId: '',
+                customerName: '',
                 orderQuantity: data.quantity,
             });
             toast({ title: "Success", description: "New stock item added."});
@@ -352,6 +355,63 @@ export default function ReadyBoardStockPage() {
             setSaving(false);
         }
     };
+    
+    const handleConsolidateStock = async () => {
+        setIsConsolidateAlertOpen(false);
+        setSaving(true);
+        try {
+            // 1. Group identical "Stock" items
+            const stockGroups: Record<string, ReadyBoardStockItem[]> = {};
+            const otherItems: ReadyBoardStockItem[] = [];
+
+            stockData.forEach(item => {
+                if (item.orderId.toLowerCase() === 'stock') {
+                    // Create a unique key based on all properties except quantity and IDs
+                    const key = `${item.boardType}-${item.thickness}-${item.size}-${item.lamination}-${item.laminateFinish || ''}-${item.pvc || ''}-${item.side1Design || ''}-${item.side2Design || ''}`;
+                    if (!stockGroups[key]) {
+                        stockGroups[key] = [];
+                    }
+                    stockGroups[key].push(item);
+                } else {
+                    otherItems.push(item);
+                }
+            });
+
+            // 2. Merge groups and filter out zero-quantity items
+            const consolidatedStock: ReadyBoardStockItem[] = [];
+            for (const key in stockGroups) {
+                const group = stockGroups[key];
+                if (group.length > 1) {
+                    const totalReadyQuantity = group.reduce((sum, item) => sum + item.readyQuantity, 0);
+                    const totalOrderQuantity = group.reduce((sum, item) => sum + (item.orderQuantity || 0), 0);
+                    
+                    if (totalReadyQuantity > 0) {
+                        const mergedItem = { ...group[0], readyQuantity: totalReadyQuantity, orderQuantity: totalOrderQuantity };
+                        consolidatedStock.push(mergedItem);
+                    }
+                } else if (group[0].readyQuantity > 0) {
+                    consolidatedStock.push(group[0]); // Keep single items if they have quantity
+                }
+            }
+
+            // 3. Add back the non-stock items that have quantity
+            const finalStockList = [
+                ...consolidatedStock,
+                ...otherItems.filter(item => item.readyQuantity > 0)
+            ];
+
+            // 4. Update state and save
+            await setReadyBoardStock(finalStockList);
+            setStockData(finalStockList);
+
+            toast({ title: "Consolidation Complete", description: "Duplicate stock items merged and zero-quantity items removed." });
+
+        } catch (e) {
+            toast({ title: "Error", description: "Failed to consolidate stock.", variant: "destructive" });
+        } finally {
+            setSaving(false);
+        }
+    }
 
 
     if (loading) {
@@ -366,6 +426,22 @@ export default function ReadyBoardStockPage() {
     
     return (
         <MainLayout>
+            <AlertDialog open={isConsolidateAlertOpen} onOpenChange={setIsConsolidateAlertOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will merge all identical "Stock" items into single entries and permanently delete any items with a ready quantity of zero. This action cannot be undone.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleConsolidateStock}>
+                            Yes, Consolidate
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
             <AlertDialog open={!!itemToDelete} onOpenChange={setItemToDelete}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
@@ -497,6 +573,14 @@ export default function ReadyBoardStockPage() {
                                             </Button>
                                         </TooltipTrigger>
                                         <TooltipContent><p>Add Stock</p></TooltipContent>
+                                    </Tooltip>
+                                     <Tooltip>
+                                        <TooltipTrigger asChild>
+                                            <Button variant="destructive" size="icon" onClick={() => setIsConsolidateAlertOpen(true)}>
+                                                <DatabaseZap className="h-4 w-4" />
+                                            </Button>
+                                        </TooltipTrigger>
+                                        <TooltipContent><p>Consolidate Stock</p></TooltipContent>
                                     </Tooltip>
                                     <Tooltip>
                                         <TooltipTrigger asChild>
