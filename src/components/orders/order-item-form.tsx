@@ -182,7 +182,7 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
 
     const handleSave = form.handleSubmit(async (data) => {
         if (isEditing) {
-            onSave(data);
+            await onUpdateClicked(data);
             return;
         }
         
@@ -232,6 +232,38 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
         });
     }
     
+    const onUpdateClicked = async (data: z.infer<typeof orderItemSchema>) => {
+        if (!isEditing || !initialData) {
+            return;
+        }
+
+        const hasProductionStarted = ['In Production', 'Pending Packing', 'Completed'].includes(initialData.orderItemStatus || '');
+
+        if (!hasProductionStarted) {
+            onSave(data);
+            return;
+        }
+
+        // If production has started, we need to show a confirmation
+        const relatedStockRecords = await findFulfilledReadyStockByOrderItem(order!.id, initialData.id!);
+        
+        setRevertConfirmState({
+            isOpen: true,
+            records: relatedStockRecords,
+            onConfirm: () => {
+                const finalData = {
+                    ...data,
+                    orderItemStatus: 'Draft',
+                    remainingqty: data.quantity,
+                    remainingPackingQuantity: data.pvc && data.pvc !== 'No PVC' ? data.quantity : 0,
+                };
+                onSave(finalData);
+                setRevertConfirmState({ isOpen: false, records: [], onConfirm: () => {} });
+            }
+        });
+    };
+
+
     if (!productConfig) {
         return (
             <Card>

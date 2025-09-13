@@ -337,6 +337,7 @@ export async function revertReadyBoardStockQuantity(orderId: string, orderItemId
             updates[`fulfillInventoryMapping/${keyToDelete}`] = null;
         }
     } else {
+        // Fallback for items that might have been fulfilled before mapping was implemented.
         const q = query(readyBoardStockRef, orderByChild('orderItemId'), equalTo(orderItemId));
         const stockSnapshot = await get(q);
         if (stockSnapshot.exists()) {
@@ -1236,6 +1237,7 @@ export async function migratePackingQuantities(): Promise<{ processed: number, u
 
     return { processed: processedCount, updated: updatedCount };
 }
+
 
 
 
