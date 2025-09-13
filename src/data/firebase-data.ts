@@ -1,7 +1,7 @@
 
 
 import { db, storage } from "@/lib/firebase";
-import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem, BoardPhoto, StockAllocation, OrderItem, FulfillInventoryMapping, Notification, Certificate, DailyCashExpense, CashExpenseTotals } from "@/lib/types";
+import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem, BoardPhoto, StockAllocation, OrderItem, FulfillInventoryMapping, Notification, Certificate, DailyCashExpense, CashExpenseTotals, DispatchPlan, ProductionPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, DryerPlanEntry, KettlePlanEntry } from "@/lib/types";
 import { get, ref, remove, set, update, push, increment, query, orderByChild, equalTo } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, listAll, deleteObject } from "firebase/storage";
 import { designOptions as defaultDesignOptions } from "./design-options";
@@ -17,6 +17,8 @@ const notificationsRef = ref(db, 'notifications');
 const certificatesRef = ref(db, 'certificates');
 const boardPhotosRef = ref(db, 'boardPhotos');
 const totalsRef = ref(db, 'cashExpenseTotals');
+const productionPlanRef = ref(db, 'productionPlan');
+const dispatchPlansRef = ref(db, 'dispatchPlans');
 
 
 
@@ -370,25 +372,68 @@ export async function deleteCustomerFirebase(customerId: string): Promise<void> 
 }
 
 export async function mergeCustomers(sourceCustomerId: string, targetCustomer: Customer): Promise<void> {
-    const allOrders = await getOrdersFirebase();
-    const ordersToUpdate = allOrders.filter(order => order.customerId === sourceCustomerId);
-
-    if (ordersToUpdate.length === 0) {
-        // No orders to update, just delete the source customer
-        await deleteCustomerFirebase(sourceCustomerId);
-        return;
-    }
-
+    const [allOrdersSnapshot, allProdPlansSnapshot, allDispatchPlansSnapshot] = await Promise.all([
+        get(ordersRef),
+        get(productionPlanRef),
+        get(dispatchPlansRef)
+    ]);
+    
     const updates: Record<string, any> = {};
 
-    for (const order of ordersToUpdate) {
-        updates[`orders/${order.id}/customerId`] = targetCustomer.id;
-        updates[`orders/${order.id}/customerName`] = targetCustomer.name;
+    // 1. Update Orders
+    if (allOrdersSnapshot.exists()) {
+        const allOrders: Record<string, Order> = allOrdersSnapshot.val();
+        for (const orderId in allOrders) {
+            if (allOrders[orderId].customerId === sourceCustomerId) {
+                updates[`orders/${orderId}/customerId`] = targetCustomer.id;
+                updates[`orders/${orderId}/customerName`] = targetCustomer.name;
+            }
+        }
     }
 
-    // After re-assigning orders, delete the old customer
+    // 2. Update Production Plans
+    if (allProdPlansSnapshot.exists()) {
+        const allProdPlans: Record<string, Record<string, Record<string, ProductionPlanEntry>>> = allProdPlansSnapshot.val();
+        for (const date in allProdPlans) {
+            for (const machine in allProdPlans[date]) {
+                if (machine === 'dryer' || machine === 'kettle' || machine === 'isFrozen') continue; // These don't have order-specific data
+                const machinePlan = allProdPlans[date][machine];
+                for (const entryId in machinePlan) {
+                    if (machinePlan[entryId].order?.customerId === sourceCustomerId) {
+                        updates[`productionPlan/${date}/${machine}/${entryId}/customerName`] = targetCustomer.name;
+                        updates[`productionPlan/${date}/${machine}/${entryId}/order/customerName`] = targetCustomer.name;
+                        updates[`productionPlan/${date}/${machine}/${entryId}/order/customerId`] = targetCustomer.id;
+                    }
+                }
+            }
+        }
+    }
+
+    // 3. Update Dispatch Plans
+    if (allDispatchPlansSnapshot.exists()) {
+        const allDispatchPlans: Record<string, Record<string, DispatchPlan>> = allDispatchPlansSnapshot.val();
+        for (const date in allDispatchPlans) {
+            for (const planId in allDispatchPlans[date]) {
+                const plan = allDispatchPlans[date][planId];
+                let planUpdated = false;
+                const updatedItems = plan.items.map(item => {
+                    if (allOrders[item.orderId]?.customerId === sourceCustomerId) {
+                        planUpdated = true;
+                        return { ...item, customerName: targetCustomer.name };
+                    }
+                    return item;
+                });
+                if (planUpdated) {
+                    updates[`dispatchPlans/${date}/${planId}/items`] = updatedItems;
+                }
+            }
+        }
+    }
+
+    // 4. Delete the old customer record
     updates[`customers/${sourceCustomerId}`] = null;
 
+    // Execute all updates atomically
     await update(ref(db), updates);
 }
 
