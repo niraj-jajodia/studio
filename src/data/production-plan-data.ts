@@ -304,33 +304,48 @@ export async function deletePress1PlanEntry(date: string, entryId: string): Prom
     if (!snapshot.exists()) {
         throw new Error(`Plan entry ${entryId} not found for deletion.`);
     }
-    
+    const entryToDelete: Press1PlanEntry = snapshot.val();
     const stockUpdates: Record<string, any> = {};
 
     const mappingResult = await findMappingByPlanId(entryId);
     
-    if (!mappingResult) {
-        throw new Error(`Fulfillment mapping not found for plan ID: ${entryId}. Cannot safely delete.`);
-    }
+    let paperAllocations: Record<string, Record<string, number>> | undefined;
+    let orderId: string;
+    let orderItemId: string;
+    let plannedQuantity: number;
 
-    const { key: mappingKey, mapping } = mappingResult;
+    if (mappingResult) {
+        const { key: mappingKey, mapping } = mappingResult;
+        paperAllocations = mapping.paperAllocations;
+        orderId = mapping.orderId;
+        orderItemId = mapping.orderItemId;
+        plannedQuantity = mapping.orderItem?.plannedQuantity ?? entryToDelete.plannedQuantity;
+        // Mark the mapping for deletion
+        stockUpdates[`fulfillPaperInventoryMapping/${mappingKey}`] = null;
+    } else {
+        // Fallback for older entries without a mapping
+        paperAllocations = entryToDelete.selectedPaper;
+        orderId = entryToDelete.orderId;
+        orderItemId = entryToDelete.item.id!;
+        plannedQuantity = entryToDelete.plannedQuantity;
+    }
         
     // Revert AC Room paper stock
-    if (mapping.paperAllocations) {
-        await updateBlockedPaperForPress(stockUpdates, mapping.paperAllocations, -1);
+    if (paperAllocations) {
+        await updateBlockedPaperForPress(stockUpdates, paperAllocations, -1);
     }
 
     // Revert order item quantity and status
-    const order = await getOrderByIdFirebase(mapping.orderId);
+    const order = await getOrderByIdFirebase(orderId);
     if (order) {
         let itemUpdated = false;
         const updatedItems = order.items.map(item => {
-            if (item.id === mapping.orderItemId) {
+            if (item.id === orderItemId) {
                 itemUpdated = true;
                 const currentRemaining = typeof item.remainingqty === 'number' ? item.remainingqty : item.quantity;
-                const plannedQty = typeof mapping.orderItem.plannedQuantity === 'number' ? mapping.orderItem.plannedQuantity : 0;
+                const qtyToRevert = typeof plannedQuantity === 'number' ? plannedQuantity : 0;
                 
-                const newRemainingQty = currentRemaining + plannedQty;
+                const newRemainingQty = currentRemaining + qtyToRevert;
 
                 if (isNaN(newRemainingQty)) {
                     console.error("NaN detected in remaining quantity calculation.", { currentRemaining, plannedQty });
@@ -347,10 +362,9 @@ export async function deletePress1PlanEntry(date: string, entryId: string): Prom
             await updateOrderFirebase(order.id, { items: updatedItems }, order);
         }
     } else {
-        throw new Error(`Original order ${mapping.orderId} not found for item update.`);
+        // Continue deletion even if original order is not found, as it might have been deleted.
+        console.warn(`Original order ${orderId} not found for item update during plan deletion.`);
     }
-    // Delete the mapping record
-    stockUpdates[`fulfillPaperInventoryMapping/${mappingKey}`] = null;
     
     // Delete the plan entry itself
     stockUpdates[`productionPlan/${date}/press1/${entryId}`] = null;
@@ -441,39 +455,54 @@ export async function deletePress2PlanEntry(date: string, entryId: string): Prom
     if (!snapshot.exists()) {
         throw new Error(`Plan entry ${entryId} not found for deletion.`);
     }
-    
+    const entryToDelete: Press2PlanEntry = snapshot.val();
     const stockUpdates: Record<string, any> = {};
 
     const mappingResult = await findMappingByPlanId(entryId);
-    
-    if (!mappingResult) {
-        throw new Error(`Fulfillment mapping not found for plan ID: ${entryId}. Cannot safely delete.`);
-    }
 
-    const { key: mappingKey, mapping } = mappingResult;
+    let paperAllocations: Record<string, Record<string, number>> | undefined;
+    let orderId: string;
+    let orderItemId: string;
+    let plannedQuantity: number;
+
+    if (mappingResult) {
+        const { key: mappingKey, mapping } = mappingResult;
+        paperAllocations = mapping.paperAllocations;
+        orderId = mapping.orderId;
+        orderItemId = mapping.orderItemId;
+        plannedQuantity = mapping.orderItem?.plannedQuantity ?? entryToDelete.plannedQuantity;
+        // Mark the mapping for deletion
+        stockUpdates[`fulfillPaperInventoryMapping/${mappingKey}`] = null;
+    } else {
+        // Fallback for older entries without a mapping
+        paperAllocations = entryToDelete.selectedPaper;
+        orderId = entryToDelete.orderId;
+        orderItemId = entryToDelete.item.id!;
+        plannedQuantity = entryToDelete.plannedQuantity;
+    }
         
     // Revert AC Room paper stock
-    if (mapping.paperAllocations) {
-        await updateBlockedPaperForPress(stockUpdates, mapping.paperAllocations, -1);
+    if (paperAllocations) {
+        await updateBlockedPaperForPress(stockUpdates, paperAllocations, -1);
     }
 
     // Revert order item quantity and status
-    const order = await getOrderByIdFirebase(mapping.orderId);
+    const order = await getOrderByIdFirebase(orderId);
     if (order) {
         let itemUpdated = false;
         const updatedItems = order.items.map(item => {
-            if (item.id === mapping.orderItemId) {
+            if (item.id === orderItemId) {
                 itemUpdated = true;
                 const currentRemaining = typeof item.remainingqty === 'number' ? item.remainingqty : item.quantity;
-                const plannedQty = typeof mapping.orderItem.plannedQuantity === 'number' ? mapping.orderItem.plannedQuantity : 0;
+                const qtyToRevert = typeof plannedQuantity === 'number' ? plannedQuantity : 0;
                 
-                const newRemainingQty = currentRemaining + plannedQty;
+                const newRemainingQty = currentRemaining + qtyToRevert;
 
                 if (isNaN(newRemainingQty)) {
-                    console.error("NaN detected in remaining quantity calculation.", { currentRemaining, plannedQty });
+                    console.error("NaN detected in remaining quantity calculation.", { currentRemaining, plannedQuantity });
                     throw new Error("Calculation for remaining quantity resulted in NaN.");
                 }
-
+                
                 const newStatus = newRemainingQty >= item.quantity ? 'Draft' : item.orderItemStatus;
                 return { ...item, remainingqty: newRemainingQty, orderItemStatus: newStatus };
             }
@@ -484,10 +513,8 @@ export async function deletePress2PlanEntry(date: string, entryId: string): Prom
             await updateOrderFirebase(order.id, { items: updatedItems }, order);
         }
     } else {
-        throw new Error(`Original order ${mapping.orderId} not found for item update.`);
+        console.warn(`Original order ${orderId} not found for item update during plan deletion.`);
     }
-    // Delete the mapping record
-    stockUpdates[`fulfillPaperInventoryMapping/${mappingKey}`] = null;
     
     // Delete the plan entry itself
     stockUpdates[`productionPlan/${date}/press2/${entryId}`] = null;
@@ -721,5 +748,6 @@ export async function unfreezeDay(dateString: string): Promise<void> {
     return update(ref(db), updates);
 }
     
+
 
 
