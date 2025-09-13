@@ -16,22 +16,16 @@ import { getProductionReports } from "@/data/production-reports-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format, parseISO } from "date-fns";
-import { useSearchParams, useRouter } from "next/navigation";
-import { PackingItemSelectionCard } from "@/components/production/packing/packing-item-selection-card";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
 import { Check, ChevronsUpDown } from "lucide-react";
+import { PackingItemSelectionCard } from "@/components/production/packing/packing-item-selection-card";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+import { getReadyBoardStock } from "@/data/inventory-data";
+
 
 function ErrorDetailModal({ error, onClose }: { error: string | null; onClose: () => void }) {
     if (!error) return null;
@@ -86,13 +80,14 @@ export default function PackingPlanClientPage() {
         setLoading(true);
         setError(null);
         try {
-            const [allOrders, allReports, pConfig, packingItems, press1ItemsData, press2ItemsData] = await Promise.all([
+            const [allOrders, allReports, pConfig, packingItems, press1ItemsData, press2ItemsData, readyStock] = await Promise.all([
                 getOrdersFirebase(),
                 getProductionReports(),
                 getProductConfig(),
                 getPackingPlanEntries(dateParam),
                 getPress1PlanEntries(dateParam),
                 getPress2PlanEntries(dateParam),
+                getReadyBoardStock(),
             ]);
 
             setIsFrozen(!!allReports[dateParam]?.isFrozen);
@@ -107,13 +102,20 @@ export default function PackingPlanClientPage() {
                 return acc;
             }, {} as Record<string, number>);
 
+            const readyStockMap = readyStock.reduce((acc, stockItem) => {
+                if(stockItem.orderItemId) {
+                    acc[stockItem.orderItemId] = (acc[stockItem.orderItemId] || 0) + stockItem.readyQuantity;
+                }
+                return acc;
+            }, {} as Record<string, number>);
+
             const activeOrders = allOrders
                 .filter(o => o.status === 'active' || o.status === 'completed')
                 .map(order => ({
                     ...order,
                     items: order.items.map(item => ({
                         ...item,
-                        remainingqty: item.quantity - (plannedQtyMap[item.id!] || 0)
+                        remainingqty: (readyStockMap[item.id!] || 0) - (plannedQtyMap[item.id!] || 0)
                     }))
                 }));
             
@@ -169,7 +171,7 @@ export default function PackingPlanClientPage() {
 
         return refreshedOrder.items
             .filter(item => 
-                (item.remainingqty ?? item.quantity) > 0 &&
+                (item.remainingqty ?? 0) > 0 &&
                 (item.orderItemStatus === 'Completed' || (item.pvc && item.pvc !== 'No PVC'))
             );
     }, [selectedOrder, orders]);
@@ -359,3 +361,4 @@ export default function PackingPlanClientPage() {
     </MainLayout>
   );
 }
+
