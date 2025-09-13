@@ -590,25 +590,24 @@ export async function addPackingPlanEntry(date: string, entry: Omit<PackingPlanE
         item: sanitizeItem(entry.item),
     };
     
-    const rawBoardKey = getStockKeyForItem(newEntry.item);
     const updates: Record<string, any> = {};
-    updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(newEntry.plannedQuantity);
+    updates[`productionPlan/${date}/packing/${newId}`] = newEntry;
 
-    
-    // Update order item PVC selections
+    // Decrement the remainingPackingQuantity on the order item
     const order = await getOrderByIdFirebase(newEntry.orderId);
     if(order) {
         const itemIndex = order.items.findIndex(i => i.id === newEntry.item.id);
         if (itemIndex > -1) {
+            const currentItem = order.items[itemIndex];
+            const currentRemaining = currentItem.remainingPackingQuantity ?? 0;
+            const newRemaining = currentRemaining - newEntry.plannedQuantity;
+            updates[`orders/${order.id}/items/${itemIndex}/remainingPackingQuantity`] = Math.max(0, newRemaining);
             updates[`orders/${order.id}/items/${itemIndex}/side1Pvc`] = newEntry.side1Pvc || '';
             updates[`orders/${order.id}/items/${itemIndex}/side2Pvc`] = newEntry.side2Pvc || '';
         }
     }
     
-    await Promise.all([
-        set(newEntryRef, newEntry),
-        update(ref(db), updates)
-    ]);
+    await update(ref(db), updates);
 
     return newEntry;
 }
@@ -649,15 +648,21 @@ export async function deletePackingPlanEntry(date: string, entryId: string): Pro
         return;
     }
     const entryToDelete: PackingPlanEntry = snapshot.val();
-    const rawBoardKey = getStockKeyForItem(entryToDelete.item);
-    const stockUpdates: Record<string, any> = {
-        [`inventory/rawBoardStock/${rawBoardKey}/totalOrder`]: increment(-entryToDelete.plannedQuantity)
-    };
+    const updates: Record<string, any> = {};
 
-    await Promise.all([
-        remove(entryToDeleteRef),
-        update(ref(db), stockUpdates)
-    ]);
+    updates[`productionPlan/${date}/packing/${entryId}`] = null; // Mark for deletion
+
+    // Revert the remainingPackingQuantity on the order item
+    const order = await getOrderByIdFirebase(entryToDelete.orderId);
+    if (order) {
+        const itemIndex = order.items.findIndex(i => i.id === entryToDelete.item.id);
+        if (itemIndex > -1) {
+            const currentItem = order.items[itemIndex];
+            updates[`orders/${order.id}/items/${itemIndex}/remainingPackingQuantity`] = increment(entryToDelete.plannedQuantity);
+        }
+    }
+
+    await update(ref(db), updates);
 }
 
 // --- General ---
@@ -748,6 +753,7 @@ export async function unfreezeDay(dateString: string): Promise<void> {
     return update(ref(db), updates);
 }
     
+
 
 
 
