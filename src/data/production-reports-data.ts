@@ -333,9 +333,13 @@ export async function addProductionReportEntry(
     // Excess A-Grade production is what's left after fulfilling the order. B-Grade is not included.
     const excessQuantity = isGenericStockProd ? newProducedQty : Math.max(0, newProducedQty - orderQty);
     
+    const planEntrySnapshot = { ...pressOrPackingItem };
+    // @ts-ignore
+    delete planEntrySnapshot.report; // Ensure we don't save a report within a report
+
     const baseReportData: Omit<ProductionReportEntry, 'id'> = {
         planId: planItem.id,
-        planEntry: pressOrPackingItem, // Store a snapshot of the plan entry
+        planEntry: planEntrySnapshot, // Store a snapshot of the plan entry
         producedQty: entry.producedQty,
         notes: entry.notes || "",
         excessQuantity: excessQuantity,
