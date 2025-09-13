@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from 'react';
@@ -39,7 +38,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Table, TableHead, TableRow, TableBody, TableCell, TableHeader } from '../ui/table';
+import { Table, TableHead, TableRow, TableBody, TableCell, TableHeader } from "../ui/table";
 
 
 interface OrderItemFormProps {
@@ -184,31 +183,30 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
 
     const onUpdateClicked = async (data: z.infer<typeof orderItemSchema>) => {
         if (!isEditing || !initialData) {
-            onSave(data); // This is for new items
+            // This case should ideally not be hit for updates.
             return;
         }
 
         const hasProductionStarted = ['In Production', 'Pending Packing', 'Completed'].includes(initialData.orderItemStatus || '');
+
         if (!hasProductionStarted) {
             handleUpdateItem(data);
             return;
         }
-        
+
         // If production has started, we need to show a confirmation
         const relatedStockRecords = await findFulfilledReadyStockByOrderItem(order!.id, initialData.id!);
         
-        if (relatedStockRecords.length > 0) {
-            setRevertConfirmState({
-                isOpen: true,
-                records: relatedStockRecords,
-                onConfirm: () => {
-                    setRevertConfirmState({ isOpen: false, records: [], onConfirm: () => {} });
-                    handleUpdateItem(data);
-                }
-            });
-        } else {
-            handleUpdateItem(data);
-        }
+        // Always show confirmation if production has started, even with no stock records,
+        // because resetting status is still a significant action.
+        setRevertConfirmState({
+            isOpen: true,
+            records: relatedStockRecords,
+            onConfirm: () => {
+                setRevertConfirmState({ isOpen: false, records: [], onConfirm: () => {} });
+                handleUpdateItem(data);
+            }
+        });
     };
 
 
@@ -297,42 +295,13 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
     };
     
     const handleUpdateItem = async (data: z.infer<typeof orderItemSchema>) => {
-        const existingItems = form.getValues('items');
-        const editingIndex = initialData ? existingItems.findIndex(i => i.id === initialData.id) : -1;
-        
-        if (editingIndex === -1) return; // Should not happen in edit mode
-
-        const originalItem = existingItems[editingIndex];
-
-        const matchIndex = existingItems.findIndex((item, index) => 
-            index !== editingIndex &&
-            item.orderItemStatus !== 'Fulfilled from Ready Stock' &&
-            item.boardType === data.boardType &&
-            item.thickness === data.thickness &&
-            item.size === data.size &&
-            item.lamination === data.lamination &&
-            item.laminateFinish === data.laminateFinish &&
-            item.pvc === data.pvc &&
-            item.side1Design === data.side1Design &&
-            item.side2Design === data.side2Design &&
-            item.orderItemStatus === data.orderItemStatus
-        );
-    
-        if (matchIndex !== -1) {
-            // This needs to be handled by the parent form (order-form.tsx)
-            // It will involve updating one item and removing the other.
-            onSave(data); // Pass the merged data up
-            return;
-        }
-
-        // If the item was fulfilled from stock or in production, and is now being changed,
-        // we need to revert the stock quantities.
-        if (originalItem.isFulfilledFromStock && originalItem.fulfilledFromStockId && originalItem.orderId) {
-            await revertReadyBoardStockQuantity(originalItem.orderId, originalItem.id!);
-        }
-        
-        // Default behavior: just save the updated data.
-        const updatedData = { ...data, remainingqty: data.quantity, remainingPackingQuantity: (data.pvc && data.pvc !== 'No PVC') ? data.quantity : data.remainingPackingQuantity };
+        // This function is now the final step after any confirmation.
+        const updatedData = { 
+            ...data, 
+            orderItemStatus: 'Draft',
+            remainingqty: data.quantity, 
+            remainingPackingQuantity: (data.pvc && data.pvc !== 'No PVC') ? data.quantity : 0 
+        };
         onSave(updatedData);
     };
     
@@ -384,7 +353,7 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
                 <AlertDialogHeader>
                     <AlertDialogTitle>Confirm Item Update</AlertDialogTitle>
                     <AlertDialogDescription>
-                        This item has already been partially or fully produced. Updating it will revert the inventory changes and reset its status to Draft. The following ready stock records will be affected. Are you sure you want to continue?
+                        This item is already in production. Updating it will revert any inventory changes and reset its status to Draft. The following ready stock records will be removed. Are you sure you want to continue?
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <div className="max-h-60 overflow-y-auto border rounded-md">
@@ -396,12 +365,16 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {revertConfirmState.records.map(record => (
-                                <TableRow key={record.id}>
-                                    <TableCell>{record.boardType} {record.thickness}mm {record.size}ft</TableCell>
-                                    <TableCell className="text-right">{record.readyQuantity}</TableCell>
-                                </TableRow>
-                            ))}
+                            {revertConfirmState.records.length > 0 ? (
+                                revertConfirmState.records.map(record => (
+                                    <TableRow key={record.id}>
+                                        <TableCell>{record.boardType} {record.thickness}mm {record.size}ft</TableCell>
+                                        <TableCell className="text-right">{record.readyQuantity}</TableCell>
+                                    </TableRow>
+                                ))
+                            ) : (
+                                <TableRow><TableCell colSpan={2} className="text-center text-muted-foreground">No fulfillment records to revert.</TableCell></TableRow>
+                            )}
                         </TableBody>
                     </Table>
                 </div>
