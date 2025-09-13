@@ -152,7 +152,7 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
     }, [productConfig, watchedValues.lamination]);
 
     const proceedWithSave = (data: z.infer<typeof orderItemSchema>) => {
-        const itemWithWeight = { ...data, weight: calculateWeight(data) };
+        const itemWithWeight = { ...data, weight: calculateWeight(data), remainingqty: data.quantity };
         onSave(itemWithWeight);
     };
 
