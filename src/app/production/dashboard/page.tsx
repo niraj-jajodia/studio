@@ -1,18 +1,17 @@
 
-
 "use client";
 
 import * as React from "react";
 import { format, isAfter, startOfTomorrow } from "date-fns";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
+import { Calendar } from "@/components/ui/calendar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "@/components/ui/table";
 import { DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, ProductionReportEntry, PackingPlanEntry } from "@/lib/types";
 import { getDryerPlanEntries, getPress1PlanEntries, getPress2PlanEntries, getPackingPlanEntries } from "@/data/production-plan-data";
 import { useToast } from "@/hooks/use-toast";
 import { format as formatNumber } from "date-fns";
-import { Loader2, Flame, Layers, Package, ArrowLeft } from "lucide-react";
+import { Loader2, Flame, Layers, Package, ArrowLeft, CalendarIcon } from "lucide-react";
 import { getProductionReports, getProductionReportsForMachine } from "@/data/production-reports-data";
 import { ProductionPlanVsReportChart } from "@/components/production/dashboard/production-plan-vs-report-chart";
 import { ProductionTrendsChart } from "@/components/production/dashboard/production-trends-chart";
@@ -22,11 +21,13 @@ import { cn } from "@/lib/utils";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 export default function ProductionDashboardPage() {
   const { toast } = useToast();
   const { setIsNavigating } = useAuth();
   const router = useRouter();
+  const [selectedDate, setSelectedDate] = React.useState<Date | undefined>(new Date());
   const [dryerPlan, setDryerPlan] = React.useState<DryerPlanEntry[]>([]);
   const [press1Plan, setPress1Plan] = React.useState<Record<string, Press1PlanEntry>>({});
   const [press2Plan, setPress2Plan] = React.useState<Record<string, Press2PlanEntry>>({});
@@ -37,10 +38,12 @@ export default function ProductionDashboardPage() {
   const [packingReports, setPackingReports] = React.useState<ProductionReportEntry[]>([]);
   const [allReports, setAllReports] = React.useState<Record<string, any>>({});
   const [loading, setLoading] = React.useState(true);
-  const today = new Date();
-  const dateString = format(today, "yyyy-MM-dd");
+
+  const dateString = selectedDate ? format(selectedDate, "yyyy-MM-dd") : "";
 
   React.useEffect(() => {
+    if (!dateString) return;
+
     const fetchPlanAndReportData = async () => {
       setLoading(true);
       try {
@@ -69,7 +72,7 @@ export default function ProductionDashboardPage() {
         setPackingReports(fetchedPackingReports);
         setAllReports(allFetchedReports);
       } catch (error) {
-        toast({ title: "Error", description: "Could not fetch today's production data.", variant: "destructive" });
+        toast({ title: "Error", description: "Could not fetch production data for this date.", variant: "destructive" });
       } finally {
         setLoading(false);
       }
@@ -130,13 +133,32 @@ export default function ProductionDashboardPage() {
     <MainLayout>
        <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between">
-           <PageHeader title="Production Dashboard" description={`Summary for ${format(today, "PPP")}`} />
-           <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
-                <Link href="/">
-                    <ArrowLeft className="mr-2 h-4 w-4" />
-                    Back to Home
-                </Link>
-            </Button>
+           <PageHeader title="Production Dashboard" description={`Summary for ${selectedDate ? format(selectedDate, "PPP") : '...'}`} />
+           <div className="flex items-center gap-2">
+                <Popover>
+                    <PopoverTrigger asChild>
+                        <Button variant="outline">
+                            <CalendarIcon className="mr-2 h-4 w-4" />
+                            {selectedDate ? format(selectedDate, "PPP") : <span>Pick a date</span>}
+                        </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0">
+                        <Calendar
+                            mode="single"
+                            selected={selectedDate}
+                            onSelect={setSelectedDate}
+                            disabled={(date) => date > new Date()}
+                            initialFocus
+                        />
+                    </PopoverContent>
+                </Popover>
+                <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
+                    <Link href="/">
+                        <ArrowLeft className="mr-2 h-4 w-4" />
+                        Back to Home
+                    </Link>
+                </Button>
+           </div>
         </div>
         
         {loading ? (
@@ -194,7 +216,7 @@ export default function ProductionDashboardPage() {
                 </div>
                 
                 <div className="space-y-4">
-                    <h3 className="text-lg font-semibold tracking-tight">Today's Plan</h3>
+                    <h3 className="text-lg font-semibold tracking-tight">Plan for {selectedDate ? format(selectedDate, "PPP") : '...'}</h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                     {/* Dryer Plan Card */}
                     <div onClick={() => handleCardClick(`/production/plan/dryer?date=${dateString}`)} className={cn("hover:border-primary transition-colors cursor-pointer")}>
@@ -256,7 +278,7 @@ export default function ProductionDashboardPage() {
                 </div>
 
                 <div className="space-y-4 mt-8">
-                    <h3 className="text-lg font-semibold tracking-tight">Today's Report</h3>
+                    <h3 className="text-lg font-semibold tracking-tight">Report for {selectedDate ? format(selectedDate, "PPP") : '...'}</h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                         {/* Dryer Report Card */}
                          <div onClick={() => handleCardClick(`/production/report/dryer?date=${dateString}`)} className={cn("hover:border-primary transition-colors cursor-pointer")}>
