@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -15,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Dialog, DialogClose, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogContent } from "@/components/ui/dialog";
 import { getBoardPhotos, uploadBoardPhoto, deleteBoardPhoto, getProductConfig } from "@/data/firebase-data";
 
 const MAX_PHOTOS = 10;
@@ -35,6 +37,7 @@ export default function BoardPhotosPage() {
     const [photoToDelete, setPhotoToDelete] = React.useState<BoardPhoto | null>(null);
     const [isFilterVisible, setIsFilterVisible] = React.useState(false);
     const [designFilter, setDesignFilter] = React.useState("");
+    const [error, setError] = React.useState<string | null>(null);
 
     const fetchPhotosAndConfig = React.useCallback(async () => {
         setLoading(true);
@@ -55,12 +58,12 @@ export default function BoardPhotosPage() {
 
             setPhotos(groupedPhotos);
             setDesignOptions(pConfig.designOptions || []);
-        } catch (error) {
-            toast({ title: "Error", description: "Failed to load photos or design data.", variant: "destructive" });
+        } catch (error: any) {
+            setError(error.message || "Failed to load photos or design data.");
         } finally {
             setLoading(false);
         }
-    }, [toast]);
+    }, []);
 
     React.useEffect(() => {
         fetchPhotosAndConfig();
@@ -110,8 +113,8 @@ export default function BoardPhotosPage() {
             setFilesToUpload([]);
             setSelectedDesign(null);
             fetchPhotosAndConfig();
-        } catch (error) {
-            toast({ title: "Upload Failed", description: "Could not upload photos.", variant: "destructive" });
+        } catch (error: any) {
+            setError(error.message || "Could not upload photos.");
         } finally {
             setUploading(false);
         }
@@ -123,8 +126,8 @@ export default function BoardPhotosPage() {
             await deleteBoardPhoto(photoToDelete);
             toast({ title: "Photo Deleted", variant: "destructive" });
             fetchPhotosAndConfig();
-        } catch (error) {
-            toast({ title: "Error", description: "Could not delete photo.", variant: "destructive" });
+        } catch (error: any) {
+            setError(error.message || "Could not delete photo.");
         } finally {
             setPhotoToDelete(null);
         }
@@ -157,6 +160,26 @@ export default function BoardPhotosPage() {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
+
+            <Dialog open={!!error} onOpenChange={() => setError(null)}>
+                 <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2">
+                           <AlertTriangle className="text-destructive"/> Data Loading Failed
+                        </DialogTitle>
+                        <DialogDescription>
+                           There was an error trying to load the photo album data. Please see the details below.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="p-4 bg-muted text-destructive rounded-md text-sm font-mono overflow-y-auto max-h-60">
+                        {error}
+                    </div>
+                    <DialogFooter>
+                        <Button onClick={() => setError(null)}>Close</Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
             <div className="flex flex-col gap-4">
                 <div className="flex items-center justify-between">
                     <PageHeader
