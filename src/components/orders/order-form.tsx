@@ -61,7 +61,7 @@ import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
 import { getRawBoardStock, revertReadyBoardStockQuantity } from "@/data/inventory-data";
 import { ReadyStockSuggestionModal, SuggestedMatch } from "./ready-stock-suggestion-modal";
-import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "../ui/table";
+import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell, TableFooter } from "../ui/table";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
 import { useAuth } from "@/context/auth-context";
 
@@ -188,6 +188,7 @@ export function OrderForm({ order }: OrderFormProps) {
     const [oldOrder, setOldOrder] = React.useState<Order | null>(null);
     const [submissionError, setSubmissionError] = React.useState<string | null>(null);
     const [customerSearch, setCustomerSearch] = React.useState('');
+    const [revertConfirmState, setRevertConfirmState] = React.useState<{ isOpen: boolean, records: ReadyBoardStockItem[], onConfirm: () => void }>({ isOpen: false, records: [], onConfirm: () => {} });
 
 
     React.useEffect(() => {
@@ -653,12 +654,23 @@ export function OrderForm({ order }: OrderFormProps) {
             : stockItem.pvc,
     };
     
+    // Determine the status based on PVC requirements
+    let newStatus = "Fulfilled from Ready Stock";
+    const orderPvc = originalItem.pvc || 'No PVC';
+    const stockPvc = stockItem.pvc || 'No PVC';
+
+    if ((orderPvc === 'One Side PVC' && stockPvc === 'No PVC') || 
+        (orderPvc === 'Both Side PVC' && (stockPvc === 'No PVC' || stockPvc === 'One Side PVC'))) {
+        newStatus = "Pending Packing";
+    }
+
     const fulfilledItemSharedProperties = {
         ...updatedSpecs,
-        orderItemStatus: "Fulfilled from Ready Stock",
+        orderItemStatus: newStatus,
         isFulfilledFromStock: true,
         fulfilledFromStockId: stockItem.id,
         remainingqty: 0,
+        remainingPackingQuantity: newStatus === "Pending Packing" ? fulfilledQuantity : 0,
     }
 
 
@@ -843,6 +855,31 @@ export function OrderForm({ order }: OrderFormProps) {
     }
     setIsStockAlertOpen(false);
   };
+
+  const onUpdateClicked = async (data: z.infer<typeof orderItemSchema>) => {
+    if (!isEditing || !initialData) {
+        return;
+    }
+
+    const hasProductionStarted = ['In Production', 'Pending Packing', 'Completed'].includes(initialData.orderItemStatus || '');
+
+    if (!hasProductionStarted) {
+        handleUpdateItem(data);
+        return;
+    }
+
+    // If production has started, we need to show a confirmation
+    const relatedStockRecords = await findFulfilledReadyStockByOrderItem(order!.id, initialData.id!);
+    
+    setRevertConfirmState({
+        isOpen: true,
+        records: relatedStockRecords,
+        onConfirm: () => {
+            setRevertConfirmState({ isOpen: false, records: [], onConfirm: () => {} });
+            handleUpdateItem(data);
+        }
+    });
+};
 
   const SubmitButton = () => {
     const text = isEditMode ? "Submit" : "Submit";
@@ -1103,7 +1140,7 @@ export function OrderForm({ order }: OrderFormProps) {
           {(showNewItemForm) && productConfig && (
               <OrderItemForm 
                   key={editingItemIndex !== null ? fields[editingItemIndex]?.id : (itemToDuplicate?.id ?? 'new')}
-                  onSave={editingItemIndex !== null ? handleUpdateItem : handleAddNewItem}
+                  onSave={editingItemIndex !== null ? onUpdateClicked : handleAddNewItem}
                   onCancel={() => {
                       setShowNewItemForm(false);
                       setEditingItemIndex(null);
@@ -1208,3 +1245,4 @@ export function OrderForm({ order }: OrderFormProps) {
     
 
     
+
