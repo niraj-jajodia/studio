@@ -16,6 +16,7 @@ import { isSameDay } from "date-fns";
 import { useAuth } from "@/context/auth-context";
 import { FilterValues, SortOption } from "@/lib/types-ui";
 import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 
 
 const relevantStatuses: OrderStatus[] = ['active', 'completed', 'on-hold'];
@@ -143,6 +144,8 @@ export default function OrdersPage() {
     };
 
     const description = loading ? "Loading orders..." : `You have ${filteredAndSortedOrders.length} matching orders.`;
+    
+    const isFilterActive = filters.status !== 'all' || !!filters.customerName || !!filters.date;
 
     return (
         <MainLayout>
@@ -161,7 +164,7 @@ export default function OrdersPage() {
                                 <Tooltip>
                                     <TooltipTrigger asChild>
                                         <DialogTrigger asChild>
-                                            <Button variant="outline" size="icon">
+                                            <Button variant="outline" size="icon" className={cn(isFilterActive && "bg-secondary text-secondary-foreground")}>
                                                 <Filter className="h-4 w-4"/>
                                             </Button>
                                         </DialogTrigger>
