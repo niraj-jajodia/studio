@@ -1,7 +1,7 @@
 
 
 import { db, storage } from "@/lib/firebase";
-import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem, BoardPhoto, StockAllocation, OrderItem, FulfillInventoryMapping, Notification, Certificate, DailyCashExpense, CashExpenseTotals, DispatchPlan, ProductionPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, DryerPlanEntry, KettlePlanEntry } from "@/lib/types";
+import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem, BoardPhoto, StockAllocation, OrderItem, FulfillInventoryMapping, Notification, Certificate, DailyCashExpense, CashExpenseTotals, DispatchPlan, ProductionPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, DryerPlanEntry, KettlePlanEntry, FulfillPaperInventoryMapping } from "@/lib/types";
 import { get, ref, remove, set, update, push, increment, query, orderByChild, equalTo } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, listAll, deleteObject } from "firebase/storage";
 import { designOptions as defaultDesignOptions } from "./design-options";
@@ -19,6 +19,8 @@ const boardPhotosRef = ref(db, 'boardPhotos');
 const totalsRef = ref(db, 'cashExpenseTotals');
 const productionPlanRef = ref(db, 'productionPlan');
 const dispatchPlansRef = ref(db, 'dispatchPlans');
+const fulfillInventoryMappingRef = ref(db, 'fulfillInventoryMapping');
+const fulfillPaperInventoryMappingRef = ref(db, 'fulfillPaperInventoryMapping');
 
 
 
@@ -372,21 +374,31 @@ export async function deleteCustomerFirebase(customerId: string): Promise<void> 
 }
 
 export async function mergeCustomers(sourceCustomerId: string, targetCustomer: Customer): Promise<void> {
-    const [allOrdersSnapshot, allProdPlansSnapshot, allDispatchPlansSnapshot] = await Promise.all([
+    const [
+        allOrdersSnapshot, 
+        allProdPlansSnapshot, 
+        allDispatchPlansSnapshot,
+        allFulfillInventoryMappingsSnapshot,
+        allFulfillPaperMappingsSnapshot,
+    ] = await Promise.all([
         get(ordersRef),
         get(productionPlanRef),
-        get(dispatchPlansRef)
+        get(dispatchPlansRef),
+        get(fulfillInventoryMappingRef),
+        get(fulfillPaperInventoryMappingRef)
     ]);
     
     const updates: Record<string, any> = {};
+    const sourceCustomerOrders = new Set<string>();
 
-    // 1. Update Orders
+    // 1. Update Orders & collect source order IDs
     if (allOrdersSnapshot.exists()) {
         const allOrders: Record<string, Order> = allOrdersSnapshot.val();
         for (const orderId in allOrders) {
             if (allOrders[orderId].customerId === sourceCustomerId) {
                 updates[`orders/${orderId}/customerId`] = targetCustomer.id;
                 updates[`orders/${orderId}/customerName`] = targetCustomer.name;
+                sourceCustomerOrders.add(orderId);
             }
         }
     }
@@ -399,7 +411,7 @@ export async function mergeCustomers(sourceCustomerId: string, targetCustomer: C
                 if (machine === 'dryer' || machine === 'kettle' || machine === 'isFrozen') continue; // These don't have order-specific data
                 const machinePlan = allProdPlans[date][machine];
                 for (const entryId in machinePlan) {
-                    if (machinePlan[entryId].order?.customerId === sourceCustomerId) {
+                    if (sourceCustomerOrders.has(machinePlan[entryId].orderId)) {
                         updates[`productionPlan/${date}/${machine}/${entryId}/customerName`] = targetCustomer.name;
                         updates[`productionPlan/${date}/${machine}/${entryId}/order/customerName`] = targetCustomer.name;
                         updates[`productionPlan/${date}/${machine}/${entryId}/order/customerId`] = targetCustomer.id;
@@ -417,7 +429,7 @@ export async function mergeCustomers(sourceCustomerId: string, targetCustomer: C
                 const plan = allDispatchPlans[date][planId];
                 let planUpdated = false;
                 const updatedItems = plan.items.map(item => {
-                    if (allOrders[item.orderId]?.customerId === sourceCustomerId) {
+                    if (sourceCustomerOrders.has(item.orderId)) {
                         planUpdated = true;
                         return { ...item, customerName: targetCustomer.name };
                     }
@@ -429,8 +441,28 @@ export async function mergeCustomers(sourceCustomerId: string, targetCustomer: C
             }
         }
     }
+    
+    // 4. Update Fulfill Inventory Mappings
+    if(allFulfillInventoryMappingsSnapshot.exists()) {
+        const allMappings: Record<string, FulfillInventoryMapping> = allFulfillInventoryMappingsSnapshot.val();
+        for(const mappingId in allMappings) {
+            if (sourceCustomerOrders.has(allMappings[mappingId].orderId)) {
+                updates[`fulfillInventoryMapping/${mappingId}/fulfilledRecord/customerName`] = targetCustomer.name;
+            }
+        }
+    }
 
-    // 4. Delete the old customer record
+    // 5. Update Fulfill Paper Mappings
+    if (allFulfillPaperMappingsSnapshot.exists()) {
+        const allMappings: Record<string, FulfillPaperInventoryMapping> = allFulfillPaperMappingsSnapshot.val();
+        for (const mappingId in allMappings) {
+            if (sourceCustomerOrders.has(allMappings[mappingId].orderId)) {
+                updates[`fulfillPaperInventoryMapping/${mappingId}/orderItem/customerName`] = targetCustomer.name;
+            }
+        }
+    }
+
+    // 6. Delete the old customer record
     updates[`customers/${sourceCustomerId}`] = null;
 
     // Execute all updates atomically
