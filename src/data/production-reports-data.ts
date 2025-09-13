@@ -360,7 +360,7 @@ export async function addProductionReportEntry(
         }
 
         if (existingStockId) {
-            updates[`inventory/readyBoardStock/${existingStockId}/readyQuantity`] = increment(producedForOrder);
+            updates[`inventory/readyBoardStock/${existingStockId}/readyQuantity`] = increment(producedDifference);
             baseReportData.readyBoardStockId = existingStockId;
         } else {
             const newStockItem = await addReadyBoardStock({
@@ -413,6 +413,11 @@ export async function addProductionReportEntry(
                     const currentPackingRemaining = currentItem.remainingPackingQuantity ?? 0;
                     const newPackingRemaining = currentPackingRemaining - productionDifference;
                     updates[`orders/${order.id}/items/${itemIndex}/remainingPackingQuantity`] = Math.max(0, newPackingRemaining);
+                    if (newPackingRemaining <= 0) {
+                        updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = 'Completed';
+                    } else {
+                        updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = 'Pending Packing';
+                    }
                 } else { // press1 or press2
                     const currentRemaining = currentItem.remainingqty ?? currentItem.quantity;
                     const newRemaining = currentRemaining - productionDifference;
@@ -581,7 +586,11 @@ export async function deleteProductionReportEntry(
                         const currentPackingRemaining = currentItem.remainingPackingQuantity ?? 0;
                         const newPackingRemaining = currentPackingRemaining + productionToRevert;
                         updates[`orders/${order.id}/items/${itemIndex}/remainingPackingQuantity`] = newPackingRemaining;
-                    } else {
+                        // If it's no longer completed, revert status
+                        if (currentItem.orderItemStatus === 'Completed') {
+                            updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = 'Pending Packing';
+                        }
+                    } else { // press1 or press2
                         const currentRemaining = currentItem.remainingqty ?? 0;
                         const newRemaining = currentRemaining + productionToRevert;
                         updates[`orders/${order.id}/items/${itemIndex}/remainingqty`] = Math.min(currentItem.quantity, newRemaining);
@@ -632,5 +641,6 @@ export async function deleteProductionReportEntry(
 
 
     
+
 
 
