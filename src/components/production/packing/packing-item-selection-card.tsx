@@ -29,11 +29,12 @@ interface PackingItemSelectionCardProps {
 export function PackingItemSelectionCard({ order, item, pvcTypeOptions, onAddItem, disabled }: PackingItemSelectionCardProps) {
     const { toast } = useToast();
     const [isSubmitting, setIsSubmitting] = React.useState(false);
-    const [plannedQuantity, setPlannedQuantity] = React.useState(item.remainingPackingQuantity ?? item.quantity);
+    const [plannedQuantity, setPlannedQuantity] = React.useState(item.remainingPackingQuantity ?? 0);
     const [side1Pvc, setSide1Pvc] = React.useState(item.side1Pvc || "");
     const [side2Pvc, setSide2Pvc] = React.useState(item.side2Pvc || "");
     
-    const needsPvc = item.pvc && item.pvc !== 'No PVC';
+    const needsOneSidePvc = item.pvc === 'One Side PVC';
+    const needsBothSidePvc = item.pvc === 'Both Side PVC';
     const remainingPackingQuantity = item.remainingPackingQuantity ?? 0;
     
     const handleAdd = async () => {
@@ -49,8 +50,8 @@ export function PackingItemSelectionCard({ order, item, pvcTypeOptions, onAddIte
                 customerName: order.customerName,
                 item: { ...item, quantity: item.quantity },
                 plannedQuantity: plannedQuantity,
-                side1Pvc,
-                side2Pvc,
+                side1Pvc: needsOneSidePvc || needsBothSidePvc ? side1Pvc : '',
+                side2Pvc: needsBothSidePvc ? side2Pvc : '',
                 order: order,
             });
             setPlannedQuantity(0);
@@ -95,34 +96,41 @@ export function PackingItemSelectionCard({ order, item, pvcTypeOptions, onAddIte
                             min={1}
                         />
                     </div>
-                    {needsPvc && (
-                        <>
-                            <div className="grid gap-1.5">
-                                <Label htmlFor={`pvc1-${item.id}`} className="text-xs">Side 1 PVC</Label>
-                                <Select value={side1Pvc} onValueChange={setSide1Pvc}>
-                                    <SelectTrigger><SelectValue placeholder="Select PVC" /></SelectTrigger>
-                                    <SelectContent>
-                                        {pvcTypeOptions.map(opt => <SelectItem key={opt.id} value={opt.value}>{opt.value}</SelectItem>)}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <div className="grid gap-1.5">
-                                <Label htmlFor={`pvc2-${item.id}`} className="text-xs">Side 2 PVC</Label>
-                                 <Select value={side2Pvc} onValueChange={setSide2Pvc}>
-                                    <SelectTrigger><SelectValue placeholder="Select PVC" /></SelectTrigger>
-                                    <SelectContent>
-                                        {pvcTypeOptions.map(opt => <SelectItem key={opt.id} value={opt.value}>{opt.value}</SelectItem>)}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                        </>
+                    {(needsOneSidePvc || needsBothSidePvc) && (
+                        <div className="grid gap-1.5">
+                            <Label htmlFor={`pvc1-${item.id}`} className="text-xs">Side 1 PVC</Label>
+                            <Select value={side1Pvc} onValueChange={setSide1Pvc}>
+                                <SelectTrigger><SelectValue placeholder="Select PVC" /></SelectTrigger>
+                                <SelectContent>
+                                    {pvcTypeOptions.map(opt => <SelectItem key={opt.id} value={opt.value}>{opt.value}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    )}
+                    {needsBothSidePvc && (
+                        <div className="grid gap-1.5">
+                            <Label htmlFor={`pvc2-${item.id}`} className="text-xs">Side 2 PVC</Label>
+                             <Select value={side2Pvc} onValueChange={setSide2Pvc}>
+                                <SelectTrigger><SelectValue placeholder="Select PVC" /></SelectTrigger>
+                                <SelectContent>
+                                    {pvcTypeOptions.map(opt => <SelectItem key={opt.id} value={opt.value}>{opt.value}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                        </div>
                     )}
                 </div>
             </CardContent>
             <CardFooter className="flex justify-end">
                 <Button 
                     onClick={handleAdd} 
-                    disabled={isSubmitting || disabled || plannedQuantity <= 0 || plannedQuantity > remainingPackingQuantity || (needsPvc && (!side1Pvc || !side2Pvc))}
+                    disabled={
+                        isSubmitting || 
+                        disabled || 
+                        plannedQuantity <= 0 || 
+                        plannedQuantity > remainingPackingQuantity ||
+                        (needsOneSidePvc && !side1Pvc) ||
+                        (needsBothSidePvc && (!side1Pvc || !side2Pvc))
+                    }
                 >
                     {isSubmitting ? <Loader2 className="animate-spin" /> : <PlusCircle className="mr-2" />}
                     Add to Packing Plan
