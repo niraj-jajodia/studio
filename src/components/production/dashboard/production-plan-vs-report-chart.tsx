@@ -15,7 +15,6 @@ import {
 import {
     Card,
     CardContent,
-    CardDescription,
     CardHeader,
     CardTitle,
 } from "@/components/ui/card";
@@ -100,7 +99,6 @@ export function ProductionPlanVsReportChart({
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                     <div>
                         <CardTitle>Plan vs. Production</CardTitle>
-                        <CardDescription>Comparison of planned and produced quantities for today.</CardDescription>
                     </div>
                     <div className="flex gap-2">
                         <Button variant={activeMachine === 'dryer' ? 'default' : 'outline'} size="sm" onClick={() => setActiveMachine('dryer')}>Dryer</Button>

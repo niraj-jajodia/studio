@@ -6,7 +6,6 @@ import { Line, LineChart, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContai
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -129,7 +128,6 @@ export function ProductionTrendsChart({ reports }: { reports: Record<string, Rep
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
             <div>
                  <CardTitle>Monthly Production Trends</CardTitle>
-                 <CardDescription>Total production metrics over time.</CardDescription>
             </div>
              <Select onValueChange={(value) => setPeriod(value as Period)} defaultValue={String(period)}>
                 <SelectTrigger className="w-full sm:w-[180px] mt-2 sm:mt-0">
