@@ -54,6 +54,11 @@ export function CalculatorComponent({ isOpen, onClose }: CalculatorProps) {
     setPreviousValue(null);
     setWaitingForOperand(false);
   };
+  
+  const handleBackspace = () => {
+      if (waitingForOperand) return;
+      setDisplay(prev => prev.length > 1 ? prev.slice(0, -1) : '0');
+  }
 
   const performOperation = (nextOperator: string) => {
     const inputValue = parseFloat(display);
@@ -77,7 +82,7 @@ export function CalculatorComponent({ isOpen, onClose }: CalculatorProps) {
       case '+': return prev + current;
       case '-': return prev - current;
       case '*': return prev * current;
-      case '/': return prev / current;
+      case '/': return current === 0 ? NaN : prev / current; // handle division by zero
       default: return current;
     }
   };
@@ -86,11 +91,17 @@ export function CalculatorComponent({ isOpen, onClose }: CalculatorProps) {
     const inputValue = parseFloat(display);
     if (operator && previousValue !== null) {
       const result = calculate(previousValue, inputValue, operator);
-      const resultString = String(result);
-      setDisplay(resultString);
-      addToHistory(`${previousValue} ${operator} ${inputValue} = ${resultString}`);
-      setPreviousValue(null); // Reset for new calculations
-      setOperator(null);
+      if (isNaN(result)) {
+          setDisplay("Error");
+          setOperator(null);
+          setPreviousValue(null);
+      } else {
+          const resultString = String(result);
+          setDisplay(resultString);
+          addToHistory(`${previousValue} ${operator} ${inputValue} = ${resultString}`);
+          setPreviousValue(null); // Reset for new calculations
+          setOperator(null);
+      }
       setWaitingForOperand(true);
     }
   };
@@ -101,22 +112,52 @@ export function CalculatorComponent({ isOpen, onClose }: CalculatorProps) {
 
   const handleMemory = (memOp: 'M+' | 'M-' | 'MR' | 'MC') => {
     const currentValue = parseFloat(display);
+    let newMemory = memory;
     switch (memOp) {
-      case 'M+': setMemory(memory + currentValue); break;
-      case 'M-': setMemory(memory - currentValue); break;
-      case 'MR': setDisplay(String(memory)); break;
-      case 'MC': setMemory(0); break;
+      case 'M+': newMemory = memory + currentValue; break;
+      case 'M-': newMemory = memory - currentValue; break;
+      case 'MR': setDisplay(String(memory)); setWaitingForOperand(true); return;
+      case 'MC': newMemory = 0; break;
     }
-    if (memOp !== 'MR') {
-        toast({ title: "Memory", description: `Value ${memOp === 'MC' ? 0 : memory} stored.`});
-    }
-    setWaitingForOperand(true); // Get ready for new number input
+    setMemory(newMemory);
+    toast({ title: "Memory", description: `Value ${newMemory} stored.`});
+    setWaitingForOperand(true);
   };
   
   const handleCopy = (value: string) => {
       navigator.clipboard.writeText(value.split(' = ')[1] || value);
       toast({ description: "Copied to clipboard!"});
   }
+  
+  React.useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+        if (!isOpen) return;
+
+        if (!isNaN(parseInt(event.key, 10))) {
+            inputDigit(event.key);
+        } else if (event.key === '.') {
+            inputDecimal();
+        } else if (['+', '-', '*', '/'].includes(event.key)) {
+            event.preventDefault(); // Prevent browser shortcuts
+            performOperation(event.key);
+        } else if (event.key === 'Enter' || event.key === '=') {
+            event.preventDefault();
+            handleEquals();
+        } else if (event.key === 'Backspace') {
+            handleBackspace();
+        } else if (event.key === 'Escape') {
+            onClose();
+        } else if (event.key.toLowerCase() === 'c') {
+            clearDisplay();
+        }
+    };
+    
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+        window.removeEventListener('keydown', handleKeyDown);
+    };
+
+  }, [isOpen, display, operator, previousValue, waitingForOperand, onClose]);
 
 
   return (
