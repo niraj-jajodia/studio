@@ -944,47 +944,55 @@ export function OrderForm({ order }: OrderFormProps) {
                       <FormItem>
                           <FormLabel className="text-xs">Customer Name</FormLabel>
                           <Popover open={isCustomerPopoverOpen} onOpenChange={setIsCustomerPopoverOpen}>
-                              <PopoverTrigger asChild>
+                              <PopoverTrigger asChild disabled={isEditMode}>
                                   <FormControl>
-                                      <Button variant="outline" role="combobox" className={cn("w-full justify-between", !field.value && "text-muted-foreground")} disabled={isEditMode}>
-                                          {field.value || "Select or type a customer name"}
-                                          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                      </Button>
+                                    <div className="relative">
+                                      <Command>
+                                        <CommandInput 
+                                          placeholder="Select or type a customer..."
+                                          value={field.value}
+                                          onValueChange={(search) => {
+                                            field.onChange(search);
+                                            if(!isCustomerPopoverOpen) setIsCustomerPopoverOpen(true);
+                                          }}
+                                          onBlur={() => {
+                                            // Using a timeout to allow click events on the list to fire
+                                            setTimeout(() => setIsCustomerPopoverOpen(false), 150);
+                                          }}
+                                          onFocus={() => setIsCustomerPopoverOpen(true)}
+                                          disabled={isEditMode}
+                                          className="w-full"
+                                        />
+                                      </Command>
+                                    </div>
                                   </FormControl>
                               </PopoverTrigger>
-                              <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                  <Command>
-                                      <CommandInput 
-                                          placeholder="Search customer..." 
-                                          onValueChange={(search) => field.onChange(search)}
-                                          value={field.value}
-                                      />
-                                      <CommandList>
-                                          <CommandEmpty>
-                                            <div className="p-2 text-sm">No customer found. A new customer will be created.</div>
-                                          </CommandEmpty>
-                                          <CommandGroup>
-                                              {customers
-                                                  .filter(c => c.name.toLowerCase().includes(field.value?.toLowerCase() || ''))
-                                                  .map((customer) => (
-                                                  <CommandItem
-                                                      value={customer.name}
-                                                      key={customer.id}
-                                                      onSelect={() => {
-                                                          form.setValue("customerName", customer.name);
-                                                          form.setValue("contactNumber", customer.contactNumber);
-                                                          form.setValue("customerId", customer.id);
-                                                          setIsCustomerPopoverOpen(false);
-                                                          contactNumberRef.current?.focus();
-                                                      }}
-                                                  >
-                                                      <Check className={cn("mr-2 h-4 w-4", customer.name === field.value ? "opacity-100" : "opacity-0")} />
-                                                      {customer.name}
-                                                  </CommandItem>
-                                              ))}
-                                          </CommandGroup>
-                                      </CommandList>
-                                  </Command>
+                              <PopoverContent className="w-[--radix-popover-trigger-width] p-0" onOpenAutoFocus={(e) => e.preventDefault()}>
+                                  <CommandList>
+                                      <CommandEmpty>
+                                        <div className="p-2 text-sm">No customer found. A new customer will be created.</div>
+                                      </CommandEmpty>
+                                      <CommandGroup>
+                                          {customers
+                                              .filter(c => c.name.toLowerCase().includes(field.value?.toLowerCase() || ''))
+                                              .map((customer) => (
+                                              <CommandItem
+                                                  value={customer.name}
+                                                  key={customer.id}
+                                                  onSelect={() => {
+                                                      form.setValue("customerName", customer.name);
+                                                      form.setValue("contactNumber", customer.contactNumber);
+                                                      form.setValue("customerId", customer.id);
+                                                      setIsCustomerPopoverOpen(false);
+                                                      contactNumberRef.current?.focus();
+                                                  }}
+                                              >
+                                                  <Check className={cn("mr-2 h-4 w-4", customer.name === field.value ? "opacity-100" : "opacity-0")} />
+                                                  {customer.name}
+                                              </CommandItem>
+                                          ))}
+                                      </CommandGroup>
+                                  </CommandList>
                               </PopoverContent>
                           </Popover>
                           <FormMessage />
@@ -1051,7 +1059,7 @@ export function OrderForm({ order }: OrderFormProps) {
                      <div className="flex items-center">
                         <Badge variant="secondary">
                             <Weight className="mr-2 h-4 w-4" />
-                            ~{totalOrderWeight.toFixed(2)} kgs
+                            ~{totalOrderWeight.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kgs
                         </Badge>
                      </div>
                   )}
@@ -1181,5 +1189,3 @@ export function OrderForm({ order }: OrderFormProps) {
     </>
   );
 }
-
-    
