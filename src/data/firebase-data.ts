@@ -15,6 +15,7 @@ const configRef = ref(db, 'productConfiguration');
 const usersRef = ref(db, 'users');
 const notificationsRef = ref(db, 'notifications');
 const certificatesRef = ref(db, 'certificates');
+const boardPhotosRef = ref(db, 'boardPhotos');
 const totalsRef = ref(db, 'cashExpenseTotals');
 
 
@@ -654,6 +655,51 @@ export async function deleteCertificate(certificate: Certificate): Promise<void>
 }
 
 
+// Board Photos
+export async function getBoardPhotos(): Promise<BoardPhoto[]> {
+    try {
+        const snapshot = await get(boardPhotosRef);
+        if (snapshot.exists()) {
+            const data = snapshot.val();
+            return Object.values(data).flatMap(design => Object.values(design as object)) as BoardPhoto[];
+        }
+        return [];
+    } catch (e) {
+        console.error("Failed to fetch board photos", e);
+        return [];
+    }
+}
+
+export async function uploadBoardPhoto(designName: string, file: File): Promise<BoardPhoto> {
+    const newPhotoRef = push(ref(db, `boardPhotos/${designName}`));
+    const newId = newPhotoRef.key!;
+    const filePath = `boardPhotos/${designName}/${newId}-${file.name}`;
+    const fileStorageRef = storageRef(storage, filePath);
+
+    await uploadBytes(fileStorageRef, file);
+    const downloadUrl = await getDownloadURL(fileStorageRef);
+
+    const newPhotoData: BoardPhoto = {
+        id: newId,
+        designName,
+        url: downloadUrl,
+        fileName: file.name,
+        uploadedAt: new Date().toISOString(),
+    };
+    await set(newPhotoRef, newPhotoData);
+    return newPhotoData;
+}
+
+export async function deleteBoardPhoto(photo: BoardPhoto): Promise<void> {
+    const dbRef = ref(db, `boardPhotos/${photo.designName}/${photo.id}`);
+    try {
+        const fileRef = storageRef(storage, photo.url);
+        await deleteObject(fileRef);
+    } catch (e) {
+        console.warn(`Could not delete photo file from storage`, e);
+    }
+    return remove(dbRef);
+}
 
 // --- DANGEROUS -- 
 export async function resetAllData(): Promise<void> {
