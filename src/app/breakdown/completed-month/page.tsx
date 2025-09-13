@@ -166,7 +166,7 @@ export default function CompletedMonthBreakdownPage() {
                             <Accordion type="multiple" defaultValue={Object.keys(groupedData)} className="w-full">
                                 {Object.entries(groupedData).map(([boardType, { subtotal, rows }]) => (
                                     <AccordionItem value={boardType} key={boardType}>
-                                        <AccordionTrigger className="flex w-full items-center justify-between p-2 font-bold hover:no-underline text-xs bg-primary/5 hover:bg-primary/10">
+                                        <AccordionTrigger className="flex w-full items-center justify-between p-2 font-bold hover:no-underline text-xs bg-muted hover:bg-muted/80">
                                             <div className="flex-1 text-left">{boardType}</div>
                                             <div className="w-1/4 text-right pr-12 font-bold">{subtotal.toLocaleString()}</div>
                                         </AccordionTrigger>
