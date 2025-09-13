@@ -854,10 +854,6 @@ export function OrderForm({ order }: OrderFormProps) {
     setIsStockAlertOpen(false);
   };
 
-  const onUpdateClicked = async (data: z.infer<typeof orderItemSchema>) => {
-    await handleUpdateItem(data);
-};
-
   const SubmitButton = () => {
     const text = isEditMode ? "Submit" : "Submit";
     const status = isEditMode && order?.status === 'draft' ? 'active' : (isEditMode && order ? order.status : 'active');
@@ -1117,7 +1113,7 @@ export function OrderForm({ order }: OrderFormProps) {
           {(showNewItemForm) && productConfig && (
               <OrderItemForm 
                   key={editingItemIndex !== null ? fields[editingItemIndex]?.id : (itemToDuplicate?.id ?? 'new')}
-                  onSave={editingItemIndex !== null ? onUpdateClicked : handleAddNewItem}
+                  onSave={editingItemIndex !== null ? handleUpdateItem : handleAddNewItem}
                   onCancel={() => {
                       setShowNewItemForm(false);
                       setEditingItemIndex(null);
@@ -1214,11 +1210,3 @@ export function OrderForm({ order }: OrderFormProps) {
     </>
   );
 }
-
-    
-
-    
-
-    
-
-    
