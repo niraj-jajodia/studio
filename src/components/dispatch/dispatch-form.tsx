@@ -102,16 +102,18 @@ export function DispatchForm({ plan }: DispatchFormProps) {
           getVehicles()
         ]);
         
-        const dispatchableItems: ItemForDispatch[] = orders.flatMap(order => 
-            order.items
-                .filter(item => item.orderItemStatus === 'Completed' || item.orderItemStatus === 'Fulfilled from Ready Stock')
-                .map(item => ({
-                    ...item,
-                    orderId: order.id,
-                    customerName: order.customerName,
-                    orderStatus: order.status
-                }))
-        );
+        const dispatchableItems: ItemForDispatch[] = orders
+            .filter(order => order.customerName.toLowerCase() !== 'stock')
+            .flatMap(order => 
+                order.items
+                    .filter(item => item.orderItemStatus === 'Completed' || item.orderItemStatus === 'Fulfilled from Ready Stock')
+                    .map(item => ({
+                        ...item,
+                        orderId: order.id,
+                        customerName: order.customerName,
+                        orderStatus: order.status
+                    }))
+            );
         
         // If editing, also include the items already in the plan, even if their status changed
         if(plan) {
