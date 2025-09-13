@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -56,9 +57,10 @@ type ItemForDispatch = OrderItem & {
 
 interface DispatchFormProps {
     plan?: DispatchPlan | null;
+    defaultDate?: Date;
 }
 
-export function DispatchForm({ plan }: DispatchFormProps) {
+export function DispatchForm({ plan, defaultDate }: DispatchFormProps) {
   const { toast } = useToast();
   const router = useRouter();
   const { setIsNavigating } = useAuth();
@@ -78,7 +80,7 @@ export function DispatchForm({ plan }: DispatchFormProps) {
         dispatchDate: new Date(plan.dispatchDate),
         selectedItems: plan.items.map(i => i.item.id!),
     } : {
-      dispatchDate: new Date(),
+      dispatchDate: defaultDate || new Date(),
       selectedItems: [],
       ownerContactNumber: '',
       ownerBankDetails: {
@@ -175,7 +177,7 @@ export function DispatchForm({ plan }: DispatchFormProps) {
         }
         
         setIsNavigating(true);
-        router.push("/dispatch/dashboard");
+        router.push(`/dispatch/dashboard?date=${format(data.dispatchDate, "yyyy-MM-dd")}`);
 
     } catch (error) {
         console.error(error);
@@ -458,3 +460,4 @@ export function DispatchForm({ plan }: DispatchFormProps) {
     </Form>
   );
 }
+

@@ -10,7 +10,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Loader2, PlusCircle, Filter, ArrowLeft } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/auth-context";
 import Link from "next/link";
@@ -20,11 +20,24 @@ import { DispatchPlanCard } from "@/components/dispatch/dispatch-plan-card";
 import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DispatchFilters, DispatchFilterValues } from "@/components/dispatch/dispatch-filter";
 
+function useDateFromQuery() {
+    const searchParams = useSearchParams();
+    const dateParam = searchParams.get('date');
+    if (dateParam) {
+        const date = new Date(dateParam);
+        if (!isNaN(date.getTime())) {
+            return date;
+        }
+    }
+    return new Date();
+}
+
 export default function DispatchDashboardPage() {
     const router = useRouter();
     const { toast } = useToast();
     const { setIsNavigating } = useAuth();
-    const [selectedDate, setSelectedDate] = React.useState<Date | undefined>(new Date());
+    const initialDate = useDateFromQuery();
+    const [selectedDate, setSelectedDate] = React.useState<Date | undefined>(initialDate);
     const [loading, setLoading] = React.useState(false);
     const [dispatchPlans, setDispatchPlans] = React.useState<DispatchPlan[]>([]);
     const [planDates, setPlanDates] = React.useState<Record<string, boolean>>({});
@@ -144,7 +157,7 @@ export default function DispatchDashboardPage() {
                             </DialogContent>
                         </Dialog>
                          <Button asChild onClick={() => setIsNavigating(true)}>
-                            <Link href="/dispatch/new">
+                            <Link href={`/dispatch/new?date=${dateString}`}>
                                 <PlusCircle className="mr-2 h-4 w-4" />
                                 New Dispatch Plan
                             </Link>
@@ -191,3 +204,4 @@ export default function DispatchDashboardPage() {
         </MainLayout>
     );
 }
+
