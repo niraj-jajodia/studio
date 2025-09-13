@@ -195,7 +195,7 @@ export async function findOrCreateGenericReadyStock(itemSpec: Omit<ReadyBoardSto
                 stockItem.laminateFinish === itemSpec.laminateFinish &&
                 stockItem.side1Design === itemSpec.side1Design &&
                 stockItem.side2Design === itemSpec.side2Design &&
-                stockItem.pvc === "No PVC"
+                stockItem.pvc === (itemSpec.pvc || "No PVC")
             );
         }) || null;
     }
@@ -211,10 +211,10 @@ export async function findOrCreateGenericReadyStock(itemSpec: Omit<ReadyBoardSto
             side1Design: itemSpec.side1Design,
             side2Design: itemSpec.side2Design,
             laminateFinish: itemSpec.laminateFinish,
-            pvc: 'No PVC',
+            pvc: itemSpec.pvc || 'No PVC',
             orderId: 'Stock',
-            orderItemId: '',
-            customerName: '',
+            orderItemId: 'Stock',
+            customerName: 'Stock',
             readyQuantity: 0,
             orderQuantity: 0,
         });
@@ -367,6 +367,40 @@ export async function setReadyBoardStock(items: ReadyBoardStockItem[]): Promise<
     }, {} as Record<string, ReadyBoardStockItem>);
 
     return set(readyBoardStockRef, dataToSave);
+}
+
+export async function moveFulfilledToStock(itemToMove: ReadyBoardStockItem): Promise<void> {
+    if (!itemToMove || itemToMove.orderId === 'Stock' || itemToMove.readyQuantity <= 0) {
+        throw new Error("Invalid item provided for moving to stock.");
+    }
+    const updates: Record<string, any> = {};
+
+    // 1. Find or create the generic stock item
+    const genericStockId = await findOrCreateGenericReadyStock(itemToMove);
+
+    // 2. Increment the quantity of the generic stock item
+    updates[`inventory/readyBoardStock/${genericStockId}/readyQuantity`] = increment(itemToMove.readyQuantity);
+
+    // 3. Delete the original order-specific stock item
+    updates[`inventory/readyBoardStock/${itemToMove.id}`] = null;
+    
+    // 4. Update the original order item to reflect it's no longer fulfilled.
+    const order = await getOrderByIdFirebase(itemToMove.orderId);
+    if(order) {
+        const itemIndex = order.items.findIndex(i => i.id === itemToMove.orderItemId);
+        if(itemIndex > -1) {
+            updates[`orders/${order.id}/items/${itemIndex}/isFulfilledFromStock`] = false;
+            updates[`orders/${order.id}/items/${itemIndex}/fulfilledFromStockId`] = '';
+            // If the item status was "Fulfilled from Ready Stock", it needs a new status.
+            // This is a complex decision - for now, we'll revert it to 'Draft'.
+            if(order.items[itemIndex].orderItemStatus === 'Fulfilled from Ready Stock') {
+                updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = 'Draft';
+            }
+        }
+    }
+
+    // Execute all updates atomically
+    return update(ref(db), updates);
 }
 
 export async function getAcRoomPaperStock(): Promise<Record<string, AcRoomPaperStockItem>> {
@@ -1197,5 +1231,6 @@ export async function migratePackingQuantities(): Promise<{ processed: number, u
 
     return { processed: processedCount, updated: updatedCount };
 }
+
 
 

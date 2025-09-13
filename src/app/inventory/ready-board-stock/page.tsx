@@ -12,7 +12,7 @@ import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { Order, OrderItem, GoodsReturn, ReadyBoardStockItem, ProductVariable } from "@/lib/types";
 import { getOrdersFirebase } from "@/data/firebase-data";
-import { addReadyBoardStock, getGoodsReturns, updateGoodsReturn, deleteGoodsReturn, uploadReturnSlip, setReadyBoardStock, deleteReadyBoardStock, getReadyBoardStock } from "@/data/inventory-data";
+import { addReadyBoardStock, getGoodsReturns, updateGoodsReturn, deleteGoodsReturn, uploadReturnSlip, setReadyBoardStock, deleteReadyBoardStock, getReadyBoardStock, moveFulfilledToStock } from "@/data/inventory-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format } from "date-fns";
@@ -65,6 +65,7 @@ export default function ReadyBoardStockPage() {
     const [selectedOrder, setSelectedOrder] = React.useState<Order | null>(null);
     const [isFilterVisible, setIsFilterVisible] = React.useState(false);
     const [itemToDelete, setItemToDelete] = React.useState<ReadyBoardStockItem | null>(null);
+    const [itemToMove, setItemToMove] = React.useState<ReadyBoardStockItem | null>(null);
     const importInputRef = React.useRef<HTMLInputElement>(null);
     
     const [filters, setFilters] = React.useState({
@@ -132,6 +133,19 @@ export default function ReadyBoardStockPage() {
             setItemToDelete(null);
         }
     }
+    
+    const handleMoveToStock = async () => {
+        if (!itemToMove) return;
+        try {
+            await moveFulfilledToStock(itemToMove);
+            toast({ title: "Success", description: "Item quantity has been moved to general stock." });
+            fetchInitialData(); // Refetch all data to get updated quantities
+        } catch(error) {
+            toast({ title: "Error", description: "Could not move item to stock.", variant: "destructive" });
+        } finally {
+            setItemToMove(null);
+        }
+    }
 
 
     const handleSave = async () => {
@@ -159,6 +173,8 @@ export default function ReadyBoardStockPage() {
             item.thickness,
             `"${item.size}"`,
             `"${item.side1Design || ''}"`,
+            `"${item.side2Design || ''}"`,
+            `"${item.lamination}"`,
             `"${item.laminateFinish || ''}"`,
             `"${item.pvc || ''}"`,
             item.orderQuantity || 0,
@@ -366,6 +382,22 @@ export default function ReadyBoardStockPage() {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
+             <AlertDialog open={!!itemToMove} onOpenChange={setItemToMove}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Move to General Stock?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This action will disassociate this item from its original order and add its quantity to the general "Stock" pool. Are you sure?
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleMoveToStock}>
+                            Yes, Move to Stock
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
             <Dialog open={isAddModalOpen} onOpenChange={setIsAddModalOpen}>
                 <DialogContent className="max-w-2xl">
                      <DialogHeader>
@@ -567,13 +599,28 @@ export default function ReadyBoardStockPage() {
                                                 />
                                             </TableCell>
                                             <TableCell>
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    onClick={() => setItemToDelete(item)}
-                                                >
-                                                    <Trash2 className="h-4 w-4 text-destructive" />
-                                                </Button>
+                                                {item.orderId && item.orderId.toLowerCase() !== 'stock' && (
+                                                    <TooltipProvider>
+                                                        <Tooltip>
+                                                            <TooltipTrigger asChild>
+                                                                 <Button variant="ghost" size="icon" onClick={() => setItemToMove(item)}>
+                                                                    <Undo2 className="h-4 w-4" />
+                                                                </Button>
+                                                            </TooltipTrigger>
+                                                            <TooltipContent><p>Move to General Stock</p></TooltipContent>
+                                                        </Tooltip>
+                                                    </TooltipProvider>
+                                                )}
+                                                <TooltipProvider>
+                                                    <Tooltip>
+                                                        <TooltipTrigger asChild>
+                                                            <Button variant="ghost" size="icon" onClick={() => setItemToDelete(item)}>
+                                                                <Trash2 className="h-4 w-4 text-destructive" />
+                                                            </Button>
+                                                        </TooltipTrigger>
+                                                        <TooltipContent><p>Delete</p></TooltipContent>
+                                                    </Tooltip>
+                                                </TooltipProvider>
                                             </TableCell>
                                         </TableRow>
                                     ))}
