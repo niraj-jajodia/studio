@@ -24,7 +24,7 @@ export default async function ActiveOrdersBreakdownPage() {
     const orders = await getOrdersFirebase();
 
     const activeOrderItems = orders
-        .filter((o) => o.status === "active")
+        .filter((o) => o.status === "active" || o.status === "completed")
         .flatMap((o) => o.items);
 
     const breakdown = activeOrderItems.reduce<Record<string, BreakdownRow>>((acc, item) => {
