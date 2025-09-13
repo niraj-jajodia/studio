@@ -5,7 +5,7 @@ import * as React from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { PlusCircle, Loader2, Pencil, Trash2, Eye, ArrowLeft } from "lucide-react";
+import { PlusCircle, Loader2, Pencil, Trash2, Eye, ArrowLeft, Filter } from "lucide-react";
 import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
 import { Customer, Order, OrderStatus } from "@/lib/types";
@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 
 const statusColors: Record<Order['status'], string> = {
     active: "border-blue-500 text-blue-500",
@@ -138,6 +139,8 @@ export default function ManageCustomersPage() {
     const [orders, setOrders] = React.useState<Order[]>([]);
     const [loadingOrders, setLoadingOrders] = React.useState(false);
     const [selectedOrderDetails, setSelectedOrderDetails] = React.useState<Order | null>(null);
+    const [filterText, setFilterText] = React.useState("");
+    const [isFilterVisible, setIsFilterVisible] = React.useState(false);
 
     const fetchCustomers = React.useCallback(async () => {
         try {
@@ -160,6 +163,24 @@ export default function ManageCustomersPage() {
     React.useEffect(() => {
         fetchCustomers();
     }, [fetchCustomers]);
+
+    const handleToggleFilter = () => {
+        const newVisibility = !isFilterVisible;
+        if (!newVisibility) {
+            setFilterText("");
+        }
+        setIsFilterVisible(newVisibility);
+    };
+    
+    const filteredCustomers = React.useMemo(() => {
+        if (!filterText) {
+            return customers;
+        }
+        return customers.filter(customer =>
+            customer.name.toLowerCase().includes(filterText.toLowerCase())
+        );
+    }, [customers, filterText]);
+
 
     const handleDelete = async () => {
         if (!customerToDelete) return;
@@ -235,6 +256,9 @@ export default function ManageCustomersPage() {
                                 Back to Home
                             </Link>
                         </Button>
+                         <Button variant="outline" size="icon" onClick={handleToggleFilter}>
+                            <Filter className="h-4 w-4" />
+                        </Button>
                         <Button asChild onClick={() => setIsNavigating(true)}>
                             <Link href="/parties/new">
                                 <PlusCircle className="mr-2 h-4 w-4" />
@@ -244,6 +268,14 @@ export default function ManageCustomersPage() {
                     </div>
                 </div>
 
+                {isFilterVisible && (
+                    <Input
+                        placeholder="Filter by party name..."
+                        value={filterText}
+                        onChange={(e) => setFilterText(e.target.value)}
+                    />
+                )}
+
                 {loading ? (
                     <div className="flex items-center justify-center p-8">
                         <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -251,9 +283,9 @@ export default function ManageCustomersPage() {
                 ) : (
                     <Card>
                         <CardContent className="p-0">
-                             {customers.length > 0 ? (
+                             {filteredCustomers.length > 0 ? (
                                 <div className="space-y-2 p-4">
-                                    {customers.map(customer => (
+                                    {filteredCustomers.map(customer => (
                                         <div key={customer.id} className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-muted/50">
                                             <div>
                                                 <p className="font-semibold">{customer.name}</p>
@@ -269,7 +301,7 @@ export default function ManageCustomersPage() {
                                 </div>
                              ) : (
                                 <div className="text-center p-8 text-muted-foreground">
-                                    No customers found. Click "New Customer" to get started.
+                                    {filterText ? "No customers match your filter." : 'No customers found. Click "New Customer" to get started.'}
                                 </div>
                             )}
                         </CardContent>
@@ -279,5 +311,3 @@ export default function ManageCustomersPage() {
         </MainLayout>
     );
 }
-
-    
