@@ -10,7 +10,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, ProductionReportEntry, PackingPlanEntry } from "@/lib/types";
 import { getDryerPlanEntries, getPress1PlanEntries, getPress2PlanEntries, getPackingPlanEntries } from "@/data/production-plan-data";
 import { useToast } from "@/hooks/use-toast";
-import { format as formatNumber } from "date-fns";
 import { Loader2, Flame, Layers, Package, ArrowLeft, CalendarIcon } from "lucide-react";
 import { getProductionReports, getProductionReportsForMachine } from "@/data/production-reports-data";
 import { ProductionPlanVsReportChart } from "@/components/production/dashboard/production-plan-vs-report-chart";
@@ -22,6 +21,8 @@ import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
+
 
 export default function ProductionDashboardPage() {
   const { toast } = useToast();
