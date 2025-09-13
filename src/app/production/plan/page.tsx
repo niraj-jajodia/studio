@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -30,6 +29,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/context/auth-context";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Input } from "@/components/ui/input";
+import Link from "next/link";
 
 const productionSections = [
   {
@@ -272,10 +272,18 @@ export default function ProductionPlanPage() {
                 </DialogFooter>
                 </DialogContent>
             </Dialog>
-            <PageHeader
-                title="Production Plan"
-                description="Select a date and a section to view or create a production plan."
-            />
+            <div className="flex items-center justify-between">
+                <PageHeader
+                    title="Production Plan"
+                    description="Select a date and a section to view or create a production plan."
+                />
+                 <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
+                    <Link href="/production/dashboard">
+                        <ArrowLeft className="mr-2 h-4 w-4" />
+                        Back to Dashboard
+                    </Link>
+                </Button>
+            </div>
             <div className="flex flex-col gap-4 mt-4">
                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
                     <div className="space-y-4">
@@ -296,25 +304,23 @@ export default function ProductionPlanPage() {
                             </CardContent>
                         </Card>
                         <Card>
-                            <CardHeader>
-                                <div className="flex justify-between items-start">
-                                    <div>
-                                        <CardTitle>Production Status</CardTitle>
-                                        <CardDescription>
-                                            {selectedDate ? format(selectedDate, 'PPP') : '...'}
-                                        </CardDescription>
-                                    </div>
-                                    <div className="flex items-center space-x-2">
-                                        <Label htmlFor="shutdown-switch" className="text-sm font-medium text-destructive">
-                                            Shut Down
-                                        </Label>
-                                        <Switch
-                                            id="shutdown-switch"
-                                            checked={isShutdown}
-                                            onCheckedChange={handleShutdownToggle}
-                                            disabled={!selectedDate || loading || isFrozen}
-                                        />
-                                    </div>
+                            <CardHeader className="flex flex-row items-center justify-between">
+                                <div>
+                                    <CardTitle>Production Status</CardTitle>
+                                    <CardDescription>
+                                        {selectedDate ? format(selectedDate, 'PPP') : '...'}
+                                    </CardDescription>
+                                </div>
+                                <div className="flex items-center space-x-2">
+                                    <Label htmlFor="shutdown-switch" className="text-sm font-medium text-destructive">
+                                        Shut Down
+                                    </Label>
+                                    <Switch
+                                        id="shutdown-switch"
+                                        checked={isShutdown}
+                                        onCheckedChange={handleShutdownToggle}
+                                        disabled={!selectedDate || loading || isFrozen}
+                                    />
                                 </div>
                             </CardHeader>
                             {isShutdown && !isFrozen && (
