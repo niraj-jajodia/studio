@@ -147,17 +147,17 @@ function ErrorDetailModal({ error, onClose }: { error: string | null; onClose: (
                         <AlertTriangle className="text-destructive" />
                         An Error Occurred
                     </AlertDialogTitle>
-                    <AlertDialogDescription>
+                    <DialogDescription>
                         There was a problem saving the order. Please review the details below.
-                    </AlertDialogDescription>
+                    </DialogDescription>
                 </AlertDialogHeader>
                 <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm overflow-y-auto max-h-60">
                     <p className="font-bold text-foreground">Error Details:</p>
                     <p>{error}</p>
                 </div>
-                <AlertDialogFooter>
+                <DialogFooter>
                     <Button variant="outline" onClick={onClose}>Close</Button>
-                </AlertDialogFooter>
+                </DialogFooter>
             </AlertDialogContent>
         </AlertDialog>
     );
