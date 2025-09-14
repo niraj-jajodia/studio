@@ -1130,7 +1130,7 @@ export async function addGoodsReturn(returnData: Omit<GoodsReturn, 'id' | 'slipU
     const rawBoardKey = getStockKeyForRawBoardItem(returnData.item);
 
     // Handle A-Grade returns by adding to ready stock AND raw board stock
-    if (returnData.aGradeQuantity && returnData.aGradeQuantity > 0) {
+    if (returnData.item.lamination !== 'Plain' && returnData.aGradeQuantity && returnData.aGradeQuantity > 0) {
         const stockId = await findOrCreateGenericReadyStock(returnData.item);
         updates[`inventory/readyBoardStock/${stockId}/readyQuantity`] = increment(returnData.aGradeQuantity);
         updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(returnData.aGradeQuantity);
@@ -1181,7 +1181,7 @@ export async function updateGoodsReturn(
 
     // Update inventories based on the difference
     const rawBoardKey = getStockKeyForRawBoardItem(originalReturn.item);
-    if (aGradeDiff !== 0) {
+    if (originalReturn.item.lamination !== 'Plain' && aGradeDiff !== 0) {
         const stockId = await findOrCreateGenericReadyStock(originalReturn.item);
         updates[`inventory/readyBoardStock/${stockId}/readyQuantity`] = increment(aGradeDiff);
         updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(aGradeDiff);
@@ -1201,7 +1201,7 @@ export async function deleteGoodsReturn(returnToDelete: GoodsReturn): Promise<vo
 
     // Revert inventory updates
     const rawBoardKey = getStockKeyForRawBoardItem(returnToDelete.item);
-    if (returnToDelete.aGradeQuantity && returnToDelete.aGradeQuantity > 0) {
+    if (returnToDelete.item.lamination !== 'Plain' && returnToDelete.aGradeQuantity && returnToDelete.aGradeQuantity > 0) {
         const stockId = await findOrCreateGenericReadyStock(returnToDelete.item);
         updates[`inventory/readyBoardStock/${stockId}/readyQuantity`] = increment(-returnToDelete.aGradeQuantity);
         updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(-returnToDelete.aGradeQuantity);
@@ -1260,6 +1260,7 @@ export async function migratePackingQuantities(): Promise<{ processed: number, u
 
     return { processed: processedCount, updated: updatedCount };
 }
+
 
 
 
