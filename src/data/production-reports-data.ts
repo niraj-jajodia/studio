@@ -279,7 +279,7 @@ export async function deleteProductionReportEntry(date: string, machine: Machine
     const reportRef = ref(db, `production-reports/${date}/${machine}/${planId}`);
     const snapshot = await get(reportRef);
     if (!snapshot.exists()) return;
-    
+
     const reportToDelete: ProductionReportEntry = snapshot.val();
     const updates: Record<string, any> = {};
     updates[`production-reports/${date}/${machine}/${planId}`] = null;
@@ -288,11 +288,11 @@ export async function deleteProductionReportEntry(date: string, machine: Machine
         const used = reportToDelete.paperUsed || 0;
         const wastage = reportToDelete.paperWastage || 0;
         const dryerPlan = reportToDelete.planEntry as DryerPlanEntry;
-        
+
         const paperRollKey = `${dryerPlan.design.replace(/[.$#[\]/]/g, '_')}-${dryerPlan.width}`;
         updates[`inventory/paperRollStock/${paperRollKey}/usedWeight`] = increment(-used);
         updates[`inventory/paperRollStock/${paperRollKey}/damagedWeight`] = increment(-wastage);
-        
+
         const blockedWeightToRevert = calculateWeight(dryerPlan);
         if (blockedWeightToRevert > 0) {
             updates[`inventory/paperRollStock/${paperRollKey}/blockedWeight`] = increment(blockedWeightToRevert);
@@ -312,17 +312,15 @@ export async function deleteProductionReportEntry(date: string, machine: Machine
         const rawBoardKey = getStockKeyForRawBoardItem(pressPlan.item);
 
         // Revert Ready Board Stock
-        if (producedQty > 0) {
-            if (reportToDelete.readyBoardStockId) {
-                const stockItemRef = ref(db, `inventory/readyBoardStock/${reportToDelete.readyBoardStockId}`);
-                const stockSnapshot = await get(stockItemRef);
-                if (stockSnapshot.exists()) {
-                    const stockItem = stockSnapshot.val() as ReadyBoardStockItem;
-                    if (stockItem.readyQuantity === producedQty) {
-                        updates[`inventory/readyBoardStock/${reportToDelete.readyBoardStockId}`] = null;
-                    } else {
-                        updates[`inventory/readyBoardStock/${reportToDelete.readyBoardStockId}/readyQuantity`] = increment(-producedQty);
-                    }
+        if (producedQty > 0 && reportToDelete.readyBoardStockId) {
+            const stockItemRef = ref(db, `inventory/readyBoardStock/${reportToDelete.readyBoardStockId}`);
+            const stockSnapshot = await get(stockItemRef);
+            if(stockSnapshot.exists()) {
+                const stockItem = stockSnapshot.val() as ReadyBoardStockItem;
+                if(stockItem.readyQuantity === producedQty) {
+                    updates[`inventory/readyBoardStock/${reportToDelete.readyBoardStockId}`] = null;
+                } else {
+                    updates[`inventory/readyBoardStock/${reportToDelete.readyBoardStockId}/readyQuantity`] = increment(-producedQty);
                 }
             }
             updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(-producedQty);
