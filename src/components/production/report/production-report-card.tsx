@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -149,7 +150,7 @@ export function ProductionReportCard({ item, machine, date, report: initialRepor
     
     const { paperUsed, paperWastage } = watch();
 
-    const totalPaperUsedInForm = (Number(paperUsed) || 0) + (Number(paperWastage) || 0);
+    const totalPaperUsedInForm = parseFloat(((Number(paperUsed) || 0) + (Number(paperWastage) || 0)).toFixed(2));
 
     const fetchReport = React.useCallback(async () => {
         setIsLoading(true);
@@ -210,7 +211,7 @@ export function ProductionReportCard({ item, machine, date, report: initialRepor
     React.useEffect(() => {
         const used = Number(paperUsed) || 0;
         const wastage = Number(paperWastage) || 0;
-        setClosingWeight(openingWeight - used - wastage);
+        setClosingWeight(parseFloat((openingWeight - used - wastage).toFixed(2)));
     }, [openingWeight, paperUsed, paperWastage]);
 
     const addChemicalRow = () => {
@@ -262,7 +263,7 @@ export function ProductionReportCard({ item, machine, date, report: initialRepor
     }
 
     const getDetails = () => {
-        if (machine === 'kettle') return `Planned Batch: ${(item as KettlePlanEntry).batchWeight} MT`;
+        if (machine === 'kettle') return `Planned Batch: ${(item as KettlePlanEntry).batchWeight.toFixed(2)} MT`;
         if ('item' in item) { // For Press and Packing
             const details = [item.item.lamination];
             if (item.item.laminateFinish) details.push(item.item.laminateFinish);
@@ -291,7 +292,7 @@ export function ProductionReportCard({ item, machine, date, report: initialRepor
     const plannedQty = 'plannedQuantity' in item ? item.plannedQuantity : ('quantity' in item ? item.quantity : (item as KettlePlanEntry).batchWeight);
     const isCompleted = existingReport && existingReport.producedQty >= plannedQty;
 
-    const totalPaperUsedReport = (existingReport?.paperUsed || 0) + (existingReport?.paperWastage || 0);
+    const totalPaperUsedReport = parseFloat(((existingReport?.paperUsed || 0) + (existingReport?.paperWastage || 0)).toFixed(2));
 
     return (
         <>
@@ -430,7 +431,7 @@ export function ProductionReportCard({ item, machine, date, report: initialRepor
                         {machine === 'kettle' ? (
                             <>
                                 <Badge variant={isCompleted ? "default" : "secondary"}>
-                                    Planned: {plannedQty} MT
+                                    Planned: {plannedQty.toFixed(2)} MT
                                 </Badge>
                                 <Badge variant="outline">
                                     Produced: {existingReport?.producedQty || 0} MT
@@ -449,7 +450,7 @@ export function ProductionReportCard({ item, machine, date, report: initialRepor
                         
                         {machine === 'dryer' ? (
                             <Badge variant="outline" className="text-blue-600">
-                                Used: {totalPaperUsedReport.toFixed(1)}kg
+                                Used: {totalPaperUsedReport.toFixed(2)}kg
                             </Badge>
                         ) : machine !== 'kettle' ? (
                             <Badge variant="outline" className="text-destructive">

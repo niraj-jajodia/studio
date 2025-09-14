@@ -83,20 +83,22 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
     // --- INVENTORY LOGIC ---
     if (machine === 'dryer') {
         const dryerPlan = planEntry as DryerPlanEntry;
-        const oldPaperUsed = existingReport?.paperUsed || 0;
-        const oldPaperWastage = existingReport?.paperWastage || 0;
-        const newPaperUsed = data.paperUsed || 0;
-        const newPaperWastage = data.paperWastage || 0;
+        const oldPaperUsed = parseFloat((existingReport?.paperUsed || 0).toFixed(2));
+        const oldPaperWastage = parseFloat((existingReport?.paperWastage || 0).toFixed(2));
+        const newPaperUsed = parseFloat((data.paperUsed || 0).toFixed(2));
+        const newPaperWastage = parseFloat((data.paperWastage || 0).toFixed(2));
         
         const usedDiff = newPaperUsed - oldPaperUsed;
         const wastageDiff = newPaperWastage - oldPaperWastage;
         
         const paperRollKey = `${dryerPlan.design.replace(/[.$#[\]/]/g, '_')}-${dryerPlan.width}`;
         
-        // This is the first report, so release the blocked amount
+        // On the first report, release the entire blocked amount.
         if (!existingReport) {
             const blockedWeight = calculateWeight(dryerPlan);
-            updates[`inventory/paperRollStock/${paperRollKey}/blockedWeight`] = increment(-blockedWeight);
+            if (blockedWeight > 0) {
+                 updates[`inventory/paperRollStock/${paperRollKey}/blockedWeight`] = increment(-blockedWeight);
+            }
         }
 
         if (usedDiff !== 0) {
@@ -171,21 +173,31 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
             
             const oldPaperRequirement = calculatePaperRequirement(oldProducedQty, paperPlan.item.lamination);
             const newPaperRequirement = calculatePaperRequirement(newProducedQty, paperPlan.item.lamination);
-            const paperDiff = newPaperRequirement - oldPaperRequirement;
+            const paperRequirementDiff = newPaperRequirement - oldPaperRequirement;
 
-            if (paperAllocations) {
-                const totalPlannedPaper = Object.values(paperAllocations).reduce((sum, stockMap) => sum + Object.values(stockMap).reduce((a, b) => a + b, 0), 0);
+            if (paperAllocations && paperRequirementDiff !== 0) {
+                // On first report, release the whole planned block, then subtract used amount.
+                // On edits, just adjust based on the difference.
+                const isFirstReport = !existingReport;
+                const totalPlannedPaperQty = Object.values(paperAllocations).reduce((sum, stockMap) => sum + Object.values(stockMap).reduce((a, b) => a + b, 0), 0);
                 
-                if (totalPlannedPaper > 0) {
+                if (isFirstReport) {
                     for (const designName in paperAllocations) {
                         for (const stockKey in paperAllocations[designName]) {
-                            const plannedPaperQty = paperAllocations[designName][stockKey];
-                            const ratio = plannedPaperQty / totalPlannedPaper;
-                            const paperConsumptionDiff = paperDiff * ratio;
+                            updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(-totalPlannedPaperQty);
+                        }
+                    }
+                }
+                
+                if (totalPlannedPaperQty > 0) {
+                    for (const designName in paperAllocations) {
+                        for (const stockKey in paperAllocations[designName]) {
+                            const plannedPaperForThisStock = paperAllocations[designName][stockKey];
+                            const ratio = plannedPaperForThisStock / totalPlannedPaperQty;
+                            const consumptionDiffForThisStock = paperRequirementDiff * ratio;
     
-                            if (paperConsumptionDiff !== 0) {
-                                updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(-paperConsumptionDiff);
-                                updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(-paperConsumptionDiff);
+                            if (consumptionDiffForThisStock !== 0) {
+                                updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(-consumptionDiffForThisStock);
                             }
                         }
                     }
@@ -215,7 +227,7 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
         allChemicalKeys.forEach(chemName => {
             const oldChem = oldChemicals.find(c => c.chemicalName === chemName);
             const newChem = newChemicals.find(c => c.chemicalName === chemName);
-            const weightDiff = (newChem?.weight || 0) - (oldChem?.weight || 0);
+            const weightDiff = parseFloat(((newChem?.weight || 0) - (oldChem?.weight || 0)).toFixed(2));
             if (weightDiff !== 0) {
                 const key = chemName.replace(/ /g, '_');
                 updates[`inventory/chemicalStock/${key}/quantity`] = increment(-weightDiff);
@@ -251,10 +263,9 @@ export async function deleteProductionReportEntry(date: string, machine: Machine
         const used = reportToDelete.paperUsed || 0;
         const wastage = reportToDelete.paperWastage || 0;
         const dryerPlan = reportToDelete.planEntry as DryerPlanEntry;
-        const blockedWeightToRestore = calculateWeight(dryerPlan);
-
+        
+        // The weight was never blocked if a report exists, so just revert consumption
         const paperRollKey = `${dryerPlan.design.replace(/[.$#[\]/]/g, '_')}-${dryerPlan.width}`;
-        updates[`inventory/paperRollStock/${paperRollKey}/blockedWeight`] = increment(blockedWeightToRestore);
         updates[`inventory/paperRollStock/${paperRollKey}/usedWeight`] = increment(-used);
         updates[`inventory/paperRollStock/${paperRollKey}/damagedWeight`] = increment(-wastage);
         
@@ -288,17 +299,16 @@ export async function deleteProductionReportEntry(date: string, machine: Machine
             
             if (paperAllocations) {
                 const paperRequirement = calculatePaperRequirement(producedQty, paperPlan.item.lamination);
-                const totalPlannedPaper = Object.values(paperAllocations).reduce((sum, stockMap) => sum + Object.values(stockMap).reduce((a, b) => a + b, 0), 0);
+                const totalPlannedPaperQty = Object.values(paperAllocations).reduce((sum, stockMap) => sum + Object.values(stockMap).reduce((a, b) => a + b, 0), 0);
                 
-                if (totalPlannedPaper > 0) {
+                if (totalPlannedPaperQty > 0) {
                     for (const designName in paperAllocations) {
                         for (const stockKey in paperAllocations[designName]) {
-                            const plannedPaperQty = paperAllocations[designName][stockKey];
-                            const ratio = plannedPaperQty / totalPlannedPaper;
+                            const plannedPaperForThisStock = paperAllocations[designName][stockKey];
+                            const ratio = plannedPaperForThisStock / totalPlannedPaperQty;
                             const paperConsumptionToRevert = paperRequirement * ratio;
                             
                             if (paperConsumptionToRevert > 0) {
-                                updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(paperConsumptionToRevert);
                                 updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(paperConsumptionToRevert);
                             }
                         }

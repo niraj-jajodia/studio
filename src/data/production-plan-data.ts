@@ -244,7 +244,7 @@ export async function addPress1PlanEntry(date: string, entry: Omit<Press1PlanEnt
         item: sanitizeItem(entry.item),
         selectedPaper: sanitizedSelectedPaper,
     };
-
+    
     const stockUpdates: Record<string, any> = {};
     if (newEntry.selectedPaper) {
         await updateBlockedPaperForPress(stockUpdates, newEntry.selectedPaper, 1);
@@ -707,7 +707,7 @@ export async function freezeDay(dateString: string): Promise<void> {
     updates[`productionPlan/${dateString}/isFrozen`] = true;
     updates[`production-reports/${dateString}/isFrozen`] = true;
 
-    // Dryer: Release blocked paper roll stock for unplanned items
+    // Dryer: Release blocked paper roll stock for unproduced items
     const dryerEntriesSnapshot = await get(getDryerPlanRefForDate(dateString));
     if (dryerEntriesSnapshot.exists()) {
         const dryerEntries: Record<string, DryerPlanEntry> = dryerEntriesSnapshot.val();
