@@ -142,11 +142,14 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
         
         const oldProducedQty = existingReport?.producedQty || 0;
         const newProducedQty = data.producedQty || 0;
-        const bGradeDiff = (data.bGradeQty || 0) - (existingReport?.bGradeQty || 0);
         const producedQtyDiff = newProducedQty - oldProducedQty;
         
-        const rawBoardKey = getStockKeyForRawBoardItem(pressPlan.item);
+        const oldBGradeQty = existingReport?.bGradeQty || 0;
+        const newBGradeQty = data.bGradeQty || 0;
+        const bGradeDiff = newBGradeQty - oldBGradeQty;
 
+        const rawBoardKey = getStockKeyForRawBoardItem(pressPlan.item);
+        
         if (pressPlan.customerName.toLowerCase() === 'stock') {
             if (producedQtyDiff !== 0) {
                 const genericStockId = await findOrCreateGenericReadyStock(pressPlan.item);
@@ -154,19 +157,20 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
                 newReportData.excessStockId = genericStockId;
                 newReportData.excessQuantity = newProducedQty;
                 
-                updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(-producedQtyDiff);
                 updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(producedQtyDiff);
+                updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(-producedQtyDiff);
             }
         } else {
             const plannedQuantity = pressPlan.plannedQuantity || 0;
-            const producedForOrder = Math.min(newProducedQty, plannedQuantity);
-            const excessQuantity = Math.max(0, newProducedQty - plannedQuantity);
-            
+
             const oldProducedForOrder = Math.min(oldProducedQty, plannedQuantity);
             const oldExcess = Math.max(0, oldProducedQty - plannedQuantity);
 
-            const producedForOrderDiff = producedForOrder - oldProducedForOrder;
-            const excessDiff = excessQuantity - oldExcess;
+            const newProducedForOrder = Math.min(newProducedQty, plannedQuantity);
+            const newExcess = Math.max(0, newProducedQty - plannedQuantity);
+
+            const producedForOrderDiff = newProducedForOrder - oldProducedForOrder;
+            const excessDiff = newExcess - oldExcess;
 
             if (producedForOrderDiff !== 0) {
                 const q = query(ref(db, 'inventory/readyBoardStock'), orderByChild('orderItemId'), equalTo(pressPlan.item.id!));
@@ -198,7 +202,7 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
                         side1Design: pressPlan.item.side1Design,
                         side2Design: pressPlan.item.side2Design,
                         pvc: pressPlan.item.pvc,
-                        readyQuantity: producedForOrder,
+                        readyQuantity: newProducedForOrder,
                         orderQuantity: pressPlan.item.quantity,
                         createdAt: new Date().toISOString(),
                     };
@@ -214,7 +218,7 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
                 const genericStockId = await findOrCreateGenericReadyStock(pressPlan.item);
                 updates[`inventory/readyBoardStock/${genericStockId}/readyQuantity`] = increment(excessDiff);
                 newReportData.excessStockId = genericStockId;
-                newReportData.excessQuantity = excessQuantity;
+                newReportData.excessQuantity = newExcess;
 
                 updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(-excessDiff);
                 updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(excessDiff);
@@ -338,33 +342,38 @@ export async function deleteProductionReportEntry(date: string, machine: Machine
         const bGradeQty = reportToDelete.bGradeQty || 0;
         const rawBoardKey = getStockKeyForRawBoardItem(pressPlan.item);
 
-        // Revert Ready Board Stock
-        const producedForOrder = Math.min(producedQty, pressPlan.plannedQuantity);
-        const excessQuantity = Math.max(0, producedQty - pressPlan.plannedQuantity);
-
         if (pressPlan.customerName.toLowerCase() === 'stock') {
             if (producedQty > 0) {
                 const genericStockId = await findOrCreateGenericReadyStock(pressPlan.item);
-                updates[`inventory/readyBoardStock/${genericStockId}/readyQuantity`] = increment(-producedQty);
+                const stockItemRef = ref(db, `inventory/readyBoardStock/${genericStockId}`);
+                const stockSnapshot = await get(stockItemRef);
+                if (stockSnapshot.exists()) {
+                    const stockItem = stockSnapshot.val() as ReadyBoardStockItem;
+                    if (stockItem.readyQuantity === producedQty) {
+                        updates[`inventory/readyBoardStock/${genericStockId}`] = null;
+                    } else {
+                        updates[`inventory/readyBoardStock/${genericStockId}/readyQuantity`] = increment(-producedQty);
+                    }
+                }
             }
         } else {
-            if (producedForOrder > 0 && reportToDelete.readyBoardStockId) {
+            // Revert Ready Board Stock for order-specific items
+            if (producedQty > 0 && reportToDelete.readyBoardStockId) {
                 const stockItemRef = ref(db, `inventory/readyBoardStock/${reportToDelete.readyBoardStockId}`);
                 const stockSnapshot = await get(stockItemRef);
                 if (stockSnapshot.exists()) {
                     const stockItem = stockSnapshot.val() as ReadyBoardStockItem;
-                    if (stockItem.readyQuantity === producedForOrder) {
+                    if (stockItem.readyQuantity === producedQty) {
+                        // If the produced quantity is the only quantity in this stock item, delete the whole item.
                         updates[`inventory/readyBoardStock/${reportToDelete.readyBoardStockId}`] = null;
                     } else {
-                        updates[`inventory/readyBoardStock/${reportToDelete.readyBoardStockId}/readyQuantity`] = increment(-producedForOrder);
+                        // Otherwise, just decrement the quantity.
+                        updates[`inventory/readyBoardStock/${reportToDelete.readyBoardStockId}/readyQuantity`] = increment(-producedQty);
                     }
                 }
             }
-             if (excessQuantity > 0 && reportToDelete.excessStockId) {
-                 updates[`inventory/readyBoardStock/${reportToDelete.excessStockId}/readyQuantity`] = increment(-excessQuantity);
-            }
         }
-
+        
         // Revert Raw Board Stock counts
         if (producedQty > 0) {
             updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(-producedQty);
