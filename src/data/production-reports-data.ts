@@ -315,18 +315,21 @@ export async function deleteProductionReportEntry(date: string, machine: Machine
         if (producedQty > 0 && reportToDelete.readyBoardStockId) {
             const stockItemRef = ref(db, `inventory/readyBoardStock/${reportToDelete.readyBoardStockId}`);
             const stockSnapshot = await get(stockItemRef);
-            if(stockSnapshot.exists()) {
+            if (stockSnapshot.exists()) {
                 const stockItem = stockSnapshot.val() as ReadyBoardStockItem;
-                if(stockItem.readyQuantity === producedQty) {
+                if (stockItem.readyQuantity <= producedQty) {
                     updates[`inventory/readyBoardStock/${reportToDelete.readyBoardStockId}`] = null;
                 } else {
                     updates[`inventory/readyBoardStock/${reportToDelete.readyBoardStockId}/readyQuantity`] = increment(-producedQty);
                 }
             }
+        }
+        
+        if (producedQty > 0) {
             updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(-producedQty);
             updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(producedQty);
         }
-        
+
         if (bGradeQty > 0) {
             updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(-bGradeQty);
         }
@@ -341,6 +344,7 @@ export async function deleteProductionReportEntry(date: string, machine: Machine
                 const paperRequirement = calculatePaperRequirement(producedQty, paperPlan.item.lamination);
                 const totalPlannedPaperQty = Object.values(paperAllocations).reduce((sum, stockMap) => sum + Object.values(stockMap).reduce((a, b) => a + b, 0), 0);
                 
+                // Revert consumed paper back to inventory
                 if (totalPlannedPaperQty > 0) {
                     for (const designName in paperAllocations) {
                         for (const stockKey in paperAllocations[designName]) {
@@ -355,6 +359,7 @@ export async function deleteProductionReportEntry(date: string, machine: Machine
                     }
                 }
                 
+                // Since the report is deleted, the planned paper is considered "blocked" again.
                 const totalBlockedToRevert = calculatePaperRequirement(pressPlan.plannedQuantity, paperPlan.plannedLamination);
                  for (const designName in paperAllocations) {
                     for (const stockKey in paperAllocations[designName]) {
