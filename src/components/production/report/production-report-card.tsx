@@ -79,31 +79,37 @@ const reportSchema = z.discriminatedUnion("machine", [
 
 type ReportFormValues = z.infer<typeof reportSchema>;
 
-
-function ErrorDetailModal({ error, onClose }: { error: string | null; onClose: () => void }) {
+function ErrorDetailModal({ error, data, onClose }: { error: string | null; data?: any; onClose: () => void }) {
     if (!error) return null;
     return (
         <AlertDialog open={!!error} onOpenChange={(open) => !open && onClose()}>
-            <AlertDialogContent>
+            <AlertDialogContent className="max-w-2xl">
                 <AlertDialogHeader>
                     <AlertDialogTitle className="flex items-center gap-2">
-                        <AlertTriangle className="text-destructive"/>
-                        An Error Occurred
+                       <AlertTriangle className="text-destructive"/> An Error Occurred
                     </AlertDialogTitle>
                     <AlertDialogDescription>
-                        There was an issue saving the report. Please see the technical details below.
+                       There was an issue saving the report. Please see the details below.
                     </AlertDialogDescription>
                 </AlertDialogHeader>
-                <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm font-mono overflow-y-auto max-h-60">
-                    <p className="font-bold text-foreground">Error Details:</p>
-                    <p>{error}</p>
+                <div className="p-4 bg-muted text-destructive rounded-md text-sm space-y-4">
+                    <p className="font-bold">Error Message:</p>
+                    <p className="font-mono">{error}</p>
+                    {data && (
+                        <>
+                            <p className="font-bold pt-2">Data Sent:</p>
+                            <ScrollArea className="max-h-60">
+                                <pre className="font-mono text-xs whitespace-pre-wrap">{JSON.stringify(data, null, 2)}</pre>
+                            </ScrollArea>
+                        </>
+                    )}
                 </div>
                 <AlertDialogFooter>
                     <Button variant="outline" onClick={onClose}>Close</Button>
                 </AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>
-    )
+    );
 }
 
 interface ProductionReportCardProps {
@@ -124,6 +130,7 @@ export function ProductionReportCard({ item, machine, date, report: initialRepor
     const [closingWeight, setClosingWeight] = React.useState(0);
     const [isDeleteAlertOpen, setIsDeleteAlertOpen] = React.useState(false);
     const [error, setError] = React.useState<string | null>(null);
+    const [errorData, setErrorData] = React.useState<any>(null);
 
     const dateString = format(date, "yyyy-MM-dd");
     
@@ -181,7 +188,7 @@ export function ProductionReportCard({ item, machine, date, report: initialRepor
             if (machine === 'dryer') {
                 const dryerItem = item as DryerPlanEntry;
                 const stock = await getPaperRollStock();
-                const stockKey = `${dryerItem.design.replace(/[.$#[\]/]/g, '_')}-${dryerItem.width}`;
+                const stockKey = `${dryerPlan.design.replace(/[.$#[\]/]/g, '_')}-${dryerPlan.width}`;
                 const paperStock = stock[stockKey];
                 let openingWeight = 0;
                 if (paperStock) {
@@ -220,6 +227,8 @@ export function ProductionReportCard({ item, machine, date, report: initialRepor
 
     const handleFormSubmit = async (data: ReportFormValues) => {
         setIsLoading(true);
+        setError(null);
+        setErrorData(null);
         try {
             await addProductionReportEntry(dateString, machine, item.id, data, existingReport, item);
             toast({ title: "Success", description: "Production report has been saved." });
@@ -229,6 +238,7 @@ export function ProductionReportCard({ item, machine, date, report: initialRepor
         } catch (error: any) {
             console.error("Failed to save production report", error);
             setError(error.message || "An unknown error occurred while saving.");
+            setErrorData(data); // Pass failing data to the modal
         } finally {
             setIsLoading(false);
         }
@@ -291,7 +301,7 @@ export function ProductionReportCard({ item, machine, date, report: initialRepor
 
     return (
         <>
-            <ErrorDetailModal error={error} onClose={() => setError(null)} />
+            <ErrorDetailModal error={error} data={errorData} onClose={() => { setError(null); setErrorData(null); }} />
 
             <AlertDialog open={isDeleteAlertOpen} onOpenChange={setIsDeleteAlertOpen}>
                 <AlertDialogContent>

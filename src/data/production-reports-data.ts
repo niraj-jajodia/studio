@@ -70,7 +70,7 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
     const updates: Record<string, any> = {};
 
     const cleanPlanEntry = { ...planEntry };
-    if (cleanPlanEntry.report) {
+    if ('report' in cleanPlanEntry) {
         delete cleanPlanEntry.report;
     }
 
@@ -122,7 +122,6 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
             updates[`inventory/acRoomPaperStock/${acRoomStockKey}/quantity`] = increment(producedQtyDiff);
         }
         
-        // Add weight data only for dryer
         const stock = await getPaperRollStock();
         const paperStock = stock[paperRollKey];
         let openingWeight = 0;
@@ -261,8 +260,9 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
         }
     }
     
-    // Assign final report data to updates
-    updates[`production-reports/${date}/${machine}/${planId}`] = newReportData;
+    // Assign final report data to updates, ensuring no undefined properties on nested objects
+    updates[`production-reports/${date}/${machine}/${planId}`] = JSON.parse(JSON.stringify(newReportData));
+
 
     return update(ref(db), updates);
 }
