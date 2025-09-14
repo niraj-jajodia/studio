@@ -142,7 +142,7 @@ type FailingItemInfo = {
 function ErrorDetailModal({ error, onClose }: { error: string | null; onClose: () => void }) {
     if (!error) return null;
     return (
-        <AlertDialog open={!!error} onOpenChange={onClose}>
+        <AlertDialog open={!!error} onOpenChange={(open) => !open && onClose()}>
             <AlertDialogContent>
                 <AlertDialogHeader>
                     <AlertDialogTitle className="flex items-center gap-2">
@@ -187,8 +187,7 @@ export function OrderForm({ order }: OrderFormProps) {
     const [oldOrder, setOldOrder] = React.useState<Order | null>(null);
     const [submissionError, setSubmissionError] = React.useState<string | null>(null);
     const [customerSearch, setCustomerSearch] = React.useState('');
-    const [revertConfirmState, setRevertConfirmState] = React.useState<{ isOpen: boolean, onConfirm: () => void }>({ isOpen: false, onConfirm: () => {} });
-    const [dataToUpdate, setDataToUpdate] = React.useState<z.infer<typeof orderItemSchema> | null>(null);
+    const [revertConfirmState, setRevertConfirmState] = React.useState<{ isOpen: boolean, itemIndex: number | null }>({ isOpen: false, itemIndex: null });
 
 
     React.useEffect(() => {
@@ -719,15 +718,13 @@ export function OrderForm({ order }: OrderFormProps) {
     setItemToDuplicate(null);
   };
   
-  const handleEditItem = (index: number) => {
-    setEditingItemIndex(index);
-    setShowNewItemForm(true);
-  };
+    const handleEditItem = (index: number) => {
+        setEditingItemIndex(index);
+        setShowNewItemForm(true);
+    };
   
-  const proceedWithUpdate = async (data: z.infer<typeof orderItemSchema> | null) => {
-    if (!data || editingItemIndex === null) return;
-  
-    const originalItem = fields[editingItemIndex];
+  const proceedWithUpdate = async (data: z.infer<typeof orderItemSchema>, itemIndex: number) => {
+    const originalItem = fields[itemIndex];
     if (!originalItem) return;
   
     const isProductionStatus = isEditMode && order && ['In Production', 'Pending Packing', 'Completed'].includes(originalItem.orderItemStatus || '');
@@ -751,7 +748,7 @@ export function OrderForm({ order }: OrderFormProps) {
   
     const existingItems = getValues('items');
     const matchIndex = existingItems.findIndex((item, index) => 
-        index !== editingItemIndex &&
+        index !== itemIndex &&
         !item.isFulfilledFromStock &&
         item.boardType === data.boardType &&
         item.thickness === data.thickness &&
@@ -775,7 +772,7 @@ export function OrderForm({ order }: OrderFormProps) {
             remainingPackingQuantity: (data.pvc && data.pvc !== 'No PVC') ? newQuantity : 0,
         };
         update(matchIndex, mergedItem);
-        remove(editingItemIndex);
+        remove(itemIndex);
         toast({ title: "Items Merged", description: "Your edit matched another item, so the quantities have been merged." });
     } else {
         const updatedData = { 
@@ -786,34 +783,35 @@ export function OrderForm({ order }: OrderFormProps) {
             remainingqty: data.quantity, 
             remainingPackingQuantity: (data.pvc && data.pvc !== 'No PVC') ? data.quantity : 0 
         };
-        update(editingItemIndex, updatedData);
+        update(itemIndex, updatedData);
     }
     setEditingItemIndex(null);
     setShowNewItemForm(false);
-    setDataToUpdate(null);
   };
   
-const handleUpdateItem = async (data: z.infer<typeof orderItemSchema>) => {
-    if (editingItemIndex === null) return;
-    const originalItem = fields[editingItemIndex];
-    if (!originalItem) return;
+    const handleUpdateItem = async (data: z.infer<typeof orderItemSchema>) => {
+        if (editingItemIndex === null) return;
+        const originalItem = fields[editingItemIndex];
+        if (!originalItem) return;
 
-    const isProductionStatus = isEditMode && order && ['In Production', 'Pending Packing', 'Completed'].includes(originalItem.orderItemStatus || '');
+        const isProductionStatus = isEditMode && order && ['In Production', 'Pending Packing', 'Completed'].includes(originalItem.orderItemStatus || '');
+        
+        if (isProductionStatus && order?.id) {
+            setRevertConfirmState({ isOpen: true, itemIndex: editingItemIndex });
+        } else {
+            await proceedWithUpdate(data, editingItemIndex);
+        }
+    };
     
-    setDataToUpdate(data);
+    const handleConfirmRevertAndUpdate = async () => {
+        const itemIndexToUpdate = revertConfirmState.itemIndex;
+        setRevertConfirmState({ isOpen: false, itemIndex: null });
 
-    if (isProductionStatus && order?.id) {
-        setRevertConfirmState({ 
-            isOpen: true, 
-            onConfirm: () => {
-                setRevertConfirmState({ isOpen: false, onConfirm: () => {} });
-                proceedWithUpdate(data);
-            } 
-        });
-    } else {
-        await proceedWithUpdate(data);
-    }
-};
+        if (itemIndexToUpdate === null) return;
+
+        const currentData = getValues(`items.${itemIndexToUpdate}`);
+        await proceedWithUpdate(currentData, itemIndexToUpdate);
+    };
 
 
   const handleDeleteItem = async (index: number) => {
@@ -932,7 +930,7 @@ const handleUpdateItem = async (data: z.infer<typeof orderItemSchema>) => {
         isSubmitting={isSubmitting}
       />
       
-       <AlertDialog open={revertConfirmState.isOpen} onOpenChange={(open) => !open && setRevertConfirmState(prev => ({...prev, isOpen: false}))}>
+       <AlertDialog open={revertConfirmState.isOpen} onOpenChange={(open) => !open && setRevertConfirmState({ isOpen: false, itemIndex: null })}>
             <AlertDialogContent>
                 <AlertDialogHeader>
                     <AlertDialogTitle>Confirm Item Update</AlertDialogTitle>
@@ -941,8 +939,8 @@ const handleUpdateItem = async (data: z.infer<typeof orderItemSchema>) => {
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                    <AlertDialogCancel onClick={() => setRevertConfirmState(prev => ({...prev, isOpen: false}))}>Cancel</AlertDialogCancel>
-                    <AlertDialogAction onClick={revertConfirmState.onConfirm}>
+                    <AlertDialogCancel onClick={() => setRevertConfirmState({ isOpen: false, itemIndex: null })}>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleConfirmRevertAndUpdate}>
                         Yes, Update & Revert
                     </AlertDialogAction>
                 </AlertDialogFooter>
@@ -1216,6 +1214,7 @@ const handleUpdateItem = async (data: z.infer<typeof orderItemSchema>) => {
     
 
     
+
 
 
 
