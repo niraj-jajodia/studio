@@ -101,7 +101,7 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
         
         const paperRollKey = `${dryerPlan.design.replace(/[.$#[\]/]/g, '_')}-${dryerPlan.width}`;
         
-        // On the first report, release the entire blocked amount.
+        // On the first report, release the entire blocked amount. On subsequent reports, only diffs are handled.
         if (!existingReport) {
             const blockedWeight = calculateWeight(dryerPlan);
             if (blockedWeight > 0) {
@@ -137,8 +137,8 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
             closingWeight: parseFloat(closingWeight.toFixed(2)),
         }
 
-    } else if (machine === 'press1' || machine === 'press2' || machine === 'packing') {
-        const pressPlan = planEntry as Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
+    } else if (machine === 'press1' || machine === 'press2') {
+        const pressPlan = planEntry as Press1PlanEntry | Press2PlanEntry;
         
         const oldBGradeQty = existingReport?.bGradeQty || 0;
         const newBGradeQty = data.bGradeQty || 0;
@@ -146,14 +146,15 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
 
         const rawBoardKey = getStockKeyForRawBoardItem(pressPlan.item);
         
-        // Logic for "Stock" customer
-        if (pressPlan.customerName?.toLowerCase() === 'stock') {
+        const isStockCustomer = pressPlan.customerName?.toLowerCase() === 'stock';
+
+        if (isStockCustomer) {
             if (producedQtyDiff !== 0) {
                 const genericStockId = await findOrCreateGenericReadyStock(pressPlan.item);
                 updates[`inventory/readyBoardStock/${genericStockId}/readyQuantity`] = increment(producedQtyDiff);
                 newReportData.readyBoardStockId = genericStockId;
             }
-        } else { // Logic for regular customer orders
+        } else {
             const plannedQuantity = pressPlan.plannedQuantity || 0;
             const oldProducedForOrder = Math.min(oldProducedQty, plannedQuantity);
             const oldExcess = Math.max(0, oldProducedQty - plannedQuantity);
@@ -199,7 +200,7 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
         }
         
         // Handle paper consumption for presses
-        if ((machine === 'press1' || machine === 'press2') && producedQtyDiff !== 0) {
+        if (producedQtyDiff !== 0) {
             const paperPlan = planEntry as Press1PlanEntry | Press2PlanEntry;
             const mappingResult = await findMappingByPlanId(planId);
             const paperAllocations = mappingResult ? mappingResult.mapping.paperAllocations : paperPlan.selectedPaper;
@@ -238,19 +239,42 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
             updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(bGradeDiff);
         }
         
-        if (machine === 'packing' && producedQtyDiff !== 0) {
-            const order = await getOrderByIdFirebase(pressPlan.orderId);
+    } else if (machine === 'packing') {
+        if (producedQtyDiff !== 0) {
+            const packingPlan = planEntry as PackingPlanEntry;
+            const order = await getOrderByIdFirebase(packingPlan.orderId);
             if (order) {
-                const itemIndex = order.items.findIndex(i => i.id === pressPlan.item.id);
+                const itemIndex = order.items.findIndex(i => i.id === packingPlan.item.id);
                 if (itemIndex > -1) {
-                    updates[`orders/${order.id}/items/${itemIndex}/remainingPackingQuantity`] = increment(-producedQtyDiff);
+                    const currentRemaining = order.items[itemIndex].remainingPackingQuantity ?? 0;
+                    const newRemaining = currentRemaining - producedQtyDiff;
+                    updates[`orders/${order.id}/items/${itemIndex}/remainingPackingQuantity`] = Math.max(0, newRemaining);
+
+                    if (newRemaining <= 0) {
+                        // All packing is done, update the readyBoardStock item
+                        const q = query(ref(db, 'inventory/readyBoardStock'), orderByChild('orderItemId'), equalTo(packingPlan.item.id!));
+                        const snapshot = await get(q);
+                        if (snapshot.exists()) {
+                            const stockItems = snapshot.val();
+                            const readyStockId = Object.keys(stockItems).find(key => stockItems[key].orderId === packingPlan.orderId) || null;
+                            
+                            if (readyStockId) {
+                                let finalPvcStatus = 'No PVC';
+                                if (packingPlan.side1Pvc && packingPlan.side2Pvc) {
+                                    finalPvcStatus = 'Both Side PVC';
+                                } else if (packingPlan.side1Pvc || packingPlan.side2Pvc) {
+                                    finalPvcStatus = 'One Side PVC';
+                                }
+                                updates[`inventory/readyBoardStock/${readyStockId}/pvc`] = finalPvcStatus;
+                            }
+                        }
+                    }
                 }
             }
         }
-    } else if (machine === 'kettle') {
-        const oldQty = existingReport?.producedQty || 0;
-        const newQty = data.producedQty || 0;
-        const qtyDiff = newQty - oldQty;
+    }
+    else if (machine === 'kettle') {
+        const qtyDiff = newProducedQty - oldProducedQty;
         
         const oldChemicals = existingReport?.chemicalsUsed || [];
         const newChemicals = data.chemicalsUsed || [];
@@ -296,6 +320,9 @@ export async function deleteProductionReportEntry(date: string, machine: Machine
     const updates: Record<string, any> = {};
     updates[`production-reports/${date}/${machine}/${planId}`] = null;
 
+    const producedQty = reportToDelete.producedQty || 0;
+    const bGradeQty = reportToDelete.bGradeQty || 0;
+
     if (machine === 'dryer') {
         const used = reportToDelete.paperUsed || 0;
         const wastage = reportToDelete.paperWastage || 0;
@@ -310,21 +337,18 @@ export async function deleteProductionReportEntry(date: string, machine: Machine
             updates[`inventory/paperRollStock/${paperRollKey}/blockedWeight`] = increment(blockedWeightToRestore);
         }
         
-        const producedQty = reportToDelete.producedQty || 0;
         if(producedQty > 0) {
             const acRoomStockKey = createStockKey(dryerPlan.design, dryerPlan.paperSize);
             updates[`inventory/acRoomPaperStock/${acRoomStockKey}/quantity`] = increment(-producedQty);
         }
 
-    } else if (machine === 'press1' || machine === 'press2' || machine === 'packing') {
-        const pressPlan = reportToDelete.planEntry as Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
-        const producedQty = reportToDelete.producedQty || 0;
-        const bGradeQty = reportToDelete.bGradeQty || 0;
+    } else if (machine === 'press1' || machine === 'press2') {
+        const pressPlan = reportToDelete.planEntry as Press1PlanEntry | Press2PlanEntry;
         const rawBoardKey = getStockKeyForRawBoardItem(pressPlan.item);
-
+        
         const isStockCustomer = pressPlan.customerName?.toLowerCase() === 'stock';
         const readyStockIdToUpdate = isStockCustomer ? reportToDelete.excessStockId : reportToDelete.readyBoardStockId;
-
+        
         // Revert Ready Board Stock
         if (producedQty > 0 && readyStockIdToUpdate) {
             const stockItemRef = ref(db, `inventory/readyBoardStock/${readyStockIdToUpdate}`);
@@ -340,16 +364,15 @@ export async function deleteProductionReportEntry(date: string, machine: Machine
         }
         
         // Revert Raw Board Stock counts
-        if (producedQty > 0) {
-            updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(-producedQty);
-            updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(producedQty);
-        }
+        updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(-producedQty);
+        updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(pressPlan.plannedQuantity);
+
         if (bGradeQty > 0) {
             updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(-bGradeQty);
         }
 
         // Revert paper consumption for presses
-        if ((machine === 'press1' || machine === 'press2') && producedQty > 0) {
+        if (producedQty > 0) {
             const paperPlan = pressPlan as Press1PlanEntry | Press2PlanEntry;
             const mappingResult = await findMappingByPlanId(planId);
             const paperAllocations = mappingResult ? mappingResult.mapping.paperAllocations : paperPlan.selectedPaper;
@@ -375,28 +398,30 @@ export async function deleteProductionReportEntry(date: string, machine: Machine
             }
         }
 
-        if (machine === 'packing' && producedQty > 0) {
-            const order = await getOrderByIdFirebase(pressPlan.orderId);
+    } else if (machine === 'packing') {
+        const packingPlan = reportToDelete.planEntry as PackingPlanEntry;
+        if (producedQty > 0) {
+            const order = await getOrderByIdFirebase(packingPlan.orderId);
             if(order) {
-                const itemIndex = order.items.findIndex(i => i.id === pressPlan.item.id);
+                const itemIndex = order.items.findIndex(i => i.id === packingPlan.item.id);
                 if (itemIndex > -1) {
                      updates[`orders/${order.id}/items/${itemIndex}/remainingPackingQuantity`] = increment(producedQty);
                 }
             }
         }
-
-    } else if (machine === 'kettle') {
+    }
+    else if (machine === 'kettle') {
         const kettlePlan = reportToDelete.planEntry as KettlePlanEntry;
-        const producedQty = reportToDelete.producedQty || 0;
+        const qtyToRevert = reportToDelete.producedQty || 0;
         
         (reportToDelete.chemicalsUsed || []).forEach(chem => {
             const key = chem.chemicalName.replace(/ /g, '_');
             updates[`inventory/chemicalStock/${key}/quantity`] = increment(chem.weight);
         });
         
-        if (producedQty > 0) {
+        if (qtyToRevert > 0) {
             const key = kettlePlan.productionType;
-            updates[`inventory/chemicalStock/${key}/quantity`] = increment(-producedQty);
+            updates[`inventory/chemicalStock/${key}/quantity`] = increment(-qtyToRevert);
         }
     }
     
@@ -478,4 +503,5 @@ export async function setProductionShutdownStatus(date: Date, isShutdown: boolea
 }
 
     
+
 
