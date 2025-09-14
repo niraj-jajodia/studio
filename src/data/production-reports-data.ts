@@ -147,7 +147,6 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
         
         const rawBoardKey = getStockKeyForRawBoardItem(pressPlan.item);
 
-        // If customer is "Stock", all production goes to generic ready stock.
         if (pressPlan.customerName.toLowerCase() === 'stock') {
             if (producedQtyDiff !== 0) {
                 const genericStockId = await findOrCreateGenericReadyStock(pressPlan.item);
@@ -159,12 +158,12 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
                 updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(producedQtyDiff);
             }
         } else {
-            // Standard order production logic
-            const producedForOrder = Math.min(newProducedQty, pressPlan.plannedQuantity);
-            const excessQuantity = Math.max(0, newProducedQty - pressPlan.plannedQuantity);
+            const plannedQuantity = pressPlan.plannedQuantity || 0;
+            const producedForOrder = Math.min(newProducedQty, plannedQuantity);
+            const excessQuantity = Math.max(0, newProducedQty - plannedQuantity);
             
-            const oldProducedForOrder = Math.min(oldProducedQty, pressPlan.plannedQuantity);
-            const oldExcess = Math.max(0, oldProducedQty - pressPlan.plannedQuantity);
+            const oldProducedForOrder = Math.min(oldProducedQty, plannedQuantity);
+            const oldExcess = Math.max(0, oldProducedQty - plannedQuantity);
 
             const producedForOrderDiff = producedForOrder - oldProducedForOrder;
             const excessDiff = excessQuantity - oldExcess;
@@ -322,7 +321,7 @@ export async function deleteProductionReportEntry(date: string, machine: Machine
         updates[`inventory/paperRollStock/${paperRollKey}/damagedWeight`] = increment(-wastage);
 
         // On deletion, the consumed paper becomes blocked again as the plan still exists
-        const blockedWeightToRestore = used + wastage;
+        const blockedWeightToRestore = calculateWeight(dryerPlan);
         if (blockedWeightToRestore > 0) {
             updates[`inventory/paperRollStock/${paperRollKey}/blockedWeight`] = increment(blockedWeightToRestore);
         }
@@ -343,21 +342,27 @@ export async function deleteProductionReportEntry(date: string, machine: Machine
         const producedForOrder = Math.min(producedQty, pressPlan.plannedQuantity);
         const excessQuantity = Math.max(0, producedQty - pressPlan.plannedQuantity);
 
-        if (producedForOrder > 0 && reportToDelete.readyBoardStockId) {
-            const stockItemRef = ref(db, `inventory/readyBoardStock/${reportToDelete.readyBoardStockId}`);
-            const stockSnapshot = await get(stockItemRef);
-            if (stockSnapshot.exists()) {
-                const stockItem = stockSnapshot.val() as ReadyBoardStockItem;
-                if (stockItem.readyQuantity === producedForOrder) {
-                    updates[`inventory/readyBoardStock/${reportToDelete.readyBoardStockId}`] = null;
-                } else {
-                    updates[`inventory/readyBoardStock/${reportToDelete.readyBoardStockId}/readyQuantity`] = increment(-producedForOrder);
+        if (pressPlan.customerName.toLowerCase() === 'stock') {
+            if (producedQty > 0) {
+                const genericStockId = await findOrCreateGenericReadyStock(pressPlan.item);
+                updates[`inventory/readyBoardStock/${genericStockId}/readyQuantity`] = increment(-producedQty);
+            }
+        } else {
+            if (producedForOrder > 0 && reportToDelete.readyBoardStockId) {
+                const stockItemRef = ref(db, `inventory/readyBoardStock/${reportToDelete.readyBoardStockId}`);
+                const stockSnapshot = await get(stockItemRef);
+                if (stockSnapshot.exists()) {
+                    const stockItem = stockSnapshot.val() as ReadyBoardStockItem;
+                    if (stockItem.readyQuantity === producedForOrder) {
+                        updates[`inventory/readyBoardStock/${reportToDelete.readyBoardStockId}`] = null;
+                    } else {
+                        updates[`inventory/readyBoardStock/${reportToDelete.readyBoardStockId}/readyQuantity`] = increment(-producedForOrder);
+                    }
                 }
             }
-        }
-        
-        if (excessQuantity > 0 && reportToDelete.excessStockId) {
-             updates[`inventory/readyBoardStock/${reportToDelete.excessStockId}/readyQuantity`] = increment(-excessQuantity);
+             if (excessQuantity > 0 && reportToDelete.excessStockId) {
+                 updates[`inventory/readyBoardStock/${reportToDelete.excessStockId}/readyQuantity`] = increment(-excessQuantity);
+            }
         }
 
         // Revert Raw Board Stock counts
@@ -365,7 +370,6 @@ export async function deleteProductionReportEntry(date: string, machine: Machine
             updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(-producedQty);
             updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(producedQty);
         }
-
         if (bGradeQty > 0) {
             updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(-bGradeQty);
         }
@@ -396,10 +400,9 @@ export async function deleteProductionReportEntry(date: string, machine: Machine
                 }
                 
                 // Re-block the paper for the entire plan since the report is gone
-                const totalBlockedToRevert = calculatePaperRequirement(pressPlan.plannedQuantity, paperPlan.plannedLamination);
-                 for (const designName in paperAllocations) {
+                for (const designName in paperAllocations) {
                     for (const stockKey in paperAllocations[designName]) {
-                        updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(totalBlockedToRevert);
+                        updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(paperAllocations[designName][stockKey]);
                     }
                 }
             }
@@ -476,6 +479,7 @@ export async function deleteReportAttachment(date: Date, attachment: PlanAttachm
         const fileStorageRef = storageRef(storage, attachment.url);
         await deleteObject(fileStorageRef);
     } catch (error: any) {
+        // If file doesn't exist in storage, we can still delete the DB record.
         if (error.code !== 'storage/object-not-found') {
             console.error("Failed to delete attachment from Storage:", error);
             throw error;
