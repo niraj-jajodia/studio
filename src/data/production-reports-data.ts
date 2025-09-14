@@ -1,5 +1,4 @@
 
-
 import { db, storage } from "@/lib/firebase";
 import { get, ref, remove, set, update, increment, query, orderByChild, equalTo, push } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
@@ -142,7 +141,7 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
         
         const oldProducedQty = existingReport?.producedQty || 0;
         const newProducedQty = data.producedQty || 0;
-        const producedQtyDiff = newProducedQty - oldProducedQty;
+        const producedForOrderDiff = newProducedQty - oldProducedQty;
         
         const oldBGradeQty = existingReport?.bGradeQty || 0;
         const newBGradeQty = data.bGradeQty || 0;
@@ -151,14 +150,14 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
         const rawBoardKey = getStockKeyForRawBoardItem(pressPlan.item);
         
         if (pressPlan.customerName.toLowerCase() === 'stock') {
-            if (producedQtyDiff !== 0) {
+            if (producedForOrderDiff !== 0) {
                 const genericStockId = await findOrCreateGenericReadyStock(pressPlan.item);
-                updates[`inventory/readyBoardStock/${genericStockId}/readyQuantity`] = increment(producedQtyDiff);
+                updates[`inventory/readyBoardStock/${genericStockId}/readyQuantity`] = increment(producedForOrderDiff);
                 newReportData.excessStockId = genericStockId;
                 newReportData.excessQuantity = newProducedQty;
                 
-                updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(producedQtyDiff);
-                updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(-producedQtyDiff);
+                updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(producedForOrderDiff);
+                updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(-producedForOrderDiff);
             }
         } else {
             const plannedQuantity = pressPlan.plannedQuantity || 0;
@@ -168,11 +167,11 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
 
             const newProducedForOrder = Math.min(newProducedQty, plannedQuantity);
             const newExcess = Math.max(0, newProducedQty - plannedQuantity);
+            
+            const producedForOrderChange = newProducedForOrder - oldProducedForOrder;
+            const excessChange = newExcess - oldExcess;
 
-            const producedForOrderDiff = newProducedForOrder - oldProducedForOrder;
-            const excessDiff = newExcess - oldExcess;
-
-            if (producedForOrderDiff !== 0) {
+            if (producedForOrderChange !== 0) {
                 const q = query(ref(db, 'inventory/readyBoardStock'), orderByChild('orderItemId'), equalTo(pressPlan.item.id!));
                 const snapshot = await get(q);
                 
@@ -183,7 +182,7 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
                 }
 
                 if (readyStockId) {
-                    updates[`inventory/readyBoardStock/${readyStockId}/readyQuantity`] = increment(producedForOrderDiff);
+                    updates[`inventory/readyBoardStock/${readyStockId}/readyQuantity`] = increment(producedForOrderChange);
                 } else {
                     const newItemRef = push(ref(db, 'inventory/readyBoardStock'));
                     readyStockId = newItemRef.key!;
@@ -210,18 +209,18 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
                     newReportData.readyBoardStockId = readyStockId;
                 }
                 
-                updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(-producedForOrderDiff);
-                updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(producedForOrderDiff);
+                updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(-producedForOrderChange);
+                updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(producedForOrderChange);
             }
             
-            if (excessDiff !== 0) {
+            if (excessChange !== 0) {
                 const genericStockId = await findOrCreateGenericReadyStock(pressPlan.item);
-                updates[`inventory/readyBoardStock/${genericStockId}/readyQuantity`] = increment(excessDiff);
+                updates[`inventory/readyBoardStock/${genericStockId}/readyQuantity`] = increment(excessChange);
                 newReportData.excessStockId = genericStockId;
                 newReportData.excessQuantity = newExcess;
 
-                updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(-excessDiff);
-                updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(excessDiff);
+                updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(-excessChange);
+                updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(excessChange);
             }
         }
         
@@ -234,16 +233,7 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
             const paperRequirementDiff = calculatePaperRequirement(producedQtyDiff, paperPlan.item.lamination);
 
             if (paperAllocations && paperRequirementDiff !== 0) {
-                const isFirstReport = !existingReport;
                 const totalPlannedPaperQty = Object.values(paperAllocations).reduce((sum, stockMap) => sum + Object.values(stockMap).reduce((a, b) => a + b, 0), 0);
-                
-                if (isFirstReport) {
-                    for (const designName in paperAllocations) {
-                        for (const stockKey in paperAllocations[designName]) {
-                            updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(-totalPlannedPaperQty);
-                        }
-                    }
-                }
                 
                 if (totalPlannedPaperQty > 0) {
                     for (const designName in paperAllocations) {
@@ -254,6 +244,7 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
     
                             if (consumptionDiffForThisStock !== 0) {
                                 updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(-consumptionDiffForThisStock);
+                                updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(-consumptionDiffForThisStock);
                             }
                         }
                     }
@@ -343,18 +334,8 @@ export async function deleteProductionReportEntry(date: string, machine: Machine
         const rawBoardKey = getStockKeyForRawBoardItem(pressPlan.item);
 
         if (pressPlan.customerName.toLowerCase() === 'stock') {
-            if (producedQty > 0) {
-                const genericStockId = await findOrCreateGenericReadyStock(pressPlan.item);
-                const stockItemRef = ref(db, `inventory/readyBoardStock/${genericStockId}`);
-                const stockSnapshot = await get(stockItemRef);
-                if (stockSnapshot.exists()) {
-                    const stockItem = stockSnapshot.val() as ReadyBoardStockItem;
-                    if (stockItem.readyQuantity === producedQty) {
-                        updates[`inventory/readyBoardStock/${genericStockId}`] = null;
-                    } else {
-                        updates[`inventory/readyBoardStock/${genericStockId}/readyQuantity`] = increment(-producedQty);
-                    }
-                }
+            if (reportToDelete.excessStockId && producedQty > 0) {
+                updates[`inventory/readyBoardStock/${reportToDelete.excessStockId}/readyQuantity`] = increment(-producedQty);
             }
         } else {
             // Revert Ready Board Stock for order-specific items
@@ -364,10 +345,8 @@ export async function deleteProductionReportEntry(date: string, machine: Machine
                 if (stockSnapshot.exists()) {
                     const stockItem = stockSnapshot.val() as ReadyBoardStockItem;
                     if (stockItem.readyQuantity === producedQty) {
-                        // If the produced quantity is the only quantity in this stock item, delete the whole item.
                         updates[`inventory/readyBoardStock/${reportToDelete.readyBoardStockId}`] = null;
                     } else {
-                        // Otherwise, just decrement the quantity.
                         updates[`inventory/readyBoardStock/${reportToDelete.readyBoardStockId}/readyQuantity`] = increment(-producedQty);
                     }
                 }
@@ -403,15 +382,9 @@ export async function deleteProductionReportEntry(date: string, machine: Machine
     
                             if (paperConsumptionToRevert > 0) {
                                 updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(paperConsumptionToRevert);
+                                updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(paperConsumptionToRevert);
                             }
                         }
-                    }
-                }
-                
-                // Re-block the paper for the entire plan since the report is gone
-                for (const designName in paperAllocations) {
-                    for (const stockKey in paperAllocations[designName]) {
-                        updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(paperAllocations[designName][stockKey]);
                     }
                 }
             }
@@ -508,3 +481,5 @@ export async function setProductionShutdownStatus(date: Date, isShutdown: boolea
     };
     return update(reportRef, updates);
 }
+
+    
