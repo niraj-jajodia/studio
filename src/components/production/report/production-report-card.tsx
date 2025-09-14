@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -91,7 +92,7 @@ function ErrorDetailModal({ error, data, onClose }: { error: string | null; data
                        There was an issue saving the report. Please see the details below.
                     </AlertDialogDescription>
                 </AlertDialogHeader>
-                 <div className="py-4 my-4 bg-muted text-destructive rounded-md text-sm space-y-4">
+                <div className="p-4 bg-muted text-destructive rounded-md text-sm space-y-4">
                     <p className="font-bold">Error Message:</p>
                     <p className="font-mono">{error}</p>
                     {data && (
@@ -187,7 +188,7 @@ export function ProductionReportCard({ item, machine, date, report: initialRepor
             if (machine === 'dryer') {
                 const dryerItem = item as DryerPlanEntry;
                 const stock = await getPaperRollStock();
-                const stockKey = `${dryerItem.design.replace(/[.$#[\]/]/g, '_')}-${dryerItem.width}`;
+                const stockKey = `${dryerPlan.design.replace(/[.$#[\]/]/g, '_')}-${dryerPlan.width}`;
                 const paperStock = stock[stockKey];
                 let openingWeight = 0;
                 if (paperStock) {
