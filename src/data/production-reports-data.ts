@@ -218,7 +218,7 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
                             const consumptionDiffForThisStock = paperRequirementDiff * ratio;
     
                             if (consumptionDiffForThisStock !== 0) {
-                                // Decrement both quantity and blocked amount. Blocked becomes a record of what *was* reserved for this plan.
+                                // Decrement both quantity and blocked amount.
                                 updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(-consumptionDiffForThisStock);
                                 updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(-consumptionDiffForThisStock);
                             }
@@ -246,9 +246,13 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
             if (order) {
                 const itemIndex = order.items.findIndex(i => i.id === packingPlan.item.id);
                 if (itemIndex > -1) {
-                    const currentRemaining = order.items[itemIndex].remainingPackingQuantity ?? 0;
+                    const currentItem = order.items[itemIndex];
+                    const currentRemaining = currentItem.remainingPackingQuantity ?? 0;
                     const newRemaining = currentRemaining - producedQtyDiff;
+                    const newStatus = newRemaining <= 0 ? "Completed" : "Pending Packing";
+
                     updates[`orders/${order.id}/items/${itemIndex}/remainingPackingQuantity`] = Math.max(0, newRemaining);
+                    updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = newStatus;
 
                     if (newRemaining <= 0) {
                         // All packing is done, update the readyBoardStock item
@@ -345,26 +349,26 @@ export async function deleteProductionReportEntry(date: string, machine: Machine
     } else if (machine === 'press1' || machine === 'press2') {
         const pressPlan = reportToDelete.planEntry as Press1PlanEntry | Press2PlanEntry;
         const rawBoardKey = getStockKeyForRawBoardItem(pressPlan.item);
-        
         const isStockCustomer = pressPlan.customerName?.toLowerCase() === 'stock';
-        const readyStockIdToUpdate = isStockCustomer ? reportToDelete.excessStockId : reportToDelete.readyBoardStockId;
-        
+
+        const readyStockId = isStockCustomer ? reportToDelete.excessStockId : reportToDelete.readyBoardStockId;
+
         // Revert Ready Board Stock
-        if (producedQty > 0 && readyStockIdToUpdate) {
-            const stockItemRef = ref(db, `inventory/readyBoardStock/${readyStockIdToUpdate}`);
+        if (producedQty > 0 && readyStockId) {
+            const stockItemRef = ref(db, `inventory/readyBoardStock/${readyStockId}`);
             const stockSnapshot = await get(stockItemRef);
             if (stockSnapshot.exists()) {
                 const stockItem = stockSnapshot.val() as ReadyBoardStockItem;
                 if (stockItem.readyQuantity === producedQty) {
-                    updates[`inventory/readyBoardStock/${readyStockIdToUpdate}`] = null;
+                    updates[`inventory/readyBoardStock/${readyStockId}`] = null;
                 } else {
-                    updates[`inventory/readyBoardStock/${readyStockIdToUpdate}/readyQuantity`] = increment(-producedQty);
+                    updates[`inventory/readyBoardStock/${readyStockId}/readyQuantity`] = increment(-producedQty);
                 }
             }
         }
         
         // Revert Raw Board Stock counts
-        updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(-producedQty);
+        updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(-pressPlan.plannedQuantity);
         updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(pressPlan.plannedQuantity);
 
         if (bGradeQty > 0) {
@@ -406,6 +410,8 @@ export async function deleteProductionReportEntry(date: string, machine: Machine
                 const itemIndex = order.items.findIndex(i => i.id === packingPlan.item.id);
                 if (itemIndex > -1) {
                      updates[`orders/${order.id}/items/${itemIndex}/remainingPackingQuantity`] = increment(producedQty);
+                     // If we are deleting a report, the item is no longer completed.
+                     updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = "Pending Packing";
                 }
             }
         }
@@ -503,5 +509,6 @@ export async function setProductionShutdownStatus(date: Date, isShutdown: boolea
 }
 
     
+
 
 

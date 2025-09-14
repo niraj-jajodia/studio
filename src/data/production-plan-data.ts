@@ -310,7 +310,7 @@ export async function deletePress1PlanEntry(date: string, entryId: string): Prom
     const stockUpdates: Record<string, any> = {};
 
     const mappingResult = await findMappingByPlanId(entryId);
-    
+
     let paperAllocations: Record<string, Record<string, number>> | undefined;
     let orderId: string;
     let orderItemId: string;
