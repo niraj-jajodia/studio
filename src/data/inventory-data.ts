@@ -62,8 +62,7 @@ export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | nu
                 const quantity = item.quantity;
                 const isDraft = (item.orderItemStatus === 'Draft' || !item.orderItemStatus);
                 const isProduction = ['In Production', 'Pending Packing', 'Completed'].includes(item.orderItemStatus || '');
-                const producedQty = quantity - (item.remainingqty ?? 0);
-
+                
                 if (!acc[key]) {
                     acc[key] = { order: 0, ready: 0 };
                 }
@@ -71,9 +70,8 @@ export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | nu
                 if (isDraft) {
                     acc[key].order += quantity;
                 } else if (isProduction) {
-                    // When an item is in a production status, the 'totalReady' should reflect the produced amount,
-                    // and 'totalOrder' should reflect the amount yet to be produced.
-                    acc[key].ready += producedQty > 0 ? producedQty : quantity;
+                    const producedQty = quantity - (item.remainingqty ?? 0);
+                    acc[key].ready += producedQty;
                     acc[key].order += item.remainingqty ?? 0;
                 }
 
