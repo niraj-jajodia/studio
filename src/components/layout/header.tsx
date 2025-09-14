@@ -27,13 +27,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
 import Link from "next/link";
@@ -67,23 +61,15 @@ export function Header() {
     }
   }, [isManagerOrAdmin]);
 
-  const handleRefresh = () => {
-    window.location.reload();
-  }
-
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.shiftKey) {
-          switch(event.key.toUpperCase()) {
-            case 'C':
-              event.preventDefault();
-              setIsCalculatorOpen(o => !o);
-              break;
-            case 'R':
-              event.preventDefault();
-              handleRefresh();
-              break;
-          }
+      if (event.shiftKey && event.key.toUpperCase() === 'C') {
+        event.preventDefault();
+        setIsCalculatorOpen(o => !o);
+      }
+       if (event.shiftKey && event.key.toUpperCase() === 'R') {
+        event.preventDefault();
+        handleRefresh();
       }
     };
 
@@ -128,6 +114,11 @@ export function Header() {
     }
   };
 
+  const handleRefresh = () => {
+    window.location.reload();
+  }
+
+
   return (
     <>
       <AlertDialog open={isResetAlertOpen} onOpenChange={setIsResetAlertOpen}>
@@ -148,18 +139,19 @@ export function Header() {
       </AlertDialog>
 
       <Dialog open={isAboutModalOpen} onOpenChange={setIsAboutModalOpen}>
-        <DialogContent className="sm:max-w-md">
-            <DialogHeader className="flex items-center text-center">
-                <Logo />
-            </DialogHeader>
-            <div className="text-center text-xs text-muted-foreground space-y-2 mt-4">
-                <p>© J.U. Polymers Pvt. Ltd. All Rights Reserved.</p>
-                <p>
+        <DialogContent className="sm:max-w-md text-center">
+            <DialogHeader className="space-y-4">
+                <div className="mx-auto">
+                    <Logo />
+                </div>
+                <DialogTitle>© J.U. Polymers Pvt. Ltd. All Rights Reserved.</DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground px-4">
                     This application and all associated data are the confidential and proprietary property of J.U. Polymers Pvt. Ltd. Unauthorized access, use, reproduction, or distribution of any part of this application or its data is strictly prohibited.
-                </p>
-            </div>
+                </DialogDescription>
+            </DialogHeader>
         </DialogContent>
       </Dialog>
+
 
       <CalculatorComponent isOpen={isCalculatorOpen} onClose={() => setIsCalculatorOpen(false)} />
 
@@ -208,7 +200,7 @@ export function Header() {
                             </Button>
                         </TooltipTrigger>
                         <TooltipContent>
-                            <p>Refresh (Shift+R)</p>
+                            <p>Refresh</p>
                         </TooltipContent>
                     </Tooltip>
                 </TooltipProvider>
@@ -216,19 +208,12 @@ export function Header() {
               {user && (
                   <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                           <TooltipProvider>
-                              <Tooltip>
-                                <TooltipTrigger asChild>
-                                  <Button variant="ghost" className="relative h-8 w-8 rounded-full text-black dark:text-white">
-                                      <Avatar className="h-8 w-8">
-                                          <AvatarImage src={userDetails?.photoURL || user?.photoURL || ''} alt={getDisplayName() || 'User'} />
-                                          <AvatarFallback>{getFallback()}</AvatarFallback>
-                                      </Avatar>
-                                  </Button>
-                                </TooltipTrigger>
-                                <TooltipContent><p>Settings</p></TooltipContent>
-                              </Tooltip>
-                           </TooltipProvider>
+                          <Button variant="ghost" className="relative h-8 w-8 rounded-full">
+                              <Avatar className="h-8 w-8">
+                                  <AvatarImage src={userDetails?.photoURL || user?.photoURL || ''} alt={getDisplayName() || 'User'} />
+                                  <AvatarFallback>{getFallback()}</AvatarFallback>
+                              </Avatar>
+                          </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" className="text-foreground">
                           <DropdownMenuLabel>
@@ -265,17 +250,18 @@ export function Header() {
                                   </DropdownMenuSubContent>
                               </DropdownMenuPortal>
                           </DropdownMenuSub>
-                          <DropdownMenuSeparator />
                            {isAdmin && (
                             <DropdownMenuItem onClick={() => setIsResetAlertOpen(true)} className="text-destructive focus:bg-destructive/10 focus:text-destructive">
                                 <Trash2 className="mr-2"/>
                                 <span>Reset Order Data</span>
                             </DropdownMenuItem>
                            )}
+                           <DropdownMenuSeparator />
                            <DropdownMenuItem onClick={() => setIsAboutModalOpen(true)}>
-                              <Info className="mr-2"/>
-                              <span>About</span>
-                          </DropdownMenuItem>
+                               <Info className="mr-2" />
+                               <span>About</span>
+                           </DropdownMenuItem>
+                           <DropdownMenuSeparator />
                           <DropdownMenuItem onClick={logout}>
                               <LogOut className="mr-2"/>
                               <span>Logout</span>
