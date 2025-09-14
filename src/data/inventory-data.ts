@@ -56,7 +56,11 @@ export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | nu
     
     const getQtyMap = (items: OrderItem[]) => {
         return items
-            .filter(item => !item.isFulfilledFromStock && (item.orderItemStatus === 'Draft' || item.orderItemStatus === 'In Production' || !item.orderItemStatus))
+            .filter(item => 
+                !item.isFulfilledFromStock && 
+                (item.orderItemStatus === 'Draft' || item.orderItemStatus === 'In Production') &&
+                item.lamination !== 'Plain' // Exclude plain boards from reserving stock
+            )
             .reduce((acc, item) => {
                 const key = getStockKeyForRawBoardItem(item);
                 const quantity = item.remainingqty ?? item.quantity;
@@ -1260,6 +1264,7 @@ export async function migratePackingQuantities(): Promise<{ processed: number, u
 
     return { processed: processedCount, updated: updatedCount };
 }
+
 
 
 
