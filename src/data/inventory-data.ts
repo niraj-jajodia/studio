@@ -53,7 +53,7 @@ export async function updateRawBoardStock(updates: Record<string, Partial<RawBoa
 
 export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | null, newItems: OrderItem[], existingUpdates: Record<string, any> = {}): Promise<Record<string, any>> {
     const stockChanges: Record<string, { orderChange: number; readyChange: number }> = {};
-    const productionStatuses = ['In Production', 'Pending Packing', 'Completed', 'Fulfilled from Ready Stock'];
+    const productionStatuses = ['In Production', 'Pending Packing', 'Completed'];
 
     // Helper to aggregate changes for each stock key
     const addChange = (key: string, orderDelta: number, readyDelta: number) => {
@@ -66,7 +66,7 @@ export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | nu
 
     // 1. Revert the inventory impact of all old items
     (oldItems || []).forEach(item => {
-        if (item.isFulfilledFromStock) return; // Handled separately
+        if (item.isFulfilledFromStock) return; 
         
         const key = getStockKeyForRawBoardItem(item);
         const isProduction = productionStatuses.includes(item.orderItemStatus || '');
@@ -83,17 +83,14 @@ export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | nu
     
     // 2. Apply the inventory impact of all new items
     (newItems || []).forEach(item => {
-        if (item.isFulfilledFromStock) return; // Handled separately
+        if (item.isFulfilledFromStock) return; 
 
         const key = getStockKeyForRawBoardItem(item);
         const isProduction = productionStatuses.includes(item.orderItemStatus || '');
 
         if (isProduction) {
-            // If an item is already in production (e.g., from a status update in the same transaction),
-            // it means its full quantity should now be considered 'ready' for the next stage.
             addChange(key, 0, item.quantity);
         } else {
-            // If it's in a pre-production state, it reserves from the 'order' pool.
             addChange(key, item.quantity, 0);
         }
     });
@@ -1311,6 +1308,7 @@ export async function migratePackingQuantities(): Promise<{ processed: number, u
 
     return { processed: processedCount, updated: updatedCount };
 }
+
 
 
 
