@@ -24,10 +24,8 @@ function updateBlockedPaperForPress(updates: Record<string, any>, selectedPapers
         for (const stockKey in selectedPapers[designName]) {
             const qty = selectedPapers[designName][stockKey];
             if(qty > 0) {
-                // This logic seems reversed for release, but it depends on the context of the calling function.
-                // For adding a plan, incrementValue is 1, so this blocks stock.
-                // For deleting a plan, incrementValue is -1, so this RELEASES stock.
-                updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(qty * incrementValue);
+                // For adding a plan, incrementValue is 1 (blocks stock).
+                // For deleting a plan, incrementValue is -1 (releases stock).
                 updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(qty * incrementValue);
             }
         }
