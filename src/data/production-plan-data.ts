@@ -17,6 +17,21 @@ const rawBoardStockRef = ref(db, 'inventory/rawBoardStock');
 const fulfillPaperInventoryMappingRef = ref(db, 'fulfillPaperInventoryMapping');
 
 
+function updateBlockedPaperForPress(updates: Record<string, any>, selectedPapers: Record<string, Record<string, number>>, incrementValue: number) {
+    if (!selectedPapers || Object.keys(selectedPapers).length === 0) return;
+    
+    for (const designName in selectedPapers) {
+        const safeDesignName = designName.replace(/[.$#[\]/]/g, '_');
+        for (const stockKey in selectedPapers[designName]) {
+            const qty = selectedPapers[designName][stockKey];
+            if(qty > 0) {
+                updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(qty * incrementValue);
+                updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(qty * incrementValue);
+            }
+        }
+    }
+}
+
 
 // --- Dryer Plan ---
 
@@ -28,9 +43,9 @@ export const calculateWeight = (entry: { quantity?: number; paperSize?: string }
     const width = parseFloat(parts[1]);
     if (isNaN(length) || isNaN(width)) return 0;
     const areaPerPiece = length * width;
+    // Round to 2 decimal places to avoid floating point issues
     const weightPerSqFt = 0.00625;
     const totalWeight = entry.quantity * areaPerPiece * weightPerSqFt;
-    // Round to 2 decimal places to avoid floating point issues
     return Math.round(totalWeight * 100) / 100;
 };
 
@@ -154,21 +169,6 @@ export async function updateBlockedWeightForDesign(designName: string, weightToB
             damagedWeight: 0,
             blockedWeight: weightToBlock,
         });
-    }
-}
-
-function updateBlockedPaperForPress(updates: Record<string, any>, selectedPapers: Record<string, Record<string, number>>, incrementValue: number) {
-    if (!selectedPapers || Object.keys(selectedPapers).length === 0) return;
-    
-    for (const designName in selectedPapers) {
-        const safeDesignName = designName.replace(/[.$#[\]/]/g, '_');
-        for (const stockKey in selectedPapers[designName]) {
-            const qty = selectedPapers[designName][stockKey];
-            if(qty > 0) {
-                updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(qty * incrementValue);
-                updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(qty * incrementValue);
-            }
-        }
     }
 }
 
