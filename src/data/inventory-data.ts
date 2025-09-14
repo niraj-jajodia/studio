@@ -58,8 +58,7 @@ export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | nu
         return items
             .filter(item => 
                 !item.isFulfilledFromStock && 
-                (item.orderItemStatus === 'Draft' || item.orderItemStatus === 'In Production') &&
-                item.lamination !== 'Plain' // Exclude plain boards from reserving stock
+                (item.orderItemStatus === 'Draft' || item.orderItemStatus === 'In Production')
             )
             .reduce((acc, item) => {
                 const key = getStockKeyForRawBoardItem(item);
@@ -1133,11 +1132,13 @@ export async function addGoodsReturn(returnData: Omit<GoodsReturn, 'id' | 'slipU
     const updates: Record<string, any> = {};
     const rawBoardKey = getStockKeyForRawBoardItem(returnData.item);
 
-    // Handle A-Grade returns by adding to ready stock AND raw board stock
-    if (returnData.item.lamination !== 'Plain' && returnData.aGradeQuantity && returnData.aGradeQuantity > 0) {
+    // Handle A-Grade returns by adding to ready stock
+    if (returnData.aGradeQuantity && returnData.aGradeQuantity > 0) {
         const stockId = await findOrCreateGenericReadyStock(returnData.item);
         updates[`inventory/readyBoardStock/${stockId}/readyQuantity`] = increment(returnData.aGradeQuantity);
-        updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(returnData.aGradeQuantity);
+        if(returnData.item.lamination !== 'Plain'){
+            updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(returnData.aGradeQuantity);
+        }
     }
     
     // Handle B-Grade returns by adding to raw board B-Grade stock
@@ -1185,10 +1186,12 @@ export async function updateGoodsReturn(
 
     // Update inventories based on the difference
     const rawBoardKey = getStockKeyForRawBoardItem(originalReturn.item);
-    if (originalReturn.item.lamination !== 'Plain' && aGradeDiff !== 0) {
+    if (aGradeDiff !== 0) {
         const stockId = await findOrCreateGenericReadyStock(originalReturn.item);
         updates[`inventory/readyBoardStock/${stockId}/readyQuantity`] = increment(aGradeDiff);
-        updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(aGradeDiff);
+        if(originalReturn.item.lamination !== 'Plain'){
+            updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(aGradeDiff);
+        }
     }
     if (bGradeDiff !== 0) {
         updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(bGradeDiff);
@@ -1205,10 +1208,12 @@ export async function deleteGoodsReturn(returnToDelete: GoodsReturn): Promise<vo
 
     // Revert inventory updates
     const rawBoardKey = getStockKeyForRawBoardItem(returnToDelete.item);
-    if (returnToDelete.item.lamination !== 'Plain' && returnToDelete.aGradeQuantity && returnToDelete.aGradeQuantity > 0) {
+    if (returnToDelete.aGradeQuantity && returnToDelete.aGradeQuantity > 0) {
         const stockId = await findOrCreateGenericReadyStock(returnToDelete.item);
         updates[`inventory/readyBoardStock/${stockId}/readyQuantity`] = increment(-returnToDelete.aGradeQuantity);
-        updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(-returnToDelete.aGradeQuantity);
+        if(returnToDelete.item.lamination !== 'Plain'){
+            updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(-returnToDelete.aGradeQuantity);
+        }
     }
     if (returnToDelete.bGradeQuantity && returnToDelete.bGradeQuantity > 0) {
         updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(-returnToDelete.bGradeQuantity);
@@ -1264,6 +1269,7 @@ export async function migratePackingQuantities(): Promise<{ processed: number, u
 
     return { processed: processedCount, updated: updatedCount };
 }
+
 
 
 

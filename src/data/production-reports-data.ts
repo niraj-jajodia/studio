@@ -311,12 +311,7 @@ export async function addProductionReportEntry(
     // Adjust totalOrder and totalReady based on the change in produced quantity
     if (producedDifference !== 0) {
         updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(-producedDifference);
-
-        if (pressOrPackingItem.item.lamination === 'Plain') {
-            updates[`inventory/rawBoardStock/${rawBoardKey}/totalDispatched`] = increment(producedDifference);
-        } else {
-            updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(producedDifference);
-        }
+        updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(producedDifference);
     }
     
     // Handle changes in excess quantity. First, revert the old excess if it exists.
@@ -564,11 +559,7 @@ export async function deleteProductionReportEntry(
         if (producedQtyToRevert > 0) {
             // Put the quantity back into the "on order" state
             updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(producedQtyToRevert);
-            if ((planItem as Press1PlanEntry).item.lamination === 'Plain') {
-                updates[`inventory/rawBoardStock/${rawBoardKey}/totalDispatched`] = increment(-producedQtyToRevert);
-            } else {
-                updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(-producedQtyToRevert);
-            }
+            updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(-producedQtyToRevert);
         }
   
         if (reportData.readyBoardStockId) {
@@ -648,6 +639,7 @@ export async function deleteProductionReportEntry(
 
 
     
+
 
 
 
