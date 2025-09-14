@@ -64,6 +64,7 @@ import { ReadyStockSuggestionModal, SuggestedMatch } from "./ready-stock-suggest
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell, TableFooter } from "../ui/table";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
 import { useAuth } from "@/context/auth-context";
+import { DebugModal, DebugStatus } from './debug-modal';
 
 
 export const orderItemSchema = z.object({
@@ -148,7 +149,7 @@ function ErrorDetailModal({ error, onClose }: { error: string | null; onClose: (
                     <AlertDialogTitle className="flex items-center gap-2">
                         <AlertTriangle className="text-destructive" />
                         An Error Occurred
-                    </DialogTitle>
+                    </AlertDialogTitle>
                     <DialogDescription>
                         There was a problem saving the order. Please review the details below.
                     </DialogDescription>
@@ -188,6 +189,18 @@ export function OrderForm({ order }: OrderFormProps) {
     const [submissionError, setSubmissionError] = React.useState<string | null>(null);
     const [customerSearch, setCustomerSearch] = React.useState('');
     const [revertConfirmState, setRevertConfirmState] = React.useState<{ isOpen: boolean; itemIndex: number | null }>({ isOpen: false, itemIndex: null });
+    const [dataToUpdate, setDataToUpdate] = React.useState<z.infer<typeof orderItemSchema> | null>(null);
+
+    // Debugging State
+    const [debugState, setDebugState] = React.useState<{ isOpen: boolean; logs: string[]; status: DebugStatus }>({ isOpen: false, logs: [], status: 'running' });
+
+    const addLog = (message: string) => {
+        setDebugState(prev => ({...prev, logs: [...prev.logs, message]}));
+    }
+
+    const setDebugStatus = (status: DebugStatus) => {
+        setDebugState(prev => ({ ...prev, status }));
+    }
 
 
     React.useEffect(() => {
@@ -720,20 +733,28 @@ export function OrderForm({ order }: OrderFormProps) {
   
     const handleEditItem = (index: number) => {
         setEditingItemIndex(index);
+        setItemToDuplicate(null);
         setShowNewItemForm(true);
     };
   
   const proceedWithUpdate = async (data: z.infer<typeof orderItemSchema>, itemIndex: number) => {
+    addLog(`5. Proceeding with update for item at index ${itemIndex}...`);
     const originalItem = fields[itemIndex];
-    if (!originalItem) return;
+    if (!originalItem) {
+        addLog(`Error: Original item at index ${itemIndex} not found.`);
+        setDebugStatus('failed');
+        return;
+    }
   
     const isProductionStatus = isEditMode && order && ['In Production', 'Pending Packing', 'Completed'].includes(originalItem.orderItemStatus || '');
   
     if (isProductionStatus && order?.id) {
+        addLog(`6. Item is in production status, moving ready stock back to general...`);
         await moveFulfilledToStock(originalItem as ReadyBoardStockItem);
     }
       
     if (originalItem.isFulfilledFromStock && originalItem.fulfilledFromStockId && order?.id) {
+        addLog(`7. Item was fulfilled from stock, reverting quantity...`);
         await revertReadyBoardStockQuantity(order.id, originalItem.id!);
         setReadyStock(prevStock => prevStock.map(rs => 
             rs.id === originalItem.fulfilledFromStockId 
@@ -743,6 +764,7 @@ export function OrderForm({ order }: OrderFormProps) {
     }
   
     if (isProductionStatus && originalItem.orderItemId && originalItem.readyQuantity > 0) {
+        addLog(`8. Item has orderItemId and readyQuantity, moving to stock...`);
         await moveFulfilledToStock(originalItem as ReadyBoardStockItem);
     }
   
@@ -761,6 +783,7 @@ export function OrderForm({ order }: OrderFormProps) {
     );
   
     if (matchIndex !== -1) {
+        addLog(`9. Found identical item at index ${matchIndex}, merging quantities...`);
         const matchedItem = existingItems[matchIndex];
         const newQuantity = matchedItem.quantity + data.quantity;
         const mergedItem = {
@@ -775,6 +798,7 @@ export function OrderForm({ order }: OrderFormProps) {
         remove(itemIndex);
         toast({ title: "Items Merged", description: "Your edit matched another item, so the quantities have been merged." });
     } else {
+        addLog(`9. No identical item found, updating item at index ${itemIndex}...`);
         const updatedData = { 
             ...data, 
             isFulfilledFromStock: false,
@@ -785,34 +809,48 @@ export function OrderForm({ order }: OrderFormProps) {
         };
         update(itemIndex, updatedData);
     }
+    addLog("10. Update logic complete. Closing forms.");
     setEditingItemIndex(null);
     setShowNewItemForm(false);
+    setDebugStatus('success');
   };
   
     const handleConfirmRevertAndUpdate = async () => {
-        const itemIndexToUpdate = revertConfirmState.itemIndex;
+        addLog(`4. User confirmed revert and update.`);
         setRevertConfirmState({ isOpen: false, itemIndex: null });
-
-        if (itemIndexToUpdate === null) return;
-        
-        // This is the key change: we get the *current* form values right before we act.
-        const currentData = getValues(`items.${itemIndexToUpdate}`);
-        await proceedWithUpdate(currentData, itemIndexToUpdate);
+        if (dataToUpdate && revertConfirmState.itemIndex !== null) {
+            await proceedWithUpdate(dataToUpdate, revertConfirmState.itemIndex);
+        } else {
+             addLog("Error: No data or index available to update on confirmation.");
+            setDebugStatus('failed');
+        }
     };
   
     const handleUpdateItem = async (data: z.infer<typeof orderItemSchema>) => {
-        if (editingItemIndex === null) return;
+        setDebugState({ isOpen: true, logs: ["1. 'Update Item' button clicked."], status: 'running' });
+        if (editingItemIndex === null) {
+            addLog(`Error: editingItemIndex is null.`);
+            setDebugStatus('failed');
+            return;
+        }
+
         const originalItem = fields[editingItemIndex];
-        if (!originalItem) return;
+        if (!originalItem) {
+             addLog(`Error: Could not find original item at index ${editingItemIndex}.`);
+             setDebugStatus('failed');
+            return;
+        }
 
         const isProductionStatus = isEditMode && order && ['In Production', 'Pending Packing', 'Completed'].includes(originalItem.orderItemStatus || '');
         
+        addLog(`2. Checked item status. In production: ${isProductionStatus}`);
+
         if (isProductionStatus && order?.id) {
-            // Instead of calling proceedWithUpdate directly, just set the state to open the dialog.
-            // The index is stored so onConfirm knows which item to process.
+            addLog(`3. Showing confirmation dialog to revert production status.`);
+            setDataToUpdate(data);
             setRevertConfirmState({ isOpen: true, itemIndex: editingItemIndex });
         } else {
-            // No confirmation needed, proceed directly.
+            addLog(`3. Not a production item, proceeding with update directly.`);
             await proceedWithUpdate(data, editingItemIndex);
         }
     };
@@ -884,6 +922,12 @@ export function OrderForm({ order }: OrderFormProps) {
     <>
       {UnsavedChangesConfirmationDialog}
       <ErrorDetailModal error={submissionError} onClose={() => setSubmissionError(null)} />
+      <DebugModal 
+        isOpen={debugState.isOpen}
+        onClose={() => setDebugState({ isOpen: false, logs: [], status: 'running' })}
+        logs={debugState.logs}
+        status={debugState.status}
+      />
       <AlertDialog open={isStockAlertOpen} onOpenChange={setIsStockAlertOpen}>
         <AlertDialogContent>
             <AlertDialogHeader>
@@ -943,7 +987,7 @@ export function OrderForm({ order }: OrderFormProps) {
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                    <AlertDialogCancel onClick={() => setRevertConfirmState({ isOpen: false, itemIndex: null })}>Cancel</AlertDialogCancel>
+                    <AlertDialogCancel onClick={() => { addLog('User cancelled revert.'); setDebugStatus('failed'); setRevertConfirmState({ isOpen: false, itemIndex: null }); }}>Cancel</AlertDialogCancel>
                     <AlertDialogAction onClick={handleConfirmRevertAndUpdate}>
                         Yes, Update & Revert
                     </AlertDialogAction>
@@ -1127,6 +1171,8 @@ export function OrderForm({ order }: OrderFormProps) {
                   order={order}
                   productConfig={productConfig}
                   isEditing={editingItemIndex !== null}
+                  addLog={addLog}
+                  setDebugStatus={setDebugStatus}
               />
           )}
           
@@ -1218,6 +1264,7 @@ export function OrderForm({ order }: OrderFormProps) {
     
 
     
+
 
 
 
