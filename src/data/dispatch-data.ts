@@ -7,7 +7,7 @@ import { format } from "date-fns";
 import { addOrUpdateVehicle, addPendingPaymentToVehicle } from "./vehicle-data";
 import { uploadBytes, ref as storageRef, getDownloadURL } from "firebase/storage";
 import { getOrderByIdFirebase, updateOrderFirebase } from "./firebase-data";
-import { finalizeFulfilledItemAndMoveToStock, getStockKeyForRawBoardItem } from "./inventory-data";
+import { finalizeFulfilledItemAndMoveToStock, getReadyBoardStock, getStockKeyForRawBoardItem } from "./inventory-data";
 
 
 const dispatchPlansRef = ref(db, 'dispatchPlans');
@@ -189,6 +189,9 @@ export async function updateDispatchPlanAttachments(plan: DispatchPlan, updates:
         };
         combinedUpdates[`vehicles/${safeVehicleNumber}/pendingPayments/${plan.id}`] = paymentData;
     }
+    
+    // Fetch all ready stock once to avoid multiple reads in the loop
+    const readyBoardStock = await getReadyBoardStock();
 
     // 3. Update all order items and their parent orders
     const dispatchedItemIds = new Set(plan.items.map(i => i.item.id));
@@ -210,20 +213,37 @@ export async function updateDispatchPlanAttachments(plan: DispatchPlan, updates:
         for (const item of dispatchedItemsFromThisOrder) {
             const rawBoardKey = getStockKeyForRawBoardItem(item);
             
-            if (item.lamination === 'Plain') {
-                // For plain boards, move from 'order' to 'dispatched'
-                combinedUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(-item.quantity);
-                combinedUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalDispatched`] = increment(item.quantity);
-            } else {
-                // For laminated boards, move from 'ready' to 'dispatched'
-                combinedUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(-item.quantity);
-                combinedUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalDispatched`] = increment(item.quantity);
-                
-                // If it was fulfilled from stock, we now finalize that transaction.
-                if (item.isFulfilledFromStock) {
-                    const finalizationUpdates = await finalizeFulfilledItemAndMoveToStock(orderId, item.id!, true);
-                    Object.assign(combinedUpdates, finalizationUpdates);
+             // For both plain and laminated boards, move from 'ready' to 'dispatched'
+            combinedUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(-item.quantity);
+            combinedUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalDispatched`] = increment(item.quantity);
+
+            // Find and update/delete the ready board stock item
+            const readyStockItem = readyBoardStock.find(stock => stock.orderItemId === item.id && stock.orderId === orderId);
+
+            if (readyStockItem) {
+                if (readyStockItem.readyQuantity <= item.quantity) {
+                    // Dispatched quantity meets or exceeds ready quantity, delete the record
+                    combinedUpdates[`inventory/readyBoardStock/${readyStockItem.id}`] = null;
+                } else {
+                    // Decrement the ready quantity
+                    combinedUpdates[`inventory/readyBoardStock/${readyStockItem.id}/readyQuantity`] = increment(-item.quantity);
                 }
+            } else if (item.fulfilledFromStockId) {
+                 // Item was fulfilled from a generic stock item
+                 const sourceStockItem = readyBoardStock.find(stock => stock.id === item.fulfilledFromStockId);
+                 if (sourceStockItem) {
+                    if(sourceStockItem.readyQuantity <= item.quantity) {
+                         combinedUpdates[`inventory/readyBoardStock/${sourceStockItem.id}`] = null;
+                    } else {
+                         combinedUpdates[`inventory/readyBoardStock/${sourceStockItem.id}/readyQuantity`] = increment(-item.quantity);
+                    }
+                 }
+            }
+            
+            // If it was fulfilled from stock, we now finalize that transaction.
+            if (item.isFulfilledFromStock) {
+                const finalizationUpdates = await finalizeFulfilledItemAndMoveToStock(orderId, item.id!, true);
+                Object.assign(combinedUpdates, finalizationUpdates);
             }
         }
 
