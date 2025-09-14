@@ -160,11 +160,6 @@ export function Header() {
                     This application and all associated data are the confidential and proprietary property of J.U. Polymers Pvt. Ltd. Unauthorized access, use, reproduction, or distribution of any part of this application or its data is strictly prohibited.
                 </DialogDescription>
             </DialogHeader>
-            <DialogFooter className="pt-4">
-                <div className="w-full -mb-16">
-                    <Footer />
-                </div>
-            </DialogFooter>
         </DialogContent>
       </Dialog>
 

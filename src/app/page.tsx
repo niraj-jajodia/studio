@@ -205,16 +205,14 @@ export default function ModulesPage() {
                             key={module.title}
                             {...module}
                             onClick={module.link && !module.disabled ? () => handleModuleClick(module.link, module.title) : undefined}
-                            link={undefined} // We are using onClick now
+                            link={undefined}
                             loading={loadingModule === module.title}
                         />
                     ))}
                     </div>
                 </div>
             </main>
-             <div className="bg-background">
-                <Footer />
-            </div>
+            <Footer />
         </div>
     );
 }
