@@ -69,7 +69,7 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
     
     const updates: Record<string, any> = {};
 
-    const newReportData: ProductionReportEntry = {
+    let newReportData: ProductionReportEntry = {
         ...existingReport,
         id: planId,
         planId: planId,
@@ -78,7 +78,6 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
         createdAt: existingReport?.createdAt || now,
         planEntry: planEntry
     };
-    updates[`production-reports/${date}/${machine}/${planId}`] = newReportData;
     
     // --- INVENTORY LOGIC ---
     if (machine === 'dryer') {
@@ -116,6 +115,22 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
         if (producedQtyDiff !== 0) {
             const acRoomStockKey = createStockKey(dryerPlan.design, dryerPlan.paperSize);
             updates[`inventory/acRoomPaperStock/${acRoomStockKey}/quantity`] = increment(producedQtyDiff);
+        }
+        
+        // Add weight data only for dryer
+        const stock = await getPaperRollStock();
+        const paperStock = stock[paperRollKey];
+        let openingWeight = 0;
+        if (paperStock) {
+            const gross = (paperStock.totalProcured || 0) - (paperStock.usedWeight || 0) - (paperStock.damagedWeight || 0) - (paperStock.inventoryAdjustment || 0);
+            openingWeight = gross + (oldPaperUsed || 0) + (oldPaperWastage || 0);
+        }
+        const closingWeight = openingWeight - newPaperUsed - newPaperWastage;
+        
+        newReportData = {
+            ...newReportData,
+            openingWeight: parseFloat(openingWeight.toFixed(2)),
+            closingWeight: parseFloat(closingWeight.toFixed(2)),
         }
 
     } else if (machine === 'press1' || machine === 'press2' || machine === 'packing') {
@@ -161,7 +176,7 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
                     createdAt: new Date().toISOString(),
                 };
                 updates[`inventory/readyBoardStock/${readyStockId}`] = newStockItem;
-                updates[`production-reports/${date}/${machine}/${planId}/readyBoardStockId`] = readyStockId;
+                newReportData.readyBoardStockId = readyStockId; // Ensure it's on the report data
             }
         }
         
@@ -241,6 +256,9 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
         }
     }
     
+    // Assign final report data to updates
+    updates[`production-reports/${date}/${machine}/${planId}`] = newReportData;
+
     return update(ref(db), updates);
 }
 
@@ -333,7 +351,7 @@ export async function deleteProductionReportEntry(date: string, machine: Machine
             updates[`inventory/chemicalStock/${key}/quantity`] = increment(-producedQty);
         }
     }
-
+    
     return update(ref(db), updates);
 }
 
