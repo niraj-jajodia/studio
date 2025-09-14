@@ -154,8 +154,6 @@ export default function ReadyBoardStockPage() {
         try {
             await setReadyBoardStock(stockData);
             toast({ title: "Success", description: "Ready stock levels saved." });
-            setIsNavigating(true);
-            router.push('/inventory');
         } catch (e) {
             console.error("Failed to save stock", e);
             toast({ title: "Error", description: "Failed to save stock data.", variant: "destructive" });
@@ -611,7 +609,9 @@ export default function ReadyBoardStockPage() {
                                     <Input placeholder="Filter by Board Type..." value={filters.boardType} onChange={(e) => handleFilterChange('boardType', e.target.value)} />
                                     <Input placeholder="Filter by Thickness..." value={filters.thickness} onChange={(e) => handleFilterChange('thickness', e.target.value)} />
                                     <Input placeholder="Filter by Size..." value={filters.size} onChange={(e) => handleFilterChange('size', e.target.value)} />
-                                    <Input placeholder="Filter by Design..." value={filters.design} onChange={(e) => handleFilterChange('design', e.target.value)} className="lg:col-span-1" />
+                                </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                                     <Input placeholder="Filter by Design..." value={filters.design} onChange={(e) => handleFilterChange('design', e.target.value)} className="lg:col-span-1" />
                                     <Button variant="ghost" onClick={handleResetFilters} className="lg:col-start-4">
                                         Reset All Filters
                                     </Button>
