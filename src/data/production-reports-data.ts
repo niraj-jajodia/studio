@@ -69,6 +69,11 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
     
     const updates: Record<string, any> = {};
 
+    const cleanPlanEntry = { ...planEntry };
+    if (cleanPlanEntry.report) {
+        delete cleanPlanEntry.report;
+    }
+
     let newReportData: ProductionReportEntry = {
         ...existingReport,
         id: planId,
@@ -76,7 +81,7 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
         ...data,
         updatedAt: now,
         createdAt: existingReport?.createdAt || now,
-        planEntry: planEntry
+        planEntry: cleanPlanEntry,
     };
     
     // --- INVENTORY LOGIC ---
@@ -123,7 +128,7 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
         let openingWeight = 0;
         if (paperStock) {
             const gross = (paperStock.totalProcured || 0) - (paperStock.usedWeight || 0) - (paperStock.damagedWeight || 0) - (paperStock.inventoryAdjustment || 0);
-            openingWeight = gross + (oldPaperUsed || 0) + (oldPaperWastage || 0);
+            openingWeight = gross + oldPaperUsed + oldPaperWastage; 
         }
         const closingWeight = openingWeight - newPaperUsed - newPaperWastage;
         
