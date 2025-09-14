@@ -224,7 +224,7 @@ export function Header() {
                 </TooltipProvider>
               {(isAdmin || isManager) && <NotificationsPopover isOpen={isNotificationsOpen} onOpenChange={setIsNotificationsOpen} />}
               {user && (
-                  <DropdownMenu onOpenChange={setIsSettingsOpen}>
+                  <DropdownMenu open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
                       <DropdownMenuTrigger asChild>
                            <TooltipProvider>
                               <Tooltip>
