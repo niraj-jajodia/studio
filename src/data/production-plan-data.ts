@@ -697,20 +697,16 @@ export async function getProductionPlanDates(): Promise<Record<string, boolean>>
 }
 
 export async function freezeDay(dateString: string): Promise<void> {
-    const planRef = ref(db, `productionPlan/${dateString}`);
     const reportRef = ref(db, `production-reports/${dateString}`);
-    
-    // Check for reports for this day
     const reportsSnapshot = await get(reportRef);
     const dailyReports = reportsSnapshot.exists() ? reportsSnapshot.val() : {};
 
     const updates: Record<string, any> = {};
 
-    // Freeze nodes
     updates[`productionPlan/${dateString}/isFrozen`] = true;
     updates[`production-reports/${dateString}/isFrozen`] = true;
 
-    // --- Dryer Stock Release ---
+    // Dryer: Release blocked paper roll stock for unplanned items
     const dryerEntriesSnapshot = await get(getDryerPlanRefForDate(dateString));
     if (dryerEntriesSnapshot.exists()) {
         const dryerEntries: Record<string, DryerPlanEntry> = dryerEntriesSnapshot.val();
@@ -726,7 +722,7 @@ export async function freezeDay(dateString: string): Promise<void> {
         }
     }
 
-    // --- Press 1 & 2 Stock Release ---
+    // Press 1 & 2: Release blocked AC-Room paper and Raw Board stock for unplanned items
     for (const machine of ['press1', 'press2'] as const) {
         const pressPlanRef = ref(db, `productionPlan/${dateString}/${machine}`);
         const pressEntriesSnapshot = await get(pressPlanRef);
@@ -734,10 +730,17 @@ export async function freezeDay(dateString: string): Promise<void> {
             const pressEntries: Record<string, Press1PlanEntry | Press2PlanEntry> = pressEntriesSnapshot.val();
             for (const entryId in pressEntries) {
                 if (!dailyReports[machine] || !dailyReports[machine][entryId]) {
+                    const entry = pressEntries[entryId];
                     const mappingResult = await findMappingByPlanId(entryId);
+                    
+                    // Release AC-Room paper
                     if (mappingResult && mappingResult.mapping.paperAllocations) {
                         await updateBlockedPaperForPress(updates, mappingResult.mapping.paperAllocations, -1);
                     }
+                    
+                    // Release Raw Board stock
+                    const rawBoardKey = getStockKeyForItem(entry.item);
+                    updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(-entry.plannedQuantity);
                 }
             }
         }
@@ -746,6 +749,7 @@ export async function freezeDay(dateString: string): Promise<void> {
     return update(ref(db), updates);
 }
 
+
 export async function unfreezeDay(dateString: string): Promise<void> {
     const updates: Record<string, any> = {};
     updates[`productionPlan/${dateString}/isFrozen`] = null;
@@ -753,6 +757,7 @@ export async function unfreezeDay(dateString: string): Promise<void> {
     return update(ref(db), updates);
 }
     
+
 
 
 
