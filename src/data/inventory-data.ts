@@ -52,31 +52,32 @@ export async function updateRawBoardStock(updates: Record<string, Partial<RawBoa
 }
 
 export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | null, newItems: OrderItem[], existingUpdates: Record<string, any> = {}): Promise<Record<string, any>> {
-    const updates = { ...existingUpdates };
     const stockChanges: Record<string, { orderChange: number; readyChange: number }> = {};
-
-    // Helper to process an item and update the stockChanges map
-    const processItem = (item: OrderItem, multiplier: 1 | -1) => {
-        if (item.isFulfilledFromStock) return;
+    
+    // Helper to aggregate changes
+    const applyChange = (item: OrderItem, multiplier: 1 | -1) => {
+        if (item.isFulfilledFromStock) return; // Skip fulfilled items
 
         const key = getStockKeyForRawBoardItem(item);
         if (!stockChanges[key]) {
             stockChanges[key] = { orderChange: 0, readyChange: 0 };
         }
 
-        const isDraft = (item.orderItemStatus === 'Draft' || !item.orderItemStatus);
-        const isProduction = ['In Production', 'Pending Packing', 'Completed'].includes(item.orderItemStatus || '');
-
-        if (isDraft) {
+        const isProductionStatus = ['In Production', 'Pending Packing', 'Completed'].includes(item.orderItemStatus || '');
+        
+        if (isProductionStatus) {
+            // For production items, only readyChange is relevant. We only revert the un-produced portion.
+             if(multiplier === -1) { // Only revert if it's an old item
+                stockChanges[key].readyChange += (item.quantity - (item.remainingqty ?? 0)) * multiplier;
+             }
+        } else {
+            // For pre-production items, only orderChange is relevant
             stockChanges[key].orderChange += item.quantity * multiplier;
-        } else if (isProduction) {
-            // When an item is edited, its full quantity was originally in the ready queue for inventory purposes.
-            // We need to revert this.
-            stockChanges[key].readyChange += item.quantity * multiplier;
         }
     };
     
-    const processNewItem = (item: OrderItem) => {
+    // Step 1: Revert all old items.
+    (oldItems || []).forEach(item => {
         if (item.isFulfilledFromStock) return;
 
         const key = getStockKeyForRawBoardItem(item);
@@ -84,41 +85,52 @@ export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | nu
             stockChanges[key] = { orderChange: 0, readyChange: 0 };
         }
 
-        // New or updated items are always considered as new additions to the order queue
-        stockChanges[key].orderChange += item.quantity;
-    };
+        const isProductionStatus = ['In Production', 'Pending Packing', 'Completed'].includes(item.orderItemStatus || '');
+        
+        if(isProductionStatus) {
+             // If item was in production, its unproduced part was in 'totalOrder' and produced part was in 'totalReady'
+             const unproducedQty = item.remainingqty ?? 0;
+             const producedQty = item.quantity - unproducedQty;
+             stockChanges[key].orderChange -= unproducedQty;
+             // DO NOT TOUCH totalReady
+        } else {
+            // If item was in draft/pending, its entire quantity was in 'totalOrder'
+            stockChanges[key].orderChange -= item.quantity;
+        }
 
+    });
 
-    // Revert old items' impact
-    (oldItems || []).forEach(item => {
-        if (item.isFulfilledFromStock) return; // Handled separately
+    // Step 2: Apply all new items as if they are brand new.
+    (newItems || []).forEach(item => {
+        if (item.isFulfilledFromStock) return;
 
         const key = getStockKeyForRawBoardItem(item);
         if (!stockChanges[key]) {
             stockChanges[key] = { orderChange: 0, readyChange: 0 };
         }
-        // When an item is removed/edited, revert its `totalOrder` contribution
-        stockChanges[key].orderChange -= item.quantity;
+        
+        const isProductionStatus = ['In Production', 'Pending Packing', 'Completed'].includes(item.orderItemStatus || '');
+
+        if (isProductionStatus) {
+            stockChanges[key].readyChange += item.quantity;
+        } else {
+            stockChanges[key].orderChange += item.quantity;
+        }
     });
 
-    // Apply new items' impact
-    (newItems || []).forEach(item => {
-         if (item.isFulfilledFromStock) return; // Handled separately
-         processNewItem(item);
-    });
 
-    // Apply the collected changes to the updates object
+    // Step 3: Apply aggregated changes to the final updates object.
     for (const key in stockChanges) {
         const { orderChange, readyChange } = stockChanges[key];
         if (orderChange !== 0) {
-            updates[`inventory/rawBoardStock/${key}/totalOrder`] = increment(orderChange);
+            existingUpdates[`inventory/rawBoardStock/${key}/totalOrder`] = increment(orderChange);
         }
         if (readyChange !== 0) {
-            updates[`inventory/rawBoardStock/${key}/totalReady`] = increment(readyChange);
+            existingUpdates[`inventory/rawBoardStock/${key}/totalReady`] = increment(readyChange);
         }
     }
 
-    return updates;
+    return existingUpdates;
 }
 
 
