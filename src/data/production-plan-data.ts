@@ -16,7 +16,6 @@ const acRoomPaperStockRef = ref(db, 'inventory/acRoomPaperStock');
 const rawBoardStockRef = ref(db, 'inventory/rawBoardStock');
 const fulfillPaperInventoryMappingRef = ref(db, 'fulfillPaperInventoryMapping');
 
-
 function updateBlockedPaperForPress(updates: Record<string, any>, selectedPapers: Record<string, Record<string, number>>, incrementValue: number) {
     if (!selectedPapers || Object.keys(selectedPapers).length === 0) return;
     
@@ -25,6 +24,9 @@ function updateBlockedPaperForPress(updates: Record<string, any>, selectedPapers
         for (const stockKey in selectedPapers[designName]) {
             const qty = selectedPapers[designName][stockKey];
             if(qty > 0) {
+                // This logic seems reversed for release, but it depends on the context of the calling function.
+                // For adding a plan, incrementValue is 1, so this blocks stock.
+                // For deleting a plan, incrementValue is -1, so this RELEASES stock.
                 updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(qty * incrementValue);
                 updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(qty * incrementValue);
             }
