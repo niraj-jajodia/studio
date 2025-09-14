@@ -165,6 +165,7 @@ export async function updateBlockedPaperForPress(updates: Record<string, any>, s
         for (const stockKey in selectedPapers[designName]) {
             const qty = selectedPapers[designName][stockKey];
             if(qty > 0) {
+                updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(qty * incrementValue);
                 updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(qty * incrementValue);
             }
         }
@@ -363,7 +364,6 @@ export async function deletePress1PlanEntry(date: string, entryId: string): Prom
             await updateOrderFirebase(order.id, { items: updatedItems }, order);
         }
     } else {
-        // Continue deletion even if original order is not found, as it might have been deleted.
         console.warn(`Original order ${orderId} not found for item update during plan deletion.`);
     }
     
@@ -712,9 +712,13 @@ export async function freezeDay(dateString: string): Promise<void> {
     if (dryerEntriesSnapshot.exists()) {
         const dryerEntries: Record<string, DryerPlanEntry> = dryerEntriesSnapshot.val();
         for (const entryId in dryerEntries) {
-            if (!dailyReports.dryer || !dailyReports.dryer[entryId]) {
-                const entry = dryerEntries[entryId];
-                const weightToRelease = calculateWeight(entry);
+            const report = dailyReports.dryer?.[entryId];
+            const producedQty = report?.producedQty || 0;
+            const entry = dryerEntries[entryId];
+            const unproducedQty = entry.quantity - producedQty;
+
+            if (unproducedQty > 0) {
+                const weightToRelease = calculateWeight({ quantity: unproducedQty, paperSize: entry.paperSize });
                 if (weightToRelease > 0) {
                     const key = `${entry.design.replace(/[.$#[\]/]/g, '_')}-${entry.width}`;
                     updates[`inventory/paperRollStock/${key}/blockedWeight`] = increment(-weightToRelease);
@@ -723,15 +727,30 @@ export async function freezeDay(dateString: string): Promise<void> {
         }
     }
 
-    // Press 1 & 2: Release blocked AC-Room paper for unplanned items
+    // Press 1 & 2: Release blocked AC-Room paper for unproduced quantities
     const press1EntriesSnapshot = await get(getPress1PlanRefForDate(dateString));
     if (press1EntriesSnapshot.exists()) {
         const press1Entries: Record<string, Press1PlanEntry> = press1EntriesSnapshot.val();
         for (const entryId in press1Entries) {
-            if (!dailyReports.press1 || !dailyReports.press1[entryId]) {
+            const entry = press1Entries[entryId];
+            const report = dailyReports.press1?.[entryId];
+            const producedQty = report?.producedQty || 0;
+            const unproducedQty = entry.plannedQuantity - producedQty;
+
+            if (unproducedQty > 0) {
                 const mappingResult = await findMappingByPlanId(entryId);
                 if (mappingResult?.mapping.paperAllocations) {
-                    await updateBlockedPaperForPress(updates, mappingResult.mapping.paperAllocations, -1);
+                    const paperRequirementRatio = unproducedQty / entry.plannedQuantity;
+                    const paperToRelease = Object.entries(mappingResult.mapping.paperAllocations).reduce((acc, [design, stockMap]) => {
+                        for (const stockKey in stockMap) {
+                            acc[stockKey] = (acc[stockKey] || 0) + (stockMap[stockKey] * paperRequirementRatio);
+                        }
+                        return acc;
+                    }, {} as Record<string, number>);
+
+                    for (const stockKey in paperToRelease) {
+                        updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(-paperToRelease[stockKey]);
+                    }
                 }
             }
         }
@@ -741,10 +760,25 @@ export async function freezeDay(dateString: string): Promise<void> {
     if (press2EntriesSnapshot.exists()) {
         const press2Entries: Record<string, Press2PlanEntry> = press2EntriesSnapshot.val();
         for (const entryId in press2Entries) {
-            if (!dailyReports.press2 || !dailyReports.press2[entryId]) {
+            const entry = press2Entries[entryId];
+            const report = dailyReports.press2?.[entryId];
+            const producedQty = report?.producedQty || 0;
+            const unproducedQty = entry.plannedQuantity - producedQty;
+            
+            if (unproducedQty > 0) {
                 const mappingResult = await findMappingByPlanId(entryId);
-                if (mappingResult?.mapping.paperAllocations) {
-                    await updateBlockedPaperForPress(updates, mappingResult.mapping.paperAllocations, -1);
+                 if (mappingResult?.mapping.paperAllocations) {
+                    const paperRequirementRatio = unproducedQty / entry.plannedQuantity;
+                    const paperToRelease = Object.entries(mappingResult.mapping.paperAllocations).reduce((acc, [design, stockMap]) => {
+                        for (const stockKey in stockMap) {
+                            acc[stockKey] = (acc[stockKey] || 0) + (stockMap[stockKey] * paperRequirementRatio);
+                        }
+                        return acc;
+                    }, {} as Record<string, number>);
+                    
+                    for (const stockKey in paperToRelease) {
+                        updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(-paperToRelease[stockKey]);
+                    }
                 }
             }
         }
