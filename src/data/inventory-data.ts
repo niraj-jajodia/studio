@@ -51,39 +51,39 @@ export async function updateRawBoardStock(updates: Record<string, Partial<RawBoa
     return update(rawBoardStockRef, updates);
 }
 
-export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | null, newItems: OrderItem[], existingUpdates: Record<string, any> = {}): Promise<Record<string, any>> {
-    const stockChanges: Record<string, number> = {};
+export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | null, newItems: OrderItem[]): Promise<Record<string, any>> {
+    const stockChanges: Record<string, { orderChange: number }> = {};
 
-    // 1. Revert the impact of old items
+    // Helper to process an item
+    const processItem = (item: OrderItem, quantity: number) => {
+        if (item.isFulfilledFromStock) return; // Ignore items fulfilled from ready stock
+        const key = getStockKeyForRawBoardItem(item);
+        if (!stockChanges[key]) {
+            stockChanges[key] = { orderChange: 0 };
+        }
+        stockChanges[key].orderChange += quantity;
+    };
+
+    // Revert the old items' `totalOrder` reservations based on their remaining quantity
     (oldItems || []).forEach(item => {
-        // We only care about the unproduced portion that was reserving stock.
-        const quantityToRevert = item.remainingqty ?? 0;
-        if (quantityToRevert > 0 && !item.isFulfilledFromStock) {
-            const key = getStockKeyForRawBoardItem(item);
-            stockChanges[key] = (stockChanges[key] || 0) - quantityToRevert;
-        }
+        processItem(item, -(item.remainingqty ?? 0));
     });
 
-    // 2. Apply the impact of new items
+    // Apply the new items' `totalOrder` reservations based on their full quantity
     (newItems || []).forEach(item => {
-        // A new or edited item goes back to a pre-production state, reserving its full quantity.
-        // We ignore items fulfilled from stock as they don't impact raw material orders.
-        if (!item.isFulfilledFromStock) {
-            const key = getStockKeyForRawBoardItem(item);
-            const quantityToApply = item.quantity || 0;
-            stockChanges[key] = (stockChanges[key] || 0) + quantityToApply;
-        }
+        processItem(item, item.quantity);
     });
 
-    // Apply the aggregated changes to the final updates object for firebase
+    // Construct the final firebase update object
+    const finalUpdates: Record<string, any> = {};
     for (const key in stockChanges) {
-        const change = stockChanges[key];
-        if (change !== 0) {
-            existingUpdates[`inventory/rawBoardStock/${key}/totalOrder`] = increment(change);
+        const { orderChange } = stockChanges[key];
+        if (orderChange !== 0) {
+            finalUpdates[`inventory/rawBoardStock/${key}/totalOrder`] = increment(orderChange);
         }
     }
     
-    return existingUpdates;
+    return finalUpdates;
 }
 
 
@@ -422,6 +422,41 @@ export async function moveFulfilledToStock(itemToMove: ReadyBoardStockItem): Pro
     // Execute all updates atomically
     return update(ref(db), updates);
 }
+
+export async function moveOrderItemToGenericStock(oldItem: OrderItem): Promise<Record<string, any>> {
+    const updates: Record<string, any> = {};
+
+    // Find the order-specific ready stock item created for this order item.
+    const q = query(readyBoardStockRef, orderByChild('orderItemId'), equalTo(oldItem.id));
+    const snapshot = await get(q);
+
+    if (!snapshot.exists()) {
+        // No ready stock was ever created for this item, so nothing to move.
+        return {};
+    }
+
+    const stockItems = snapshot.val();
+    const readyStockKey = Object.keys(stockItems).find(key => stockItems[key].orderId === oldItem.orderId);
+    
+    if (!readyStockKey) {
+        return {};
+    }
+    
+    const readyStockItem: ReadyBoardStockItem = stockItems[readyStockKey];
+
+    if (readyStockItem.readyQuantity > 0) {
+        // Find or create a generic 'Stock' item with the same specs.
+        const genericStockId = await findOrCreateGenericReadyStock(readyStockItem);
+        // Increment the generic stock's quantity.
+        updates[`inventory/readyBoardStock/${genericStockId}/readyQuantity`] = increment(readyStockItem.readyQuantity);
+    }
+    
+    // Delete the original order-specific ready stock item.
+    updates[`inventory/readyBoardStock/${readyStockKey}`] = null;
+
+    return updates;
+}
+
 
 export async function finalizeFulfilledItemAndMoveToStock(orderId: string, orderItemId: string, justDeleteRecord: boolean = false): Promise<Record<string, any>> {
     const updates: Record<string, any> = {};
@@ -1317,12 +1352,4 @@ export async function migratePackingQuantities(): Promise<{ processed: number, u
 
     return { processed: processedCount, updated: updatedCount };
 }
-
-
-
-
-
-
-
-
 

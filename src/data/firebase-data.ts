@@ -5,7 +5,7 @@ import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType
 import { get, ref, remove, set, update, push, increment, query, orderByChild, equalTo } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, listAll, deleteObject } from "firebase/storage";
 import { designOptions as defaultDesignOptions } from "./design-options";
-import { updateRawBoardStockForOrderEdit, revertReadyBoardStockQuantity, updateReadyBoardStockForFulfillment, getDailyCashExpenses, migratePackingQuantities, deleteReadyBoardStockByOrderItem, finalizeFulfilledItemAndMoveToStock } from "./inventory-data";
+import { updateRawBoardStockForOrderEdit, revertReadyBoardStockQuantity, updateReadyBoardStockForFulfillment, getDailyCashExpenses, migratePackingQuantities, deleteReadyBoardStockByOrderItem, finalizeFulfilledItemAndMoveToStock, moveOrderItemToGenericStock } from "./inventory-data";
 import { differenceInDays, isBefore, isAfter, subDays, startOfToday, format, isSameDay } from "date-fns";
 import { getProductionReports } from "./production-reports-data";
 
@@ -199,6 +199,20 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
     const finalUpdates: Record<string, any> = {};
     
     if (updates.items && oldOrderSafe) {
+        // Handle moving produced stock to generic stock if an item was edited
+        const oldItemsMap = new Map(oldOrderSafe.items.map(i => [i.id, i]));
+        for (const newItem of updates.items) {
+            if (newItem.id && oldItemsMap.has(newItem.id)) {
+                const oldItem = oldItemsMap.get(newItem.id)!;
+                const wasInProduction = ['In Production', 'Pending Packing', 'Completed'].includes(oldItem.orderItemStatus || '');
+                const isNowDraft = newItem.orderItemStatus === 'Draft';
+                if (wasInProduction && isNowDraft) {
+                    const moveUpdates = await moveOrderItemToGenericStock(oldItem);
+                    Object.assign(finalUpdates, moveUpdates);
+                }
+            }
+        }
+        
         const stockUpdates = await updateRawBoardStockForOrderEdit(oldOrderSafe.items, updates.items);
         Object.assign(finalUpdates, stockUpdates);
     }
@@ -891,7 +905,4 @@ export async function runPackingQuantityMigration(): Promise<{ processed: number
 
     return { processed: processedCount, updated: updatedCount };
 }
-
-
-
 
