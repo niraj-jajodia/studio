@@ -148,7 +148,7 @@ function ErrorDetailModal({ error, onClose }: { error: string | null; onClose: (
                     <AlertDialogTitle className="flex items-center gap-2">
                         <AlertTriangle className="text-destructive" />
                         An Error Occurred
-                    </AlertDialogTitle>
+                    </DialogTitle>
                     <DialogDescription>
                         There was a problem saving the order. Please review the details below.
                     </DialogDescription>
@@ -187,7 +187,7 @@ export function OrderForm({ order }: OrderFormProps) {
     const [oldOrder, setOldOrder] = React.useState<Order | null>(null);
     const [submissionError, setSubmissionError] = React.useState<string | null>(null);
     const [customerSearch, setCustomerSearch] = React.useState('');
-    const [revertConfirmState, setRevertConfirmState] = React.useState<{ isOpen: boolean, itemIndex: number | null }>({ isOpen: false, itemIndex: null });
+    const [revertConfirmState, setRevertConfirmState] = React.useState<{ isOpen: boolean; itemIndex: number | null }>({ isOpen: false, itemIndex: null });
 
 
     React.useEffect(() => {
@@ -768,7 +768,7 @@ export function OrderForm({ order }: OrderFormProps) {
             quantity: newQuantity,
             remainingqty: newQuantity,
             weight: calculateWeight({ ...matchedItem, quantity: newQuantity }, productConfig),
-            orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || 'Draft',
+            orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || "Draft",
             remainingPackingQuantity: (data.pvc && data.pvc !== 'No PVC') ? newQuantity : 0,
         };
         update(matchIndex, mergedItem);
@@ -789,6 +789,17 @@ export function OrderForm({ order }: OrderFormProps) {
     setShowNewItemForm(false);
   };
   
+    const handleConfirmRevertAndUpdate = async () => {
+        const itemIndexToUpdate = revertConfirmState.itemIndex;
+        setRevertConfirmState({ isOpen: false, itemIndex: null });
+
+        if (itemIndexToUpdate === null) return;
+        
+        // This is the key change: we get the *current* form values right before we act.
+        const currentData = getValues(`items.${itemIndexToUpdate}`);
+        await proceedWithUpdate(currentData, itemIndexToUpdate);
+    };
+  
     const handleUpdateItem = async (data: z.infer<typeof orderItemSchema>) => {
         if (editingItemIndex === null) return;
         const originalItem = fields[editingItemIndex];
@@ -797,20 +808,13 @@ export function OrderForm({ order }: OrderFormProps) {
         const isProductionStatus = isEditMode && order && ['In Production', 'Pending Packing', 'Completed'].includes(originalItem.orderItemStatus || '');
         
         if (isProductionStatus && order?.id) {
+            // Instead of calling proceedWithUpdate directly, just set the state to open the dialog.
+            // The index is stored so onConfirm knows which item to process.
             setRevertConfirmState({ isOpen: true, itemIndex: editingItemIndex });
         } else {
+            // No confirmation needed, proceed directly.
             await proceedWithUpdate(data, editingItemIndex);
         }
-    };
-    
-    const handleConfirmRevertAndUpdate = async () => {
-        const itemIndexToUpdate = revertConfirmState.itemIndex;
-        setRevertConfirmState({ isOpen: false, itemIndex: null });
-
-        if (itemIndexToUpdate === null) return;
-
-        const currentData = getValues(`items.${itemIndexToUpdate}`);
-        await proceedWithUpdate(currentData, itemIndexToUpdate);
     };
 
 
@@ -1214,6 +1218,7 @@ export function OrderForm({ order }: OrderFormProps) {
     
 
     
+
 
 
 
