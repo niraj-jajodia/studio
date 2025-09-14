@@ -208,19 +208,22 @@ export async function updateDispatchPlanAttachments(plan: DispatchPlan, updates:
         const dispatchedItemsFromThisOrder = orderToItemMap[orderId];
         
         for (const item of dispatchedItemsFromThisOrder) {
-            if (item.isFulfilledFromStock) {
-                // If dispatched from ready stock, finalize it.
-                const finalizationUpdates = await finalizeFulfilledItemAndMoveToStock(orderId, item.id!);
-                Object.assign(combinedUpdates, finalizationUpdates);
-            } else if (item.lamination === 'Plain') {
-                // If it's a plain board dispatched directly (not from ready stock)
+            if (item.lamination === 'Plain') {
                 const rawBoardKey = getStockKeyForRawBoardItem(item);
                 combinedUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(-item.quantity);
                 combinedUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalDispatched`] = increment(item.quantity);
+            } else if (item.isFulfilledFromStock) {
+                const finalizationUpdates = await finalizeFulfilledItemAndMoveToStock(orderId, item.id!);
+                Object.assign(combinedUpdates, finalizationUpdates);
+                const rawBoardKey = getStockKeyForRawBoardItem(item);
+                combinedUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(-item.quantity);
+                combinedUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalDispatched`] = increment(item.quantity);
             } else {
-                // If dispatched from production (laminated), just delete the ready board stock record
                 const stockDeletionUpdates = await finalizeFulfilledItemAndMoveToStock(orderId, item.id!, true);
                 Object.assign(combinedUpdates, stockDeletionUpdates);
+                const rawBoardKey = getStockKeyForRawBoardItem(item);
+                combinedUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(-item.quantity);
+                combinedUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalDispatched`] = increment(item.quantity);
             }
         }
 
