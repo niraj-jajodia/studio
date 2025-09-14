@@ -54,6 +54,8 @@ export function Header() {
   const isManager = userDetails?.role === 'Manager';
   const isManagerOrAdmin = isAdmin || isManager;
   const [isSheetOpen, setIsSheetOpen] = React.useState(false);
+  const [isNotificationsOpen, setIsNotificationsOpen] = React.useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = React.useState(false);
 
   React.useEffect(() => {
     if (isManagerOrAdmin) {
@@ -70,6 +72,14 @@ export function Header() {
        if (event.shiftKey && event.key.toUpperCase() === 'R') {
         event.preventDefault();
         handleRefresh();
+      }
+       if (event.shiftKey && event.key.toUpperCase() === 'N') {
+        event.preventDefault();
+        setIsNotificationsOpen(o => !o);
+      }
+       if (event.shiftKey && event.key.toUpperCase() === 'S') {
+        event.preventDefault();
+        setIsSettingsOpen(o => !o);
       }
     };
 
@@ -200,13 +210,13 @@ export function Header() {
                             </Button>
                         </TooltipTrigger>
                         <TooltipContent>
-                            <p>Refresh</p>
+                            <p>Refresh (Shift+R)</p>
                         </TooltipContent>
                     </Tooltip>
                 </TooltipProvider>
-              {(isAdmin || isManager) && <NotificationsPopover />}
+              {(isAdmin || isManager) && <NotificationsPopover isOpen={isNotificationsOpen} onOpenChange={setIsNotificationsOpen} />}
               {user && (
-                  <DropdownMenu>
+                  <DropdownMenu open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
                       <DropdownMenuTrigger asChild>
                           <Button variant="ghost" className="relative h-8 w-8 rounded-full">
                               <Avatar className="h-8 w-8">
