@@ -308,7 +308,6 @@ export async function addProductionReportEntry(
         updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(bGradeDifference);
     }
     
-    // Adjust totalOrder and totalReady based on the change in produced quantity
     if (producedDifference !== 0) {
         updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(-producedDifference);
         updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(producedDifference);
@@ -323,19 +322,17 @@ export async function addProductionReportEntry(
     const isGenericStockProd = pressOrPackingItem.customerName.toLowerCase() === 'stock';
     const orderQty = pressOrPackingItem.item.quantity;
     
-    // A-Grade production for this order. It's the smaller of the produced quantity and the order's remaining need.
     const producedForOrder = isGenericStockProd ? 0 : Math.min(newProducedQty, orderQty);
     
-    // Excess A-Grade production is what's left after fulfilling the order. B-Grade is not included.
     const excessQuantity = isGenericStockProd ? newProducedQty : Math.max(0, newProducedQty - orderQty);
     
     const planEntrySnapshot = { ...pressOrPackingItem };
     // @ts-ignore
-    delete planEntrySnapshot.report; // Ensure we don't save a report within a report
+    delete planEntrySnapshot.report;
 
     const baseReportData: Omit<ProductionReportEntry, 'id'> = {
         planId: planItem.id,
-        planEntry: planEntrySnapshot, // Store a snapshot of the plan entry
+        planEntry: planEntrySnapshot,
         producedQty: entry.producedQty,
         notes: entry.notes || "",
         excessQuantity: excessQuantity,
@@ -359,6 +356,10 @@ export async function addProductionReportEntry(
             updates[`inventory/readyBoardStock/${existingStockId}/readyQuantity`] = increment(producedDifference);
             baseReportData.readyBoardStockId = existingStockId;
         } else {
+            // A packing report should never create a new ready stock item
+            if (machine === 'packing') {
+                throw new Error("Cannot file packing report: The corresponding Press report which creates the ready stock item has not been filed yet.");
+            }
             const newStockItem = await addReadyBoardStock({
                 orderId: pressOrPackingItem.orderId,
                 orderItemId: pressOrPackingItem.item.id,
@@ -396,7 +397,6 @@ export async function addProductionReportEntry(
     
     reportEntryData = { id: planItem.id, ...baseReportData };
 
-    // Update order item status and remaining quantity if it's not a generic stock item
     if (!isGenericStockProd) {
         const order = await getOrderByIdFirebase(pressOrPackingItem.orderId);
         if (order) {
@@ -428,7 +428,6 @@ export async function addProductionReportEntry(
         }
     }
 
-    // Unblock and deduct AC room paper stock only when a new report is created
     if ((machine === 'press1' || machine === 'press2') && !existingReport) {
       const mappingResult = await findMappingByPlanId(planId);
       if (mappingResult && mappingResult.mapping.paperAllocations) {
