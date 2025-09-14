@@ -16,23 +16,6 @@ const acRoomPaperStockRef = ref(db, 'inventory/acRoomPaperStock');
 const rawBoardStockRef = ref(db, 'inventory/rawBoardStock');
 const fulfillPaperInventoryMappingRef = ref(db, 'fulfillPaperInventoryMapping');
 
-function updateBlockedPaperForPress(updates: Record<string, any>, selectedPapers: Record<string, Record<string, number>>, incrementValue: number) {
-    if (!selectedPapers || Object.keys(selectedPapers).length === 0) return;
-    
-    for (const designName in selectedPapers) {
-        const safeDesignName = designName.replace(/[.$#[\]/]/g, '_');
-        for (const stockKey in selectedPapers[designName]) {
-            const qty = selectedPapers[designName][stockKey];
-            if(qty > 0) {
-                // For adding a plan, incrementValue is 1 (blocks stock).
-                // For deleting a plan, incrementValue is -1 (releases stock).
-                updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(qty * incrementValue);
-            }
-        }
-    }
-}
-
-
 // --- Dryer Plan ---
 
 export const calculateWeight = (entry: { quantity?: number; paperSize?: string }): number => {
@@ -247,7 +230,14 @@ export async function addPress1PlanEntry(date: string, entry: Omit<Press1PlanEnt
     
     const stockUpdates: Record<string, any> = {};
     if (newEntry.selectedPaper) {
-        updateBlockedPaperForPress(stockUpdates, newEntry.selectedPaper, 1);
+        for (const designName in newEntry.selectedPaper) {
+            for (const stockKey in newEntry.selectedPaper[designName]) {
+                const qty = newEntry.selectedPaper[designName][stockKey];
+                if (qty > 0) {
+                    stockUpdates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(qty * 1);
+                }
+            }
+        }
     }
     
     await Promise.all([
@@ -334,7 +324,14 @@ export async function deletePress1PlanEntry(date: string, entryId: string): Prom
         
     // Revert AC Room paper stock
     if (paperAllocations) {
-        updateBlockedPaperForPress(stockUpdates, paperAllocations, -1);
+        for (const designName in paperAllocations) {
+            for (const stockKey in paperAllocations[designName]) {
+                const qty = paperAllocations[designName][stockKey];
+                if (qty > 0) {
+                    stockUpdates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(qty * -1);
+                }
+            }
+        }
     }
 
     // Revert order item quantity and status
@@ -408,7 +405,14 @@ export async function addPress2PlanEntry(date: string, entry: Omit<Press2PlanEnt
     
     const stockUpdates: Record<string, any> = {};
     if (newEntry.selectedPaper) {
-        updateBlockedPaperForPress(stockUpdates, newEntry.selectedPaper, 1);
+        for (const designName in newEntry.selectedPaper) {
+            for (const stockKey in newEntry.selectedPaper[designName]) {
+                const qty = newEntry.selectedPaper[designName][stockKey];
+                if (qty > 0) {
+                    stockUpdates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(qty * 1);
+                }
+            }
+        }
     }
     
     await Promise.all([
@@ -484,7 +488,14 @@ export async function deletePress2PlanEntry(date: string, entryId: string): Prom
         
     // Revert AC Room paper stock
     if (paperAllocations) {
-        updateBlockedPaperForPress(stockUpdates, paperAllocations, -1);
+        for (const designName in paperAllocations) {
+            for (const stockKey in paperAllocations[designName]) {
+                const qty = paperAllocations[designName][stockKey];
+                if (qty > 0) {
+                    stockUpdates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(qty * -1);
+                }
+            }
+        }
     }
 
     // Revert order item quantity and status
