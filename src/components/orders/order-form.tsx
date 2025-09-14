@@ -723,20 +723,19 @@ export function OrderForm({ order }: OrderFormProps) {
     setShowNewItemForm(true);
   };
   
-  const handleUpdateItem = async (data: z.infer<typeof orderItemSchema>) => {
+const handleUpdateItem = async (data: z.infer<typeof orderItemSchema>) => {
     if (editingItemIndex === null) return;
-    
+
     const originalItem = fields[editingItemIndex];
     if (!originalItem) return;
-    
+
     const isProductionStatus = isEditMode && order && ['In Production', 'Pending Packing', 'Completed'].includes(originalItem.orderItemStatus || '');
 
     const proceedWithUpdate = async () => {
-        if(isProductionStatus && order?.id) {
+        if (isProductionStatus && order?.id) {
             await moveFulfilledToStock(originalItem as ReadyBoardStockItem);
         }
         
-        // Revert inventory if the item was fulfilled from stock
         if (originalItem.isFulfilledFromStock && originalItem.fulfilledFromStockId && order?.id) {
             await revertReadyBoardStockQuantity(order.id, originalItem.id!);
             setReadyStock(prevStock => prevStock.map(rs => 
@@ -750,7 +749,6 @@ export function OrderForm({ order }: OrderFormProps) {
             await moveFulfilledToStock(originalItem as ReadyBoardStockItem);
         }
 
-        // Check if updating this item makes it a duplicate of another existing item
         const existingItems = getValues('items');
         const matchIndex = existingItems.findIndex((item, index) => 
             index !== editingItemIndex &&
@@ -766,7 +764,6 @@ export function OrderForm({ order }: OrderFormProps) {
         );
 
         if (matchIndex !== -1) {
-            // Merge with existing item
             const matchedItem = existingItems[matchIndex];
             const newQuantity = matchedItem.quantity + data.quantity;
             const mergedItem = {
@@ -781,7 +778,6 @@ export function OrderForm({ order }: OrderFormProps) {
             remove(editingItemIndex);
             toast({ title: "Items Merged", description: "Your edit matched another item, so the quantities have been merged." });
         } else {
-            // No match found, just update the item in place
             const updatedData = { 
                 ...data, 
                 isFulfilledFromStock: false,
@@ -805,7 +801,7 @@ export function OrderForm({ order }: OrderFormProps) {
             } 
         });
     } else {
-        proceedWithUpdate();
+        await proceedWithUpdate();
     }
 };
 
@@ -935,7 +931,7 @@ export function OrderForm({ order }: OrderFormProps) {
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogCancel onClick={() => setRevertConfirmState(prev => ({...prev, isOpen: false}))}>Cancel</AlertDialogCancel>
                     <AlertDialogAction onClick={revertConfirmState.onConfirm}>
                         Yes, Update & Revert
                     </AlertDialogAction>
@@ -1005,7 +1001,7 @@ export function OrderForm({ order }: OrderFormProps) {
                                                 form.setValue("contactNumber", customer.contactNumber);
                                                 form.setValue("customerId", customer.id);
                                                 setIsCustomerPopoverOpen(false);
-                                                contactNumberRef.current?.focus();
+                                                dispatchDateRef.current?.focus();
                                             }}
                                         >
                                             <Check className={cn("mr-2 h-4 w-4", customer.name === field.value ? "opacity-100" : "opacity-0")} />
@@ -1210,6 +1206,7 @@ export function OrderForm({ order }: OrderFormProps) {
     
 
     
+
 
 
 
