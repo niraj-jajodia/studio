@@ -1,4 +1,5 @@
 
+
 import { db, storage } from "@/lib/firebase";
 import { get, ref, remove, set, update, increment, query, orderByChild, equalTo, push } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
@@ -105,7 +106,7 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
              updates[`inventory/paperRollStock/${paperRollKey}/damagedWeight`] = increment(wastageDiff);
         }
         
-        // Increment AC-Room paper stock based on produced quantity
+        // Increment AC-Room paper stock based on the difference in produced quantity
         const oldProducedQty = existingReport?.producedQty || 0;
         const newProducedQty = data.producedQty || 0;
         const producedQtyDiff = newProducedQty - oldProducedQty;
@@ -168,17 +169,24 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
             const mappingResult = await findMappingByPlanId(planId);
             const paperAllocations = mappingResult ? mappingResult.mapping.paperAllocations : paperPlan.selectedPaper;
             
+            const oldPaperRequirement = calculatePaperRequirement(oldProducedQty, paperPlan.item.lamination);
+            const newPaperRequirement = calculatePaperRequirement(newProducedQty, paperPlan.item.lamination);
+            const paperDiff = newPaperRequirement - oldPaperRequirement;
+
             if (paperAllocations) {
-                const paperRequirementRatio = producedQtyDiff / paperPlan.plannedQuantity;
-
-                for (const designName in paperAllocations) {
-                    for (const stockKey in paperAllocations[designName]) {
-                        const plannedPaperQty = paperAllocations[designName][stockKey];
-                        const paperConsumptionDiff = plannedPaperQty * paperRequirementRatio;
-
-                        if (paperConsumptionDiff !== 0) {
-                            updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(-paperConsumptionDiff);
-                            updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(-paperConsumptionDiff);
+                const totalPlannedPaper = Object.values(paperAllocations).reduce((sum, stockMap) => sum + Object.values(stockMap).reduce((a, b) => a + b, 0), 0);
+                
+                if (totalPlannedPaper > 0) {
+                    for (const designName in paperAllocations) {
+                        for (const stockKey in paperAllocations[designName]) {
+                            const plannedPaperQty = paperAllocations[designName][stockKey];
+                            const ratio = plannedPaperQty / totalPlannedPaper;
+                            const paperConsumptionDiff = paperDiff * ratio;
+    
+                            if (paperConsumptionDiff !== 0) {
+                                updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(-paperConsumptionDiff);
+                                updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(-paperConsumptionDiff);
+                            }
                         }
                     }
                 }
@@ -224,6 +232,12 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
     return update(ref(db), updates);
 }
 
+const calculatePaperRequirement = (boardQty: number, laminationType: string): number => {
+    if (laminationType === 'BSL') return boardQty * 2;
+    if (laminationType === 'OSL') return boardQty;
+    return 0;
+};
+
 export async function deleteProductionReportEntry(date: string, machine: MachineType, planId: string): Promise<void> {
     const reportRef = ref(db, `production-reports/${date}/${machine}/${planId}`);
     const snapshot = await get(reportRef);
@@ -266,28 +280,32 @@ export async function deleteProductionReportEntry(date: string, machine: Machine
             updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(-bGradeQty);
         }
 
+        // Revert paper consumption for presses
         if ((machine === 'press1' || machine === 'press2') && producedQty > 0) {
             const paperPlan = pressPlan as Press1PlanEntry | Press2PlanEntry;
             const mappingResult = await findMappingByPlanId(planId);
             const paperAllocations = mappingResult ? mappingResult.mapping.paperAllocations : paperPlan.selectedPaper;
             
             if (paperAllocations) {
-                const paperRequirementRatio = producedQty / paperPlan.plannedQuantity;
-                for (const designName in paperAllocations) {
-                    for (const stockKey in paperAllocations[designName]) {
-                        const plannedPaperQty = paperAllocations[designName][stockKey];
-                        const consumedAmount = plannedPaperQty * paperRequirementRatio;
-                        
-                        // When deleting, return consumed paper to both quantity and blocked
-                        if (consumedAmount > 0) {
-                            updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(consumedAmount);
-                            updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(consumedAmount);
+                const paperRequirement = calculatePaperRequirement(producedQty, paperPlan.item.lamination);
+                const totalPlannedPaper = Object.values(paperAllocations).reduce((sum, stockMap) => sum + Object.values(stockMap).reduce((a, b) => a + b, 0), 0);
+                
+                if (totalPlannedPaper > 0) {
+                    for (const designName in paperAllocations) {
+                        for (const stockKey in paperAllocations[designName]) {
+                            const plannedPaperQty = paperAllocations[designName][stockKey];
+                            const ratio = plannedPaperQty / totalPlannedPaper;
+                            const paperConsumptionToRevert = paperRequirement * ratio;
+                            
+                            if (paperConsumptionToRevert > 0) {
+                                updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(paperConsumptionToRevert);
+                                updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(paperConsumptionToRevert);
+                            }
                         }
                     }
                 }
             }
         }
-
 
     } else if (machine === 'kettle') {
         const kettlePlan = reportToDelete.planEntry as KettlePlanEntry;
