@@ -95,7 +95,23 @@ export default function PackingPlanClientPage() {
 
             const activeOrders = allOrders.filter(o => o.status === 'active' || o.status === 'completed');
             
-            setOrders(activeOrders);
+            const plannedQuantitiesForToday = packingItems.reduce((acc, entry) => {
+                if(entry.item.id) {
+                    acc[entry.item.id] = (acc[entry.item.id] || 0) + entry.plannedQuantity;
+                }
+                return acc;
+            }, {} as Record<string, number>);
+
+
+            const ordersWithPackableItems = activeOrders.filter(order =>
+                order.items.some(item => {
+                    const alreadyPlanned = plannedQuantitiesForToday[item.id!] || 0;
+                    const trueRemaining = (item.remainingPackingQuantity ?? 0) - alreadyPlanned;
+                    return (item.pvc && item.pvc !== 'No PVC') && trueRemaining > 0 && item.orderItemStatus === 'Pending Packing';
+                })
+            );
+            
+            setOrders(ordersWithPackableItems);
 
         } catch (error: any) {
             console.error("Failed to load data.", error);
@@ -263,7 +279,7 @@ export default function PackingPlanClientPage() {
                                     <Command>
                                         <CommandInput placeholder="Search by Order ID or Customer..." />
                                         <CommandList>
-                                            <CommandEmpty>No active orders found.</CommandEmpty>
+                                            <CommandEmpty>No orders with packable items found.</CommandEmpty>
                                             <CommandGroup>
                                                 {orders.map((order) => (
                                                     <CommandItem value={`${order.id} ${order.customerName}`} key={order.id} onSelect={() => {
