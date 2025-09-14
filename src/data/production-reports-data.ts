@@ -308,6 +308,7 @@ export async function addProductionReportEntry(
         updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(bGradeDifference);
     }
     
+    // Decrement totalOrder by the difference in produced quantity
     if (producedDifference !== 0) {
         updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(-producedDifference);
         updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(producedDifference);
@@ -402,11 +403,10 @@ export async function addProductionReportEntry(
             const itemIndex = order.items.findIndex(i => i.id === pressOrPackingItem.item.id);
             if(itemIndex > -1) {
                 const currentItem = order.items[itemIndex];
-                const productionDifference = newProducedQty - oldProducedQty;
                 
                 if (machine === 'packing') {
                     const currentPackingRemaining = currentItem.remainingPackingQuantity ?? 0;
-                    const newPackingRemaining = currentPackingRemaining - productionDifference;
+                    const newPackingRemaining = currentPackingRemaining - producedDifference;
                     updates[`orders/${order.id}/items/${itemIndex}/remainingPackingQuantity`] = Math.max(0, newPackingRemaining);
                     if (newPackingRemaining <= 0) {
                         updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = 'Completed';
@@ -415,7 +415,7 @@ export async function addProductionReportEntry(
                     }
                 } else { // press1 or press2
                     const currentRemaining = currentItem.remainingqty ?? 0;
-                    const newRemaining = currentRemaining - productionDifference;
+                    const newRemaining = currentRemaining - producedDifference;
                     updates[`orders/${order.id}/items/${itemIndex}/remainingqty`] = Math.max(0, newRemaining);
                      if (newRemaining <= 0) {
                         const newStatus = (currentItem.pvc && currentItem.pvc !== 'No PVC') ? 'Pending Packing' : 'Completed';
@@ -546,16 +546,20 @@ export async function deleteProductionReportEntry(
         });
 
       } else { 
-        const pressOrPackingItem = planItem as Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
+        const producedQtyToRevert = reportData.producedQty || 0;
+        const bGradeQtyToRevert = reportData.bGradeQty || 0;
+        const excessQtyToRevert = reportData.excessQuantity || 0;
+
         const rawBoardKey = `${reportData.boardType}-${String(reportData.thickness).replace(/\./g, '_')}-${reportData.size}`;
         
-        if (reportData.bGradeQty && reportData.bGradeQty > 0) {
-            updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(-(reportData.bGradeQty));
+        if (bGradeQtyToRevert > 0) {
+            updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(-bGradeQtyToRevert);
         }
-
-        const producedQtyToRevert = reportData.producedQty || 0;
+        
         if (producedQtyToRevert > 0) {
+            // Put the quantity back into the "on order" state
             updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(producedQtyToRevert);
+            // And remove it from the "ready" state
             updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(-producedQtyToRevert);
         }
   
@@ -563,22 +567,23 @@ export async function deleteProductionReportEntry(
             updates[`inventory/readyBoardStock/${reportData.readyBoardStockId}`] = null;
         }
         
-        if (reportData.excessQuantity && reportData.excessQuantity > 0 && reportData.excessStockId) {
-            updates[`inventory/readyBoardStock/${reportData.excessStockId}/readyQuantity`] = increment(-reportData.excessQuantity);
+        if (excessQtyToRevert > 0 && reportData.excessStockId) {
+            updates[`inventory/readyBoardStock/${reportData.excessStockId}/readyQuantity`] = increment(-excessQtyToRevert);
         }
 
+        const pressOrPackingItem = planItem as Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
         const isGenericStockProd = pressOrPackingItem.customerName.toLowerCase() === 'stock';
+
         if (!isGenericStockProd) {
             const order = await getOrderByIdFirebase(pressOrPackingItem.orderId);
             if(order) {
                 const itemIndex = order.items.findIndex(i => i.id === pressOrPackingItem.item.id);
                 if(itemIndex > -1) {
                     const currentItem = order.items[itemIndex];
-                    const productionToRevert = reportData.producedQty || 0;
                     
                     if(machine === 'packing') {
                         const currentPackingRemaining = currentItem.remainingPackingQuantity ?? 0;
-                        const newPackingRemaining = currentPackingRemaining + productionToRevert;
+                        const newPackingRemaining = currentPackingRemaining + producedQtyToRevert;
                         updates[`orders/${order.id}/items/${itemIndex}/remainingPackingQuantity`] = newPackingRemaining;
                         // If it's no longer completed, revert status
                         if (currentItem.orderItemStatus === 'Completed') {
@@ -586,7 +591,7 @@ export async function deleteProductionReportEntry(
                         }
                     } else { // press1 or press2
                         const currentRemaining = currentItem.remainingqty ?? 0;
-                        const newRemaining = currentRemaining + productionToRevert;
+                        const newRemaining = currentRemaining + producedQtyToRevert;
                         updates[`orders/${order.id}/items/${itemIndex}/remainingqty`] = Math.min(currentItem.quantity, newRemaining);
 
                         if (newRemaining <= 0) {
@@ -633,7 +638,9 @@ export async function deleteProductionReportEntry(
 
 
 
+
     
+
 
 
 
