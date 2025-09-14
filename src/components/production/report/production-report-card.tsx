@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -27,7 +26,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
+import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "../ui/tooltip";
 import { Textarea } from "@/components/ui/textarea";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
@@ -85,12 +84,12 @@ function ErrorDetailModal({ error, data, onClose }: { error: string | null; data
         <AlertDialog open={!!error} onOpenChange={(open) => !open && onClose()}>
             <AlertDialogContent className="max-w-2xl">
                 <AlertDialogHeader>
-                    <AlertDialogTitle className="flex items-center gap-2">
+                    <DialogTitle className="flex items-center gap-2">
                        <AlertTriangle className="text-destructive"/> An Error Occurred
-                    </AlertDialogTitle>
-                    <AlertDialogDescription>
+                    </DialogTitle>
+                    <DialogDescription>
                        There was an issue saving the report. Please see the details below.
-                    </AlertDialogDescription>
+                    </DialogDescription>
                 </AlertDialogHeader>
                 <div className="p-4 bg-muted text-destructive rounded-md text-sm space-y-4">
                     <p className="font-bold">Error Message:</p>
@@ -104,9 +103,9 @@ function ErrorDetailModal({ error, data, onClose }: { error: string | null; data
                         </>
                     )}
                 </div>
-                <AlertDialogFooter>
+                <DialogFooter>
                     <Button variant="outline" onClick={onClose}>Close</Button>
-                </AlertDialogFooter>
+                </DialogFooter>
             </AlertDialogContent>
         </AlertDialog>
     );
@@ -131,6 +130,7 @@ export function ProductionReportCard({ item, machine, date, report: initialRepor
     const [isDeleteAlertOpen, setIsDeleteAlertOpen] = React.useState(false);
     const [error, setError] = React.useState<string | null>(null);
     const [errorData, setErrorData] = React.useState<any>(null);
+    const producedQtyRef = React.useRef<HTMLInputElement>(null);
 
     const dateString = format(date, "yyyy-MM-dd");
     
@@ -186,7 +186,7 @@ export function ProductionReportCard({ item, machine, date, report: initialRepor
             }
 
             if (machine === 'dryer') {
-                const dryerItem = item as DryerPlanEntry;
+                const dryerPlan = item as DryerPlanEntry;
                 const stock = await getPaperRollStock();
                 const stockKey = `${dryerPlan.design.replace(/[.$#[\]/]/g, '_')}-${dryerPlan.width}`;
                 const paperStock = stock[stockKey];
@@ -212,8 +212,11 @@ export function ProductionReportCard({ item, machine, date, report: initialRepor
     React.useEffect(() => {
         if(isModalOpen) {
             fetchReport();
+            setTimeout(() => {
+                producedQtyRef.current?.focus();
+            }, 100);
         }
-    }, [isModalOpen, fetchReport])
+    }, [isModalOpen, fetchReport]);
 
     React.useEffect(() => {
         const used = Number(paperUsed) || 0;
@@ -333,7 +336,7 @@ export function ProductionReportCard({ item, machine, date, report: initialRepor
                                     ) : machine === 'kettle' ? (
                                         <div className="space-y-4">
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                                <FormField control={control} name="producedQty" render={({ field }) => (<FormItem><FormLabel>Production Quantity (MT)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                                <FormField control={control} name="producedQty" render={({ field }) => (<FormItem><FormLabel>Production Quantity (MT)</FormLabel><FormControl><Input ref={producedQtyRef} type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
                                                 <FormField control={control} name="phValue" render={({ field }) => (<FormItem><FormLabel>pH Value</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
                                                 <FormField control={control} name="waterTolerance" render={({ field }) => (<FormItem><FormLabel>Water Tolerance</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
                                                 <FormField control={control} name="flowTime" render={({ field }) => (<FormItem><FormLabel>Flow Time</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
@@ -372,7 +375,7 @@ export function ProductionReportCard({ item, machine, date, report: initialRepor
                                                 </Table>
                                             )}
                                             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4">
-                                                <FormField control={control} name="producedQty" render={({ field }) => (<FormItem><FormLabel>Production (pcs)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                                <FormField control={control} name="producedQty" render={({ field }) => (<FormItem><FormLabel>Production (pcs)</FormLabel><FormControl><Input ref={producedQtyRef} type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
                                                 {machine === 'dryer' ? (
                                                     <>
                                                         <FormField control={control} name="paperUsed" render={({ field }) => (<FormItem><FormLabel>Paper Used (kgs)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
