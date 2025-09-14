@@ -53,39 +53,52 @@ export async function updateRawBoardStock(updates: Record<string, Partial<RawBoa
 
 export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | null, newItems: OrderItem[], existingUpdates: Record<string, any> = {}): Promise<Record<string, any>> {
     const updates = { ...existingUpdates };
-    
-    const getQtyMap = (items: OrderItem[]) => {
+
+    const getStockMap = (items: OrderItem[]) => {
         return items
-            .filter(item => 
-                !item.isFulfilledFromStock &&
-                (item.orderItemStatus === 'Draft' || item.orderItemStatus === 'In Production')
-            )
+            .filter(item => !item.isFulfilledFromStock)
             .reduce((acc, item) => {
                 const key = getStockKeyForRawBoardItem(item);
-                const quantity = item.lamination === 'Plain' ? item.quantity : (item.remainingqty ?? item.quantity);
-                acc[key] = (acc[key] || 0) + quantity;
+                const quantity = item.quantity; // Use full quantity for these calculations
+                const isDraft = (item.orderItemStatus === 'Draft' || !item.orderItemStatus);
+                const isProduction = ['In Production', 'Pending Packing', 'Completed'].includes(item.orderItemStatus || '');
+
+                if (!acc[key]) {
+                    acc[key] = { order: 0, ready: 0 };
+                }
+                
+                if (isDraft) {
+                    acc[key].order += quantity;
+                } else if (isProduction) {
+                    acc[key].ready += quantity;
+                }
+
                 return acc;
-            }, {} as Record<string, number>);
+            }, {} as Record<string, { order: number, ready: number }>);
     };
 
-    const oldQtyMap = getQtyMap(oldItems || []);
-    const newQtyMap = getQtyMap(newItems || []);
+    const oldMap = getStockMap(oldItems || []);
+    const newMap = getStockMap(newItems || []);
 
-    const allKeys = new Set([...Object.keys(oldQtyMap), ...Object.keys(newQtyMap)]);
-    
+    const allKeys = new Set([...Object.keys(oldMap), ...Object.keys(newMap)]);
+
     allKeys.forEach(key => {
-        const oldQty = oldQtyMap[key] || 0;
-        const newQty = newQtyMap[key] || 0;
-        const diff = newQty - oldQty;
+        const oldQty = oldMap[key] || { order: 0, ready: 0 };
+        const newQty = newMap[key] || { order: 0, ready: 0 };
         
-        if (diff !== 0) {
-            updates[`inventory/rawBoardStock/${key}/totalOrder`] = increment(diff);
+        const orderDiff = newQty.order - oldQty.order;
+        const readyDiff = newQty.ready - oldQty.ready;
+
+        if (orderDiff !== 0) {
+            updates[`inventory/rawBoardStock/${key}/totalOrder`] = increment(orderDiff);
+        }
+        if (readyDiff !== 0) {
+            updates[`inventory/rawBoardStock/${key}/totalReady`] = increment(readyDiff);
         }
     });
 
     return updates;
 }
-
 
 
 export async function getPaperRollStock(): Promise<Record<string, PaperRollStockItem>> {
@@ -250,7 +263,7 @@ export async function updateReadyBoardStockForFulfillment(
     } else {
         const newFulfilledRef = push(readyBoardStockRef);
         fulfilledRecordId = newFulfilledRef.key!;
-        if (!fulfilledRecordId) throw new Error("Could not generate a new ID for fulfilled stock record.");
+        if (!fulfilledRecordId) throw new Error("Could not generate new ID for fulfilled stock record.");
         
         const fulfilledRecord: ReadyBoardStockItem = {
             ...orderItem, 
