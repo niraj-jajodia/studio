@@ -6,8 +6,6 @@ import { OrderForm } from "@/components/orders/order-form";
 import { getOrderByIdFirebase } from "@/data/firebase-data";
 import { MainLayout } from "@/components/layout/main-layout";
 import { Order } from "@/lib/types";
-import { Loader2 } from "lucide-react";
-
 
 export function EditOrderClientPage({ id }: { id: string }) {
     const [order, setOrder] = React.useState<Order | null>(null);
@@ -25,7 +23,7 @@ export function EditOrderClientPage({ id }: { id: string }) {
 
 
     if (loading) {
-      return <MainLayout><div className="flex justify-center items-center h-full"><Loader2 className="h-8 w-8 animate-spin" /></div></MainLayout>;
+      return <MainLayout><div>Loading order for editing...</div></MainLayout>;
     }
     
     if (!order) {

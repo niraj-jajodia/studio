@@ -59,12 +59,11 @@ import {
 } from "@/components/ui/dialog";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
-import { getRawBoardStock, revertReadyBoardStockQuantity, updateReadyBoardStockForFulfillment, deleteReadyBoardStockByOrderItem, moveFulfilledToStock, updateRawBoardStockForOrderEdit } from "@/data/inventory-data";
+import { getRawBoardStock, revertReadyBoardStockQuantity, updateReadyBoardStockForFulfillment, deleteReadyBoardStockByOrderItem } from "@/data/inventory-data";
 import { ReadyStockSuggestionModal, SuggestedMatch } from "./ready-stock-suggestion-modal";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell, TableFooter } from "../ui/table";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
 import { useAuth } from "@/context/auth-context";
-import { DebugModal, DebugStatus } from './debug-modal';
 
 
 export const orderItemSchema = z.object({
@@ -143,7 +142,7 @@ type FailingItemInfo = {
 function ErrorDetailModal({ error, onClose }: { error: string | null; onClose: () => void }) {
     if (!error) return null;
     return (
-        <AlertDialog open={!!error} onOpenChange={(open) => !open && onClose()}>
+        <AlertDialog open={!!error} onOpenChange={onClose}>
             <AlertDialogContent>
                 <AlertDialogHeader>
                     <AlertDialogTitle className="flex items-center gap-2">
@@ -188,18 +187,7 @@ export function OrderForm({ order }: OrderFormProps) {
     const [oldOrder, setOldOrder] = React.useState<Order | null>(null);
     const [submissionError, setSubmissionError] = React.useState<string | null>(null);
     const [customerSearch, setCustomerSearch] = React.useState('');
-    const [revertConfirmState, setRevertConfirmState] = React.useState<{ isOpen: boolean; itemIndex: number | null }>({ isOpen: false, itemIndex: null });
-
-    // Debugging State
-    const [debugState, setDebugState] = React.useState<{ isOpen: boolean; logs: string[]; status: DebugStatus }>({ isOpen: false, logs: [], status: 'running' });
-
-    const addLog = React.useCallback((message: string) => {
-        setDebugState(prev => ({...prev, logs: [...prev.logs, message]}));
-    }, []);
-
-    const setDebugStatus = React.useCallback((status: DebugStatus) => {
-        setDebugState(prev => ({ ...prev, status }));
-    }, []);
+    const [revertConfirmState, setRevertConfirmState] = React.useState<{ isOpen: boolean, onConfirm: () => void }>({ isOpen: false, onConfirm: () => {} });
 
 
     React.useEffect(() => {
@@ -406,8 +394,7 @@ export function OrderForm({ order }: OrderFormProps) {
   const executeDatabaseOperations = async (data: OrderFormValues, status: OrderStatus, itemsToPutOnHold: string[] = []) => {
     setIsSubmitting(true);
     try {
-        addLog("5. Executing database operations...");
-        let customerId = data.customerId;
+      let customerId = data.customerId;
         const localCustomerMap = new Map(customers.map(c => [c.name.toLowerCase(), c]));
         let existingCustomer = localCustomerMap.get(data.customerName.toLowerCase().trim());
         
@@ -425,7 +412,6 @@ export function OrderForm({ order }: OrderFormProps) {
                     contactNumber: data.contactNumber || ''
                 });
                 customerId = newCustomer.id;
-                localCustomerMap.set(newCustomer.name.toLowerCase(), newCustomer);
             }
         }
 
@@ -452,29 +438,22 @@ export function OrderForm({ order }: OrderFormProps) {
 
       let savedOrder: Order;
       
-      addLog("6. Saving order to database...");
       if (isEditMode && order) {
         const updatedData: Partial<Order> = { ...orderData, status };
         await updateOrderFirebase(order.id, updatedData, oldOrder || undefined);
         savedOrder = { ...order, ...updatedData } as Order;
-        addLog("7. Order updated successfully.");
         toast({ title: "Order Updated!" });
       } else {
         const newOrderData = { ...orderData, status, createdAt: new Date(), updatedAt: new Date() } as Omit<Order, 'id'>;
         savedOrder = await addOrderFirebase(newOrderData);
-        addLog("7. New order saved successfully.");
         toast({ title: "Order Saved!" });
       }
       
-      addLog("8. Resetting form and navigating...");
       form.reset({}, { keepValues: false });
       setIsNavigating(true);
       router.push(status === 'draft' ? '/orders/draft' : '/orders');
-      setDebugStatus('success');
 
     } catch (error: any) {
-        addLog(`Error during database operations: ${error.message}`);
-        setDebugStatus('failed');
         console.error("Final submission failed", error);
         setSubmissionError(error.message || "An unknown error occurred during the final save operation.");
     } finally {
@@ -738,121 +717,89 @@ export function OrderForm({ order }: OrderFormProps) {
     setItemToDuplicate(null);
   };
   
-    const handleEditItem = (index: number) => {
-        setEditingItemIndex(index);
-        setItemToDuplicate(null);
-        setShowNewItemForm(true);
-    };
-  
-    const proceedWithUpdate = async (data: z.infer<typeof orderItemSchema>, itemIndex: number) => {
-        addLog(`5. Proceeding with update for item at index ${itemIndex}...`);
-        try {
-            const originalItem = fields[itemIndex];
-            if (!originalItem) {
-                throw new Error(`Original item at index ${itemIndex} not found.`);
-            }
-        
-            if (originalItem.isFulfilledFromStock && originalItem.fulfilledFromStockId && order?.id) {
-                addLog(`6. Item was fulfilled from stock, reverting quantity...`);
-                await revertReadyBoardStockQuantity(order.id, originalItem.id!);
-                setReadyStock(prevStock => prevStock.map(rs => 
-                    rs.id === originalItem.fulfilledFromStockId 
-                        ? { ...rs, readyQuantity: (rs.readyQuantity || 0) + originalItem.quantity } 
-                        : rs
-                ));
-            }
-        
-            const existingItems = getValues('items');
-            const matchIndex = existingItems.findIndex((item, index) => 
-                index !== itemIndex &&
-                !item.isFulfilledFromStock &&
-                item.boardType === data.boardType &&
-                item.thickness === data.thickness &&
-                item.size === data.size &&
-                item.lamination === data.lamination &&
-                item.laminateFinish === data.laminateFinish &&
-                item.pvc === data.pvc &&
-                item.side1Design === data.side1Design &&
-                item.side2Design === data.side2Design
-            );
-        
-            if (matchIndex !== -1) {
-                addLog(`7. Found identical item at index ${matchIndex}, merging quantities...`);
-                const matchedItem = existingItems[matchIndex];
-                const newQuantity = matchedItem.quantity + data.quantity;
-                const mergedItem = {
-                    ...matchedItem,
-                    quantity: newQuantity,
-                    remainingqty: newQuantity,
-                    weight: calculateWeight({ ...matchedItem, quantity: newQuantity }, productConfig),
-                    orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || "Draft",
-                    remainingPackingQuantity: (data.pvc && data.pvc !== 'No PVC') ? newQuantity : 0,
-                };
-                update(matchIndex, mergedItem);
-                remove(itemIndex);
-                toast({ title: "Items Merged", description: "Your edit matched another item, so the quantities have been merged." });
-            } else {
-                addLog(`7. No identical item found, updating item at index ${itemIndex}...`);
-                const updatedData = { 
-                    ...data, 
-                    isFulfilledFromStock: false,
-                    fulfilledFromStockId: '',
-                    orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || 'Draft',
-                    remainingqty: data.quantity, 
-                    remainingPackingQuantity: (data.pvc && data.pvc !== 'No PVC') ? data.quantity : 0 
-                };
-                update(itemIndex, updatedData);
-            }
-            addLog("8. Update logic complete. Closing forms.");
-            setEditingItemIndex(null);
-            setShowNewItemForm(false);
-            setDebugStatus('success');
-        } catch(error: any) {
-            addLog(`Error during update: ${error.message}`);
-            setDebugStatus('failed');
-            setSubmissionError(error.message);
+  const handleEditItem = (index: number) => {
+    setEditingItemIndex(index);
+    setShowNewItemForm(true);
+    setItemToDuplicate(null);
+  };
+
+  const handleUpdateItem = async (data: z.infer<typeof orderItemSchema>) => {
+    if (editingItemIndex === null) return;
+    
+    const originalItem = fields[editingItemIndex];
+    if (!originalItem) return;
+    
+    const isProductionStatus = isEditMode && order && ['In Production', 'Pending Packing', 'Completed', 'Fulfilled from Ready Stock'].includes(originalItem.orderItemStatus || '');
+
+    const proceedWithUpdate = async () => {
+        // Revert inventory if the item was fulfilled from stock
+        if (originalItem.isFulfilledFromStock && originalItem.fulfilledFromStockId && order?.id) {
+            await revertReadyBoardStockQuantity(order.id, originalItem.id!);
+            setReadyStock(prevStock => prevStock.map(rs => 
+                rs.id === originalItem.fulfilledFromStockId 
+                    ? { ...rs, readyQuantity: (rs.readyQuantity || 0) + originalItem.quantity } 
+                    : rs
+            ));
         }
-    };
-  
-    const handleConfirmRevertAndUpdate = () => {
-        addLog(`4. User confirmed revert and update.`);
-        setRevertConfirmState({ isOpen: false, itemIndex: null });
-        const data = form.getValues(`items.${revertConfirmState.itemIndex!}`);
-        if (data && revertConfirmState.itemIndex !== null) {
-            proceedWithUpdate(data, revertConfirmState.itemIndex);
+
+        // Check if updating this item makes it a duplicate of another existing item
+        const existingItems = getValues('items');
+        const matchIndex = existingItems.findIndex((item, index) => 
+            index !== editingItemIndex &&
+            !item.isFulfilledFromStock &&
+            item.boardType === data.boardType &&
+            item.thickness === data.thickness &&
+            item.size === data.size &&
+            item.lamination === data.lamination &&
+            item.laminateFinish === data.laminateFinish &&
+            item.pvc === data.pvc &&
+            item.side1Design === data.side1Design &&
+            item.side2Design === data.side2Design
+        );
+
+        if (matchIndex !== -1) {
+            // Merge with existing item
+            const matchedItem = existingItems[matchIndex];
+            const newQuantity = matchedItem.quantity + data.quantity;
+            const mergedItem = {
+                ...matchedItem,
+                quantity: newQuantity,
+                remainingqty: newQuantity,
+                weight: calculateWeight({ ...matchedItem, quantity: newQuantity }, productConfig),
+                orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || 'Draft',
+                remainingPackingQuantity: (data.pvc && data.pvc !== 'No PVC') ? newQuantity : 0,
+            };
+            update(matchIndex, mergedItem);
+            remove(editingItemIndex);
+            toast({ title: "Items Merged", description: "Your edit matched another item, so the quantities have been merged." });
         } else {
-            addLog("Error: No data or index available to update on confirmation.");
-            setDebugStatus('failed');
+            // No match found, just update the item in place
+            const updatedData = { 
+                ...data, 
+                isFulfilledFromStock: false,
+                fulfilledFromStockId: '',
+                orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || 'Draft',
+                remainingqty: data.quantity, 
+                remainingPackingQuantity: (data.pvc && data.pvc !== 'No PVC') ? data.quantity : 0 
+            };
+            update(editingItemIndex, updatedData);
         }
+        setEditingItemIndex(null);
+        setShowNewItemForm(false);
     };
-  
-    const handleUpdateItem = async (data: z.infer<typeof orderItemSchema>) => {
-        setDebugState({ isOpen: true, logs: ["1. 'Update Item' button clicked."], status: 'running' });
-        if (editingItemIndex === null) {
-            addLog(`Error: editingItemIndex is null.`);
-            setDebugStatus('failed');
-            return;
-        }
 
-        const originalItem = fields[editingItemIndex];
-        if (!originalItem) {
-             addLog(`Error: Could not find original item at index ${editingItemIndex}.`);
-             setDebugStatus('failed');
-            return;
-        }
-
-        const isProductionStatus = isEditMode && order && ['In Production', 'Pending Packing', 'Completed'].includes(originalItem.orderItemStatus || '');
-        
-        addLog(`2. Checked item status. In production: ${isProductionStatus}`);
-
-        if (isProductionStatus && order?.id) {
-            addLog(`3. Showing confirmation dialog to revert production status.`);
-            setRevertConfirmState({ isOpen: true, itemIndex: editingItemIndex });
-        } else {
-            addLog(`3. Not a production item, proceeding with update directly.`);
-            await proceedWithUpdate(data, editingItemIndex);
-        }
-    };
+    if (isProductionStatus && order?.id) {
+        setRevertConfirmState({ 
+            isOpen: true, 
+            onConfirm: () => {
+                setRevertConfirmState({ isOpen: false, onConfirm: () => {} });
+                proceedWithUpdate();
+            } 
+        });
+    } else {
+        proceedWithUpdate();
+    }
+};
 
 
   const handleDeleteItem = async (index: number) => {
@@ -921,12 +868,6 @@ export function OrderForm({ order }: OrderFormProps) {
     <>
       {UnsavedChangesConfirmationDialog}
       <ErrorDetailModal error={submissionError} onClose={() => setSubmissionError(null)} />
-      <DebugModal 
-        isOpen={debugState.isOpen}
-        onClose={() => setDebugState({ isOpen: false, logs: [], status: 'running' })}
-        logs={debugState.logs}
-        status={debugState.status}
-      />
       <AlertDialog open={isStockAlertOpen} onOpenChange={setIsStockAlertOpen}>
         <AlertDialogContent>
             <AlertDialogHeader>
@@ -977,7 +918,7 @@ export function OrderForm({ order }: OrderFormProps) {
         isSubmitting={isSubmitting}
       />
       
-       <AlertDialog open={revertConfirmState.isOpen} onOpenChange={(open) => !open && setRevertConfirmState({ isOpen: false, itemIndex: null })}>
+       <AlertDialog open={revertConfirmState.isOpen} onOpenChange={(open) => !open && setRevertConfirmState(prev => ({...prev, isOpen: false}))}>
             <AlertDialogContent>
                 <AlertDialogHeader>
                     <AlertDialogTitle>Confirm Item Update</AlertDialogTitle>
@@ -986,8 +927,8 @@ export function OrderForm({ order }: OrderFormProps) {
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                    <AlertDialogCancel onClick={() => { addLog('User cancelled revert.'); setDebugStatus('failed'); setRevertConfirmState({ isOpen: false, itemIndex: null }); }}>Cancel</AlertDialogCancel>
-                    <AlertDialogAction onClick={handleConfirmRevertAndUpdate}>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={revertConfirmState.onConfirm}>
                         Yes, Update & Revert
                     </AlertDialogAction>
                 </AlertDialogFooter>
@@ -1056,7 +997,7 @@ export function OrderForm({ order }: OrderFormProps) {
                                                 form.setValue("contactNumber", customer.contactNumber);
                                                 form.setValue("customerId", customer.id);
                                                 setIsCustomerPopoverOpen(false);
-                                                dispatchDateRef.current?.focus();
+                                                contactNumberRef.current?.focus();
                                             }}
                                         >
                                             <Check className={cn("mr-2 h-4 w-4", customer.name === field.value ? "opacity-100" : "opacity-0")} />
@@ -1170,8 +1111,6 @@ export function OrderForm({ order }: OrderFormProps) {
                   order={order}
                   productConfig={productConfig}
                   isEditing={editingItemIndex !== null}
-                  addLog={addLog}
-                  setDebugStatus={setDebugStatus}
               />
           )}
           
@@ -1259,16 +1198,3 @@ export function OrderForm({ order }: OrderFormProps) {
     </>
   );
 }
-
-    
-
-    
-
-
-
-
-
-
-
-
-

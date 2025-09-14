@@ -1,6 +1,4 @@
 
-"use client";
-
 import * as React from "react";
 import { EditOrderClientPage } from "./edit-order-client-page";
 

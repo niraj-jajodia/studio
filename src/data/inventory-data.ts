@@ -53,51 +53,70 @@ export async function updateRawBoardStock(updates: Record<string, Partial<RawBoa
 
 export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | null, newItems: OrderItem[], existingUpdates: Record<string, any> = {}): Promise<Record<string, any>> {
     const updates = { ...existingUpdates };
+    const stockChanges: Record<string, { orderChange: number; readyChange: number }> = {};
 
-    const getStockMap = (items: OrderItem[]) => {
-        return items
-            .filter(item => !item.isFulfilledFromStock)
-            .reduce((acc, item) => {
-                const key = getStockKeyForRawBoardItem(item);
-                const quantity = item.quantity;
-                const isDraft = (item.orderItemStatus === 'Draft' || !item.orderItemStatus);
-                const isProduction = ['In Production', 'Pending Packing', 'Completed'].includes(item.orderItemStatus || '');
-                
-                if (!acc[key]) {
-                    acc[key] = { order: 0, ready: 0 };
-                }
-                
-                if (isDraft) {
-                    acc[key].order += quantity;
-                } else if (isProduction) {
-                    const producedQty = quantity - (item.remainingqty ?? 0);
-                    acc[key].ready += producedQty;
-                    acc[key].order += item.remainingqty ?? 0;
-                }
+    // Helper to process an item and update the stockChanges map
+    const processItem = (item: OrderItem, multiplier: 1 | -1) => {
+        if (item.isFulfilledFromStock) return;
 
-                return acc;
-            }, {} as Record<string, { order: number, ready: number }>);
+        const key = getStockKeyForRawBoardItem(item);
+        if (!stockChanges[key]) {
+            stockChanges[key] = { orderChange: 0, readyChange: 0 };
+        }
+
+        const isDraft = (item.orderItemStatus === 'Draft' || !item.orderItemStatus);
+        const isProduction = ['In Production', 'Pending Packing', 'Completed'].includes(item.orderItemStatus || '');
+
+        if (isDraft) {
+            stockChanges[key].orderChange += item.quantity * multiplier;
+        } else if (isProduction) {
+            // When an item is edited, its full quantity was originally in the ready queue for inventory purposes.
+            // We need to revert this.
+            stockChanges[key].readyChange += item.quantity * multiplier;
+        }
     };
     
-    const oldMap = getStockMap(oldItems || []);
-    const newMap = getStockMap(newItems || []);
+    const processNewItem = (item: OrderItem) => {
+        if (item.isFulfilledFromStock) return;
 
-    const allKeys = new Set([...Object.keys(oldMap), ...Object.keys(newMap)]);
-
-    allKeys.forEach(key => {
-        const oldQty = oldMap[key] || { order: 0, ready: 0 };
-        const newQty = newMap[key] || { order: 0, ready: 0 };
-        
-        const orderDiff = newQty.order - oldQty.order;
-        const readyDiff = newQty.ready - oldQty.ready;
-
-        if (orderDiff !== 0) {
-            updates[`inventory/rawBoardStock/${key}/totalOrder`] = increment(orderDiff);
+        const key = getStockKeyForRawBoardItem(item);
+        if (!stockChanges[key]) {
+            stockChanges[key] = { orderChange: 0, readyChange: 0 };
         }
-        if (readyDiff !== 0) {
-            updates[`inventory/rawBoardStock/${key}/totalReady`] = increment(readyDiff);
+
+        // New or updated items are always considered as new additions to the order queue
+        stockChanges[key].orderChange += item.quantity;
+    };
+
+
+    // Revert old items' impact
+    (oldItems || []).forEach(item => {
+        if (item.isFulfilledFromStock) return; // Handled separately
+
+        const key = getStockKeyForRawBoardItem(item);
+        if (!stockChanges[key]) {
+            stockChanges[key] = { orderChange: 0, readyChange: 0 };
         }
+        // When an item is removed/edited, revert its `totalOrder` contribution
+        stockChanges[key].orderChange -= item.quantity;
     });
+
+    // Apply new items' impact
+    (newItems || []).forEach(item => {
+         if (item.isFulfilledFromStock) return; // Handled separately
+         processNewItem(item);
+    });
+
+    // Apply the collected changes to the updates object
+    for (const key in stockChanges) {
+        const { orderChange, readyChange } = stockChanges[key];
+        if (orderChange !== 0) {
+            updates[`inventory/rawBoardStock/${key}/totalOrder`] = increment(orderChange);
+        }
+        if (readyChange !== 0) {
+            updates[`inventory/rawBoardStock/${key}/totalReady`] = increment(readyChange);
+        }
+    }
 
     return updates;
 }

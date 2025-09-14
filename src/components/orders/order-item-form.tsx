@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from 'react';
@@ -40,11 +39,10 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Table, TableHead, TableRow, TableBody, TableCell, TableHeader } from "../ui/table";
-import { DebugModal, DebugStatus } from './debug-modal';
 
 
 interface OrderItemFormProps {
-    onSave: (data: z.infer<typeof orderItemSchema>) => Promise<void>;
+    onSave: (data: z.infer<typeof orderItemSchema>) => void;
     onCancel: () => void;
     initialData?: z.infer<typeof orderItemSchema>;
     order?: Order | null;
@@ -69,9 +67,6 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
     const [isStockAlertOpen, setIsStockAlertOpen] = React.useState(false);
     const [itemDataForAlert, setItemDataForAlert] = React.useState<z.infer<typeof orderItemSchema> | null>(null);
     const [stockInfoForAlert, setStockInfoForAlert] = React.useState<{ netQuantity: number } | null>(null);
-
-    // Debugging State
-    const [debugState, setDebugState] = React.useState<{ isOpen: boolean; logs: string[]; status: DebugStatus }>({ isOpen: false, logs: [], status: 'running' });
     
     const [openPopovers, setOpenPopovers] = React.useState<PopoverState>({
         boardType: false, thickness: false, size: false, lamination: false,
@@ -178,46 +173,18 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
         return productConfig.finishOptions;
     }, [productConfig, watchedValues.lamination]);
 
-    const addLog = (message: string) => {
-        setDebugState(prev => ({...prev, logs: [...prev.logs, message]}));
-    }
-
-    const setStatus = (status: DebugStatus) => {
-        setDebugState(prev => ({ ...prev, status }));
-    }
-
     const proceedWithSave = (data: z.infer<typeof orderItemSchema>) => {
-        addLog("5. Proceeding with save...");
         const itemWithWeight = { ...data, weight: calculateWeight(data), remainingqty: data.lamination === 'Plain' ? 0 : data.quantity };
         onSave(itemWithWeight);
-        setStatus('success');
     };
 
-    const handleSave = async () => {
-        setDebugState({ isOpen: true, logs: ["1. 'Update Item' button clicked."], status: 'running' });
-        
-        const isValid = await form.trigger();
-        if (!isValid) {
-            addLog("Validation failed. Aborting.");
-            setStatus('failed');
-            return;
-        }
-        addLog("2. Form validation successful.");
-
-        const data = form.getValues();
-
+    const handleSave = form.handleSubmit(async (data) => {
         if (isEditing) {
-             addLog("3. Calling onSave (handleUpdateItem)...");
-            await onSave(data);
-            // The parent component (OrderForm) will now manage the confirmation dialog
-            // and the debug modal will remain open until that flow completes.
-            // For now, we assume success up to this point.
-            // The parent can update the status later.
+            onSave(data);
             return;
         }
         
         if (data.isFulfilledFromStock) {
-            addLog("3. Item is fulfilled from stock. Proceeding directly.");
             proceedWithSave(data);
             return;
         }
@@ -226,7 +193,6 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
         const thicknessString = String(thickness).replace(/\./g, '_');
         const key = `${boardType}-${thicknessString}-${size}`;
         const stockItem = rawBoardStock[key];
-        addLog(`4. Checking raw board stock for key: ${key}`);
         
         const totalProcured = stockItem?.totalProcured || 0;
         const totalOrder = stockItem?.totalOrder || 0;
@@ -236,19 +202,16 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
         const inventoryAdjustment = stockItem?.inventoryAdjustment || 0;
 
         const netQuantity = totalProcured - totalOrder - totalReady - totalBGrade - totalDispatched - inventoryAdjustment;
-        addLog(`   - Net Quantity Available: ${netQuantity}`);
 
         if (quantity > netQuantity) {
-            addLog("Order quantity exceeds net stock. Showing warning.");
             setItemDataForAlert(data);
             setStockInfoForAlert({ netQuantity });
             setIsStockAlertOpen(true);
-            // Don't change debug status, wait for user action
             return;
         }
 
         proceedWithSave(data);
-    };
+    });
 
     const handleClear = () => {
         form.reset({
@@ -283,12 +246,6 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
 
     return (
         <>
-        <DebugModal 
-            isOpen={debugState.isOpen}
-            onClose={() => setDebugState({ isOpen: false, logs: [], status: 'running' })}
-            logs={debugState.logs}
-            status={debugState.status}
-        />
         <AlertDialog open={isStockAlertOpen} onOpenChange={setIsStockAlertOpen}>
             <AlertDialogContent>
                 <AlertDialogHeader>
