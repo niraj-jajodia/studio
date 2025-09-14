@@ -88,9 +88,9 @@ function ErrorDetailModal({ error, data, onClose }: { error: string | null; data
                     <AlertDialogTitle className="flex items-center gap-2">
                        <AlertTriangle className="text-destructive"/> An Error Occurred
                     </AlertDialogTitle>
-                    <AlertDialogDescription>
+                    <DialogDescription>
                        There was an issue saving the report. Please see the details below.
-                    </AlertDialogDescription>
+                    </DialogDescription>
                 </AlertDialogHeader>
                 <div className="p-4 bg-muted text-destructive rounded-md text-sm space-y-4">
                     <p className="font-bold">Error Message:</p>
@@ -188,7 +188,7 @@ export function ProductionReportCard({ item, machine, date, report: initialRepor
             if (machine === 'dryer') {
                 const dryerItem = item as DryerPlanEntry;
                 const stock = await getPaperRollStock();
-                const stockKey = `${dryerPlan.design.replace(/[.$#[\]/]/g, '_')}-${dryerPlan.width}`;
+                const stockKey = `${dryerItem.design.replace(/[.$#[\]/]/g, '_')}-${dryerItem.width}`;
                 const paperStock = stock[stockKey];
                 let openingWeight = 0;
                 if (paperStock) {
