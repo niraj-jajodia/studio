@@ -81,7 +81,7 @@ export function NotificationsPopover({ isOpen, onOpenChange }: NotificationsPopo
 
 
     return (
-         <Popover open={isOpen} onOpenChange={onOpenChange}>
+         <Popover onOpenChange={onOpenChange}>
             <TooltipProvider>
                 <Tooltip>
                     <TooltipTrigger asChild>
