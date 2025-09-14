@@ -107,7 +107,7 @@ export default function PackingPlanClientPage() {
                 order.items.some(item => {
                     const alreadyPlanned = plannedQuantitiesForToday[item.id!] || 0;
                     const trueRemaining = (item.remainingPackingQuantity ?? 0) - alreadyPlanned;
-                    return (item.pvc && item.pvc !== 'No PVC') && trueRemaining > 0 && item.orderItemStatus === 'Pending Packing';
+                    return trueRemaining > 0 && item.orderItemStatus === 'Pending Packing';
                 })
             );
             
@@ -188,7 +188,6 @@ export default function PackingPlanClientPage() {
                 remainingPackingQuantity: trueRemaining > 0 ? trueRemaining : 0,
             }
         }).filter(item => 
-            (item.pvc && item.pvc !== 'No PVC') &&
             (item.remainingPackingQuantity ?? 0) > 0 &&
             item.orderItemStatus === 'Pending Packing'
         );

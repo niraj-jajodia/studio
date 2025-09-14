@@ -579,23 +579,6 @@ export async function deleteKettlePlanEntry(date: string, entryId: string): Prom
 
 export async function addPackingPlanEntry(date: string, entry: Omit<PackingPlanEntry, 'id' | 'createdAt' | 'date'>): Promise<PackingPlanEntry> {
     const packingPlanRef = getPackingPlanRefForDate(date);
-    const { orderId, item, plannedQuantity } = entry;
-
-    // Check if an entry for this item already exists
-    const snapshot = await get(packingPlanRef);
-    if (snapshot.exists()) {
-        const existingEntries: Record<string, PackingPlanEntry> = snapshot.val();
-        const existingEntryKey = Object.keys(existingEntries).find(
-            key => existingEntries[key].item.id === item.id
-        );
-        
-        if (existingEntryKey) {
-            // If it exists, update the quantity
-            const existingEntry = existingEntries[existingEntryKey];
-            const newQuantity = existingEntry.plannedQuantity + plannedQuantity;
-            return updatePackingPlanEntry(date, existingEntry.id, { plannedQuantity: newQuantity });
-        }
-    }
     
     // If not, create a new entry
     const newEntryRef = push(packingPlanRef);
