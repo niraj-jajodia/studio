@@ -23,7 +23,6 @@ import {
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
-  AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
@@ -88,11 +87,11 @@ function ErrorDetailModal({ error, data, onClose }: { error: string | null; data
                     <AlertDialogTitle className="flex items-center gap-2">
                        <AlertTriangle className="text-destructive"/> An Error Occurred
                     </AlertDialogTitle>
-                    <DialogDescription>
+                    <AlertDialogDescription>
                        There was an issue saving the report. Please see the details below.
-                    </DialogDescription>
+                    </AlertDialogDescription>
                 </AlertDialogHeader>
-                <div className="p-4 bg-muted text-destructive rounded-md text-sm space-y-4">
+                 <div className="py-4 my-4 bg-muted text-destructive rounded-md text-sm space-y-4">
                     <p className="font-bold">Error Message:</p>
                     <p className="font-mono">{error}</p>
                     {data && (

@@ -1136,9 +1136,6 @@ export async function addGoodsReturn(returnData: Omit<GoodsReturn, 'id' | 'slipU
     if (returnData.aGradeQuantity && returnData.aGradeQuantity > 0) {
         const stockId = await findOrCreateGenericReadyStock(returnData.item);
         updates[`inventory/readyBoardStock/${stockId}/readyQuantity`] = increment(returnData.aGradeQuantity);
-        if(returnData.item.lamination !== 'Plain'){
-            updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(returnData.aGradeQuantity);
-        }
     }
     
     // Handle B-Grade returns by adding to raw board B-Grade stock
@@ -1195,9 +1192,6 @@ export async function updateGoodsReturn(
     if (aGradeDiff !== 0) {
         const stockId = await findOrCreateGenericReadyStock(originalReturn.item);
         updates[`inventory/readyBoardStock/${stockId}/readyQuantity`] = increment(aGradeDiff);
-        if(originalReturn.item.lamination !== 'Plain'){
-            updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(aGradeDiff);
-        }
     }
     if (bGradeDiff !== 0) {
         updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(bGradeDiff);
@@ -1223,9 +1217,6 @@ export async function deleteGoodsReturn(returnToDelete: GoodsReturn): Promise<vo
     if (returnToDelete.aGradeQuantity && returnToDelete.aGradeQuantity > 0) {
         const stockId = await findOrCreateGenericReadyStock(returnToDelete.item);
         updates[`inventory/readyBoardStock/${stockId}/readyQuantity`] = increment(-returnToDelete.aGradeQuantity);
-        if(returnToDelete.item.lamination !== 'Plain'){
-            updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(-returnToDelete.aGradeQuantity);
-        }
     }
     if (returnToDelete.bGradeQuantity && returnToDelete.bGradeQuantity > 0) {
         updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(-returnToDelete.bGradeQuantity);
@@ -1286,6 +1277,7 @@ export async function migratePackingQuantities(): Promise<{ processed: number, u
 
     return { processed: processedCount, updated: updatedCount };
 }
+
 
 
 
