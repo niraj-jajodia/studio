@@ -188,6 +188,7 @@ export function OrderForm({ order }: OrderFormProps) {
     const [submissionError, setSubmissionError] = React.useState<string | null>(null);
     const [customerSearch, setCustomerSearch] = React.useState('');
     const [revertConfirmState, setRevertConfirmState] = React.useState<{ isOpen: boolean, onConfirm: () => void }>({ isOpen: false, onConfirm: () => {} });
+    const [dataToUpdate, setDataToUpdate] = React.useState<z.infer<typeof orderItemSchema> | null>(null);
 
 
     React.useEffect(() => {
@@ -723,85 +724,94 @@ export function OrderForm({ order }: OrderFormProps) {
     setShowNewItemForm(true);
   };
   
+  const proceedWithUpdate = async (data: z.infer<typeof orderItemSchema> | null) => {
+    if (!data || editingItemIndex === null) return;
+  
+    const originalItem = fields[editingItemIndex];
+    if (!originalItem) return;
+  
+    const isProductionStatus = isEditMode && order && ['In Production', 'Pending Packing', 'Completed'].includes(originalItem.orderItemStatus || '');
+  
+    if (isProductionStatus && order?.id) {
+        await moveFulfilledToStock(originalItem as ReadyBoardStockItem);
+    }
+      
+    if (originalItem.isFulfilledFromStock && originalItem.fulfilledFromStockId && order?.id) {
+        await revertReadyBoardStockQuantity(order.id, originalItem.id!);
+        setReadyStock(prevStock => prevStock.map(rs => 
+            rs.id === originalItem.fulfilledFromStockId 
+                ? { ...rs, readyQuantity: (rs.readyQuantity || 0) + originalItem.quantity } 
+                : rs
+        ));
+    }
+  
+    if (isProductionStatus && originalItem.orderItemId && originalItem.readyQuantity > 0) {
+        await moveFulfilledToStock(originalItem as ReadyBoardStockItem);
+    }
+  
+    const existingItems = getValues('items');
+    const matchIndex = existingItems.findIndex((item, index) => 
+        index !== editingItemIndex &&
+        !item.isFulfilledFromStock &&
+        item.boardType === data.boardType &&
+        item.thickness === data.thickness &&
+        item.size === data.size &&
+        item.lamination === data.lamination &&
+        item.laminateFinish === data.laminateFinish &&
+        item.pvc === data.pvc &&
+        item.side1Design === data.side1Design &&
+        item.side2Design === data.side2Design
+    );
+  
+    if (matchIndex !== -1) {
+        const matchedItem = existingItems[matchIndex];
+        const newQuantity = matchedItem.quantity + data.quantity;
+        const mergedItem = {
+            ...matchedItem,
+            quantity: newQuantity,
+            remainingqty: newQuantity,
+            weight: calculateWeight({ ...matchedItem, quantity: newQuantity }, productConfig),
+            orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || 'Draft',
+            remainingPackingQuantity: (data.pvc && data.pvc !== 'No PVC') ? newQuantity : 0,
+        };
+        update(matchIndex, mergedItem);
+        remove(editingItemIndex);
+        toast({ title: "Items Merged", description: "Your edit matched another item, so the quantities have been merged." });
+    } else {
+        const updatedData = { 
+            ...data, 
+            isFulfilledFromStock: false,
+            fulfilledFromStockId: '',
+            orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || 'Draft',
+            remainingqty: data.quantity, 
+            remainingPackingQuantity: (data.pvc && data.pvc !== 'No PVC') ? data.quantity : 0 
+        };
+        update(editingItemIndex, updatedData);
+    }
+    setEditingItemIndex(null);
+    setShowNewItemForm(false);
+    setDataToUpdate(null);
+  };
+  
 const handleUpdateItem = async (data: z.infer<typeof orderItemSchema>) => {
     if (editingItemIndex === null) return;
-
     const originalItem = fields[editingItemIndex];
     if (!originalItem) return;
 
     const isProductionStatus = isEditMode && order && ['In Production', 'Pending Packing', 'Completed'].includes(originalItem.orderItemStatus || '');
-
-    const proceedWithUpdate = async () => {
-        if (isProductionStatus && order?.id) {
-            await moveFulfilledToStock(originalItem as ReadyBoardStockItem);
-        }
-        
-        if (originalItem.isFulfilledFromStock && originalItem.fulfilledFromStockId && order?.id) {
-            await revertReadyBoardStockQuantity(order.id, originalItem.id!);
-            setReadyStock(prevStock => prevStock.map(rs => 
-                rs.id === originalItem.fulfilledFromStockId 
-                    ? { ...rs, readyQuantity: (rs.readyQuantity || 0) + originalItem.quantity } 
-                    : rs
-            ));
-        }
-
-        if (isProductionStatus && originalItem.orderItemId && originalItem.readyQuantity > 0) {
-            await moveFulfilledToStock(originalItem as ReadyBoardStockItem);
-        }
-
-        const existingItems = getValues('items');
-        const matchIndex = existingItems.findIndex((item, index) => 
-            index !== editingItemIndex &&
-            !item.isFulfilledFromStock &&
-            item.boardType === data.boardType &&
-            item.thickness === data.thickness &&
-            item.size === data.size &&
-            item.lamination === data.lamination &&
-            item.laminateFinish === data.laminateFinish &&
-            item.pvc === data.pvc &&
-            item.side1Design === data.side1Design &&
-            item.side2Design === data.side2Design
-        );
-
-        if (matchIndex !== -1) {
-            const matchedItem = existingItems[matchIndex];
-            const newQuantity = matchedItem.quantity + data.quantity;
-            const mergedItem = {
-                ...matchedItem,
-                quantity: newQuantity,
-                remainingqty: newQuantity,
-                weight: calculateWeight({ ...matchedItem, quantity: newQuantity }, productConfig),
-                orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || 'Draft',
-                remainingPackingQuantity: (data.pvc && data.pvc !== 'No PVC') ? newQuantity : 0,
-            };
-            update(matchIndex, mergedItem);
-            remove(editingItemIndex);
-            toast({ title: "Items Merged", description: "Your edit matched another item, so the quantities have been merged." });
-        } else {
-            const updatedData = { 
-                ...data, 
-                isFulfilledFromStock: false,
-                fulfilledFromStockId: '',
-                orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || 'Draft',
-                remainingqty: data.quantity, 
-                remainingPackingQuantity: (data.pvc && data.pvc !== 'No PVC') ? data.quantity : 0 
-            };
-            update(editingItemIndex, updatedData);
-        }
-        setEditingItemIndex(null);
-        setShowNewItemForm(false);
-    };
+    
+    setDataToUpdate(data);
 
     if (isProductionStatus && order?.id) {
         setRevertConfirmState({ 
             isOpen: true, 
             onConfirm: () => {
                 setRevertConfirmState({ isOpen: false, onConfirm: () => {} });
-                proceedWithUpdate();
+                proceedWithUpdate(data);
             } 
         });
     } else {
-        await proceedWithUpdate();
+        await proceedWithUpdate(data);
     }
 };
 
@@ -1206,6 +1216,7 @@ const handleUpdateItem = async (data: z.infer<typeof orderItemSchema>) => {
     
 
     
+
 
 
 
