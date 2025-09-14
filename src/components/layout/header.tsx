@@ -87,11 +87,11 @@ export function Header() {
               break;
             case 'N':
               event.preventDefault();
-              setIsNotificationsOpen(o => !o);
+              setIsNotificationsOpen(true);
               break;
             case 'S':
               event.preventDefault();
-              setIsSettingsOpen(o => !o);
+              setIsSettingsOpen(true);
               break;
           }
       }
