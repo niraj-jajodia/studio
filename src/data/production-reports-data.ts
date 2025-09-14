@@ -1,4 +1,5 @@
 
+
 import { db, storage } from "@/lib/firebase";
 import { get, ref, remove, set, update, increment, query, orderByChild, equalTo, push } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
@@ -141,6 +142,8 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
             } else {
                 const newItemRef = push(ref(db, 'inventory/readyBoardStock'));
                 readyStockId = newItemRef.key!;
+                if (!readyStockId) throw new Error("Could not generate a new ID for ready stock record.");
+                
                 const newStockItem: ReadyBoardStockItem = {
                     id: readyStockId,
                     orderId: pressPlan.orderId,
@@ -163,37 +166,30 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
             }
         }
         
-         if (qtyDiff !== 0 && (machine === 'press1' || machine === 'press2')) {
+        if (qtyDiff !== 0 && (machine === 'press1' || machine === 'press2')) {
             const paperPlan = pressPlan as Press1PlanEntry | Press2PlanEntry;
             const mappingResult = await findMappingByPlanId(planId);
-            
             const paperAllocations = mappingResult ? mappingResult.mapping.paperAllocations : paperPlan.selectedPaper;
-            
+
             if (paperAllocations) {
+                // Calculate paper requirement based on the *difference* in produced quantity
+                const oldPaperRequirement = (oldQty / paperPlan.plannedQuantity);
+                const newPaperRequirement = (newQty / paperPlan.plannedQuantity);
+                const paperRequirementDiff = newPaperRequirement - oldPaperRequirement;
+
                 for (const designName in paperAllocations) {
                     for (const stockKey in paperAllocations[designName]) {
                         const plannedPaperQty = paperAllocations[designName][stockKey];
-                        const paperQtyPerBoard = plannedPaperQty / pressPlan.plannedQuantity;
-                        const paperQtyDiff = qtyDiff * paperQtyPerBoard;
+                        const paperConsumptionDiff = plannedPaperQty * paperRequirementDiff;
 
-                        // This is the first report being filed for this plan item
-                        if (!existingReport) {
-                            // Unblock the originally planned amount
-                            const initialBlockedAmount = plannedPaperQty;
-                            updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(-initialBlockedAmount);
-                            
-                            // Consume the actual amount used
-                            const actualConsumedAmount = newQty * paperQtyPerBoard;
-                            updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(-actualConsumedAmount);
-                        } else {
-                            // This is an edit of an existing report, only adjust consumption
-                            updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(-paperQtyDiff);
+                        if (paperConsumptionDiff !== 0) {
+                            updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(-paperConsumptionDiff);
+                            updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(-paperConsumptionDiff);
                         }
                     }
                 }
             }
         }
-
 
         // Update B-Grade stock for press and packing
         const oldBGrade = existingReport?.bGradeQty || 0;
@@ -247,13 +243,14 @@ export async function deleteProductionReportEntry(date: string, machine: Machine
         const used = reportToDelete.paperUsed || 0;
         const wastage = reportToDelete.paperWastage || 0;
         const totalRevert = used + wastage;
+        const dryerPlan = reportToDelete.planEntry as DryerPlanEntry;
+        const blockedWeightToRestore = calculateWeight(dryerPlan);
 
-        if (totalRevert > 0) {
-            const dryerPlan = reportToDelete.planEntry as DryerPlanEntry;
-            const key = `${dryerPlan.design.replace(/[.$#[\]/]/g, '_')}-${dryerPlan.width}`;
-            updates[`inventory/paperRollStock/${key}/usedWeight`] = increment(-used);
-            updates[`inventory/paperRollStock/${key}/damagedWeight`] = increment(-wastage);
-        }
+        const key = `${dryerPlan.design.replace(/[.$#[\]/]/g, '_')}-${dryerPlan.width}`;
+        updates[`inventory/paperRollStock/${key}/blockedWeight`] = increment(blockedWeightToRestore);
+        updates[`inventory/paperRollStock/${key}/usedWeight`] = increment(-used);
+        updates[`inventory/paperRollStock/${key}/damagedWeight`] = increment(-wastage);
+
 
     } else if (machine === 'press1' || machine === 'press2' || machine === 'packing') {
         const pressPlan = reportToDelete.planEntry as Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
@@ -277,23 +274,22 @@ export async function deleteProductionReportEntry(date: string, machine: Machine
             const paperAllocations = mappingResult ? mappingResult.mapping.paperAllocations : paperPlan.selectedPaper;
             
             if (paperAllocations) {
-                // Since this is a deletion, we unblock the original planned amount and add back the consumed amount
-                const initialBlockedAmount = Object.values(paperAllocations).flatMap(Object.values).reduce((a,b)=>a+b, 0);
-                
+                const paperRequirementRatio = producedQty / paperPlan.plannedQuantity;
                 for (const designName in paperAllocations) {
                     for (const stockKey in paperAllocations[designName]) {
                         const plannedPaperQty = paperAllocations[designName][stockKey];
-                        const paperQtyPerBoard = plannedPaperQty / pressPlan.plannedQuantity;
-                        const consumedAmount = producedQty * paperQtyPerBoard;
-
-                        // On deletion, we add back the consumed quantity to total stock
-                        updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(consumedAmount);
-                        // And we also add back the planned amount to the blocked quantity, as if it was never reported
-                        updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(initialBlockedAmount);
+                        const consumedAmount = plannedPaperQty * paperRequirementRatio;
+                        
+                        // When deleting, return consumed paper to both quantity and blocked
+                        if (consumedAmount > 0) {
+                            updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(consumedAmount);
+                            updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(consumedAmount);
+                        }
                     }
                 }
             }
         }
+
 
     } else if (machine === 'kettle') {
         const kettlePlan = reportToDelete.planEntry as KettlePlanEntry;
