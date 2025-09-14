@@ -121,8 +121,20 @@ export default function PackingPlanClientPage() {
     const handleAddItemToPlan = async (data: any) => {
         if (!dateParam) return;
         try {
-            await addPackingPlanEntry(dateParam, data);
-            toast({ title: "Item Added", description: "Item added to the packing plan." });
+             // Check if an entry for this item already exists in today's plan
+            const existingEntry = plannedItems.find(p => p.item.id === data.item.id);
+
+            if (existingEntry) {
+                // Update existing entry
+                const newQuantity = existingEntry.plannedQuantity + data.plannedQuantity;
+                await updatePackingPlanEntry(dateParam, existingEntry.id, { plannedQuantity: newQuantity });
+                toast({ title: "Plan Updated", description: "Quantity added to existing packing plan entry."});
+            } else {
+                // Add new entry
+                await addPackingPlanEntry(dateParam, data);
+                toast({ title: "Item Added", description: "Item added to the packing plan." });
+            }
+            
             fetchInitialData();
         } catch (e: any) {
             setError(e.message || "Failed to add item.");
@@ -161,7 +173,8 @@ export default function PackingPlanClientPage() {
             }
         }).filter(item => 
             (item.pvc && item.pvc !== 'No PVC') &&
-            (item.remainingPackingQuantity ?? 0) > 0
+            (item.remainingPackingQuantity ?? 0) > 0 &&
+            item.orderItemStatus === 'Pending Packing'
         );
     }, [selectedOrder, orders, plannedItems]);
 
@@ -291,7 +304,7 @@ export default function PackingPlanClientPage() {
                                     />
                                 ))
                             ) : (
-                                <div className="text-center text-muted-foreground p-4">No remaining items to plan for packing in this order.</div>
+                                <div className="text-center text-muted-foreground p-4">No remaining items with status 'Pending Packing' in this order.</div>
                             )}
                         </CardContent>
                     </Card>
