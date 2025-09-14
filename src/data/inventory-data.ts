@@ -29,6 +29,10 @@ export const createStockKey = (design: string, size: string) => {
     return `${safeDesign}-${safeSize}`;
 }
 
+const getStockKeyForRawBoardItem = (item: { boardType: string; thickness: number; size: string; }) => {
+    return `${item.boardType}-${String(item.thickness).replace('.', '_')}-${item.size}`;
+};
+
 
 export async function getRawBoardStock(): Promise<Record<string, RawBoardStockItem>> {
     try {
@@ -54,7 +58,7 @@ export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | nu
         return items
             .filter(item => !item.isFulfilledFromStock && (item.orderItemStatus === 'Draft' || item.orderItemStatus === 'In Production' || !item.orderItemStatus))
             .reduce((acc, item) => {
-                const key = `${item.boardType}-${String(item.thickness).replace('.', '_')}-${item.size}`;
+                const key = getStockKeyForRawBoardItem(item);
                 const quantity = item.remainingqty ?? item.quantity;
                 acc[key] = (acc[key] || 0) + quantity;
                 return acc;
@@ -492,12 +496,7 @@ export async function updatePvcStock(updates: Record<string, Partial<PvcStockIte
 
 // --- Raw Board Supply ---
 
-const getStockKeyForRawBoardItem = (item: { boardType: string; thickness: number; size: string; }) => {
-    return `${item.boardType}-${String(item.thickness).replace('.', '_')}-${item.size}`;
-}
-
-
-export async function uploadRawBoardReport(supplyId: string, file: File): Promise<{ url: string; fileName: string }> {
+async function uploadRawBoardReport(supplyId: string, file: File): Promise<{ url: string; fileName: string }> {
     const filePath = `incomingStock/rawBoardSupply/${supplyId}/${file.name}`;
     const fileStorageRef = storageRef(storage, filePath);
     await uploadBytes(fileStorageRef, file);
@@ -1128,17 +1127,18 @@ export async function addGoodsReturn(returnData: Omit<GoodsReturn, 'id' | 'slipU
     };
     
     const updates: Record<string, any> = {};
+    const rawBoardKey = getStockKeyForRawBoardItem(returnData.item);
 
-    // Handle A-Grade returns by adding to ready stock
+    // Handle A-Grade returns by adding to ready stock AND raw board stock
     if (returnData.aGradeQuantity && returnData.aGradeQuantity > 0) {
         const stockId = await findOrCreateGenericReadyStock(returnData.item);
         updates[`inventory/readyBoardStock/${stockId}/readyQuantity`] = increment(returnData.aGradeQuantity);
+        updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(returnData.aGradeQuantity);
     }
     
     // Handle B-Grade returns by adding to raw board B-Grade stock
     if (returnData.bGradeQuantity && returnData.bGradeQuantity > 0) {
-        const key = getStockKeyForRawBoardItem(returnData.item);
-        updates[`inventory/rawBoardStock/${key}/totalBGrade`] = increment(returnData.bGradeQuantity);
+        updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(returnData.bGradeQuantity);
     }
     
     updates[`goodsReturns/${newId}`] = newReturnData;
@@ -1180,13 +1180,14 @@ export async function updateGoodsReturn(
 
 
     // Update inventories based on the difference
+    const rawBoardKey = getStockKeyForRawBoardItem(originalReturn.item);
     if (aGradeDiff !== 0) {
         const stockId = await findOrCreateGenericReadyStock(originalReturn.item);
         updates[`inventory/readyBoardStock/${stockId}/readyQuantity`] = increment(aGradeDiff);
+        updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(aGradeDiff);
     }
     if (bGradeDiff !== 0) {
-        const key = getStockKeyForRawBoardItem(originalReturn.item);
-        updates[`inventory/rawBoardStock/${key}/totalBGrade`] = increment(bGradeDiff);
+        updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(bGradeDiff);
     }
     
     await update(ref(db), updates);
@@ -1199,13 +1200,14 @@ export async function deleteGoodsReturn(returnToDelete: GoodsReturn): Promise<vo
     updates[`goodsReturns/${returnToDelete.id}`] = null; // Mark for deletion
 
     // Revert inventory updates
+    const rawBoardKey = getStockKeyForRawBoardItem(returnToDelete.item);
     if (returnToDelete.aGradeQuantity && returnToDelete.aGradeQuantity > 0) {
         const stockId = await findOrCreateGenericReadyStock(returnToDelete.item);
         updates[`inventory/readyBoardStock/${stockId}/readyQuantity`] = increment(-returnToDelete.aGradeQuantity);
+        updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(-returnToDelete.aGradeQuantity);
     }
     if (returnToDelete.bGradeQuantity && returnToDelete.bGradeQuantity > 0) {
-        const key = getStockKeyForRawBoardItem(returnToDelete.item);
-        updates[`inventory/rawBoardStock/${key}/totalBGrade`] = increment(-returnToDelete.bGradeQuantity);
+        updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(-returnToDelete.bGradeQuantity);
     }
     
      if (returnToDelete.slipUrl) {
@@ -1258,5 +1260,6 @@ export async function migratePackingQuantities(): Promise<{ processed: number, u
 
     return { processed: processedCount, updated: updatedCount };
 }
+
 
 
