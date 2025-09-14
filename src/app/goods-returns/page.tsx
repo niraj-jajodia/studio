@@ -286,7 +286,7 @@ export default function GoodsReturnsPage() {
                                     {selectedOrder.items
                                         .filter(item => item.id) // Ensure item has a valid ID
                                         .map((item) => (
-                                        <SelectItem key={item.id} value={item.id}>
+                                        <SelectItem key={item.id} value={item.id!}>
                                             {item.boardType} {item.thickness}mm {item.size}ft ({item.quantity}pcs) - {getItemDisplayString(item)}
                                         </SelectItem>
                                     ))}
@@ -300,7 +300,7 @@ export default function GoodsReturnsPage() {
                             <div className="p-2 rounded-md bg-muted text-muted-foreground text-sm font-semibold">
                                 Dispatched Quantity: {isEditMode && returnToEdit 
                                     ? (returnToEdit.aGradeQuantity || 0) + (returnToEdit.bGradeQuantity || 0) + (selectedItem.remainingqty ?? 0)
-                                    : item.quantity.toLocaleString('en-IN')} pcs
+                                    : selectedItem.quantity.toLocaleString('en-IN')} pcs
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="grid gap-2">
