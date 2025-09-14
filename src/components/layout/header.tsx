@@ -4,7 +4,7 @@
 import { Logo } from "@/components/logo";
 import { NavMenu } from "./nav-menu";
 import { Button } from "../ui/button";
-import { LogOut, Settings, Sun, Moon, Laptop, Bell, Trash2, Menu, RefreshCw, Calculator } from "lucide-react";
+import { LogOut, Settings, Sun, Moon, Laptop, Bell, Trash2, Menu, RefreshCw, Calculator, Info } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -27,6 +27,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
 import Link from "next/link";
@@ -50,6 +57,7 @@ export function Header() {
   const [isCalculatorOpen, setIsCalculatorOpen] = React.useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = React.useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = React.useState(false);
+  const [isAboutModalOpen, setIsAboutModalOpen] = React.useState(false);
   const isAdmin = userDetails?.role === 'Admin';
   const isManager = userDetails?.role === 'Manager';
   const isManagerOrAdmin = isAdmin || isManager;
@@ -148,6 +156,20 @@ export function Header() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Dialog open={isAboutModalOpen} onOpenChange={setIsAboutModalOpen}>
+        <DialogContent className="sm:max-w-md">
+            <DialogHeader className="flex items-center text-center">
+                <Logo />
+            </DialogHeader>
+            <div className="text-center text-xs text-muted-foreground space-y-2 mt-4">
+                <p>© J.U. Polymers Pvt. Ltd. All Rights Reserved.</p>
+                <p>
+                    This application and all associated data are the confidential and proprietary property of J.U. Polymers Pvt. Ltd. Unauthorized access, use, reproduction, or distribution of any part of this application or its data is strictly prohibited.
+                </p>
+            </div>
+        </DialogContent>
+      </Dialog>
 
       <CalculatorComponent isOpen={isCalculatorOpen} onClose={() => setIsCalculatorOpen(false)} />
 
@@ -260,6 +282,10 @@ export function Header() {
                                 <span>Reset Order Data</span>
                             </DropdownMenuItem>
                            )}
+                           <DropdownMenuItem onClick={() => setIsAboutModalOpen(true)}>
+                              <Info className="mr-2"/>
+                              <span>About</span>
+                          </DropdownMenuItem>
                           <DropdownMenuItem onClick={logout}>
                               <LogOut className="mr-2"/>
                               <span>Logout</span>
