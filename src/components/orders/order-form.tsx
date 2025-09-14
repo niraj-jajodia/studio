@@ -59,7 +59,7 @@ import {
 } from "@/components/ui/dialog";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
-import { getRawBoardStock, revertReadyBoardStockQuantity, updateReadyBoardStockForFulfillment, deleteReadyBoardStockByOrderItem, moveFulfilledToStock } from "@/data/inventory-data";
+import { getRawBoardStock, revertReadyBoardStockQuantity, updateReadyBoardStockForFulfillment, deleteReadyBoardStockByOrderItem, moveFulfilledToStock, updateRawBoardStockForOrderEdit } from "@/data/inventory-data";
 import { ReadyStockSuggestionModal, SuggestedMatch } from "./ready-stock-suggestion-modal";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell, TableFooter } from "../ui/table";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
@@ -718,6 +718,11 @@ export function OrderForm({ order }: OrderFormProps) {
     setItemToDuplicate(null);
   };
   
+  const handleEditItem = (index: number) => {
+    setEditingItemIndex(index);
+    setShowNewItemForm(true);
+  };
+  
   const handleUpdateItem = async (data: z.infer<typeof orderItemSchema>) => {
     if (editingItemIndex === null) return;
     
@@ -727,6 +732,10 @@ export function OrderForm({ order }: OrderFormProps) {
     const isProductionStatus = isEditMode && order && ['In Production', 'Pending Packing', 'Completed'].includes(originalItem.orderItemStatus || '');
 
     const proceedWithUpdate = async () => {
+        if(isProductionStatus && order?.id) {
+            await moveFulfilledToStock(originalItem as ReadyBoardStockItem);
+        }
+        
         // Revert inventory if the item was fulfilled from stock
         if (originalItem.isFulfilledFromStock && originalItem.fulfilledFromStockId && order?.id) {
             await revertReadyBoardStockQuantity(order.id, originalItem.id!);
@@ -1201,5 +1210,6 @@ export function OrderForm({ order }: OrderFormProps) {
     
 
     
+
 
 
