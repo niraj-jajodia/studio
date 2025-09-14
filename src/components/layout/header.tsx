@@ -55,8 +55,6 @@ export function Header() {
   const router = useRouter();
   const [isResetAlertOpen, setIsResetAlertOpen] = React.useState(false);
   const [isCalculatorOpen, setIsCalculatorOpen] = React.useState(false);
-  const [isNotificationsOpen, setIsNotificationsOpen] = React.useState(false);
-  const [isSettingsOpen, setIsSettingsOpen] = React.useState(false);
   const [isAboutModalOpen, setIsAboutModalOpen] = React.useState(false);
   const isAdmin = userDetails?.role === 'Admin';
   const isManager = userDetails?.role === 'Manager';
@@ -84,14 +82,6 @@ export function Header() {
             case 'R':
               event.preventDefault();
               handleRefresh();
-              break;
-            case 'N':
-              event.preventDefault();
-              setIsNotificationsOpen(true);
-              break;
-            case 'S':
-              event.preventDefault();
-              setIsSettingsOpen(true);
               break;
           }
       }
@@ -222,9 +212,9 @@ export function Header() {
                         </TooltipContent>
                     </Tooltip>
                 </TooltipProvider>
-              {(isAdmin || isManager) && <NotificationsPopover isOpen={isNotificationsOpen} onOpenChange={setIsNotificationsOpen} />}
+              {(isAdmin || isManager) && <NotificationsPopover />}
               {user && (
-                  <DropdownMenu open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
+                  <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                            <TooltipProvider>
                               <Tooltip>
@@ -236,7 +226,7 @@ export function Header() {
                                       </Avatar>
                                   </Button>
                                 </TooltipTrigger>
-                                <TooltipContent><p>Settings (Shift+S)</p></TooltipContent>
+                                <TooltipContent><p>Settings</p></TooltipContent>
                               </Tooltip>
                            </TooltipProvider>
                       </DropdownMenuTrigger>

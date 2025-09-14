@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -15,16 +14,12 @@ import { formatDistanceToNow } from "date-fns";
 import { useRouter } from "next/navigation";
 import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 
-interface NotificationsPopoverProps {
-    isOpen: boolean;
-    onOpenChange: (open: boolean) => void;
-}
-
-export function NotificationsPopover({ isOpen, onOpenChange }: NotificationsPopoverProps) {
+export function NotificationsPopover() {
     const { user, setIsNavigating } = useAuth();
     const router = useRouter();
     const [notifications, setNotifications] = React.useState<Notification[]>([]);
     const [loading, setLoading] = React.useState(true);
+    const [isOpen, setIsOpen] = React.useState(false);
 
     const unreadCount = React.useMemo(() => notifications.filter(n => !n.read).length, [notifications]);
 
@@ -58,7 +53,7 @@ export function NotificationsPopover({ isOpen, onOpenChange }: NotificationsPopo
     const handleNotificationClick = async (notification: Notification) => {
         if (!user) return;
         setIsNavigating(true);
-        onOpenChange(false);
+        setIsOpen(false);
         if(notification.orderId) {
             router.push(`/orders/${notification.orderId}/edit`);
         }
@@ -81,7 +76,7 @@ export function NotificationsPopover({ isOpen, onOpenChange }: NotificationsPopo
 
 
     return (
-         <Popover onOpenChange={onOpenChange}>
+         <Popover open={isOpen} onOpenChange={setIsOpen}>
             <TooltipProvider>
                 <Tooltip>
                     <TooltipTrigger asChild>
@@ -92,7 +87,7 @@ export function NotificationsPopover({ isOpen, onOpenChange }: NotificationsPopo
                         </PopoverTrigger>
                     </TooltipTrigger>
                     <TooltipContent>
-                        <p>Notifications (Shift+N)</p>
+                        <p>Notifications</p>
                     </TooltipContent>
                 </Tooltip>
             </TooltipProvider>
