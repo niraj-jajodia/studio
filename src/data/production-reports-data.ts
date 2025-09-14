@@ -311,6 +311,7 @@ export async function deleteProductionReportEntry(date: string, machine: Machine
         
         const rawBoardKey = getStockKeyForRawBoardItem(pressPlan.item);
 
+        // Revert Ready Board Stock
         if (producedQty > 0) {
             if (reportToDelete.readyBoardStockId) {
                 const stockItemRef = ref(db, `inventory/readyBoardStock/${reportToDelete.readyBoardStockId}`);
@@ -350,11 +351,16 @@ export async function deleteProductionReportEntry(date: string, machine: Machine
                             const paperConsumptionToRevert = paperRequirement * ratio;
     
                             if (paperConsumptionToRevert > 0) {
-                                // Add back to quantity and blocked
                                 updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(paperConsumptionToRevert);
-                                updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(paperConsumptionToRevert);
                             }
                         }
+                    }
+                }
+                
+                const totalBlockedToRevert = calculatePaperRequirement(pressPlan.plannedQuantity, paperPlan.plannedLamination);
+                 for (const designName in paperAllocations) {
+                    for (const stockKey in paperAllocations[designName]) {
+                        updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(totalBlockedToRevert);
                     }
                 }
             }
