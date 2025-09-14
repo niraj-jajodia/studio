@@ -5,7 +5,7 @@ import { get, ref, remove, set, update, increment, query, orderByChild, equalTo,
 import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
 import { format } from "date-fns";
 import type { ProductionReportEntry, DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, ReadyBoardStockItem, Order, OrderItem, FulfillPaperInventoryMapping, KettlePlanEntry, ReportChemicalUsage, PlanAttachment } from "@/lib/types";
-import { addReadyBoardStock, updateReadyBoardStockQuantity, deleteReadyBoardStock, findOrCreateGenericReadyStock, incrementReadyBoardStockQuantity } from "./inventory-data";
+import { addReadyBoardStock, updateReadyBoardStockQuantity, deleteReadyBoardStock, findOrCreateGenericReadyStock, incrementReadyBoardStockQuantity, getStockKeyForRawBoardItem } from "./inventory-data";
 import { getPaperRollStock, calculateWeight } from "./production-plan-data";
 import { getDryerPlanEntry, getPress1PlanEntry, getPress2PlanEntry, getPackingPlanEntry, getKettlePlanEntries, findMappingByPlanId } from "./production-plan-data";
 import { getOrderByIdFirebase, updateOrderFirebase } from "./firebase-data";
@@ -308,10 +308,14 @@ export async function addProductionReportEntry(
         updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(bGradeDifference);
     }
     
-    // Adjust totalOrder and totalReady based on the change in produced quantity
+    // Adjust totalOrder and totalReady/totalDispatched based on the change in produced quantity
     if (producedDifference !== 0) {
         updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(-producedDifference);
-        updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(producedDifference);
+        if (pressOrPackingItem.item.lamination === 'Plain') {
+            updates[`inventory/rawBoardStock/${rawBoardKey}/totalDispatched`] = increment(producedDifference);
+        } else {
+            updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(producedDifference);
+        }
     }
     
     // Handle changes in excess quantity. First, revert the old excess if it exists.
@@ -559,7 +563,12 @@ export async function deleteProductionReportEntry(
         if (producedQtyToRevert > 0) {
             // Put the quantity back into the "on order" state
             updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(producedQtyToRevert);
-            updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(-producedQtyToRevert);
+            
+            if((planItem as Press1PlanEntry).item.lamination === 'Plain') {
+                updates[`inventory/rawBoardStock/${rawBoardKey}/totalDispatched`] = increment(-producedQtyToRevert);
+            } else {
+                updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(-producedQtyToRevert);
+            }
         }
   
         if (reportData.readyBoardStockId) {
@@ -593,7 +602,7 @@ export async function deleteProductionReportEntry(
                         const newRemaining = currentRemaining + producedQtyToRevert;
                         updates[`orders/${order.id}/items/${itemIndex}/remainingqty`] = Math.min(currentItem.quantity, newRemaining);
 
-                        if (newRemaining <= 0) {
+                         if (newRemaining <= 0) {
                             const newStatus = (currentItem.pvc && currentItem.pvc !== 'No PVC') ? 'Pending Packing' : 'Completed';
                             updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = newStatus;
                         } else {
@@ -639,6 +648,7 @@ export async function deleteProductionReportEntry(
 
 
     
+
 
 
 

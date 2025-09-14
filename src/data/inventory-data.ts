@@ -29,7 +29,7 @@ export const createStockKey = (design: string, size: string) => {
     return `${safeDesign}-${safeSize}`;
 }
 
-const getStockKeyForRawBoardItem = (item: { boardType: string; thickness: number; size: string; }) => {
+export const getStockKeyForRawBoardItem = (item: { boardType: string; thickness: number; size: string; }) => {
     return `${item.boardType}-${String(item.thickness).replace('.', '_')}-${item.size}`;
 };
 
@@ -57,12 +57,12 @@ export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | nu
     const getQtyMap = (items: OrderItem[]) => {
         return items
             .filter(item => 
-                !item.isFulfilledFromStock && 
-                (item.orderItemStatus === 'Draft' || item.orderItemStatus === 'In Production')
+                !item.isFulfilledFromStock &&
+                (item.lamination === 'Plain' || item.orderItemStatus === 'Draft' || item.orderItemStatus === 'In Production')
             )
             .reduce((acc, item) => {
                 const key = getStockKeyForRawBoardItem(item);
-                const quantity = item.remainingqty ?? item.quantity;
+                const quantity = item.lamination === 'Plain' ? item.quantity : (item.remainingqty ?? item.quantity);
                 acc[key] = (acc[key] || 0) + quantity;
                 return acc;
             }, {} as Record<string, number>);
@@ -559,7 +559,6 @@ export async function updateRawBoardSupply(supplyId: string, supplyData: Omit<Ra
     }
 
     const { reportFile, ...restOfData } = supplyData;
-    
     const updates: Partial<RawBoardSupply> = {
         ...restOfData,
         updatedAt: new Date().toISOString(),
@@ -1269,6 +1268,7 @@ export async function migratePackingQuantities(): Promise<{ processed: number, u
 
     return { processed: processedCount, updated: updatedCount };
 }
+
 
 
 

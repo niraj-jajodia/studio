@@ -2,12 +2,12 @@
 
 import { db, storage } from "@/lib/firebase";
 import { DispatchPlan, Vehicle, Attachment, Order, PendingPayment, OrderItem } from "@/lib/types";
-import { get, ref, push, set, remove, update, serverTimestamp } from "firebase/database";
+import { get, ref, push, set, remove, update, serverTimestamp, increment } from "firebase/database";
 import { format } from "date-fns";
 import { addOrUpdateVehicle, addPendingPaymentToVehicle } from "./vehicle-data";
 import { uploadBytes, ref as storageRef, getDownloadURL } from "firebase/storage";
 import { getOrderByIdFirebase, updateOrderFirebase } from "./firebase-data";
-import { finalizeFulfilledItemAndMoveToStock } from "./inventory-data";
+import { finalizeFulfilledItemAndMoveToStock, getStockKeyForRawBoardItem } from "./inventory-data";
 
 
 const dispatchPlansRef = ref(db, 'dispatchPlans');
@@ -212,8 +212,13 @@ export async function updateDispatchPlanAttachments(plan: DispatchPlan, updates:
                 // If dispatched from ready stock, finalize it.
                 const finalizationUpdates = await finalizeFulfilledItemAndMoveToStock(orderId, item.id!);
                 Object.assign(combinedUpdates, finalizationUpdates);
+            } else if (item.lamination === 'Plain') {
+                // If it's a plain board dispatched directly (not from ready stock)
+                const rawBoardKey = getStockKeyForRawBoardItem(item);
+                combinedUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(-item.quantity);
+                combinedUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalDispatched`] = increment(item.quantity);
             } else {
-                // If dispatched from production, just delete the ready board stock record
+                // If dispatched from production (laminated), just delete the ready board stock record
                 const stockDeletionUpdates = await finalizeFulfilledItemAndMoveToStock(orderId, item.id!, true);
                 Object.assign(combinedUpdates, stockDeletionUpdates);
             }
