@@ -579,10 +579,29 @@ export async function deleteKettlePlanEntry(date: string, entryId: string): Prom
 
 export async function addPackingPlanEntry(date: string, entry: Omit<PackingPlanEntry, 'id' | 'createdAt' | 'date'>): Promise<PackingPlanEntry> {
     const packingPlanRef = getPackingPlanRefForDate(date);
+    const { orderId, item, plannedQuantity } = entry;
+
+    // Check if an entry for this item already exists
+    const snapshot = await get(packingPlanRef);
+    if (snapshot.exists()) {
+        const existingEntries: Record<string, PackingPlanEntry> = snapshot.val();
+        const existingEntryKey = Object.keys(existingEntries).find(
+            key => existingEntries[key].item.id === item.id
+        );
+        
+        if (existingEntryKey) {
+            // If it exists, update the quantity
+            const existingEntry = existingEntries[existingEntryKey];
+            const newQuantity = existingEntry.plannedQuantity + plannedQuantity;
+            return updatePackingPlanEntry(date, existingEntry.id, { plannedQuantity: newQuantity });
+        }
+    }
+    
+    // If not, create a new entry
     const newEntryRef = push(packingPlanRef);
     const newId = newEntryRef.key;
     if (!newId) throw new Error("Failed to generate a new Packing plan entry ID.");
-
+    
     const newEntry: PackingPlanEntry = {
         ...entry,
         id: newId,
@@ -594,6 +613,14 @@ export async function addPackingPlanEntry(date: string, entry: Omit<PackingPlanE
     await set(newEntryRef, newEntry);
     return newEntry;
 }
+
+export async function updatePackingPlanEntry(date: string, entryId: string, updates: Partial<Omit<PackingPlanEntry, 'id'| 'createdAt' | 'date'>>): Promise<PackingPlanEntry> {
+    const entryRef = ref(db, `productionPlan/${date}/packing/${entryId}`);
+    await update(entryRef, updates);
+    const snapshot = await get(entryRef);
+    return snapshot.val();
+}
+
 
 export async function getPackingPlanEntries(date: string): Promise<PackingPlanEntry[]> {
     const packingPlanRef = getPackingPlanRefForDate(date);

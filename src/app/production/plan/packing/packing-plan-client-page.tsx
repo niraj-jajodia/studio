@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -11,7 +12,7 @@ import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { Order, OrderItem, PackingPlanEntry, ProductConfig, ReadyBoardStockItem } from "@/lib/types";
 import { getOrdersFirebase, getProductConfig } from "@/data/firebase-data";
-import { addPackingPlanEntry, getPackingPlanEntries, deletePackingPlanEntry } from "@/data/production-plan-data";
+import { addPackingPlanEntry, getPackingPlanEntries, deletePackingPlanEntry, updatePackingPlanEntry } from "@/data/production-plan-data";
 import { getProductionReports } from "@/data/production-reports-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -139,17 +140,31 @@ export default function PackingPlanClientPage() {
         }
     };
     
-     const itemsForSelectedOrder = React.useMemo(() => {
+    const itemsForSelectedOrder = React.useMemo(() => {
         if (!selectedOrder) return [];
         const refreshedOrder = orders.find(o => o.id === selectedOrder.id);
         if (!refreshedOrder) return [];
 
-        return refreshedOrder.items
-            .filter(item => 
-                (item.pvc && item.pvc !== 'No PVC') &&
-                (item.remainingPackingQuantity ?? 0) > 0
-            );
-    }, [selectedOrder, orders]);
+        const plannedQuantitiesForToday = plannedItems.reduce((acc, entry) => {
+            if(entry.orderId === selectedOrder.id && entry.item.id) {
+                acc[entry.item.id] = (acc[entry.item.id] || 0) + entry.plannedQuantity;
+            }
+            return acc;
+        }, {} as Record<string, number>);
+
+        return refreshedOrder.items.map(item => {
+            const alreadyPlanned = plannedQuantitiesForToday[item.id!] || 0;
+            const trueRemaining = (item.remainingPackingQuantity ?? 0) - alreadyPlanned;
+            return {
+                ...item,
+                remainingPackingQuantity: trueRemaining > 0 ? trueRemaining : 0,
+            }
+        }).filter(item => 
+            (item.pvc && item.pvc !== 'No PVC') &&
+            (item.remainingPackingQuantity ?? 0) > 0
+        );
+    }, [selectedOrder, orders, plannedItems]);
+
 
     
     const handleGeneratePdf = () => {
