@@ -309,13 +309,8 @@ export async function addProductionReportEntry(
     }
     
     if (producedDifference !== 0) {
-      if (!existingReport) {
-        // This is the first report. Move the entire planned quantity out of 'totalOrder'
-        const plannedQty = pressOrPackingItem.plannedQuantity || pressOrPackingItem.item.quantity;
-        updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(-plannedQty);
-      }
-      // Always adjust 'totalReady' by the change in produced quantity
-      updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(producedDifference);
+        updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(-producedDifference);
+        updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(producedDifference);
     }
     
     // Handle changes in excess quantity. First, revert the old excess if it exists.
@@ -419,7 +414,7 @@ export async function addProductionReportEntry(
                         updates[`orders/${order.id}/items/${itemIndex}/orderItemStatus`] = 'Pending Packing';
                     }
                 } else { // press1 or press2
-                    const currentRemaining = currentItem.remainingqty ?? currentItem.quantity;
+                    const currentRemaining = currentItem.remainingqty ?? 0;
                     const newRemaining = currentRemaining - productionDifference;
                     updates[`orders/${order.id}/items/${itemIndex}/remainingqty`] = Math.max(0, newRemaining);
                      if (newRemaining <= 0) {
@@ -560,8 +555,7 @@ export async function deleteProductionReportEntry(
 
         const producedQtyToRevert = reportData.producedQty || 0;
         if (producedQtyToRevert > 0) {
-            const plannedQty = pressOrPackingItem.plannedQuantity || pressOrPackingItem.item.quantity;
-            updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(plannedQty);
+            updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(producedQtyToRevert);
             updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(-producedQtyToRevert);
         }
   
@@ -639,8 +633,8 @@ export async function deleteProductionReportEntry(
 
 
 
-
     
+
 
 
 

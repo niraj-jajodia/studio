@@ -348,7 +348,7 @@ export async function deletePress1PlanEntry(date: string, entryId: string): Prom
                 const newRemainingQty = currentRemaining + qtyToRevert;
 
                 if (isNaN(newRemainingQty)) {
-                    console.error("NaN detected in remaining quantity calculation.", { currentRemaining, plannedQty });
+                    console.error("NaN detected in remaining quantity calculation.", { currentRemaining, plannedQuantity });
                     throw new Error("Calculation for remaining quantity resulted in NaN.");
                 }
 
@@ -721,30 +721,6 @@ export async function freezeDay(dateString: string): Promise<void> {
             }
         }
     }
-
-    // Press 1 & 2: Release blocked AC-Room paper and Raw Board stock for unplanned items
-    for (const machine of ['press1', 'press2'] as const) {
-        const pressPlanRef = ref(db, `productionPlan/${dateString}/${machine}`);
-        const pressEntriesSnapshot = await get(pressPlanRef);
-        if (pressEntriesSnapshot.exists()) {
-            const pressEntries: Record<string, Press1PlanEntry | Press2PlanEntry> = pressEntriesSnapshot.val();
-            for (const entryId in pressEntries) {
-                if (!dailyReports[machine] || !dailyReports[machine][entryId]) {
-                    const entry = pressEntries[entryId];
-                    const mappingResult = await findMappingByPlanId(entryId);
-                    
-                    // Release AC-Room paper
-                    if (mappingResult && mappingResult.mapping.paperAllocations) {
-                        await updateBlockedPaperForPress(updates, mappingResult.mapping.paperAllocations, -1);
-                    }
-                    
-                    // Release Raw Board stock
-                    const rawBoardKey = getStockKeyForItem(entry.item);
-                    updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(-entry.plannedQuantity);
-                }
-            }
-        }
-    }
     
     return update(ref(db), updates);
 }
@@ -757,6 +733,7 @@ export async function unfreezeDay(dateString: string): Promise<void> {
     return update(ref(db), updates);
 }
     
+
 
 
 
