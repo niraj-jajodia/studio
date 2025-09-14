@@ -58,7 +58,7 @@ export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | nu
         return items
             .filter(item => 
                 !item.isFulfilledFromStock &&
-                (item.lamination === 'Plain' || item.orderItemStatus === 'Draft' || item.orderItemStatus === 'In Production')
+                (item.orderItemStatus === 'Draft' || item.orderItemStatus === 'In Production')
             )
             .reduce((acc, item) => {
                 const key = getStockKeyForRawBoardItem(item);
@@ -1130,6 +1130,7 @@ export async function addGoodsReturn(returnData: Omit<GoodsReturn, 'id' | 'slipU
     
     const updates: Record<string, any> = {};
     const rawBoardKey = getStockKeyForRawBoardItem(returnData.item);
+    const totalReturned = (returnData.aGradeQuantity || 0) + (returnData.bGradeQuantity || 0);
 
     // Handle A-Grade returns by adding to ready stock
     if (returnData.aGradeQuantity && returnData.aGradeQuantity > 0) {
@@ -1143,6 +1144,11 @@ export async function addGoodsReturn(returnData: Omit<GoodsReturn, 'id' | 'slipU
     // Handle B-Grade returns by adding to raw board B-Grade stock
     if (returnData.bGradeQuantity && returnData.bGradeQuantity > 0) {
         updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(returnData.bGradeQuantity);
+    }
+    
+    // Decrement the total dispatched count
+    if (totalReturned > 0) {
+        updates[`inventory/rawBoardStock/${rawBoardKey}/totalDispatched`] = increment(-totalReturned);
     }
     
     updates[`goodsReturns/${newId}`] = newReturnData;
@@ -1162,6 +1168,7 @@ export async function updateGoodsReturn(
     
     const aGradeDiff = newAGrade - (originalReturn.aGradeQuantity || 0);
     const bGradeDiff = newBGrade - (originalReturn.bGradeQuantity || 0);
+    const totalReturnedDiff = aGradeDiff + bGradeDiff;
 
     const updates: Record<string, any> = {};
     updates[`goodsReturns/${originalReturn.id}/aGradeQuantity`] = newAGrade;
@@ -1196,6 +1203,10 @@ export async function updateGoodsReturn(
         updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(bGradeDiff);
     }
     
+    if (totalReturnedDiff !== 0) {
+        updates[`inventory/rawBoardStock/${rawBoardKey}/totalDispatched`] = increment(-totalReturnedDiff);
+    }
+    
     await update(ref(db), updates);
 }
 
@@ -1204,6 +1215,8 @@ export async function deleteGoodsReturn(returnToDelete: GoodsReturn): Promise<vo
     
     const updates: Record<string, any> = {};
     updates[`goodsReturns/${returnToDelete.id}`] = null; // Mark for deletion
+
+    const totalReturned = (returnToDelete.aGradeQuantity || 0) + (returnToDelete.bGradeQuantity || 0);
 
     // Revert inventory updates
     const rawBoardKey = getStockKeyForRawBoardItem(returnToDelete.item);
@@ -1216,6 +1229,11 @@ export async function deleteGoodsReturn(returnToDelete: GoodsReturn): Promise<vo
     }
     if (returnToDelete.bGradeQuantity && returnToDelete.bGradeQuantity > 0) {
         updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(-returnToDelete.bGradeQuantity);
+    }
+
+    // Increment dispatched count back
+    if (totalReturned > 0) {
+        updates[`inventory/rawBoardStock/${rawBoardKey}/totalDispatched`] = increment(totalReturned);
     }
     
      if (returnToDelete.slipUrl) {
@@ -1268,6 +1286,7 @@ export async function migratePackingQuantities(): Promise<{ processed: number, u
 
     return { processed: processedCount, updated: updatedCount };
 }
+
 
 
 
