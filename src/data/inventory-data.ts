@@ -54,15 +54,15 @@ export async function updateRawBoardStock(updates: Record<string, Partial<RawBoa
 export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | null, newItems: OrderItem[], existingUpdates: Record<string, any> = {}): Promise<Record<string, any>> {
     const stockChanges: Record<string, { orderChange: number; readyChange: number }> = {};
 
-    // Helper to process an item and update the stockChanges map
-    const processItem = (item: OrderItem, factor: 1 | -1) => {
+    // Helper to add a change to the map
+    const addChange = (item: OrderItem, factor: 1 | -1) => {
         if (item.isFulfilledFromStock) return; // Skip items fulfilled from ready stock
 
         const key = getStockKeyForRawBoardItem(item);
         if (!stockChanges[key]) {
             stockChanges[key] = { orderChange: 0, readyChange: 0 };
         }
-
+        
         const isProductionStatus = ['In Production', 'Completed', 'Pending Packing'].includes(item.orderItemStatus || '');
 
         if (isProductionStatus) {
@@ -71,13 +71,37 @@ export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | nu
             stockChanges[key].orderChange += item.quantity * factor;
         }
     };
-
-    // Revert old items' impact
-    (oldItems || []).forEach(item => processItem(item, -1));
-
-    // Apply new items' impact
-    (newItems || []).forEach(item => processItem(item, 1));
     
+    // Revert old items' impact completely
+    (oldItems || []).forEach(item => {
+        const key = getStockKeyForRawBoardItem(item);
+        if (!stockChanges[key]) {
+            stockChanges[key] = { orderChange: 0, readyChange: 0 };
+        }
+        // Always decrement the order quantity as this reservation is now void
+        stockChanges[key].orderChange -= item.quantity;
+    });
+
+    // Apply new items' impact as if they are brand new
+    (newItems || []).forEach(item => {
+        if (item.isFulfilledFromStock) return;
+
+        const key = getStockKeyForRawBoardItem(item);
+        if (!stockChanges[key]) {
+            stockChanges[key] = { orderChange: 0, readyChange: 0 };
+        }
+        
+        const isProductionStatus = ['In Production', 'Completed', 'Pending Packing'].includes(item.orderItemStatus || '');
+
+        if (isProductionStatus) {
+            // New item is already in a production state
+            stockChanges[key].readyChange += item.quantity;
+        } else {
+            // New item is in a pre-production state (e.g., Draft)
+            stockChanges[key].orderChange += item.quantity;
+        }
+    });
+
     // Apply aggregated changes to the final updates object
     for (const key in stockChanges) {
         const { orderChange, readyChange } = stockChanges[key];
@@ -1291,3 +1315,4 @@ export async function migratePackingQuantities(): Promise<{ processed: number, u
 
     return { processed: processedCount, updated: updatedCount };
 }
+
