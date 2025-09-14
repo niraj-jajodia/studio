@@ -59,9 +59,10 @@ export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | nu
             .filter(item => !item.isFulfilledFromStock)
             .reduce((acc, item) => {
                 const key = getStockKeyForRawBoardItem(item);
-                const quantity = item.quantity; // Use full quantity for these calculations
+                const quantity = item.quantity;
                 const isDraft = (item.orderItemStatus === 'Draft' || !item.orderItemStatus);
                 const isProduction = ['In Production', 'Pending Packing', 'Completed'].includes(item.orderItemStatus || '');
+                const producedQty = quantity - (item.remainingqty ?? 0);
 
                 if (!acc[key]) {
                     acc[key] = { order: 0, ready: 0 };
@@ -70,13 +71,16 @@ export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | nu
                 if (isDraft) {
                     acc[key].order += quantity;
                 } else if (isProduction) {
-                    acc[key].ready += quantity;
+                    // When an item is in a production status, the 'totalReady' should reflect the produced amount,
+                    // and 'totalOrder' should reflect the amount yet to be produced.
+                    acc[key].ready += producedQty > 0 ? producedQty : quantity;
+                    acc[key].order += item.remainingqty ?? 0;
                 }
 
                 return acc;
             }, {} as Record<string, { order: number, ready: number }>);
     };
-
+    
     const oldMap = getStockMap(oldItems || []);
     const newMap = getStockMap(newItems || []);
 
