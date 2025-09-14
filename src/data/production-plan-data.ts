@@ -4,6 +4,7 @@ import { db } from "@/lib/firebase";
 import { DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PaperRollStockItem, PackingPlanEntry, OrderItem, ProductionShift, RawBoardStockItem, AcRoomPaperStockItem, FulfillPaperInventoryMapping, Order, KettlePlanEntry } from "@/lib/types";
 import { get, ref, remove, set, push, update, increment, query, orderByChild, equalTo } from "firebase/database";
 import { getOrderByIdFirebase, updateOrderFirebase } from "./firebase-data";
+import { getProductionReportEntry } from "./production-reports-data";
 
 const getDryerPlanRefForDate = (date: string) => ref(db, `productionPlan/${date}/dryer`);
 const getPress1PlanRefForDate = (date: string) => ref(db, `productionPlan/${date}/press1`);
@@ -297,7 +298,7 @@ export async function deletePress1PlanEntry(date: string, entryId: string): Prom
         throw new Error(`Plan entry ${entryId} not found for deletion.`);
     }
     const entryToDelete: Press1PlanEntry = snapshot.val();
-    const stockUpdates: Record<string, any> = {};
+    const updates: Record<string, any> = {};
 
     const mappingResult = await findMappingByPlanId(entryId);
     
@@ -313,7 +314,7 @@ export async function deletePress1PlanEntry(date: string, entryId: string): Prom
         orderItemId = mapping.orderItemId;
         plannedQuantity = mapping.orderItem?.plannedQuantity ?? entryToDelete.plannedQuantity;
         // Mark the mapping for deletion
-        stockUpdates[`fulfillPaperInventoryMapping/${mappingKey}`] = null;
+        updates[`fulfillPaperInventoryMapping/${mappingKey}`] = null;
     } else {
         // Fallback for older entries without a mapping
         paperAllocations = entryToDelete.selectedPaper;
@@ -328,7 +329,7 @@ export async function deletePress1PlanEntry(date: string, entryId: string): Prom
             for (const stockKey in paperAllocations[designName]) {
                 const qty = paperAllocations[designName][stockKey];
                 if (qty > 0) {
-                    stockUpdates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(qty * -1);
+                    updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(qty * -1);
                 }
             }
         }
@@ -365,10 +366,10 @@ export async function deletePress1PlanEntry(date: string, entryId: string): Prom
     }
     
     // Delete the plan entry itself
-    stockUpdates[`productionPlan/${date}/press1/${entryId}`] = null;
+    updates[`productionPlan/${date}/press1/${entryId}`] = null;
 
-    if (Object.keys(stockUpdates).length > 0) {
-        await update(ref(db), stockUpdates);
+    if (Object.keys(updates).length > 0) {
+        await update(ref(db), updates);
     } else {
         await remove(entryRef);
     }
@@ -461,7 +462,7 @@ export async function deletePress2PlanEntry(date: string, entryId: string): Prom
         throw new Error(`Plan entry ${entryId} not found for deletion.`);
     }
     const entryToDelete: Press2PlanEntry = snapshot.val();
-    const stockUpdates: Record<string, any> = {};
+    const updates: Record<string, any> = {};
 
     const mappingResult = await findMappingByPlanId(entryId);
 
@@ -477,7 +478,7 @@ export async function deletePress2PlanEntry(date: string, entryId: string): Prom
         orderItemId = mapping.orderItemId;
         plannedQuantity = mapping.orderItem?.plannedQuantity ?? entryToDelete.plannedQuantity;
         // Mark the mapping for deletion
-        stockUpdates[`fulfillPaperInventoryMapping/${mappingKey}`] = null;
+        updates[`fulfillPaperInventoryMapping/${mappingKey}`] = null;
     } else {
         // Fallback for older entries without a mapping
         paperAllocations = entryToDelete.selectedPaper;
@@ -492,7 +493,7 @@ export async function deletePress2PlanEntry(date: string, entryId: string): Prom
             for (const stockKey in paperAllocations[designName]) {
                 const qty = paperAllocations[designName][stockKey];
                 if (qty > 0) {
-                    stockUpdates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(qty * -1);
+                    updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(qty * -1);
                 }
             }
         }
@@ -529,10 +530,10 @@ export async function deletePress2PlanEntry(date: string, entryId: string): Prom
     }
     
     // Delete the plan entry itself
-    stockUpdates[`productionPlan/${date}/press2/${entryId}`] = null;
+    updates[`productionPlan/${date}/press2/${entryId}`] = null;
 
-    if (Object.keys(stockUpdates).length > 0) {
-        await update(ref(db), stockUpdates);
+    if (Object.keys(updates).length > 0) {
+        await update(ref(db), updates);
     } else {
         await remove(entryRef);
     }
