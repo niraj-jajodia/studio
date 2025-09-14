@@ -84,24 +84,24 @@ function ErrorDetailModal({ error, onClose }: { error: string | null; onClose: (
     if (!error) return null;
     return (
         <AlertDialog open={!!error} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle className="flex items-center gap-2">
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle className="flex items-center gap-2">
                         <AlertTriangle className="text-destructive"/>
                         An Error Occurred
-                    </DialogTitle>
-                    <DialogDescription>
+                    </AlertDialogTitle>
+                    <AlertDialogDescription>
                         There was an issue saving the report. Please see the technical details below.
-                    </DialogDescription>
-                </DialogHeader>
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
                 <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm font-mono overflow-y-auto max-h-60">
                     <p className="font-bold text-foreground">Error Details:</p>
                     <p>{error}</p>
                 </div>
-                <DialogFooter>
+                <AlertDialogFooter>
                     <Button variant="outline" onClick={onClose}>Close</Button>
-                </DialogFooter>
-            </DialogContent>
+                </AlertDialogFooter>
+            </AlertDialogContent>
         </AlertDialog>
     )
 }
@@ -183,12 +183,12 @@ export function ProductionReportCard({ item, machine, date, report: initialRepor
                 const stock = await getPaperRollStock();
                 const stockKey = `${dryerItem.design.replace(/[.$#[\]/]/g, '_')}-${dryerItem.width}`;
                 const paperStock = stock[stockKey];
+                let openingWeight = 0;
                 if (paperStock) {
                     const gross = (paperStock.totalProcured || 0) - (paperStock.usedWeight || 0) - (paperStock.damagedWeight || 0) - (paperStock.inventoryAdjustment || 0);
-                    setOpeningWeight(gross + (report?.paperUsed || 0) + (report?.paperWastage || 0)); 
-                } else {
-                    setOpeningWeight(0);
+                    openingWeight = gross + (report?.paperUsed || 0) + (report?.paperWastage || 0); 
                 }
+                setOpeningWeight(openingWeight);
             }
         } catch(e) {
             console.error("Error fetching report data for card:", e);
@@ -221,12 +221,7 @@ export function ProductionReportCard({ item, machine, date, report: initialRepor
     const handleFormSubmit = async (data: ReportFormValues) => {
         setIsLoading(true);
         try {
-            const reportDataWithWeights = {
-                ...data,
-                openingWeight: machine === 'dryer' ? openingWeight : undefined,
-                closingWeight: machine === 'dryer' ? closingWeight : undefined,
-            };
-            await addProductionReportEntry(dateString, machine, item.id, reportDataWithWeights, existingReport, item);
+            await addProductionReportEntry(dateString, machine, item.id, data, existingReport, item);
             toast({ title: "Success", description: "Production report has been saved." });
             setIsModalOpen(false);
             // After saving, update the existingReport state to reflect the new data in the card
