@@ -1,6 +1,7 @@
+
 export function Footer() {
   return (
-    <footer className="mt-auto flex justify-center py-8 pb-24 md:pb-8">
+    <footer className="flex justify-center py-8">
       <img
         src="https://firebasestorage.googleapis.com/v0/b/juordermanagement.firebasestorage.app/o/resources%2FFooter.png?alt=media"
         alt="JU Polymers Contact Info"

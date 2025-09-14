@@ -27,7 +27,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
 import Link from "next/link";
@@ -41,6 +41,7 @@ import { NotificationsPopover } from "../notifications/notifications-popover";
 import { useRouter } from "next/navigation";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip";
 import { CalculatorComponent } from "../calculator";
+import { Footer } from "./footer";
 
 export function Header() {
   const { user, userDetails, logout } = useAuth();
@@ -159,6 +160,11 @@ export function Header() {
                     This application and all associated data are the confidential and proprietary property of J.U. Polymers Pvt. Ltd. Unauthorized access, use, reproduction, or distribution of any part of this application or its data is strictly prohibited.
                 </DialogDescription>
             </DialogHeader>
+            <DialogFooter className="pt-4">
+                <div className="w-full -mb-16">
+                    <Footer />
+                </div>
+            </DialogFooter>
         </DialogContent>
       </Dialog>
 
