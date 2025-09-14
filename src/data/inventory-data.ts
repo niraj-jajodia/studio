@@ -53,37 +53,30 @@ export async function updateRawBoardStock(updates: Record<string, Partial<RawBoa
 
 export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | null, newItems: OrderItem[], existingUpdates: Record<string, any> = {}): Promise<Record<string, any>> {
     const stockChanges: Record<string, { orderChange: number; readyChange: number }> = {};
-    const oldItemsMap = new Map((oldItems || []).map(item => [item.id, item]));
 
-    // Revert inventory for old items
-    for (const oldItem of (oldItems || [])) {
-        if (oldItem.isFulfilledFromStock) continue;
-        const key = getStockKeyForRawBoardItem(oldItem);
-        if (!stockChanges[key]) stockChanges[key] = { orderChange: 0, readyChange: 0 };
-        
-        const isProductionStatus = ['In Production', 'Pending Packing', 'Completed'].includes(oldItem.orderItemStatus || '');
-        if (isProductionStatus) {
-            // This item's quantity was considered 'ready' in inventory terms
-            stockChanges[key].readyChange -= oldItem.quantity;
-        } else {
-            // This item's quantity was blocking 'order' stock
-            stockChanges[key].orderChange -= oldItem.quantity;
+    // Helper to process an item and update the stockChanges map
+    const processItem = (item: OrderItem, factor: 1 | -1) => {
+        if (item.isFulfilledFromStock) return; // Skip items fulfilled from ready stock
+
+        const key = getStockKeyForRawBoardItem(item);
+        if (!stockChanges[key]) {
+            stockChanges[key] = { orderChange: 0, readyChange: 0 };
         }
-    }
 
-    // Apply inventory for new items
-    for (const newItem of (newItems || [])) {
-        if (newItem.isFulfilledFromStock) continue;
-        const key = getStockKeyForRawBoardItem(newItem);
-        if (!stockChanges[key]) stockChanges[key] = { orderChange: 0, readyChange: 0 };
+        const isProductionStatus = ['In Production', 'Completed', 'Pending Packing'].includes(item.orderItemStatus || '');
 
-        const isProductionStatus = ['In Production', 'Pending Packing', 'Completed'].includes(newItem.orderItemStatus || '');
         if (isProductionStatus) {
-            stockChanges[key].readyChange += newItem.quantity;
+            stockChanges[key].readyChange += item.quantity * factor;
         } else {
-            stockChanges[key].orderChange += newItem.quantity;
+            stockChanges[key].orderChange += item.quantity * factor;
         }
-    }
+    };
+
+    // Revert old items' impact
+    (oldItems || []).forEach(item => processItem(item, -1));
+
+    // Apply new items' impact
+    (newItems || []).forEach(item => processItem(item, 1));
     
     // Apply aggregated changes to the final updates object
     for (const key in stockChanges) {
@@ -576,7 +569,6 @@ export async function updateRawBoardSupply(supplyId: string, supplyData: Omit<Ra
         ...restOfData,
         updatedAt: new Date().toISOString(),
     };
-    
     if (reportFile) {
         const uploadResult = await uploadRawBoardReport(supplyId, reportFile);
         updates.reportUrl = uploadResult.url;
