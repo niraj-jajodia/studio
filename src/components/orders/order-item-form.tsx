@@ -178,7 +178,12 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
         onSave(itemWithWeight);
     };
 
-    const handleSave = form.handleSubmit(async (data) => {
+    const handleSave = async () => {
+        const isValid = await form.trigger();
+        if (!isValid) return;
+
+        const data = form.getValues();
+
         if (isEditing) {
             onSave(data);
             return;
@@ -211,7 +216,7 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
         }
 
         proceedWithSave(data);
-    });
+    };
 
     const handleClear = () => {
         form.reset({
