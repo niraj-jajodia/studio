@@ -17,6 +17,7 @@ const rawBoardStockRef = ref(db, 'inventory/rawBoardStock');
 const fulfillPaperInventoryMappingRef = ref(db, 'fulfillPaperInventoryMapping');
 
 
+
 // --- Dryer Plan ---
 
 export const calculateWeight = (entry: { quantity?: number; paperSize?: string }): number => {
@@ -721,6 +722,33 @@ export async function freezeDay(dateString: string): Promise<void> {
             }
         }
     }
+
+    // Press 1 & 2: Release blocked AC-Room paper for unplanned items
+    const press1EntriesSnapshot = await get(getPress1PlanRefForDate(dateString));
+    if (press1EntriesSnapshot.exists()) {
+        const press1Entries: Record<string, Press1PlanEntry> = press1EntriesSnapshot.val();
+        for (const entryId in press1Entries) {
+            if (!dailyReports.press1 || !dailyReports.press1[entryId]) {
+                const mappingResult = await findMappingByPlanId(entryId);
+                if (mappingResult?.mapping.paperAllocations) {
+                    await updateBlockedPaperForPress(updates, mappingResult.mapping.paperAllocations, -1);
+                }
+            }
+        }
+    }
+
+    const press2EntriesSnapshot = await get(getPress2PlanRefForDate(dateString));
+    if (press2EntriesSnapshot.exists()) {
+        const press2Entries: Record<string, Press2PlanEntry> = press2EntriesSnapshot.val();
+        for (const entryId in press2Entries) {
+            if (!dailyReports.press2 || !dailyReports.press2[entryId]) {
+                const mappingResult = await findMappingByPlanId(entryId);
+                if (mappingResult?.mapping.paperAllocations) {
+                    await updateBlockedPaperForPress(updates, mappingResult.mapping.paperAllocations, -1);
+                }
+            }
+        }
+    }
     
     return update(ref(db), updates);
 }
@@ -734,8 +762,4 @@ export async function unfreezeDay(dateString: string): Promise<void> {
 }
     
 
-
-
-
-
-
+    
