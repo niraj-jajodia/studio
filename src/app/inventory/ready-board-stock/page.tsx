@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -76,8 +75,7 @@ export default function ReadyBoardStockPage() {
         boardType: "",
         thickness: "",
         size: "",
-        design1: "",
-        design2: "",
+        design: "",
     });
 
     const form = useForm<AddStockFormValues>({
@@ -299,8 +297,7 @@ export default function ReadyBoardStockPage() {
             const boardTypeFilter = filters.boardType.toLowerCase();
             const thicknessFilter = filters.thickness.toLowerCase();
             const sizeFilter = filters.size.toLowerCase();
-            const design1Filter = filters.design1.toLowerCase();
-            const design2Filter = filters.design2.toLowerCase();
+            const designFilter = filters.design.toLowerCase();
 
             const textMatch = !textFilter ||
                 (item.orderId || "").toLowerCase().includes(textFilter) ||
@@ -309,19 +306,28 @@ export default function ReadyBoardStockPage() {
             const boardTypeMatch = !boardTypeFilter || (item.boardType || "").toLowerCase().includes(boardTypeFilter);
             const thicknessMatch = !thicknessFilter || String(item.thickness).includes(thicknessFilter);
             const sizeMatch = !sizeFilter || (item.size || "").toLowerCase().includes(sizeFilter);
-            const design1Match = !design1Filter || (item.side1Design || "").toLowerCase().includes(design1Filter);
-            const design2Match = !design2Filter || (item.side2Design || "").toLowerCase().includes(design2Filter);
+            const designMatch = !designFilter ||
+                (item.side1Design || "").toLowerCase().includes(designFilter) ||
+                (item.side2Design || "").toLowerCase().includes(designFilter);
             
-            return textMatch && boardTypeMatch && thicknessMatch && sizeMatch && design1Match && design2Match;
+            return textMatch && boardTypeMatch && thicknessMatch && sizeMatch && designMatch;
         });
     }, [stockData, filters]);
     
      const handleFilterChange = (field: keyof typeof filters, value: string) => {
         setFilters(prev => ({...prev, [field]: value}));
     };
+
+    const handleToggleFilter = () => {
+        const newVisibility = !isFilterVisible;
+        if (!newVisibility) { // When hiding the filters
+            handleResetFilters();
+        }
+        setIsFilterVisible(newVisibility);
+    };
     
     const handleResetFilters = () => {
-        setFilters({ text: "", boardType: "", thickness: "", size: "", design1: "", design2: "" });
+        setFilters({ text: "", boardType: "", thickness: "", size: "", design: "" });
     }
 
     const handleQuantityChange = (index: number, field: 'orderQuantity' | 'readyQuantity', value: string) => {
@@ -536,7 +542,12 @@ export default function ReadyBoardStockPage() {
                                 <TooltipProvider>
                                     <Tooltip>
                                         <TooltipTrigger asChild>
-                                            <Button variant="outline" size="icon" onClick={() => setIsFilterVisible(!isFilterVisible)}>
+                                            <Button
+                                                variant="outline"
+                                                size="icon"
+                                                onClick={handleToggleFilter}
+                                                className={cn(isFilterVisible && "bg-accent text-accent-foreground")}
+                                            >
                                                 <Filter className="h-4 w-4" />
                                             </Button>
                                         </TooltipTrigger>
@@ -600,10 +611,7 @@ export default function ReadyBoardStockPage() {
                                     <Input placeholder="Filter by Board Type..." value={filters.boardType} onChange={(e) => handleFilterChange('boardType', e.target.value)} />
                                     <Input placeholder="Filter by Thickness..." value={filters.thickness} onChange={(e) => handleFilterChange('thickness', e.target.value)} />
                                     <Input placeholder="Filter by Size..." value={filters.size} onChange={(e) => handleFilterChange('size', e.target.value)} />
-                                </div>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                                    <Input placeholder="Filter by Design 1..." value={filters.design1} onChange={(e) => handleFilterChange('design1', e.target.value)} className="lg:col-start-1" />
-                                    <Input placeholder="Filter by Design 2..." value={filters.design2} onChange={(e) => handleFilterChange('design2', e.target.value)} />
+                                    <Input placeholder="Filter by Design..." value={filters.design} onChange={(e) => handleFilterChange('design', e.target.value)} className="lg:col-span-1" />
                                     <Button variant="ghost" onClick={handleResetFilters} className="lg:col-start-4">
                                         Reset All Filters
                                     </Button>
