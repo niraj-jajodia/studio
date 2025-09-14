@@ -53,56 +53,51 @@ export async function updateRawBoardStock(updates: Record<string, Partial<RawBoa
 
 export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | null, newItems: OrderItem[], existingUpdates: Record<string, any> = {}): Promise<Record<string, any>> {
     const stockChanges: Record<string, { orderChange: number; readyChange: number }> = {};
+    const productionStatuses = ['In Production', 'Completed', 'Pending Packing'];
 
-    // Helper to add a change to the map
-    const addChange = (item: OrderItem, factor: 1 | -1) => {
-        if (item.isFulfilledFromStock) return; // Skip items fulfilled from ready stock
-
-        const key = getStockKeyForRawBoardItem(item);
+    // Helper to process changes
+    const addChange = (key: string, orderDelta: number, readyDelta: number) => {
         if (!stockChanges[key]) {
             stockChanges[key] = { orderChange: 0, readyChange: 0 };
         }
-        
-        const isProductionStatus = ['In Production', 'Completed', 'Pending Packing'].includes(item.orderItemStatus || '');
-
-        if (isProductionStatus) {
-            stockChanges[key].readyChange += item.quantity * factor;
-        } else {
-            stockChanges[key].orderChange += item.quantity * factor;
-        }
+        stockChanges[key].orderChange += orderDelta;
+        stockChanges[key].readyChange += readyDelta;
     };
-    
-    // Revert old items' impact completely
-    (oldItems || []).forEach(item => {
-        const key = getStockKeyForRawBoardItem(item);
-        if (!stockChanges[key]) {
-            stockChanges[key] = { orderChange: 0, readyChange: 0 };
-        }
-        // Always decrement the order quantity as this reservation is now void
-        stockChanges[key].orderChange -= item.quantity;
-    });
 
-    // Apply new items' impact as if they are brand new
+    // 1. Revert the impact of all old items
+    (oldItems || []).forEach(item => {
+        if (item.isFulfilledFromStock) return;
+        
+        const key = getStockKeyForRawBoardItem(item);
+        const isProduction = productionStatuses.includes(item.orderItemStatus || '');
+        
+        // As per instruction: decrement totalOrder by remainingqty, and do NOT touch totalReady for production items.
+        // For non-production items, decrement totalOrder by the full quantity.
+        const orderQtyToRevert = isProduction ? (item.remainingqty ?? 0) : item.quantity;
+        
+        if (orderQtyToRevert > 0) {
+            addChange(key, -orderQtyToRevert, 0);
+        }
+        // No changes to totalReady on reversion of old items
+    });
+    
+    // 2. Apply the impact of all new items
     (newItems || []).forEach(item => {
         if (item.isFulfilledFromStock) return;
-
-        const key = getStockKeyForRawBoardItem(item);
-        if (!stockChanges[key]) {
-            stockChanges[key] = { orderChange: 0, readyChange: 0 };
-        }
         
-        const isProductionStatus = ['In Production', 'Completed', 'Pending Packing'].includes(item.orderItemStatus || '');
-
-        if (isProductionStatus) {
-            // New item is already in a production state
-            stockChanges[key].readyChange += item.quantity;
+        const key = getStockKeyForRawBoardItem(item);
+        const isProduction = productionStatuses.includes(item.orderItemStatus || '');
+        
+        if (isProduction) {
+            // A new item moving to production increases totalReady
+            addChange(key, 0, item.quantity);
         } else {
-            // New item is in a pre-production state (e.g., Draft)
-            stockChanges[key].orderChange += item.quantity;
+            // A new item in draft/pending increases totalOrder
+            addChange(key, item.quantity, 0);
         }
     });
 
-    // Apply aggregated changes to the final updates object
+    // 3. Apply the aggregated changes to the final updates object
     for (const key in stockChanges) {
         const { orderChange, readyChange } = stockChanges[key];
         if (orderChange !== 0) {
@@ -1316,3 +1311,6 @@ export async function migratePackingQuantities(): Promise<{ processed: number, u
     return { processed: processedCount, updated: updatedCount };
 }
 
+
+
+    
