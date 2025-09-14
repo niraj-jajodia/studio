@@ -1,7 +1,7 @@
 
 
 import { db, storage } from "@/lib/firebase";
-import { AcRoomPaperStockItem, ChemicalStockItem, OrderItem, PaperRollSupply, PvcStockItem, RawBoardStockItem, RawBoardSupply, ReadyBoardStockItem, ChemicalSupply, PvcSupply, StockAllocation, Order, FulfillInventoryMapping, GoodsReturn, PackingPlanEntry } from "@/lib/types";
+import { AcRoomPaperStockItem, ChemicalStockItem, OrderItem, PaperRollSupply, PvcStockItem, RawBoardStockItem, RawBoardSupply, ReadyBoardStockItem, ChemicalSupply, PvcSupply, StockAllocation, Order, FulfillInventoryMapping, GoodsReturn, PackingPlanEntry, ProductionShift } from "@/lib/types";
 import { get, ref, update, push, set, increment, remove, query, orderByChild, equalTo, onValue } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
 import { getOrderByIdFirebase, updateOrderFirebase } from "./firebase-data";
@@ -53,73 +53,39 @@ export async function updateRawBoardStock(updates: Record<string, Partial<RawBoa
 
 export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | null, newItems: OrderItem[], existingUpdates: Record<string, any> = {}): Promise<Record<string, any>> {
     const stockChanges: Record<string, { orderChange: number; readyChange: number }> = {};
-    
-    // Helper to aggregate changes
-    const applyChange = (item: OrderItem, multiplier: 1 | -1) => {
-        if (item.isFulfilledFromStock) return; // Skip fulfilled items
+    const oldItemsMap = new Map((oldItems || []).map(item => [item.id, item]));
 
-        const key = getStockKeyForRawBoardItem(item);
-        if (!stockChanges[key]) {
-            stockChanges[key] = { orderChange: 0, readyChange: 0 };
-        }
-
-        const isProductionStatus = ['In Production', 'Pending Packing', 'Completed'].includes(item.orderItemStatus || '');
+    // Revert inventory for old items
+    for (const oldItem of (oldItems || [])) {
+        if (oldItem.isFulfilledFromStock) continue;
+        const key = getStockKeyForRawBoardItem(oldItem);
+        if (!stockChanges[key]) stockChanges[key] = { orderChange: 0, readyChange: 0 };
         
+        const isProductionStatus = ['In Production', 'Pending Packing', 'Completed'].includes(oldItem.orderItemStatus || '');
         if (isProductionStatus) {
-            // For production items, only readyChange is relevant. We only revert the un-produced portion.
-             if(multiplier === -1) { // Only revert if it's an old item
-                stockChanges[key].readyChange += (item.quantity - (item.remainingqty ?? 0)) * multiplier;
-             }
+            // This item's quantity was considered 'ready' in inventory terms
+            stockChanges[key].readyChange -= oldItem.quantity;
         } else {
-            // For pre-production items, only orderChange is relevant
-            stockChanges[key].orderChange += item.quantity * multiplier;
+            // This item's quantity was blocking 'order' stock
+            stockChanges[key].orderChange -= oldItem.quantity;
         }
-    };
-    
-    // Step 1: Revert all old items.
-    (oldItems || []).forEach(item => {
-        if (item.isFulfilledFromStock) return;
+    }
 
-        const key = getStockKeyForRawBoardItem(item);
-        if (!stockChanges[key]) {
-            stockChanges[key] = { orderChange: 0, readyChange: 0 };
-        }
+    // Apply inventory for new items
+    for (const newItem of (newItems || [])) {
+        if (newItem.isFulfilledFromStock) continue;
+        const key = getStockKeyForRawBoardItem(newItem);
+        if (!stockChanges[key]) stockChanges[key] = { orderChange: 0, readyChange: 0 };
 
-        const isProductionStatus = ['In Production', 'Pending Packing', 'Completed'].includes(item.orderItemStatus || '');
-        
-        if(isProductionStatus) {
-             // If item was in production, its unproduced part was in 'totalOrder' and produced part was in 'totalReady'
-             const unproducedQty = item.remainingqty ?? 0;
-             const producedQty = item.quantity - unproducedQty;
-             stockChanges[key].orderChange -= unproducedQty;
-             // DO NOT TOUCH totalReady
-        } else {
-            // If item was in draft/pending, its entire quantity was in 'totalOrder'
-            stockChanges[key].orderChange -= item.quantity;
-        }
-
-    });
-
-    // Step 2: Apply all new items as if they are brand new.
-    (newItems || []).forEach(item => {
-        if (item.isFulfilledFromStock) return;
-
-        const key = getStockKeyForRawBoardItem(item);
-        if (!stockChanges[key]) {
-            stockChanges[key] = { orderChange: 0, readyChange: 0 };
-        }
-        
-        const isProductionStatus = ['In Production', 'Pending Packing', 'Completed'].includes(item.orderItemStatus || '');
-
+        const isProductionStatus = ['In Production', 'Pending Packing', 'Completed'].includes(newItem.orderItemStatus || '');
         if (isProductionStatus) {
-            stockChanges[key].readyChange += item.quantity;
+            stockChanges[key].readyChange += newItem.quantity;
         } else {
-            stockChanges[key].orderChange += item.quantity;
+            stockChanges[key].orderChange += newItem.quantity;
         }
-    });
-
-
-    // Step 3: Apply aggregated changes to the final updates object.
+    }
+    
+    // Apply aggregated changes to the final updates object
     for (const key in stockChanges) {
         const { orderChange, readyChange } = stockChanges[key];
         if (orderChange !== 0) {
@@ -132,6 +98,7 @@ export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | nu
 
     return existingUpdates;
 }
+
 
 
 export async function getPaperRollStock(): Promise<Record<string, PaperRollStockItem>> {
@@ -632,10 +599,10 @@ export async function updateRawBoardSupply(supplyId: string, supplyData: Omit<Ra
         const bGradeDiff = newB - oldB;
 
         if (aGradeDiff !== 0) {
-            updates[`${key}/totalProcured`] = increment(aGradeDiff);
+            stockUpdates[`${key}/totalProcured`] = increment(aGradeDiff);
         }
         if (bGradeDiff !== 0) {
-            updates[`${key}/totalBGrade`] = increment(bGradeDiff);
+            stockUpdates[`${key}/totalBGrade`] = increment(bGradeDiff);
         }
     });
 
