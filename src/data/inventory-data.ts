@@ -55,7 +55,7 @@ export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | nu
     const stockChanges: Record<string, { orderChange: number; readyChange: number }> = {};
     const productionStatuses = ['In Production', 'Pending Packing', 'Completed'];
 
-    // Helper to aggregate changes for each stock key
+    // Helper to aggregate changes
     const addChange = (key: string, orderDelta: number, readyDelta: number) => {
         if (!stockChanges[key]) {
             stockChanges[key] = { orderChange: 0, readyChange: 0 };
@@ -64,33 +64,34 @@ export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | nu
         stockChanges[key].readyChange += readyDelta;
     };
 
-    // 1. Revert the inventory impact of all old items
+    // 1. Revert inventory impact of old items
     (oldItems || []).forEach(item => {
-        if (item.isFulfilledFromStock) return; 
+        if (item.isFulfilledFromStock) return; // Handled separately
         
         const key = getStockKeyForRawBoardItem(item);
         const isProduction = productionStatuses.includes(item.orderItemStatus || '');
         
         if (isProduction) {
-            // Revert order quantity by the *remaining* amount and ready quantity by the *produced* amount
-            const producedQty = item.quantity - (item.remainingqty ?? 0);
-            addChange(key, -(item.remainingqty ?? 0), -producedQty);
+            // Revert the unproduced part from totalOrder
+            addChange(key, -(item.remainingqty ?? 0), 0);
         } else {
-            // If it was just in draft/pending, only revert the order quantity
+            // Revert the full quantity from totalOrder if it was pre-production
             addChange(key, -item.quantity, 0);
         }
     });
-    
-    // 2. Apply the inventory impact of all new items
+
+    // 2. Apply inventory impact of new items
     (newItems || []).forEach(item => {
-        if (item.isFulfilledFromStock) return; 
+        if (item.isFulfilledFromStock) return;
 
         const key = getStockKeyForRawBoardItem(item);
         const isProduction = productionStatuses.includes(item.orderItemStatus || '');
 
         if (isProduction) {
-            addChange(key, 0, item.quantity);
+            // If a new item is somehow already in production (e.g., duplication logic), it affects ready stock
+             addChange(key, 0, item.quantity);
         } else {
+            // New or reverted-to-draft items affect order stock
             addChange(key, item.quantity, 0);
         }
     });
@@ -1308,6 +1309,7 @@ export async function migratePackingQuantities(): Promise<{ processed: number, u
 
     return { processed: processedCount, updated: updatedCount };
 }
+
 
 
 
