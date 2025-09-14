@@ -49,29 +49,26 @@ export async function updateRawBoardStock(updates: Record<string, Partial<RawBoa
 
 export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | null, newItems: OrderItem[], existingUpdates: Record<string, any> = {}): Promise<Record<string, any>> {
     const updates = { ...existingUpdates };
-
-    // Filter for items that are in 'Draft' or initial status, as only these affect the totalOrder count.
-    const oldDraftQtyMap = (oldItems || [])
-        .filter(item => !item.isFulfilledFromStock && (item.orderItemStatus === 'Draft' || !item.orderItemStatus))
-        .reduce((acc, item) => {
-            const key = `${item.boardType}-${String(item.thickness).replace('.', '_')}-${item.size}`;
-            acc[key] = (acc[key] || 0) + item.quantity;
-            return acc;
-        }, {} as Record<string, number>);
     
-    const newDraftQtyMap = (newItems || [])
-        .filter(item => !item.isFulfilledFromStock && (item.orderItemStatus === 'Draft' || !item.orderItemStatus))
-        .reduce((acc, item) => {
-            const key = `${item.boardType}-${String(item.thickness).replace('.', '_')}-${item.size}`;
-            acc[key] = (acc[key] || 0) + item.quantity;
-            return acc;
-        }, {} as Record<string, number>);
+    const getQtyMap = (items: OrderItem[]) => {
+        return items
+            .filter(item => !item.isFulfilledFromStock && (item.orderItemStatus === 'Draft' || item.orderItemStatus === 'In Production' || !item.orderItemStatus))
+            .reduce((acc, item) => {
+                const key = `${item.boardType}-${String(item.thickness).replace('.', '_')}-${item.size}`;
+                const quantity = item.remainingqty ?? item.quantity;
+                acc[key] = (acc[key] || 0) + quantity;
+                return acc;
+            }, {} as Record<string, number>);
+    };
 
-    const allKeys = new Set([...Object.keys(oldDraftQtyMap), ...Object.keys(newDraftQtyMap)]);
+    const oldQtyMap = getQtyMap(oldItems || []);
+    const newQtyMap = getQtyMap(newItems || []);
+
+    const allKeys = new Set([...Object.keys(oldQtyMap), ...Object.keys(newQtyMap)]);
     
     allKeys.forEach(key => {
-        const oldQty = oldDraftQtyMap[key] || 0;
-        const newQty = newDraftQtyMap[key] || 0;
+        const oldQty = oldQtyMap[key] || 0;
+        const newQty = newQtyMap[key] || 0;
         const diff = newQty - oldQty;
         
         if (diff !== 0) {
@@ -81,6 +78,7 @@ export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | nu
 
     return updates;
 }
+
 
 
 export async function getPaperRollStock(): Promise<Record<string, PaperRollStockItem>> {
@@ -1260,18 +1258,5 @@ export async function migratePackingQuantities(): Promise<{ processed: number, u
 
     return { processed: processedCount, updated: updatedCount };
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
