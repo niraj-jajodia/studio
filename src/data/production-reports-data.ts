@@ -1,5 +1,4 @@
 
-
 import { db, storage } from "@/lib/firebase";
 import { get, ref, remove, set, update, increment, query, orderByChild, equalTo, push } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
@@ -10,425 +9,381 @@ import { getPaperRollStock, calculateWeight } from "./production-plan-data";
 import { getDryerPlanEntry, getPress1PlanEntry, getPress2PlanEntry, getPackingPlanEntry, getKettlePlanEntries, findMappingByPlanId } from "./production-plan-data";
 import { getOrderByIdFirebase, updateOrderFirebase } from "./firebase-data";
 
-type ItemType = DryerPlanEntry | Press1PlanEntry | Press2PlanEntry | PackingPlanEntry | KettlePlanEntry;
-type MachineType = 'dryer' | 'press1' | 'press2' | 'packing' | 'kettle';
 
-const baseReportSchema = z.object({
-    machine: z.enum(['dryer', 'press1', 'press2', 'packing', 'kettle']),
-    notes: z.string().optional(),
-});
+const productionReportsRef = ref(db, 'production-reports');
 
-const nonKettleReportSchema = baseReportSchema.extend({
-    producedQty: z.coerce.number().min(1, "Production quantity must be greater than 0."),
-    bGradeQty: z.coerce.number().optional(),
-    paperUsed: z.coerce.number().optional(),
-    paperWastage: z.coerce.number().optional(),
-});
-
-const kettleReportSchema = baseReportSchema.extend({
-    producedQty: z.coerce.number({ required_error: "Production quantity is required." }).min(0.01, "Production must be greater than zero."),
-    phValue: z.coerce.number({ required_error: "pH Value is required." }).min(0, "pH cannot be negative."),
-    waterTolerance: z.coerce.number({ required_error: "Water Tolerance is required." }).min(0, "Water Tolerance cannot be negative."),
-    flowTime: z.coerce.number({ required_error: "Flow Time is required." }).min(0, "Flow Time cannot be negative."),
-    chemicalsUsed: z.array(z.object({
-        id: z.string(),
-        chemicalName: z.string().min(1, "Required"),
-        weight: z.coerce.number().min(0.01, "Required"),
-    })).optional()
-});
-
-const reportSchema = z.discriminatedUnion("machine", [
-  nonKettleReportSchema.extend({ machine: z.literal("dryer") }),
-  nonKettleReportSchema.extend({ machine: z.literal("press1") }),
-  nonKettleReportSchema.extend({ machine: z.literal("press2") }),
-  nonKettleReportSchema.extend({ machine: z.literal("packing") }),
-  kettleReportSchema.extend({ machine: z.literal("kettle") }),
-]);
-
-
-type ReportFormValues = z.infer<typeof reportSchema>;
-
-
-function ErrorDetailModal({ error, onClose }: { error: string | null; onClose: () => void }) {
-    if (!error) return null;
-    return (
-        <AlertDialog open={!!error} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle className="flex items-center gap-2">
-                        <AlertTriangle className="text-destructive"/>
-                        An Error Occurred
-                    </DialogTitle>
-                    <DialogDescription>
-                        There was an issue saving the report. Please see the technical details below.
-                    </DialogDescription>
-                </DialogHeader>
-                <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm font-mono overflow-y-auto max-h-60">
-                    <p className="font-bold text-foreground">Error Details:</p>
-                    <p>{error}</p>
-                </div>
-                <DialogFooter>
-                    <Button variant="outline" onClick={onClose}>Close</Button>
-                </DialogFooter>
-            </DialogContent>
-        </AlertDialog>
-    )
-}
-
-interface ProductionReportCardProps {
-    item: ItemType;
-    machine: MachineType;
-    date: Date;
-    report?: ProductionReportEntry;
+export type ReportInfo = {
+    url?: string;
+    fileName?: string;
+    attachments?: Record<string, PlanAttachment>;
+    status?: 'shutdown';
+    shutdownReason?: string;
     isFrozen?: boolean;
+} & Record<string, Record<string, ProductionReportEntry>>;
+
+export async function getProductionReports(): Promise<Record<string, ReportInfo>> {
+    try {
+        const snapshot = await get(productionReportsRef);
+        if (snapshot.exists()) {
+            return snapshot.val();
+        }
+        return {};
+    } catch (error) {
+        console.error("Firebase read failed for production reports:", error);
+        return {};
+    }
 }
 
-export function ProductionReportCard({ item, machine, date, report: initialReport, isFrozen = false }: ProductionReportCardProps) {
-    const { toast } = useToast();
-    const { productConfig } = useOrderFormData();
-    const [isModalOpen, setIsModalOpen] = React.useState(false);
-    const [isLoading, setIsLoading] = React.useState(false);
-    const [existingReport, setExistingReport] = React.useState<ProductionReportEntry | null>(initialReport || null);
-    const [openingWeight, setOpeningWeight] = React.useState(0);
-    const [closingWeight, setClosingWeight] = React.useState(0);
-    const [isDeleteAlertOpen, setIsDeleteAlertOpen] = React.useState(false);
-    const [error, setError] = React.useState<string | null>(null);
+export async function getProductionReportsForMachine(date: string, machine: 'dryer' | 'press1' | 'press2' | 'kettle' | 'packing'): Promise<ProductionReportEntry[]> {
+    const machineReportRef = ref(db, `production-reports/${date}/${machine}`);
+    try {
+        const snapshot = await get(machineReportRef);
+        if (snapshot.exists()) {
+            return Object.values(snapshot.val());
+        }
+        return [];
+    } catch (error) {
+         console.error(`Firebase read failed for ${machine} reports on ${date}:`, error);
+        return [];
+    }
+}
 
-    const dateString = format(date, "yyyy-MM-dd");
+export async function getProductionReportEntry(date: string, machine: string, planId: string): Promise<ProductionReportEntry | null> {
+    const entryRef = ref(db, `production-reports/${date}/${machine}/${planId}`);
+    try {
+        const snapshot = await get(entryRef);
+        if(snapshot.exists()) {
+            return snapshot.val() as ProductionReportEntry;
+        }
+        return null;
+    } catch (error) {
+        return null;
+    }
+}
+
+
+export async function addProductionReportEntry(date: string, machine: 'dryer' | 'press1' | 'press2' | 'packing' | 'kettle', planId: string, data: Partial<ProductionReportEntry>, existingReport: ProductionReportEntry | null, planEntry: any): Promise<void> {
+    const reportRef = ref(db, `production-reports/${date}/${machine}/${planId}`);
+    const now = new Date().toISOString();
     
-     const form = useForm<ReportFormValues>({
-        resolver: zodResolver(reportSchema),
-        defaultValues: {
-            machine: machine,
-            producedQty: 0,
-            bGradeQty: 0,
-            paperUsed: 0,
-            paperWastage: 0,
-            notes: '',
-            chemicalsUsed: [],
-            phValue: 0,
-            waterTolerance: 0,
-            flowTime: 0,
-        },
-    });
+    const updates: Record<string, any> = {};
 
-    const { control, reset, handleSubmit, watch, trigger } = form;
-    const { fields, append, remove } = useFieldArray({
-        control, name: "chemicalsUsed"
-    });
+    const newReportData: ProductionReportEntry = {
+        ...existingReport,
+        id: planId,
+        planId: planId,
+        ...data,
+        updatedAt: now,
+        createdAt: existingReport?.createdAt || now,
+        planEntry: planEntry
+    };
+    updates[`production-reports/${date}/${machine}/${planId}`] = newReportData;
     
-    const { paperUsed, paperWastage } = watch();
+    // --- INVENTORY LOGIC ---
+    if (machine === 'dryer') {
+        const dryerPlan = planEntry as DryerPlanEntry;
+        const oldPaperUsed = existingReport?.paperUsed || 0;
+        const oldPaperWastage = existingReport?.paperWastage || 0;
+        const newPaperUsed = data.paperUsed || 0;
+        const newPaperWastage = data.paperWastage || 0;
+        
+        const usedDiff = newPaperUsed - oldPaperUsed;
+        const wastageDiff = newPaperWastage - oldPaperWastage;
+        
+        const key = `${dryerPlan.design.replace(/[.$#[\]/]/g, '_')}-${dryerPlan.width}`;
+        
+        // This is the first report, so release the blocked amount
+        if (!existingReport) {
+            const blockedWeight = calculateWeight(dryerPlan);
+            updates[`inventory/paperRollStock/${key}/blockedWeight`] = increment(-blockedWeight);
+        }
 
-    const totalPaperUsedInForm = (Number(paperUsed) || 0) + (Number(paperWastage) || 0);
+        if (usedDiff !== 0) {
+            updates[`inventory/paperRollStock/${key}/usedWeight`] = increment(usedDiff);
+        }
+        if (wastageDiff !== 0) {
+             updates[`inventory/paperRollStock/${key}/damagedWeight`] = increment(wastageDiff);
+        }
+        
+        // Also update ready board stock for plain boards
+        if (dryerPlan.paperSize.toLowerCase().includes('plain')) {
+             const readyStockKey = getStockKeyForRawBoardItem({
+                boardType: 'Plain Board',
+                thickness: Number(dryerPlan.design.split(' ')[0]),
+                size: dryerPlan.paperSize,
+            });
+            const qtyDiff = (data.producedQty || 0) - (existingReport?.producedQty || 0);
+             if (qtyDiff !== 0) {
+                updates[`inventory/readyBoardStock/${readyStockKey}/orderId`] = 'Stock';
+                updates[`inventory/readyBoardStock/${readyStockKey}/readyQuantity`] = increment(qtyDiff);
+            }
+        }
 
-    const fetchReport = React.useCallback(async () => {
-        setIsLoading(true);
-        try {
-            const report = await getProductionReportEntry(dateString, machine, item.id);
-            if (report) {
-                setExistingReport(report);
-                reset({
-                    machine: machine,
-                    producedQty: report.producedQty || 0,
-                    bGradeQty: report.bGradeQty || 0,
-                    paperUsed: report.paperUsed || 0,
-                    paperWastage: report.paperWastage || 0,
-                    notes: report.notes || '',
-                    chemicalsUsed: report.chemicalsUsed || [],
-                    phValue: report.phValue || 0,
-                    waterTolerance: report.waterTolerance || 0,
-                    flowTime: report.flowTime || 0,
-                });
-            } else {
-                setExistingReport(null);
-                reset({
-                    machine: machine, producedQty: 0, bGradeQty: 0, paperUsed: 0, paperWastage: 0,
-                    notes: '', chemicalsUsed: [], phValue: 0, waterTolerance: 0, flowTime: 0,
-                });
+    } else if (machine === 'press1' || machine === 'press2' || machine === 'packing') {
+        const pressPlan = planEntry as Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
+        const oldQty = existingReport?.producedQty || 0;
+        const newQty = data.producedQty || 0;
+        const qtyDiff = newQty - oldQty;
+        
+        if (qtyDiff !== 0) {
+            // Create/update the order-specific ready board stock item
+            const q = query(ref(db, 'inventory/readyBoardStock'), orderByChild('orderItemId'), equalTo(pressPlan.item.id!));
+            const snapshot = await get(q);
+            
+            let readyStockId: string | null = null;
+            if (snapshot.exists()) {
+                const stockItems = snapshot.val();
+                readyStockId = Object.keys(stockItems).find(key => stockItems[key].orderId === pressPlan.orderId) || null;
             }
 
-            if (machine === 'dryer') {
-                const dryerItem = item as DryerPlanEntry;
-                const stock = await getPaperRollStock();
-                const stockKey = `${dryerItem.design.replace(/[.$#[\]/]/g, '_')}-${dryerItem.width}`;
-                const paperStock = stock[stockKey];
-                if (paperStock) {
-                    const gross = (paperStock.totalProcured || 0) - (paperStock.usedWeight || 0) - (paperStock.damagedWeight || 0) - (paperStock.inventoryAdjustment || 0);
-                    setOpeningWeight(gross + (report?.paperUsed || 0) + (report?.paperWastage || 0)); 
-                } else {
-                    setOpeningWeight(0);
+            if (readyStockId) {
+                updates[`inventory/readyBoardStock/${readyStockId}/readyQuantity`] = increment(qtyDiff);
+            } else {
+                const newItemRef = push(ref(db, 'inventory/readyBoardStock'));
+                readyStockId = newItemRef.key!;
+                const newStockItem: ReadyBoardStockItem = {
+                    id: readyStockId,
+                    orderId: pressPlan.orderId,
+                    orderItemId: pressPlan.item.id!,
+                    customerName: pressPlan.customerName,
+                    boardType: pressPlan.item.boardType,
+                    thickness: pressPlan.item.thickness,
+                    size: pressPlan.item.size,
+                    lamination: pressPlan.item.lamination,
+                    laminateFinish: pressPlan.item.laminateFinish,
+                    side1Design: pressPlan.item.side1Design,
+                    side2Design: pressPlan.item.side2Design,
+                    pvc: pressPlan.item.pvc,
+                    readyQuantity: newQty,
+                    orderQuantity: pressPlan.item.quantity,
+                    createdAt: new Date().toISOString(),
+                };
+                updates[`inventory/readyBoardStock/${readyStockId}`] = newStockItem;
+                updates[`production-reports/${date}/${machine}/${planId}/readyBoardStockId`] = readyStockId;
+            }
+        }
+        
+         if (qtyDiff !== 0 && (machine === 'press1' || machine === 'press2')) {
+            const paperPlan = pressPlan as Press1PlanEntry | Press2PlanEntry;
+            const mappingResult = await findMappingByPlanId(planId);
+            
+            const paperAllocations = mappingResult ? mappingResult.mapping.paperAllocations : paperPlan.selectedPaper;
+            
+            if (paperAllocations) {
+                for (const designName in paperAllocations) {
+                    for (const stockKey in paperAllocations[designName]) {
+                        const plannedPaperQty = paperAllocations[designName][stockKey];
+                        const paperQtyPerBoard = plannedPaperQty / pressPlan.plannedQuantity;
+                        const paperQtyDiff = qtyDiff * paperQtyPerBoard;
+
+                        // This is the first report being filed for this plan item
+                        if (!existingReport) {
+                            // Unblock the originally planned amount
+                            const initialBlockedAmount = plannedPaperQty;
+                            updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(-initialBlockedAmount);
+                            
+                            // Consume the actual amount used
+                            const actualConsumedAmount = newQty * paperQtyPerBoard;
+                            updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(-actualConsumedAmount);
+                        } else {
+                            // This is an edit of an existing report, only adjust consumption
+                            updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(-paperQtyDiff);
+                        }
+                    }
                 }
             }
-        } catch(e) {
-            console.error("Error fetching report data for card:", e);
-        } finally {
-            setIsLoading(false);
         }
-    }, [dateString, machine, item, reset]);
 
 
-    React.useEffect(() => {
-        setExistingReport(initialReport || null);
-    }, [initialReport])
-
-    React.useEffect(() => {
-        if(isModalOpen) {
-            fetchReport();
+        // Update B-Grade stock for press and packing
+        const oldBGrade = existingReport?.bGradeQty || 0;
+        const newBGrade = data.bGradeQty || 0;
+        const bGradeDiff = newBGrade - oldBGrade;
+        if (bGradeDiff !== 0) {
+            const rawBoardKey = getStockKeyForRawBoardItem(pressPlan.item);
+            updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(bGradeDiff);
         }
-    }, [isModalOpen, fetchReport])
-
-    React.useEffect(() => {
-        const used = Number(paperUsed) || 0;
-        const wastage = Number(paperWastage) || 0;
-        setClosingWeight(openingWeight - used - wastage);
-    }, [openingWeight, paperUsed, paperWastage]);
-
-    const addChemicalRow = () => {
-        append({ id: `new-${Date.now()}`, chemicalName: '', weight: 0 });
-    };
-
-    const handleFormSubmit = async (data: ReportFormValues) => {
-        setIsLoading(true);
-        try {
-            const reportDataWithWeights = {
-                ...data,
-                openingWeight: machine === 'dryer' ? openingWeight : undefined,
-                closingWeight: machine === 'dryer' ? closingWeight : undefined,
-            };
-            await addProductionReportEntry(dateString, machine, item.id, reportDataWithWeights, existingReport, item);
-            toast({ title: "Success", description: "Production report has been saved." });
-            setIsModalOpen(false);
-            // After saving, update the existingReport state to reflect the new data in the card
-            fetchReport();
-        } catch (error: any) {
-            console.error("Failed to save production report", error);
-            setError(error.message || "An unknown error occurred while saving.");
-        } finally {
-            setIsLoading(false);
-        }
-    }
-    
-    const handleDelete = async () => {
-        setIsLoading(true);
-        try {
-            await deleteProductionReportEntry(dateString, machine, item.id);
-            toast({ title: "Report Deleted", description: "The production entry has been removed." });
-            // After deleting, refetch to update the card state (existingReport will become null)
-            fetchReport();
-        } catch(error: any) {
-             console.error("Failed to delete report entry", error);
-             setError(error.message || "An unknown error occurred during deletion.");
-        } finally {
-            setIsLoading(false);
-            setIsDeleteAlertOpen(false);
-        }
-    };
-    
-    const getTitle = () => {
-        if (machine === 'kettle') return `Production: ${(item as KettlePlanEntry).productionType}`;
-        if ('design' in item && item.design) return `${(item as DryerPlanEntry).design} - ${(item as DryerPlanEntry).paperSize}`;
-        if ('item' in item) return `${item.item.boardType} - ${item.item.thickness}mm - ${item.item.size}ft`;
-        return 'Unknown Item';
-    }
-
-    const getDetails = () => {
-        if (machine === 'kettle') return `Planned Batch: ${(item as KettlePlanEntry).batchWeight} MT`;
-        if ('item' in item) { // For Press and Packing
-            const details = [item.item.lamination];
-            if (item.item.laminateFinish) details.push(item.item.laminateFinish);
-            
-            const shouldShowSide2 = item.item.side2Design && !(item.item.lamination === 'BSL' && item.item.side1Design === item.item.side2Design);
-            details.push(`${item.item.side1Design}${shouldShowSide2 ? ` / ${item.item.side2Design}` : ''}`);
-            return details.join(' - ');
-        }
-        return `Width: ${item.width}ft`;
-    }
-    
-    const getModalDescription = () => {
-        if (machine === 'kettle') return `Log production for the ${(item as KettlePlanEntry).batchWeight} MT batch.`;
         
-        const title = getTitle();
-        const details = machine === 'dryer' ? '' : getDetails();
+    } else if (machine === 'kettle') {
+        const oldQty = existingReport?.producedQty || 0;
+        const newQty = data.producedQty || 0;
+        const qtyDiff = newQty - oldQty;
+        
+        const oldChemicals = existingReport?.chemicalsUsed || [];
+        const newChemicals = data.chemicalsUsed || [];
+        
+        const allChemicalKeys = new Set([...oldChemicals.map(c => c.chemicalName), ...newChemicals.map(c => c.chemicalName)]);
+        
+        allChemicalKeys.forEach(chemName => {
+            const oldChem = oldChemicals.find(c => c.chemicalName === chemName);
+            const newChem = newChemicals.find(c => c.chemicalName === chemName);
+            const weightDiff = (newChem?.weight || 0) - (oldChem?.weight || 0);
+            if (weightDiff !== 0) {
+                const key = chemName.replace(/ /g, '_');
+                updates[`inventory/chemicalStock/${key}/quantity`] = increment(-weightDiff);
+            }
+        });
+        
+        // Kettle production adds to chemical stock, so we increment
+        if (qtyDiff !== 0) {
+             const key = (planEntry as KettlePlanEntry).productionType;
+             updates[`inventory/chemicalStock/${key}/quantity`] = increment(qtyDiff);
+        }
+    }
+    
+    return update(ref(db), updates);
+}
 
-        return (
-            <div className="space-y-1 text-sm">
-                <div>{title}</div>
-                {details && <div className="text-muted-foreground">{details}</div>}
-            </div>
-        );
+export async function deleteProductionReportEntry(date: string, machine: MachineType, planId: string): Promise<void> {
+    const reportRef = ref(db, `production-reports/${date}/${machine}/${planId}`);
+    const snapshot = await get(reportRef);
+    if (!snapshot.exists()) return;
+    
+    const reportToDelete: ProductionReportEntry = snapshot.val();
+    const updates: Record<string, any> = {};
+    updates[`production-reports/${date}/${machine}/${planId}`] = null;
+
+    if (machine === 'dryer') {
+        const used = reportToDelete.paperUsed || 0;
+        const wastage = reportToDelete.paperWastage || 0;
+        const totalRevert = used + wastage;
+
+        if (totalRevert > 0) {
+            const dryerPlan = reportToDelete.planEntry as DryerPlanEntry;
+            const key = `${dryerPlan.design.replace(/[.$#[\]/]/g, '_')}-${dryerPlan.width}`;
+            updates[`inventory/paperRollStock/${key}/usedWeight`] = increment(-used);
+            updates[`inventory/paperRollStock/${key}/damagedWeight`] = increment(-wastage);
+        }
+
+    } else if (machine === 'press1' || machine === 'press2' || machine === 'packing') {
+        const pressPlan = reportToDelete.planEntry as Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
+        const producedQty = reportToDelete.producedQty || 0;
+        const bGradeQty = reportToDelete.bGradeQty || 0;
+
+        // Revert Ready Board Stock
+        if (reportToDelete.readyBoardStockId && producedQty > 0) {
+            updates[`inventory/readyBoardStock/${reportToDelete.readyBoardStockId}/readyQuantity`] = increment(-producedQty);
+        }
+
+        // Revert B-Grade Stock
+        if (bGradeQty > 0) {
+            const rawBoardKey = getStockKeyForRawBoardItem(pressPlan.item);
+            updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(-bGradeQty);
+        }
+
+        if ((machine === 'press1' || machine === 'press2') && producedQty > 0) {
+            const paperPlan = pressPlan as Press1PlanEntry | Press2PlanEntry;
+            const mappingResult = await findMappingByPlanId(planId);
+            const paperAllocations = mappingResult ? mappingResult.mapping.paperAllocations : paperPlan.selectedPaper;
+            
+            if (paperAllocations) {
+                // Since this is a deletion, we unblock the original planned amount and add back the consumed amount
+                const initialBlockedAmount = Object.values(paperAllocations).flatMap(Object.values).reduce((a,b)=>a+b, 0);
+                
+                for (const designName in paperAllocations) {
+                    for (const stockKey in paperAllocations[designName]) {
+                        const plannedPaperQty = paperAllocations[designName][stockKey];
+                        const paperQtyPerBoard = plannedPaperQty / pressPlan.plannedQuantity;
+                        const consumedAmount = producedQty * paperQtyPerBoard;
+
+                        // On deletion, we add back the consumed quantity to total stock
+                        updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(consumedAmount);
+                        // And we also add back the planned amount to the blocked quantity, as if it was never reported
+                        updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(initialBlockedAmount);
+                    }
+                }
+            }
+        }
+
+    } else if (machine === 'kettle') {
+        const kettlePlan = reportToDelete.planEntry as KettlePlanEntry;
+        const producedQty = reportToDelete.producedQty || 0;
+        
+        // Revert chemicals used
+        (reportToDelete.chemicalsUsed || []).forEach(chem => {
+            const key = chem.chemicalName.replace(/ /g, '_');
+            updates[`inventory/chemicalStock/${key}/quantity`] = increment(chem.weight);
+        });
+        
+        // Decrement the produced chemical stock
+        if (producedQty > 0) {
+            const key = kettlePlan.productionType;
+            updates[`inventory/chemicalStock/${key}/quantity`] = increment(-producedQty);
+        }
+    }
+
+    return update(ref(db), updates);
+}
+
+
+export type AttachmentType = 'plan' | 'report';
+
+export async function getReportAttachments(date: Date): Promise<PlanAttachment[]> {
+    const dateString = format(date, "yyyy-MM-dd");
+    const attachmentsRef = ref(db, `production-reports/${dateString}/attachments`);
+     try {
+        const snapshot = await get(attachmentsRef);
+        if (snapshot.exists()) {
+            const data = snapshot.val();
+            const attachments = Object.values(data) as PlanAttachment[];
+            return attachments.sort((a,b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime());
+        }
+        return [];
+    } catch (error) {
+        console.error(`Firebase read failed for report attachments on ${dateString}:`, error);
+        return [];
+    }
+}
+
+export async function uploadReportAttachment(date: Date, file: File): Promise<PlanAttachment> {
+     const dateString = format(date, "yyyy-MM-dd");
+    const newAttachmentRef = push(ref(db, `production-reports/${dateString}/attachments`));
+    const newId = newAttachmentRef.key;
+    if (!newId) throw new Error("Failed to generate new attachment ID.");
+
+    const filePath = `production-report-attachments/${dateString}/${newId}/${file.name}`;
+    const fileStorageRef = storageRef(storage, filePath);
+    
+    await uploadBytes(fileStorageRef, file);
+    const downloadUrl = await getDownloadURL(fileStorageRef);
+
+    const attachment: PlanAttachment = {
+        id: newId,
+        name: file.name,
+        url: downloadUrl,
+        type: file.type,
+        uploadedAt: new Date().toISOString(),
     };
 
-    const plannedQty = 'plannedQuantity' in item ? item.plannedQuantity : ('quantity' in item ? item.quantity : (item as KettlePlanEntry).batchWeight);
-    const isCompleted = existingReport && existingReport.producedQty >= plannedQty;
+    await set(newAttachmentRef, attachment);
+    return attachment;
+}
 
-    const totalPaperUsedReport = (existingReport?.paperUsed || 0) + (existingReport?.paperWastage || 0);
+export async function deleteReportAttachment(date: Date, attachment: PlanAttachment): Promise<void> {
+    const dateString = format(date, "yyyy-MM-dd");
+    const fileDbRef = ref(db, `production-reports/${dateString}/attachments/${attachment.id}`);
+    
+    // Delete from Storage first
+    try {
+        const fileStorageRef = storageRef(storage, attachment.url);
+        await deleteObject(fileStorageRef);
+    } catch (error: any) {
+        if (error.code !== 'storage/object-not-found') {
+            console.error("Failed to delete attachment from Storage:", error);
+            throw error;
+        }
+    }
 
-    return (
-        <>
-            <ErrorDetailModal error={error} onClose={() => setError(null)} />
+    // Then delete from Database
+    await remove(fileDbRef);
+}
 
-            <AlertDialog open={isDeleteAlertOpen} onOpenChange={setIsDeleteAlertOpen}>
-                <AlertDialogContent>
-                <AlertDialogHeader>
-                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                    This action will permanently delete the production report entry for this item. This cannot be undone.
-                    </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction>
-                </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
-            <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-                <DialogContent className="max-w-2xl">
-                    <DialogHeader>
-                        <DialogTitle>Add Production Report</DialogTitle>
-                        <DialogDescription asChild>{getModalDescription()}</DialogDescription>
-                    </DialogHeader>
-                    <Form {...form}>
-                        <form onSubmit={handleSubmit(handleFormSubmit)}>
-                           <ScrollArea className="max-h-[70vh] -mx-6 px-6">
-                            <Card className="border-none shadow-none">
-                                <CardContent className="pt-6 space-y-4">
-                                    {isLoading ? (
-                                        <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-                                    ) : machine === 'kettle' ? (
-                                        <div className="space-y-4">
-                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                                <FormField control={control} name="producedQty" render={({ field }) => (<FormItem><FormLabel>Production Quantity (MT)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                                <FormField control={control} name="phValue" render={({ field }) => (<FormItem><FormLabel>pH Value</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                                <FormField control={control} name="waterTolerance" render={({ field }) => (<FormItem><FormLabel>Water Tolerance</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                                <FormField control={control} name="flowTime" render={({ field }) => (<FormItem><FormLabel>Flow Time</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                            </div>
-                                            <div className="space-y-2">
-                                                <div className="flex items-center justify-between">
-                                                    <FormLabel>Chemicals Used</FormLabel>
-                                                    <Button type="button" size="sm" variant="outline" onClick={addChemicalRow}><PlusCircle className="mr-2 h-4 w-4" /> Add</Button>
-                                                </div>
-                                                <div className="space-y-2">
-                                                    {fields.map((chem, index) => (
-                                                        <div key={chem.id || index} className="grid grid-cols-12 gap-2 items-center">
-                                                            <div className="col-span-7">
-                                                                <FormField control={control} name={`chemicalsUsed.${index}.chemicalName`} render={({ field }) => (<FormItem><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select chemical" /></SelectTrigger></FormControl><SelectContent>{productConfig?.chemicalNames.map(c => <SelectItem key={c.id} value={c.value}>{c.value}</SelectItem>)}</SelectContent></Select><FormMessage /></FormItem>)} />
-                                                            </div>
-                                                            <div className="col-span-4">
-                                                                <FormField control={control} name={`chemicalsUsed.${index}.weight`} render={({ field }) => (<FormItem><FormControl><Input type="number" placeholder="Weight (kgs)" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                                            </div>
-                                                            <Button type="button" variant="ghost" size="icon" className="col-span-1" onClick={() => remove(index)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
-                                                        </div>
-                                                    ))}
-                                                </div>
-                                            </div>
-                                             <FormField control={control} name="notes" render={({ field }) => (<FormItem><FormLabel>Notes</FormLabel><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                        </div>
-                                    ) : (
-                                        <div className="space-y-4">
-                                            {machine === 'dryer' && (
-                                                <Table>
-                                                    <TableBody>
-                                                        <TableRow><TableCell className="font-medium">Opening Weight</TableCell><TableCell className="text-right">{openingWeight.toFixed(2)} kgs</TableCell></TableRow>
-                                                        <TableRow><TableCell className="font-medium text-destructive">Total Used Weight</TableCell><TableCell className="text-right text-destructive">{totalPaperUsedInForm.toFixed(2)} kgs</TableCell></TableRow>
-                                                        <TableRow><TableCell className="font-medium">Closing Weight</TableCell><TableCell className="text-right">{closingWeight.toFixed(2)} kgs</TableCell></TableRow>
-                                                        <TableRow><TableCell className="font-medium text-blue-600">Approx Required Weight</TableCell><TableCell className="text-right text-blue-600">{watch('producedQty') ? calculateWeight({quantity: watch('producedQty'), paperSize: (item as DryerPlanEntry).paperSize}).toFixed(2) : 0} kgs</TableCell></TableRow>
-                                                    </TableBody>
-                                                </Table>
-                                            )}
-                                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4">
-                                                <FormField control={control} name="producedQty" render={({ field }) => (<FormItem><FormLabel>Production (pcs)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                                {machine === 'dryer' ? (
-                                                    <>
-                                                        <FormField control={control} name="paperUsed" render={({ field }) => (<FormItem><FormLabel>Paper Used (kgs)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                                        <FormField control={control} name="paperWastage" render={({ field }) => (<FormItem><FormLabel>Paper Wastage (kgs)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                                    </>
-                                                ) : (
-                                                    <FormField control={control} name="bGradeQty" render={({ field }) => (<FormItem><FormLabel>B-Grade Qty (pcs)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                                )}
-                                            </div>
-                                             <FormField control={control} name="notes" render={({ field }) => (<FormItem><FormLabel>Notes</FormLabel><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                        </div>
-                                    )}
-                                </CardContent>
-                            </Card>
-                            </ScrollArea>
-                            <DialogFooter className="pt-6">
-                                <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button>
-                                <Button type="submit" disabled={isLoading}>
-                                    {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                    Save Report
-                                </Button>
-                            </DialogFooter>
-                        </form>
-                    </Form>
-                </DialogContent>
-            </Dialog>
-
-            <Card className={isFrozen ? "border-blue-500/20 bg-blue-500/10" : ""}>
-                <CardHeader className="flex flex-row items-start justify-between p-3">
-                    <div>
-                        <CardTitle className="text-sm">{getTitle()}</CardTitle>
-                        <CardDescription className="text-xs">{getDetails()}</CardDescription>
-                    </div>
-                    {!isFrozen && (
-                        <div className="flex items-center gap-1">
-                            <TooltipProvider>
-                                {existingReport && (
-                                    <Tooltip>
-                                        <TooltipTrigger asChild>
-                                            <Button variant="ghost" size="icon" onClick={() => setIsDeleteAlertOpen(true)} disabled={isLoading || isFrozen}>
-                                                <Trash2 className="h-4 w-4 text-destructive" />
-                                            </Button>
-                                        </TooltipTrigger>
-                                        <TooltipContent><p>Delete Report</p></TooltipContent>
-                                    </Tooltip>
-                                )}
-                                <Tooltip>
-                                    <TooltipTrigger asChild>
-                                        <Button variant="ghost" size="icon" onClick={() => setIsModalOpen(true)} disabled={isFrozen}>
-                                            <Pencil className="h-4 w-4" />
-                                        </Button>
-                                    </TooltipTrigger>
-                                    <TooltipContent><p>{existingReport ? "Edit Report" : "Add Report"}</p></TooltipContent>
-                                </Tooltip>
-                            </TooltipProvider>
-                        </div>
-                    )}
-                </CardHeader>
-                <CardContent className="p-3 pt-0">
-                    <div className="flex justify-between items-center text-xs">
-                        {machine === 'kettle' ? (
-                            <>
-                                <Badge variant={isCompleted ? "default" : "secondary"}>
-                                    Planned: {plannedQty} MT
-                                </Badge>
-                                <Badge variant="outline">
-                                    Produced: {existingReport?.producedQty || 0} MT
-                                </Badge>
-                            </>
-                        ) : (
-                            <>
-                                <Badge variant={isCompleted ? "default" : "secondary"}>
-                                    Plan: {plannedQty} pcs
-                                </Badge>
-                                <Badge variant="outline">
-                                    Prod: {existingReport?.producedQty || 0} pcs
-                                </Badge>
-                            </>
-                        )}
-                        
-                        {machine === 'dryer' ? (
-                            <Badge variant="outline" className="text-blue-600">
-                                Used: {totalPaperUsedReport.toFixed(1)}kg
-                            </Badge>
-                        ) : machine !== 'kettle' ? (
-                            <Badge variant="outline" className="text-destructive">
-                                B-Grade: {existingReport?.bGradeQty || 0}
-                            </Badge>
-                        ) : null}
-                    </div>
-                </CardContent>
-            </Card>
-        </>
-    );
+export async function setProductionShutdownStatus(date: Date, isShutdown: boolean, reason?: string): Promise<void> {
+    const dateString = format(date, "yyyy-MM-dd");
+    const reportRef = ref(db, `production-reports/${dateString}`);
+    const updates = {
+        status: isShutdown ? 'shutdown' : null,
+        shutdownReason: isShutdown ? reason : null,
+    };
+    return update(reportRef, updates);
 }
