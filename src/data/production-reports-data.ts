@@ -296,11 +296,11 @@ export async function addProductionReportEntry(
     const pressOrPackingItem = planItem as Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
     const newProducedQty = entry.producedQty || 0;
     const newBGradeQty = entry.bGradeQty || 0;
-    const oldBGradeQty = existingReport?.bGradeQty || 0;
     const oldProducedQty = existingReport?.producedQty || 0;
+    const oldBGradeQty = existingReport?.bGradeQty || 0;
     
-    const bGradeDifference = newBGradeQty - oldBGradeQty;
     const producedDifference = newProducedQty - oldProducedQty;
+    const bGradeDifference = newBGradeQty - oldBGradeQty;
     
     const rawBoardKey = `${pressOrPackingItem.item.boardType}-${String(pressOrPackingItem.item.thickness).replace(/\./g, '_')}-${pressOrPackingItem.item.size}`;
     
@@ -312,18 +312,57 @@ export async function addProductionReportEntry(
         updates[`inventory/rawBoardStock/${rawBoardKey}/totalOrder`] = increment(-producedDifference);
         updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(producedDifference);
     }
+
+    if ((machine === 'press1' || machine === 'press2')) {
+        const calculatePaperRequired = (qty: number) => {
+            const reqs: Record<string, number> = {};
+            if (pressOrPackingItem.item.lamination !== 'Plain') {
+                if(pressOrPackingItem.item.side1Design) reqs[pressOrPackingItem.item.side1Design] = (reqs[pressOrPackingItem.item.side1Design] || 0) + qty;
+                if(pressOrPackingItem.item.side2Design && pressOrPackingItem.item.lamination === 'BSL') {
+                    reqs[pressOrPackingItem.item.side2Design] = (reqs[pressOrPackingItem.item.side2Design] || 0) + qty;
+                }
+            }
+            return reqs;
+        }
+
+        const oldPaperReq = calculatePaperRequired(oldProducedQty);
+        const newPaperReq = calculatePaperRequired(newProducedQty);
+        
+        const allPaperDesigns = new Set([...Object.keys(oldPaperReq), ...Object.keys(newPaperReq)]);
+        
+        allPaperDesigns.forEach(designName => {
+            const oldQty = oldPaperReq[designName] || 0;
+            const newQty = newPaperReq[designName] || 0;
+            const diff = newQty - oldQty;
+            if(diff !== 0) {
+                const stockKey = `${designName}-${pressOrPackingItem.item.size}`;
+                updates[`inventory/acRoomPaperStock/${stockKey}/quantity`] = increment(-diff);
+            }
+        });
+        
+        if (!existingReport) {
+            const mappingResult = await findMappingByPlanId(planId);
+            if (mappingResult && mappingResult.mapping.paperAllocations) {
+                for (const designName in mappingResult.mapping.paperAllocations) {
+                    for (const stockKey in mappingResult.mapping.paperAllocations[designName]) {
+                        const qtyUsed = mappingResult.mapping.paperAllocations[designName][stockKey];
+                        if (qtyUsed > 0) {
+                            updates[`inventory/acRoomPaperStock/${stockKey}/blocked`] = increment(-qtyUsed);
+                        }
+                    }
+                }
+            }
+        }
+    }
     
-    // Handle changes in excess quantity. First, revert the old excess if it exists.
+    // Handle changes in excess quantity.
     if (existingReport?.excessQuantity && existingReport.excessQuantity > 0 && existingReport.excessStockId) {
-        const revertAmount = -existingReport.excessQuantity;
-        updates[`inventory/readyBoardStock/${existingReport.excessStockId}/readyQuantity`] = increment(revertAmount);
+        updates[`inventory/readyBoardStock/${existingReport.excessStockId}/readyQuantity`] = increment(-existingReport.excessQuantity);
     }
     
     const isGenericStockProd = pressOrPackingItem.customerName.toLowerCase() === 'stock';
     const orderQty = pressOrPackingItem.item.quantity;
-    
     const producedForOrder = isGenericStockProd ? 0 : Math.min(newProducedQty, orderQty);
-    
     const excessQuantity = isGenericStockProd ? newProducedQty : Math.max(0, newProducedQty - orderQty);
     
     const planEntrySnapshot = { ...pressOrPackingItem };
@@ -343,6 +382,10 @@ export async function addProductionReportEntry(
     };
     
     if (producedForOrder > 0) {
+        if(machine === 'packing') {
+            throw new Error("A packing report should never create a new ready stock item. The press report should do this first.");
+        }
+        
         const q = query(ref(db, 'inventory/readyBoardStock'), orderByChild('orderItemId'), equalTo(pressOrPackingItem.item.id));
         const snapshot = await get(q);
         
@@ -356,10 +399,6 @@ export async function addProductionReportEntry(
             updates[`inventory/readyBoardStock/${existingStockId}/readyQuantity`] = increment(producedDifference);
             baseReportData.readyBoardStockId = existingStockId;
         } else {
-            // A packing report should never create a new ready stock item
-            if (machine === 'packing') {
-                throw new Error("Cannot file packing report: The corresponding Press report which creates the ready stock item has not been filed yet.");
-            }
             const newStockItem = await addReadyBoardStock({
                 orderId: pressOrPackingItem.orderId,
                 orderItemId: pressOrPackingItem.item.id,
@@ -426,22 +465,6 @@ export async function addProductionReportEntry(
                 }
             }
         }
-    }
-
-    if ((machine === 'press1' || machine === 'press2') && !existingReport) {
-      const mappingResult = await findMappingByPlanId(planId);
-      if (mappingResult && mappingResult.mapping.paperAllocations) {
-          for (const designName in mappingResult.mapping.paperAllocations) {
-              for (const stockKey in mappingResult.mapping.paperAllocations[designName]) {
-                  const qtyUsed = mappingResult.mapping.paperAllocations[designName][stockKey];
-                  if (qtyUsed > 0) {
-                      const path = `inventory/acRoomPaperStock/${stockKey}`;
-                      updates[`${path}/blocked`] = increment(-qtyUsed);
-                      updates[`${path}/quantity`] = increment(-qtyUsed);
-                  }
-              }
-          }
-      }
     }
   }
 
@@ -612,7 +635,6 @@ export async function deleteProductionReportEntry(
                         if (qtyUsed > 0) {
                             const path = `inventory/acRoomPaperStock/${stockKey}`;
                             updates[`${path}/blocked`] = increment(qtyUsed);
-                            updates[`${path}/quantity`] = increment(qtyUsed);
                         }
                     }
                 }
@@ -647,5 +669,5 @@ export async function deleteProductionReportEntry(
 
 
 
-
     
+
