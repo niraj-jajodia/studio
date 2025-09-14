@@ -59,7 +59,7 @@ import {
 } from "@/components/ui/dialog";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
-import { getRawBoardStock, revertReadyBoardStockQuantity, updateReadyBoardStockForFulfillment, deleteReadyBoardStockByOrderItem } from "@/data/inventory-data";
+import { getRawBoardStock, revertReadyBoardStockQuantity, updateReadyBoardStockForFulfillment, deleteReadyBoardStockByOrderItem, moveFulfilledToStock } from "@/data/inventory-data";
 import { ReadyStockSuggestionModal, SuggestedMatch } from "./ready-stock-suggestion-modal";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell, TableFooter } from "../ui/table";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
@@ -412,6 +412,7 @@ export function OrderForm({ order }: OrderFormProps) {
                     contactNumber: data.contactNumber || ''
                 });
                 customerId = newCustomer.id;
+                localCustomerMap.set(newCustomer.name.toLowerCase(), newCustomer);
             }
         }
 
@@ -717,19 +718,13 @@ export function OrderForm({ order }: OrderFormProps) {
     setItemToDuplicate(null);
   };
   
-  const handleEditItem = (index: number) => {
-    setEditingItemIndex(index);
-    setShowNewItemForm(true);
-    setItemToDuplicate(null);
-  };
-
   const handleUpdateItem = async (data: z.infer<typeof orderItemSchema>) => {
     if (editingItemIndex === null) return;
     
     const originalItem = fields[editingItemIndex];
     if (!originalItem) return;
     
-    const isProductionStatus = isEditMode && order && ['In Production', 'Pending Packing', 'Completed', 'Fulfilled from Ready Stock'].includes(originalItem.orderItemStatus || '');
+    const isProductionStatus = isEditMode && order && ['In Production', 'Pending Packing', 'Completed'].includes(originalItem.orderItemStatus || '');
 
     const proceedWithUpdate = async () => {
         // Revert inventory if the item was fulfilled from stock
@@ -740,6 +735,10 @@ export function OrderForm({ order }: OrderFormProps) {
                     ? { ...rs, readyQuantity: (rs.readyQuantity || 0) + originalItem.quantity } 
                     : rs
             ));
+        }
+
+        if (isProductionStatus && originalItem.orderItemId && originalItem.readyQuantity > 0) {
+            await moveFulfilledToStock(originalItem as ReadyBoardStockItem);
         }
 
         // Check if updating this item makes it a duplicate of another existing item
@@ -1202,4 +1201,5 @@ export function OrderForm({ order }: OrderFormProps) {
     
 
     
+
 
