@@ -73,7 +73,7 @@ export default function AcRoomPaperStockPage() {
             allCombinations.push({
                 key,
                 designName: designName.replace(/_/g, '.'), // Revert safe characters
-                size: size.replace(/x/g, '*'),
+                size: size,
             });
         });
         
