@@ -3,12 +3,15 @@
 "use client";
 
 import * as React from "react";
+import * as z from "zod";
 import { useForm, useFieldArray, FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
+import { Button } from "@/components/ui/button";
 import { Loader2, Copy, AlertTriangle } from "lucide-react";
 import { useRouter, useParams } from "next/navigation";
+import Link from "next/link";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -38,7 +41,6 @@ import { EmployeeFormPersonalDetails } from "@/components/employees/employee-for
 import { EmployeeFormEmploymentDetails } from "@/components/employees/employee-form-employment-details";
 import { EmployeeFormBankDetails } from "@/components/employees/employee-form-bank-details";
 import { EmployeeFormIdProof } from "@/components/employees/employee-form-id-proof";
-import { Button } from "@/components/ui/button";
 import { letterheadDataUri } from "@/lib/letterhead";
 import { format } from "date-fns";
 
@@ -204,7 +206,7 @@ export default function EmployeeFormPage() {
                 ...finalData,
                 dateOfBirth: data.dateOfBirth.toISOString(),
                 dateOfJoining: data.dateOfJoining.toISOString(),
-                idProofs: updatedProofs.map(({...rest}) => rest),
+                idProofs: updatedProofs.map(({file, ...rest}) => rest),
             };
 
             if (isEditMode) {
@@ -439,30 +441,14 @@ export default function EmployeeFormPage() {
         }
 
         const loadImage = (src: string): Promise<HTMLImageElement> => {
-            return new Promise(async (resolve, reject) => {
-                try {
-                    // Fetch the image as a blob
-                    const response = await fetch(src);
-                    if (!response.ok) {
-                        throw new Error(`Failed to fetch image: ${response.statusText}`);
-                    }
-                    const blob = await response.blob();
-                    const url = URL.createObjectURL(blob);
-        
-                    const img = new Image();
-                    img.onload = () => {
-                        URL.revokeObjectURL(url); // Clean up the blob URL
-                        resolve(img);
-                    };
-                    img.onerror = (e) => {
-                        URL.revokeObjectURL(url); // Clean up on error too
-                        console.error("Image failed to load from blob URL:", src, e);
-                        reject(new Error(`Failed to load image from ${src}.`));
-                    };
-                    img.src = url;
-                } catch (error) {
-                    reject(error);
-                }
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                img.onload = () => resolve(img);
+                img.onerror = (e) => {
+                    console.error("Image failed to load:", src, e);
+                    reject(new Error(`Failed to load image from ${src}. This may be a CORS issue if the image is from another domain.`));
+                };
+                img.src = src;
             });
         };
 
