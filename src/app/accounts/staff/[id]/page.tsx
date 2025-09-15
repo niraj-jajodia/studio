@@ -189,7 +189,7 @@ export default function EmployeeFormPage() {
             }
 
             const uploadPromises = data.idProofs.map(async (proof) => {
-                let updatedProof: Omit<IdProofDocument, 'file'> = {
+                let updatedProof: Partial<IdProofDocument> = {
                     id: proof.id,
                     type: proof.type,
                     url: proof.url,
@@ -202,7 +202,7 @@ export default function EmployeeFormPage() {
                     updatedProof.url = downloadUrl;
                     updatedProof.fileName = fileName;
                 }
-                return updatedProof;
+                return updatedProof as Omit<IdProofDocument, 'file'>;
             });
             
             const updatedProofs = await Promise.all(uploadPromises);
@@ -211,7 +211,7 @@ export default function EmployeeFormPage() {
                 ...finalData,
                 dateOfBirth: data.dateOfBirth.toISOString(),
                 dateOfJoining: data.dateOfJoining.toISOString(),
-                idProofs: updatedProofs.map(({file, ...rest}) => rest) as IdProofDocument[],
+                idProofs: updatedProofs,
             };
 
             if (isEditMode) {
@@ -453,7 +453,24 @@ export default function EmployeeFormPage() {
                     console.error("Image failed to load:", src, e);
                     reject(new Error(`Failed to load image from ${src}. This may be a CORS issue if the image is from another domain.`));
                 };
-                img.src = src;
+                
+                // Attempt to fetch and create a blob URL to bypass CORS
+                fetch(src)
+                    .then(response => {
+                        if (!response.ok) {
+                            throw new Error('Network response was not ok');
+                        }
+                        return response.blob();
+                    })
+                    .then(blob => {
+                        const objectURL = URL.createObjectURL(blob);
+                        img.src = objectURL;
+                    })
+                    .catch(error => {
+                        console.error('Fetch failed, falling back to direct src:', error);
+                        // Fallback to direct assignment if fetch fails (e.g., due to stricter CORS)
+                        img.src = src;
+                    });
             });
         };
 
@@ -620,38 +637,45 @@ export default function EmployeeFormPage() {
             const rightMargin = 210 - leftMargin;
             let y = 70;
             const lineHeight = 7;
+            const paraSpacing = lineHeight * 2;
 
             doc.setFont('helvetica', 'normal');
             doc.setFontSize(12);
             
-            doc.text('Date:', leftMargin, y);
-            y += lineHeight * 2;
-            
             doc.text('To', leftMargin, y);
             y += lineHeight;
-            doc.text('The Manager', leftMargin, y);
+            doc.text('The Director', leftMargin, y);
             y += lineHeight;
             doc.text('J.U. Polymers Pvt. Ltd.', leftMargin, y);
             y += lineHeight;
-            doc.text('Rani, Guwahati', leftMargin, y);
-            y += lineHeight * 3;
+            doc.text('Rani Industrial Area, Rani, Kamrup R', leftMargin, y);
+            y += lineHeight;
+            doc.text('Guwahati Assam, Pin Code 781131', leftMargin, y);
+            y += paraSpacing * 1.5;
 
-            doc.text('Dear Manager,', leftMargin, y);
-            y += lineHeight * 2;
+            doc.setFont('helvetica', 'bold');
+            doc.text('Subject - Resignation Letter', leftMargin, y);
+            y += paraSpacing;
 
-            const line1 = 'I am writing to formally resign from my position effective __________________________________.';
-            doc.text(line1, leftMargin, y);
-            y += lineHeight * 2;
+            doc.setFont('helvetica', 'normal');
+            doc.text('Dear Sir / Madam,', leftMargin, y);
+            y += paraSpacing;
+            
+            const fullName = `${data.firstName} ${data.middleName || ''} ${data.lastName}`.trim();
+            const para1 = `I ${fullName} regret to submit my resignation from the company on ______________________________________ due to unforeseen personal circumstances. I would like to further add that I do not have any pending salary / wages or any other claims which need to be settled by the company. I am grateful for my time here.`;
+            const para1Lines = doc.splitTextToSize(para1, rightMargin - leftMargin);
+            doc.text(para1Lines, leftMargin, y);
+            y += (para1Lines.length * lineHeight) + paraSpacing;
 
-            const line2 = 'Thank you for the opportunities and support during my time here. I’ve appreciated being part of the team and wish the company continued success.';
-            const line2Split = doc.splitTextToSize(line2, rightMargin - leftMargin);
-            doc.text(line2Split, leftMargin, y);
-            y += (line2Split.length * lineHeight) + (lineHeight * 2);
+            const para2 = 'Thank you for the opportunities and support during my time here. I’ve appreciated being part of the team and wish the company continued success.';
+            const para2Lines = doc.splitTextToSize(para2, rightMargin - leftMargin);
+            doc.text(para2Lines, leftMargin, y);
+            y += (para2Lines.length * lineHeight) + paraSpacing;
+
 
             doc.text('Sincerely,', leftMargin, y);
-            y += lineHeight * 3;
+            y += lineHeight * 4;
 
-            const fullName = `${data.firstName} ${data.middleName || ''} ${data.lastName}`.trim();
             doc.text(fullName, leftMargin, y);
 
             doc.save(`ResignationForm-${data.employeeNumber}-${data.firstName}.pdf`);
@@ -788,7 +812,7 @@ export default function EmployeeFormPage() {
                             form={form}
                             productConfig={productConfig}
                             fields={idProofFields}
-                            onAppend={() => appendIdProof({ id: `new_${Date.now()}`, type: 'Aadhar Card', url: '', fileName: '', file: undefined })}
+                            onAppend={() => appendIdProof({ id: `new_${Date.now()}`, type: productConfig?.idProofOptions[0]?.value || 'Aadhar Card', url: '', fileName: '', file: undefined })}
                             onRemove={handleRemoveIdProof}
                             isDisabled={isLocked}
                         />
