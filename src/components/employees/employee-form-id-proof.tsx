@@ -54,7 +54,7 @@ export function EmployeeFormIdProof({ control, fields, onAppend, onRemove, isDis
                                             <FormLabel>Document Type</FormLabel>
                                             <Select onValueChange={onChange} defaultValue={value}>
                                                 <FormControl><SelectTrigger><SelectValue placeholder="Select a document type" /></SelectTrigger></FormControl>
-                                                <SelectContent>
+                                                <SelectContent className="h-auto max-h-96">
                                                     {['Aadhar Card', 'PAN Card', 'Passport', 'Driving License'].map(type => <SelectItem key={type} value={type}>{type}</SelectItem>)}
                                                 </SelectContent>
                                             </Select>
