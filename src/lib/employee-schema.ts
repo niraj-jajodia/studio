@@ -12,6 +12,21 @@ export const idProofSchema = z.object({
     file: z.instanceof(File).optional(),
 });
 
+const emergencyContactSchema = z.object({
+  fullName: z.string().optional(),
+  address: z.string().optional(),
+  contactNumber: z.string().optional(),
+  relationship: z.string().optional(),
+});
+
+const previousEmploymentSchema = z.object({
+  companyName: z.string().optional(),
+  address: z.string().optional(),
+  title: z.string().optional(),
+  startDate: z.date().optional(),
+  endDate: z.date().optional(),
+});
+
 export const employeeSchema = z.object({
     firstName: z.string().min(1, "First name is required"),
     middleName: z.string().optional(),
@@ -20,6 +35,8 @@ export const employeeSchema = z.object({
     employmentType: z.enum(['Permanent', 'Contract'], { required_error: "Employment type is required." }).default('Permanent'),
     dateOfBirth: z.date({ required_error: "Date of birth is required." }),
     gender: z.enum(['Male', 'Female', 'Other'], { required_error: "Gender is required." }),
+    maritalStatus: z.enum(['Single', 'Married', 'Other']).optional(),
+    bloodGroup: z.string().optional(),
     fatherName: z.string().optional(),
     motherName: z.string().optional(),
     residentialAddress: z.string().optional(),
@@ -37,6 +54,8 @@ export const employeeSchema = z.object({
     ifscCode: z.string().optional(),
     accountNumber: z.string().optional(),
     idProofs: z.array(idProofSchema),
+    emergencyContact: emergencyContactSchema.optional(),
+    previousEmployment: z.array(previousEmploymentSchema).optional(),
 });
 
 

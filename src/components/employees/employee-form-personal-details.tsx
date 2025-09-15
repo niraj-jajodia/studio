@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -28,6 +29,8 @@ interface PersonalDetailsProps {
     isDobPickerOpen: boolean;
     setIsDobPickerOpen: (isOpen: boolean) => void;
 }
+
+const bloodGroups = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
 export function EmployeeFormPersonalDetails({
     form,
@@ -138,7 +141,7 @@ export function EmployeeFormPersonalDetails({
                     <FormField control={form.control} name="contactNumber" render={({ field }) => (
                         <FormItem><FormLabel>Contact Number (Optional)</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
                     )} />
-                    <FormField
+                     <FormField
                         control={form.control}
                         name="email"
                         render={({ field }) => (
@@ -149,6 +152,7 @@ export function EmployeeFormPersonalDetails({
                                         type="email"
                                         {...field}
                                         value={field.value ?? ''}
+                                        readOnly={isEditMode}
                                         className={isEditMode ? "text-muted-foreground" : ""}
                                     />
                                 </FormControl>
@@ -185,6 +189,24 @@ export function EmployeeFormPersonalDetails({
                                 <SelectItem value="Male">Male</SelectItem>
                                 <SelectItem value="Female">Female</SelectItem>
                                 <SelectItem value="Other">Other</SelectItem>
+                            </SelectContent>
+                        </Select><FormMessage /></FormItem>
+                    )} />
+                     <FormField control={form.control} name="maritalStatus" render={({ field }) => (
+                        <FormItem><FormLabel>Marital Status (Optional)</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select status" /></SelectTrigger></FormControl>
+                        <SelectContent>
+                            <SelectItem value="Single">Single</SelectItem>
+                            <SelectItem value="Married">Married</SelectItem>
+                            <SelectItem value="Other">Other</SelectItem>
+                        </SelectContent></Select><FormMessage /></FormItem>
+                    )} />
+                     <FormField control={form.control} name="bloodGroup" render={({ field }) => (
+                        <FormItem><FormLabel>Blood Group (Optional)</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                            <FormControl><SelectTrigger><SelectValue placeholder="Select blood group" /></SelectTrigger></FormControl>
+                            <SelectContent>
+                                {bloodGroups.map(group => <SelectItem key={group} value={group}>{group}</SelectItem>)}
                             </SelectContent>
                         </Select><FormMessage /></FormItem>
                     )} />

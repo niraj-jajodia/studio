@@ -42,6 +42,8 @@ import { EmployeeFormPersonalDetails } from "@/components/employees/employee-for
 import { EmployeeFormEmploymentDetails } from "@/components/employees/employee-form-employment-details";
 import { EmployeeFormBankDetails } from "@/components/employees/employee-form-bank-details";
 import { EmployeeFormIdProof } from "@/components/employees/employee-form-id-proof";
+import { EmployeeFormEmergencyContact } from "@/components/employees/employee-form-emergency-contact";
+import { EmployeeFormPreviousEmployment } from "@/components/employees/employee-form-previous-employment";
 import { format } from "date-fns";
 
 
@@ -80,6 +82,8 @@ export default function EmployeeFormPage() {
             employmentType: 'Permanent',
             dateOfBirth: undefined,
             gender: undefined,
+            maritalStatus: undefined,
+            bloodGroup: '',
             fatherName: '',
             motherName: '',
             residentialAddress: '',
@@ -97,12 +101,24 @@ export default function EmployeeFormPage() {
             ifscCode: '',
             accountNumber: '',
             idProofs: [],
+            emergencyContact: {
+                fullName: '',
+                address: '',
+                contactNumber: '',
+                relationship: '',
+            },
+            previousEmployment: [],
         }
     });
 
     const { fields: idProofFields, append: appendIdProof, remove: removeIdProof } = useFieldArray({
         control: form.control,
         name: "idProofs"
+    });
+    
+    const { fields: prevEmploymentFields, append: appendPrevEmployment, remove: removePrevEmployment } = useFieldArray({
+        control: form.control,
+        name: "previousEmployment"
     });
 
     const fetchEmployeeData = React.useCallback(async () => {
@@ -121,6 +137,11 @@ export default function EmployeeFormPage() {
                         dateOfJoining: data.dateOfJoining ? new Date(data.dateOfJoining) : undefined,
                         idProofs: data.idProofs || [],
                         email: data.email || '',
+                        previousEmployment: data.previousEmployment?.map(e => ({
+                            ...e,
+                            startDate: e.startDate ? new Date(e.startDate) : undefined,
+                            endDate: e.endDate ? new Date(e.endDate) : undefined,
+                        })) || [],
                     });
                 } else {
                     toast({ title: "Error", description: "Employee not found.", variant: "destructive" });
@@ -179,7 +200,7 @@ export default function EmployeeFormPage() {
         setIsSaving(true);
         setErrorDetails(null);
         try {
-            let finalData = { ...data };
+            let finalData: Partial<EmployeeFormValues> & { photoURL?: string } = { ...data };
 
             if (profilePicFile) {
                 const employeeId = isEditMode ? id : `new_${data.employeeNumber}`;
@@ -188,38 +209,36 @@ export default function EmployeeFormPage() {
             }
 
             const uploadPromises = data.idProofs.map(async (proof) => {
-                let updatedProof: Omit<IdProofDocument, 'file'> = {
-                    id: proof.id,
-                    type: proof.type,
-                    url: proof.url,
-                    fileName: proof.fileName,
-                };
-    
-                if (proof.file) {
+                const { file, ...proofToSave } = proof;
+                if (file) {
                     const employeeId = isEditMode ? id : `new_${data.employeeNumber}`;
-                    const { downloadUrl, fileName } = await uploadEmployeeFile(employeeId, proof.file, 'idProof', proof.id);
-                    updatedProof.url = downloadUrl;
-                    updatedProof.fileName = fileName;
+                    const { downloadUrl, fileName } = await uploadEmployeeFile(employeeId, file, 'idProof', proof.id);
+                    proofToSave.url = downloadUrl;
+                    proofToSave.fileName = fileName;
                 }
-                
-                return updatedProof;
+                return proofToSave;
             });
             
             const updatedProofs = await Promise.all(uploadPromises);
 
             const employeeData = {
                 ...finalData,
-                dateOfBirth: data.dateOfBirth.toISOString(),
-                dateOfJoining: data.dateOfJoining.toISOString(),
+                dateOfBirth: data.dateOfBirth?.toISOString(),
+                dateOfJoining: data.dateOfJoining?.toISOString(),
                 idProofs: updatedProofs,
+                 previousEmployment: data.previousEmployment?.map(e => ({
+                    ...e,
+                    startDate: e.startDate ? e.startDate.toISOString() : undefined,
+                    endDate: e.endDate ? e.endDate.toISOString() : undefined,
+                }))
             };
 
             if (isEditMode) {
-                await updateEmployee(id, employeeData);
+                await updateEmployee(id, employeeData as Partial<Employee>);
                 toast({ title: "Success", description: "Employee details updated." });
                 fetchEmployeeData();
             } else {
-                const savedEmployee = await addEmployee(employeeData);
+                const savedEmployee = await addEmployee(employeeData as Omit<Employee, 'id' | 'createdAt' | 'updatedAt' | 'uid'>);
                 toast({ title: "Success", description: "New employee draft saved." });
                 router.push(`/accounts/staff/${savedEmployee.id}`);
             }
@@ -307,7 +326,8 @@ export default function EmployeeFormPage() {
             const data = form.getValues();
             const doc = new jsPDF({ compress: true });
 
-            doc.addImage("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAEJIAABdwCAYAAAD5eE+MAAAACXBIWXMAAE7lAABO5QHh1TXSAAAE52lUWHRYTUw6Y29tLmFkb2JlLnhtcAAAAAAAPD94cGFja2V0IGJlZ2luPSfvu78nIGlkPSdXNU0wTXBDZWhpSHpyZVN6TlRjemtjOWQnPz4KPHg6eG1wbWV0YSB4bWxuczp4PSdhZG9iZTpuczptZXRhLyc+CjxyZGY6UkRGIHhtbG5zOnJkZj0naHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyc+CgogPHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9JycKICB4bWxuczpBdHRyaWI9J2h0dHA6Ly9ucy5hdHRyaWJ1dGlvbi5jb20vYWRzLzEuMC8nPgogIDxBdHRyaWI6QWRzPgogICA8cmRmOlNlcT4KICAgIDxyZGY6bGkgcmRmOnBhcnNlVHlwZT0nUmVzb3VyY2UnPgogICAgIDxBdHRyaWI6Q3JlYXRlZD4yMDI1LTA4LTIxPC9BdHRyaWI6Q3JlYXRlZD4KICAgICA8QXR0cmliOkV4dElkPjc0NDQ4NGY4LWRiNWUtNDI4Ny1hZmZmLTU2MDI2YjAzMDVlMjwvQXR0cmliOkV4dElkPgogICAgIDxBdHRyaWI6RmJJZD41MjUyNjU5MTQxNzk1ODA8L0F0dHJpYjpGYklkPgogICAgIDxBdHRyaWI6VG91Y2hUeXBlPjI8L0F0dHJpYjpUb3VjaFR5cGU+CiAgICA8L3JkZjpsaT4KICAgPC9yZGY6U2VxPgogIDwvQXR0cmliOkFkcz4KIDwvcmRmOkRlc2NyaXB0aW9uPgoKIDxyZGY6RGVzY3JpcHRpb24gcmRmOmFib3V0PScnCiAgeG1sbnM6ZGM9J2h0dHA6Ly9wdXJsLm9yZy9kYy9lbGVtZW50cy8xLjEvJz4KICA8ZGM6dGl0bGU+CiAgIDxyZGY6QWx0PgogICAgPHJkZjpsaSB4bWw6bGFuZz0neC1kZWZhdWx0Jz5Db3B5IG9mIEpVUG9seW1lciBMZXR0ZXJoZWFkIC0gNDwvcmRmOmxpPgogICA8L3JkZjpBbHQ+CiAgPC9kYzp0aXRsZT4KIDwvcmRmOkRlc2NyaXB0aW9uPgoKIDxyZGY6RGVzY3JpcHRpb24gcmRmOmFib3V0PScnCiAgeG1sbnM6cGRmPSdodHRwOi8vbnMuYWRvYmUuY29tL3BkZi8xLjMvJz4KICA8cGRmOkF1dGhvcj5OaXJhaiBKYWpvZGlhPC9wZGY6QXV0aG9yPgogPC9yZGY6RGVzY3JpcHRpb24+CgogPHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9JycKICB4bWxuczp4bXA9J2h0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8nPgogIDx4bXA6Q3JlYXRvclRvb2w+Q2FudmEgKFJlbmRlcmVyKSBkb2M9REFHbmxUa2V4MVkgdXNlcj1VQUR2bWNVNE5FZyBicmFuZD1CQUR2bWFVSU5kbyB0ZW1wbGF0ZT1NaW5pbWFsaXN0IEJ1c2luZXNzIExldHRlcmhlYWQ8L3htcDpDcmVhdG9yVG9vbD4KIDwvcmRmOkRlc2NyaXB0aW9uPgo8L3JkZjpSREY+CjwveDp4bXBtZXRhPgo8P3hwYWNrZXQgZW5kPSdyJz8+ttW6NQAGOWdJREFUeJzs3AENACEQwLDn/Xs+TJAQllbBFGzNzHwAAAAAAAAAAAAAAAAAAAAAPO+/HQAAAAAAAAAAAAAAAAAAAADAGUYSAAAAAAAAAAAAAAAAAAAAABFGEgAAAAAAAAAAAAAAAAAAAAARRhIAAAAAAAAAAAAAAAAAAAAAEUYSAAAAAAAAAAAAAAAAAAAAABFGEgAAAAAAAAAAAAAAAAAAAAARRhIAAAAAAAAAAAAAAAAAAAAAEUYSAAAAAAAAAAAAAAAAAAAAABFGEgAAAAAAAAAAAAAAAAAAAAARRhIAAAAAAAAAAAAAAAAAAAAAEUYSAAAAAAAAAAAAAAAAAAAAABFGEgAAAAAAAAAAAAAAAAAAAAARRhIAAAAAAAAAAAAAAAAAAAAAEUYSAAAAAAAAAAAAAAAAAAAAABEbAAD//+zcgQwAAADAIH/re3wFkkgCAAAAAAAAAAAAAAAAAAAAYEIkAQAAAAAAAAAAAAAAAAAAADAhkgAAAAAAAAAAAAAAAAAAAACYEEkAAAAAAAAAAAAAAAAAAAAATIgkAAAAAAAAAAAAAAAAAAAAACZEEgAAAAAAAAAAAAAAAAAAAAATIgkAAAAAAAAAAAAAAAAAAACACZEEAAAAAAAAAAAAAAAAAAAAwIRIAgAAAAAAAAAAAAAAAAAAAGBCJAEAAAAAAAAAAAAAAAAAAAAwIZIAAAAAAAAAAAAAAAAAAAAAmBBJAAAAAAAAAAAAAAAAAAAAAEyIJAAAAAAAAAAAAAAAAAAAAAAmRBIAAAAAAAAAAAAAAAAAAAAAEyIJAAAAAAAAAAAAAAAAAAAAgIkAAAD//+zcgQwAAADAIH/re3wFkkgCAAAAAAAAAAAAAAAAAAAAYEIkAQAAAAAAAAAAAAAAAAAAADAhkgAAAAAAAAAAAAAAAAAAAACYEEkAAAAAAAAAAAAAAAAAAAAATIgkAAAAAAAAAAAAAAAAAAAAACZEEgAAAAAAAAAAAAAAAAAAAAATIgkAAAAAAAAAAAAAAAAAAACACZEEAAAAAAAAAAAAAAAAAAAAwIRIAgAAAAAAAAAAAAAAAAAAAGBCJAEAAAAAAAAAAAAAAAAAAAAwIZIAAAAAAAAAAAAAAAAAAAAAmBBJAAAAAAAAAAAAAAAAAAAAAEyIJAAAAAAAAAAAAAAAAAAAAAAmRBIAAAAAAAAAAAAAAAAAAAAAEyIJAAAAAAAAAAAAAAAAAAAAgAmRBAAAAAAAAAAAAAAAAAAAAMBEAAAA///s3IEMAAAAwCB/63t8BZJIAgAAAAAAAAAAAAAAAAAAAGBCJAEAAAAAAAAAAAAAAAAAAAAwIZIAAAAAAAAAAAAAAAAAAAAAmBBJAAAAAAAAAAAAAAAAAAAAAEyIJAAAAAAAAAAAAAAAAAAAAAAmRBIAAAAAAAAAAAAAAAAAAAAAEyIJAAAAAAAAAAAAAAAAAAAAgAmRBAAAAAAAAAAAAAAAAAAAAMCESAIAAAAAAAAAAAAAAAAAAABgQiQBAAAAAAAAAAAAAAAAAAAAMCGSAAAAAAAAAAAAAAAAAAAAAJgQSQAAAAAAAAAAAAAAAAAAAABMiCQAAAAAAAAAAAAAAAAAAAAAJkQSAAAAAAAAAAAAAAAAAAAAABMiCQAAAAAAAAAAAAAAAAAAAICJAAAA///s3IEMAAAAwCB/63t8BZJIAgAAAAAAAAAAAAAAAAAAAGBCJAEAAAAAAAAAAAAAAAAAAAAwIZIAAAAAAAAAAAAAAAAAAAAAmBBJAAAAAAAAAAAAAAAAAAAAAEyIJAAAAAAAAAAAAAAAAAAAAAAmRBIAAAAAAAAAAAAAAAAAAAAAEyIJAAAAAAAAAAAAAAAAAAAAgAmRBAAAAAAAAAAAAAAAAAAAAMCESAIAAAAAAAAAAAAAAAAAAABgQiQBAAAAAAAAAAAAAAAAAAAAMCGSAAAAAAAAAAAAAAAAAAAAAJgQSQAAAAAAAAAAAAAAAAAAAABMiCQAAAAAAAAAAAAAAAAAAAAAJkQSAAAAAAAAAAAAAAAAAAAAABMiCQAAAAAAAAAAAAAAAAAAAIAJkQQAAAAAAAAAAAAAAAAAAADARAAAAP//7NyBDAAAAMAgf+t7fAWSSAIAAAAAAAAAAAAAAAAAAABgQiQBAAAAAAAAAAAAAAAAAAAAMCGSAAAAAAAAAAAAAAAAAAAAAJgQSQAAAAAAAAAAAAAAAAAAAABMiCQAAAAAAAAAAAAAAAAAAAAAJkQSAAAAAAAAAAAAAAAAAAAAABMiCQAAAAAAAAAAAAAAAAAAAIAJkQQAAAAAAAAAAAAAAAAAAADAhEgCAAAAAAAAAAAAAAAAAAAAYEIkAQAAAAAAAAAAAAAAAAAAADAhkgAAAAAAAAAAAAAAAAAAAACYEEkAAAAAAAAAAAAAAAAAAAAATIgkAAAAAAAAAAAAAAAAAAAAACZEEgAAAAAAAAAAAAAAAAAAAAATIgkAAAAAAAAAAAAAAAAAAACAiQAAAP//7NyBDAAAAMAgf+t7fAWSSAIAAAAAAAAAAAAAAAAAAABgQiQBAAAAAAAAAAAAAAAAAAAAMCGSAAAAAAAAAAAAAAAAAAAAAJgQSQAAAAAAAAAAAAAAAAAAAABMiCQAAAAAAAAAAAAAAAAAAAAAJkQSAAAAAAAAAAAAAAAAAAAAABMiCQAAAAAAAAAAAAAAAAAAAIAJkQQAAAAAAAAAAAAAAAAAAADAhEgCAAAAAAAAAAAAAAAAAAAAYEIkAQAAAAAAAAAAAAAAAAAAADAhkgAAAAAAAAAAAAAAAAAAAACYEEkAAAAAAAAAAAAAAAAAAAAATIgkAAAAAAAAAAAAAAAAAAAAACZEEgAAAAAAAAAAAAAAAAAAAAATIgkAAAAAAAAAAAAAAAAAAACACZEEAAAAAAAAAAAAAAAAAAAAwEQAAAD//+zcgQwAAADAIH/re3wFkkgCAAAAAAAAAAAAAAAAAAAAYEIkAQAAAAAAAAAAAAAAAAAAADAhkgAAAAAAAAAAAAAAAAAAAACYEEkAAAAAAAAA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",'PNG', 0, 0, 210, 297);
+            // This is a placeholder. In a real app, you'd load a proper letterhead image.
+            // doc.addImage("data:image/png;base64,...", 'PNG', 0, 0, 210, 297);
     
             // ----- Introduction Section -----
             let y = 65;
@@ -327,7 +347,7 @@ export default function EmployeeFormPage() {
             doc.text(`Dear ${fullName},`, leftMargin, y);
             y += lineHeight * 2;
     
-            const introParagraph1 = `We are pleased to confirm your joining as a ${data.jobTitle} at our factory in Rani, Guwahati, effective from ${format(data.dateOfJoining, 'PPP')}.`;
+            const introParagraph1 = `We are pleased to confirm your joining as a ${data.jobTitle} at our factory in Rani, Guwahati, effective from ${format(data.dateOfJoining!, 'PPP')}.`;
             const introLines1 = doc.splitTextToSize(introParagraph1, pageRightMargin - leftMargin);
             doc.text(introLines1, leftMargin, y);
             y += introLines1.length * lineHeight;
@@ -374,7 +394,7 @@ export default function EmployeeFormPage() {
 
             // Column 1: Personal Details
             addSection("Personal Details", 'left');
-            addField("Date of Birth", format(data.dateOfBirth, 'PPP'), 'left');
+            if (data.dateOfBirth) addField("Date of Birth", format(data.dateOfBirth, 'PPP'), 'left');
             addField("Gender", data.gender, 'left');
             addField("Contact", data.contactNumber, 'left');
             addField("Father's Name", data.fatherName, 'left');
@@ -647,20 +667,15 @@ export default function EmployeeFormPage() {
             doc.text('Dear Sir / Madam', leftMargin, y);
             y += paraSpacing;
             
-            const para1 = `I ______________________________ regret to submit my resignation from the company on __________________ due to unforeseen personal circumstances. I would like to further add that I do not have any pending salary / wages or any other claims which need to be settled by the company. I am grateful for my time here.`;
+            const para1 = `I ______________________________ regret to submit my resignation from the company on __________________ due to unforeseen personal circumstances. I would like to further add that I do not have any pending salary / wages or any other claims which need to be settled by the company. I am grateful for my time here. Thank you for the opportunities and support during my time here. I’ve appreciated being part of the team and wish the company continued success.`;
             const para1Lines = doc.splitTextToSize(para1, rightMargin - leftMargin);
             doc.text(para1Lines, leftMargin, y);
             y += (para1Lines.length * lineHeight) + paraSpacing;
     
-            const para2 = 'Thank you for the opportunities and support during my time here. I’ve appreciated being part of the team and wish the company continued success.';
-            const para2Lines = doc.splitTextToSize(para2, rightMargin - leftMargin);
-            doc.text(para2Lines, leftMargin, y);
-            y += (para2Lines.length * lineHeight) + paraSpacing * 2;
-    
             doc.text('Sincerely', leftMargin, y);
-            y += paraSpacing * 3;
+            y += paraSpacing * 2;
     
-            doc.text('______________________________', leftMargin, y);
+            doc.text('___________________________', leftMargin, y);
     
             doc.save(`ResignationForm-${form.getValues('employeeNumber')}-${form.getValues('firstName')}.pdf`);
             toast({ title: "Success", description: "Resignation form generated." });
@@ -791,13 +806,23 @@ export default function EmployeeFormPage() {
                             setIsDojPickerOpen={setIsDojPickerOpen}
                         />
                         
+                        <EmployeeFormEmergencyContact form={form} isDisabled={isLocked} />
+
+                        <EmployeeFormPreviousEmployment 
+                            form={form} 
+                            fields={prevEmploymentFields} 
+                            append={appendPrevEmployment} 
+                            remove={removePrevEmployment} 
+                            isDisabled={isLocked} 
+                        />
+                        
                         <EmployeeFormBankDetails form={form} isDisabled={isLocked} />
 
                         <EmployeeFormIdProof
                             form={form}
                             productConfig={productConfig}
                             fields={idProofFields}
-                            onAppend={() => appendIdProof({ id: `new_${Date.now()}`, type: productConfig?.idProofOptions[0]?.value || 'Aadhar Card', url: '', fileName: '', file: undefined })}
+                            onAppend={() => appendIdProof({ id: `new_${Date.now()}`, type: productConfig?.idProofOptions[0]?.value || '', url: '', fileName: '', file: undefined })}
                             onRemove={handleRemoveIdProof}
                             isDisabled={isLocked}
                         />

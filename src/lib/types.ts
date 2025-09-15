@@ -229,11 +229,9 @@ export type PvcStockItem = {
     quantity?: number;
 };
 
-export type IdProofType = 'Aadhar Card' | 'PAN Card' | 'Passport' | 'Driving License';
-
 export type IdProofDocument = {
   id: string;
-  type: IdProofType;
+  type: string;
   url: string;
   fileName: string;
   file?: File;
@@ -272,6 +270,20 @@ export type Contribution = {
 export type EPFDetails = Contribution & { uan?: string };
 export type ESICDetails = Contribution & { uhid?: string };
 
+export type EmergencyContact = {
+  fullName?: string;
+  address?: string;
+  contactNumber?: string;
+  relationship?: string;
+};
+
+export type PreviousEmployment = {
+  companyName?: string;
+  address?: string;
+  title?: string;
+  startDate?: string;
+  endDate?: string;
+};
 
 export type Employee = {
     id: string;
@@ -284,6 +296,8 @@ export type Employee = {
     employmentType?: EmploymentType;
     dateOfBirth: string; // ISO string
     gender: 'Male' | 'Female' | 'Other';
+    maritalStatus?: 'Single' | 'Married' | 'Other';
+    bloodGroup?: string;
     fatherName?: string;
     motherName?: string;
     residentialAddress?: string;
@@ -309,6 +323,10 @@ export type Employee = {
     salaryAdvance?: Record<string, MonthlySalaryAdvance>;
     // Identification Proof
     idProofs: IdProofDocument[];
+    // Emergency Contact
+    emergencyContact?: EmergencyContact;
+    // Previous Employment
+    previousEmployment?: PreviousEmployment[];
     // System fields
     createdAt: string;
     updatedAt: string;
