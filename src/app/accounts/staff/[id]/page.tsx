@@ -345,9 +345,6 @@ export default function EmployeeFormPage() {
             const data = form.getValues();
             const doc = new jsPDF({ compress: true });
 
-            // This is a placeholder. In a real app, you'd load a proper letterhead image.
-            // doc.addImage("data:image/png;base64,...", 'PNG', 0, 0, 210, 297);
-    
             // ----- Introduction Section -----
             let y = 65;
             const leftMargin = 15;
@@ -475,20 +472,17 @@ export default function EmployeeFormPage() {
         setIsGeneratingCard(true);
         setIdCardError(null);
         const data = form.getValues();
-
-        const loadImage = (src: string, isCrossOrigin: boolean): Promise<HTMLImageElement> => {
+    
+        const loadImage = (src: string): Promise<HTMLImageElement> => {
             return new Promise((resolve, reject) => {
                 const img = new Image();
-                if (isCrossOrigin) {
-                    img.crossOrigin = "anonymous";
-                }
+                img.crossOrigin = "anonymous"; // Important for CORS
                 img.onload = () => resolve(img);
                 img.onerror = (e) => reject(new Error(`Failed to load image from ${src}. This may be a CORS issue if the image is from another domain.`));
                 img.src = src;
             });
         };
-
-
+    
         try {
             const canvas = document.createElement('canvas');
             const ctx = canvas.getContext('2d');
@@ -497,12 +491,16 @@ export default function EmployeeFormPage() {
                 setIsGeneratingCard(false);
                 return;
             }
+    
+            const CORS_PROXY = "https://cors-anywhere.herokuapp.com/";
+    
             const logoUrl = "https://img1.wsimg.com/isteam/ip/e9d35c00-7097-44c7-b6ce-a35f0a588585/Logo-9619b9d.png";
             const photoUrl = data.photoURL || 'https://placehold.co/400x400.png';
             
+            // Use the CORS proxy for both images
             const [logoImg, profilePicImg] = await Promise.all([
-                loadImage(logoUrl, true),
-                loadImage(photoUrl, true)
+                loadImage(CORS_PROXY + logoUrl),
+                loadImage(CORS_PROXY + photoUrl)
             ]);
 
             const cardWidth = 600;
@@ -636,7 +634,7 @@ export default function EmployeeFormPage() {
                 title: "ID Card Generated", 
                 description: "The ID card has been downloaded to your computer.",
             });
-
+    
         } catch (error: any) {
              console.error("ID card generation failed", error);
              setIdCardError(error.message || 'An unknown error occurred during ID card generation.');
