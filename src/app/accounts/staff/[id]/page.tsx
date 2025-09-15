@@ -204,7 +204,7 @@ export default function EmployeeFormPage() {
                 ...finalData,
                 dateOfBirth: data.dateOfBirth.toISOString(),
                 dateOfJoining: data.dateOfJoining.toISOString(),
-                idProofs: updatedProofs.map(({file, ...rest}) => rest), // Remove file property before saving
+                idProofs: updatedProofs.map(({...rest}) => rest),
             };
 
             if (isEditMode) {
@@ -439,15 +439,30 @@ export default function EmployeeFormPage() {
         }
 
         const loadImage = (src: string): Promise<HTMLImageElement> => {
-            return new Promise((resolve, reject) => {
-                const img = new Image();
-                img.crossOrigin = "anonymous"; // This is crucial for CORS
-                img.onload = () => resolve(img);
-                img.onerror = (e) => {
-                    console.error("Image failed to load:", src, e);
-                    reject(new Error(`Failed to load image from ${src}. This may be a CORS issue if the image is from another domain.`));
-                };
-                img.src = src;
+            return new Promise(async (resolve, reject) => {
+                try {
+                    // Fetch the image as a blob
+                    const response = await fetch(src);
+                    if (!response.ok) {
+                        throw new Error(`Failed to fetch image: ${response.statusText}`);
+                    }
+                    const blob = await response.blob();
+                    const url = URL.createObjectURL(blob);
+        
+                    const img = new Image();
+                    img.onload = () => {
+                        URL.revokeObjectURL(url); // Clean up the blob URL
+                        resolve(img);
+                    };
+                    img.onerror = (e) => {
+                        URL.revokeObjectURL(url); // Clean up on error too
+                        console.error("Image failed to load from blob URL:", src, e);
+                        reject(new Error(`Failed to load image from ${src}.`));
+                    };
+                    img.src = url;
+                } catch (error) {
+                    reject(error);
+                }
             });
         };
 
