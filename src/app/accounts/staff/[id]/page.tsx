@@ -65,6 +65,7 @@ export default function EmployeeFormPage() {
     const [isDobPickerOpen, setIsDobPickerOpen] = React.useState(false);
     const [isDojPickerOpen, setIsDojPickerOpen] = React.useState(false);
     const [errorDetails, setErrorDetails] = React.useState<string | null>(null);
+    const [idCardError, setIdCardError] = React.useState<string | null>(null);
     
     const form = useForm<EmployeeFormValues>({
         resolver: zodResolver(employeeSchema),
@@ -203,7 +204,7 @@ export default function EmployeeFormPage() {
                 ...finalData,
                 dateOfBirth: data.dateOfBirth.toISOString(),
                 dateOfJoining: data.dateOfJoining.toISOString(),
-                idProofs: updatedProofs,
+                idProofs: updatedProofs.map(({file, ...rest}) => rest), // Remove file property before saving
             };
 
             if (isEditMode) {
@@ -427,11 +428,12 @@ export default function EmployeeFormPage() {
 
     const handleGenerateIdCard = async () => {
         setIsGeneratingCard(true);
+        setIdCardError(null);
         const data = form.getValues();
         const canvas = document.createElement('canvas');
         const ctx = canvas.getContext('2d');
         if (!ctx) {
-            toast({ title: "Error", description: "Canvas not supported.", variant: "destructive" });
+            setIdCardError("Canvas not supported by your browser.");
             setIsGeneratingCard(false);
             return;
         }
@@ -443,7 +445,7 @@ export default function EmployeeFormPage() {
                 img.onload = () => resolve(img);
                 img.onerror = (e) => {
                     console.error("Image failed to load:", src, e);
-                    reject(new Error(`Failed to load image from ${src}`));
+                    reject(new Error(`Failed to load image from ${src}. This may be a CORS issue if the image is from another domain.`));
                 };
                 img.src = src;
             });
@@ -591,9 +593,9 @@ export default function EmployeeFormPage() {
                 description: "The ID card has been downloaded to your computer.",
             });
 
-        } catch (error) {
+        } catch (error: any) {
              console.error("ID card generation failed", error);
-             toast({ title: "Error", description: "Could not generate ID card. An image failed to load or your employee record is incomplete.", variant: "destructive"});
+             setIdCardError(error.message || 'An unknown error occurred during ID card generation.');
         } finally {
             setIsGeneratingCard(false);
         }
@@ -703,6 +705,25 @@ export default function EmployeeFormPage() {
                     </div>
                     <DialogFooterComponent>
                         <Button onClick={() => setErrorDetails(null)}>Close</Button>
+                    </DialogFooterComponent>
+                </DialogContent>
+            </Dialog>
+
+             <Dialog open={!!idCardError} onOpenChange={() => setIdCardError(null)}>
+                <DialogContent>
+                    <DialogHeaderComponent>
+                        <DialogTitleComponent className="flex items-center gap-2">
+                           <AlertTriangle className="text-destructive"/> ID Card Generation Failed
+                        </DialogTitleComponent>
+                        <DialogDescriptionComponent>
+                           There was an error trying to generate the ID card.
+                        </DialogDescriptionComponent>
+                    </DialogHeaderComponent>
+                    <div className="p-4 bg-muted text-destructive rounded-md text-sm font-mono max-h-60 overflow-y-auto">
+                        {idCardError}
+                    </div>
+                    <DialogFooterComponent>
+                        <Button onClick={() => setIdCardError(null)}>Close</Button>
                     </DialogFooterComponent>
                 </DialogContent>
             </Dialog>
