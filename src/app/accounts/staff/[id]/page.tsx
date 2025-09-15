@@ -31,7 +31,7 @@ import {
     DialogTitle as DialogTitleComponent
 } from "@/components/ui/dialog";
 import { Form } from "@/components/ui/form";
-import { Employee, EmployeeStatus, IdProofDocument, UserRole, ProductConfig } from "@/lib/types";
+import { Employee, EmployeeStatus, IdProofDocument, UserRole, ProductConfig, PreviousEmployment } from "@/lib/types";
 import { EmployeeFormValues, employeeSchema } from "@/lib/employee-schema";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/auth-context";
@@ -221,17 +221,36 @@ export default function EmployeeFormPage() {
             
             const updatedProofs = await Promise.all(uploadPromises);
 
-            const employeeData = {
+            const employeeData: Partial<Employee> = {
                 ...finalData,
                 dateOfBirth: data.dateOfBirth?.toISOString(),
                 dateOfJoining: data.dateOfJoining?.toISOString(),
                 idProofs: updatedProofs,
-                 previousEmployment: data.previousEmployment?.map(e => ({
+                 previousEmployment: (data.previousEmployment?.map(e => ({
                     ...e,
-                    startDate: e.startDate ? e.startDate.toISOString() : undefined,
-                    endDate: e.endDate ? e.endDate.toISOString() : undefined,
-                }))
+                    startDate: e.startDate ? e.startDate.toISOString() : null,
+                    endDate: e.endDate ? e.endDate.toISOString() : null,
+                })) || null) as PreviousEmployment[],
+                // Convert undefined optional fields to null for Firebase
+                maritalStatus: data.maritalStatus || null,
+                bloodGroup: data.bloodGroup || null,
+                fatherName: data.fatherName || null,
+                motherName: data.motherName || null,
+                residentialAddress: data.residentialAddress || null,
+                referredBy: data.referredBy || null,
+                contactNumber: data.contactNumber || null,
+                accountHolderName: data.accountHolderName || null,
+                bankName: data.bankName || null,
+                ifscCode: data.ifscCode || null,
+                accountNumber: data.accountNumber || null,
+                emergencyContact: {
+                    fullName: data.emergencyContact?.fullName || null,
+                    address: data.emergencyContact?.address || null,
+                    contactNumber: data.emergencyContact?.contactNumber || null,
+                    relationship: data.emergencyContact?.relationship || null,
+                },
             };
+
 
             if (isEditMode) {
                 await updateEmployee(id, employeeData as Partial<Employee>);

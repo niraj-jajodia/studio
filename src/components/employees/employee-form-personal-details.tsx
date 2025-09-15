@@ -194,7 +194,7 @@ export function EmployeeFormPersonalDetails({
                     )} />
                      <FormField control={form.control} name="maritalStatus" render={({ field }) => (
                         <FormItem><FormLabel>Marital Status (Optional)</FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select status" /></SelectTrigger></FormControl>
+                        <Select onValueChange={field.onChange} value={field.value || ''}><FormControl><SelectTrigger><SelectValue placeholder="Select status" /></SelectTrigger></FormControl>
                         <SelectContent>
                             <SelectItem value="Single">Single</SelectItem>
                             <SelectItem value="Married">Married</SelectItem>
@@ -203,7 +203,7 @@ export function EmployeeFormPersonalDetails({
                     )} />
                      <FormField control={form.control} name="bloodGroup" render={({ field }) => (
                         <FormItem><FormLabel>Blood Group (Optional)</FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value}>
+                        <Select onValueChange={field.onChange} value={field.value || ''}>
                             <FormControl><SelectTrigger><SelectValue placeholder="Select blood group" /></SelectTrigger></FormControl>
                             <SelectContent>
                                 {bloodGroups.map(group => <SelectItem key={group} value={group}>{group}</SelectItem>)}
