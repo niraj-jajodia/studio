@@ -170,7 +170,7 @@ export default function CashExpensesPage() {
                 
                 if (entryExistsOnNewDate) {
                     setMergeState({ 
-                        fromData: { ...data, date: entryToEdit.date }, // Use old date for 'from'
+                        fromData: { ...data, date: entryToEdit!.date }, // Use old date for 'from'
                         targetDate: newDateString
                     });
                     setIsModalOpen(false); // Close edit modal
@@ -179,7 +179,7 @@ export default function CashExpensesPage() {
                 }
                 
                 // No conflict, so it's a simple move.
-                await deleteDailyCashExpense(entryToEdit.date);
+                await deleteDailyCashExpense(entryToEdit!.date);
                 await addOrUpdateDailyCashExpense({ ...data, date: newDateString }, false, undefined);
 
             } else {
