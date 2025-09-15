@@ -233,7 +233,6 @@ export async function deleteDailyCashExpense(date: string): Promise<void> {
 }
 
 export async function mergeCashExpenses(targetDate: string, mergedData: {creditItems: CashExpenseItem[], debitItems: CashExpenseItem[]}, sourceDate: string): Promise<void> {
-    const updates: Record<string, any> = {};
     const dbRef = ref(db);
     
     // First, delete the source entry to revert its wallet/total balances
@@ -257,5 +256,3 @@ export async function recalculateAndSetCashExpenseTotals(): Promise<CashExpenseT
     await set(totalsRef, totals);
     return totals;
 }
-
-    
