@@ -68,6 +68,16 @@ type MergeReplaceState = {
     targetDate: string;
 }
 
+const descriptionToCategoryMap: Record<string, { category: string; type: 'income' | 'debit' }> = {
+    'daala': { category: 'Daala Received', type: 'income' },
+    'salary': { category: 'Staff Salary', type: 'debit' },
+    'advance': { category: 'Staff Advance', type: 'debit' },
+    'gas cylinder': { category: 'Canteen', type: 'debit' },
+    'khori': { category: 'Firewood', type: 'debit' },
+    'labour': { category: 'Labour Expenses', type: 'debit' },
+};
+
+
 export default function CashExpensesPage() {
     const { setIsNavigating } = useAuth();
     const { toast } = useToast();
@@ -97,6 +107,34 @@ export default function CashExpensesPage() {
 
     const { fields: creditFields, append: appendCredit, remove: removeCredit } = useFieldArray({ control: form.control, name: "creditItems" });
     const { fields: debitFields, append: appendDebit, remove: removeDebit } = useFieldArray({ control: form.control, name: "debitItems" });
+    const { watch, setValue } = form;
+
+    const creditItemsWatch = watch('creditItems');
+    const debitItemsWatch = watch('debitItems');
+
+    React.useEffect(() => {
+        creditItemsWatch.forEach((item, index) => {
+            const description = item.description.toLowerCase();
+            for (const keyword in descriptionToCategoryMap) {
+                if (description.includes(keyword) && descriptionToCategoryMap[keyword].type === 'income') {
+                    setValue(`creditItems.${index}.category`, descriptionToCategoryMap[keyword].category, { shouldValidate: true });
+                    break;
+                }
+            }
+        });
+    }, [creditItemsWatch, setValue]);
+
+     React.useEffect(() => {
+        debitItemsWatch.forEach((item, index) => {
+            const description = item.description.toLowerCase();
+            for (const keyword in descriptionToCategoryMap) {
+                if (description.includes(keyword) && descriptionToCategoryMap[keyword].type === 'debit') {
+                    setValue(`debitItems.${index}.category`, descriptionToCategoryMap[keyword].category, { shouldValidate: true });
+                    break;
+                }
+            }
+        });
+    }, [debitItemsWatch, setValue]);
 
     const fetchWalletsAndExpenses = React.useCallback(async () => {
         setLoading(true);
@@ -164,7 +202,7 @@ export default function CashExpensesPage() {
         setIsSubmitting(true);
         try {
             const dateHasChanged = isEditMode && entryToEdit && !isSameDay(data.date, parseISO(entryToEdit.date));
-
+    
             if (dateHasChanged) {
                 const newDateString = format(data.date, "yyyy-MM-dd");
                 const entryExistsOnNewDate = expenses.some(exp => exp.date === newDateString);
@@ -181,7 +219,7 @@ export default function CashExpensesPage() {
                 
                 // No conflict, so it's a simple move.
                 await deleteDailyCashExpense(entryToEdit!.date);
-                await addOrUpdateDailyCashExpense({ ...data, date: newDateString, slipFile: data.slipFile || undefined }, false, undefined);
+                await addOrUpdateDailyCashExpense({ ...data, date: newDateString, slipFile: data.slipFile }, false);
 
             } else {
                 // It's a standard update or a new entry
@@ -227,7 +265,7 @@ export default function CashExpensesPage() {
                  // Delete old entry at target date, then move the new one
                  await deleteDailyCashExpense(targetDate);
                  await deleteDailyCashExpense(fromData.date);
-                 await addOrUpdateDailyCashExpense({ ...fromData, date: targetDate, slipFile: fromData.slipFile }, false, undefined);
+                 await addOrUpdateDailyCashExpense({ ...fromData, date: targetDate, slipFile: fromData.slipFile }, false);
             }
             
             toast({ title: "Success", description: `Expenses have been ${strategy === 'merge' ? 'merged' : 'replaced'}.` });
@@ -294,6 +332,26 @@ export default function CashExpensesPage() {
         
         setIsCsvModalOpen(false);
     };
+
+    const handleAddItem = (type: 'credit' | 'debit') => {
+        const factoryCashWallet = wallets.find(w => w.name === 'Factory Cash');
+        const defaultWalletId = factoryCashWallet ? factoryCashWallet.id : '';
+
+        const newItem = {
+            id: `new-${Date.now()}`,
+            walletId: defaultWalletId,
+            description: '',
+            amount: 0,
+            category: ''
+        };
+
+        if (type === 'credit') {
+            appendCredit(newItem);
+        } else {
+            appendDebit(newItem);
+        }
+    };
+
 
     const { totalCredit, totalDebit } = totals;
     const balance = wallets.reduce((sum, w) => sum + (w.balance || 0), 0);
@@ -419,7 +477,7 @@ export default function CashExpensesPage() {
                                     <CardHeader><CardTitle className="text-green-600">Credit / Income</CardTitle></CardHeader>
                                     <CardContent className="space-y-2">
                                         {creditFields.map((field, index) => (
-                                            <div key={field.id} className="grid grid-cols-1 sm:grid-cols-[2fr_1fr_1fr_1fr_auto] gap-x-2 p-2 border-b items-start">
+                                            <div key={field.id} className="grid grid-cols-1 sm:grid-cols-[2fr_1fr_1fr_1fr_auto] gap-x-2 p-2 border-b">
                                                 <FormField control={form.control} name={`creditItems.${index}.description`} render={({ field }) => (<FormItem className="grow"><FormLabel className="text-xs">Description</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage className="text-xs" /></FormItem>)} />
                                                 <FormField control={form.control} name={`creditItems.${index}.category`} render={({ field }) => (<FormItem className="grow"><FormLabel className="text-xs">Category</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl><SelectContent className="h-auto max-h-96">{productConfig?.incomeCategories?.map(c => <SelectItem key={c.id} value={c.value}>{c.value}</SelectItem>)}</SelectContent></Select><FormMessage className="text-xs" /></FormItem>)} />
                                                 <FormField control={form.control} name={`creditItems.${index}.walletId`} render={({ field }) => (<FormItem className="grow"><FormLabel className="text-xs">Wallet</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl><SelectContent className="h-auto max-h-96">{wallets.map(w => <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>)}</SelectContent></Select><FormMessage className="text-xs" /></FormItem>)} />
@@ -428,7 +486,7 @@ export default function CashExpensesPage() {
                                             </div>
                                         ))}
                                         <div className="flex justify-end">
-                                            <Button type="button" size="sm" variant="ghost" onClick={() => appendCredit({ id: `new-${Date.now()}`, walletId: '', description: '', amount: 0, category: '' })}><PlusCircle className="mr-2 h-4 w-4" /> Add Income Item</Button>
+                                            <Button type="button" size="sm" variant="ghost" onClick={() => handleAddItem('credit')}><PlusCircle className="mr-2 h-4 w-4" /> Add Income Item</Button>
                                         </div>
                                     </CardContent>
                                 </Card>
@@ -436,7 +494,7 @@ export default function CashExpensesPage() {
                                     <CardHeader><CardTitle className="text-red-600">Debit / Expense</CardTitle></CardHeader>
                                     <CardContent className="space-y-2">
                                         {debitFields.map((field, index) => (
-                                            <div key={field.id} className="grid grid-cols-1 sm:grid-cols-[2fr_1fr_1fr_1fr_auto] gap-x-2 p-2 border-b items-start">
+                                            <div key={field.id} className="grid grid-cols-1 sm:grid-cols-[2fr_1fr_1fr_1fr_auto] gap-x-2 p-2 border-b">
                                                 <FormField control={form.control} name={`debitItems.${index}.description`} render={({ field }) => (<FormItem className="grow"><FormLabel className="text-xs">Description</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage className="text-xs" /></FormItem>)} />
                                                 <FormField control={form.control} name={`debitItems.${index}.category`} render={({ field }) => (<FormItem className="grow"><FormLabel className="text-xs">Category</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl><SelectContent className="h-auto max-h-96">{productConfig?.expenseCategories?.map(c => <SelectItem key={c.id} value={c.value}>{c.value}</SelectItem>)}</SelectContent></Select><FormMessage className="text-xs" /></FormItem>)} />
                                                 <FormField control={form.control} name={`debitItems.${index}.walletId`} render={({ field }) => (<FormItem className="grow"><FormLabel className="text-xs">Wallet</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl><SelectContent className="h-auto max-h-96">{wallets.map(w => <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>)}</SelectContent></Select><FormMessage className="text-xs" /></FormItem>)} />
@@ -445,7 +503,7 @@ export default function CashExpensesPage() {
                                             </div>
                                         ))}
                                         <div className="flex justify-end">
-                                            <Button type="button" size="sm" variant="ghost" onClick={() => appendDebit({ id: `new-${Date.now()}`, walletId: '', description: '', amount: 0, category: '' })}><PlusCircle className="mr-2 h-4 w-4" /> Add Expense Item</Button>
+                                            <Button type="button" size="sm" variant="ghost" onClick={() => handleAddItem('debit')}><PlusCircle className="mr-2 h-4 w-4" /> Add Expense Item</Button>
                                         </div>
                                     </CardContent>
                                 </Card>
