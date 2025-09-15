@@ -180,14 +180,23 @@ export default function EmployeeFormPage() {
                 finalData.photoURL = downloadUrl;
             }
 
-            const uploadPromises = data.idProofs.map(async (proof, index) => {
+            const uploadPromises = data.idProofs.map(async (proof) => {
+                let updatedProof: Omit<IdProofDocument, 'file'> = {
+                    id: proof.id,
+                    type: proof.type,
+                    url: proof.url,
+                    fileName: proof.fileName,
+                };
+    
                 if (proof.file) {
                     const employeeId = isEditMode ? id : `new_${data.employeeNumber}`;
                     const { downloadUrl, fileName } = await uploadEmployeeFile(employeeId, proof.file, 'idProof', proof.id);
-                    return { ...proof, url: downloadUrl, fileName, file: undefined };
+                    updatedProof.url = downloadUrl;
+                    updatedProof.fileName = fileName;
                 }
-                return { ...proof, file: undefined };
+                return updatedProof;
             });
+            
             const updatedProofs = await Promise.all(uploadPromises);
 
             const employeeData = {
