@@ -11,18 +11,27 @@ import Link from "next/link";
 import type { Control, useFieldArray } from "react-hook-form";
 import type { EmployeeFormValues } from "@/lib/employee-schema";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip";
+import { ProductConfig } from "@/lib/types";
 
 type IdProofField = ReturnType<typeof useFieldArray<EmployeeFormValues, "idProofs", "id">>['fields'][number];
 
 interface IdProofProps {
-    control: Control<EmployeeFormValues>;
+    form: { control: Control<EmployeeFormValues> };
+    productConfig: ProductConfig | null;
     fields: IdProofField[];
     onAppend: () => void;
     onRemove: (index: number) => void;
     isDisabled: boolean;
 }
 
-export function EmployeeFormIdProof({ control, fields, onAppend, onRemove, isDisabled }: IdProofProps) {
+export function EmployeeFormIdProof({ form, productConfig, fields, onAppend, onRemove, isDisabled }: IdProofProps) {
+    const idProofOptions = productConfig?.idProofOptions || [
+        { id: '1', value: 'Aadhar Card' },
+        { id: '2', value: 'PAN Card' },
+        { id: '3', value: 'Passport' },
+        { id: '4', value: 'Driving License' },
+    ];
+    
     return (
         <fieldset disabled={isDisabled} className="group">
             <Card className="group-disabled:opacity-50 group-disabled:cursor-not-allowed">
@@ -47,7 +56,7 @@ export function EmployeeFormIdProof({ control, fields, onAppend, onRemove, isDis
                             </Button>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <FormField
-                                    control={control}
+                                    control={form.control}
                                     name={`idProofs.${index}.type`}
                                     render={({ field: { onChange, value } }) => (
                                         <FormItem>
@@ -55,7 +64,7 @@ export function EmployeeFormIdProof({ control, fields, onAppend, onRemove, isDis
                                             <Select onValueChange={onChange} defaultValue={value}>
                                                 <FormControl><SelectTrigger><SelectValue placeholder="Select a document type" /></SelectTrigger></FormControl>
                                                 <SelectContent className="h-auto max-h-96">
-                                                    {['Aadhar Card', 'PAN Card', 'Passport', 'Driving License'].map(type => <SelectItem key={type} value={type}>{type}</SelectItem>)}
+                                                    {idProofOptions.map(opt => <SelectItem key={opt.id} value={opt.value}>{opt.value}</SelectItem>)}
                                                 </SelectContent>
                                             </Select>
                                             <FormMessage />
@@ -63,7 +72,7 @@ export function EmployeeFormIdProof({ control, fields, onAppend, onRemove, isDis
                                     )}
                                 />
                                 <FormField
-                                    control={control}
+                                    control={form.control}
                                     name={`idProofs.${index}.file`}
                                     render={({ field: { onChange, value, ...fieldProps} }) => (
                                         <FormItem>

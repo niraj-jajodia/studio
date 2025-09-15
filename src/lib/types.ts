@@ -107,6 +107,7 @@ export type ProductConfig = {
   paperSizeOptions: ProductVariable[];
   chemicalNames: ProductVariable[];
   pvcTypeOptions: ProductVariable[];
+  idProofOptions: ProductVariable[];
   incomeCategories?: ProductVariable[];
   expenseCategories?: ProductVariable[];
   rawBoardWeightConfig?: RawBoardWeightConfig;
@@ -319,10 +320,6 @@ export type AttendanceRecord = {
     status: AttendanceStatus;
     overtimeHours: number;
 };
-
-export type AttendanceData = {
-    isShutdown?: boolean;
-} & Record<string, AttendanceRecord>;
 
 export type ReportChemicalUsage = {
     id: string;

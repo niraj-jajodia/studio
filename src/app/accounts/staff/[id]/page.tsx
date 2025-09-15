@@ -31,11 +31,12 @@ import {
     DialogTitle as DialogTitleComponent
 } from "@/components/ui/dialog";
 import { Form } from "@/components/ui/form";
-import { Employee, EmployeeStatus, IdProofDocument, UserRole } from "@/lib/types";
+import { Employee, EmployeeStatus, IdProofDocument, UserRole, ProductConfig } from "@/lib/types";
 import { EmployeeFormValues, employeeSchema } from "@/lib/employee-schema";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/auth-context";
 import { addEmployee, updateEmployee, getEmployee, deleteEmployee, uploadEmployeeFile, deleteEmployeeIdProof, getNextEmployeeNumber, deleteEmployeeProfilePicture } from "@/data/employee-data";
+import { getProductConfig } from "@/data/firebase-data";
 import { EmployeeFormActions } from "@/components/employees/employee-form-actions";
 import { EmployeeFormPersonalDetails } from "@/components/employees/employee-form-personal-details";
 import { EmployeeFormEmploymentDetails } from "@/components/employees/employee-form-employment-details";
@@ -54,6 +55,7 @@ export default function EmployeeFormPage() {
     const isEditMode = id !== 'add';
 
     const [employee, setEmployee] = React.useState<Employee | null>(null);
+    const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
     const [loading, setLoading] = React.useState(isEditMode);
     const [isSaving, setIsSaving] = React.useState(false);
     const [isDeleting, setIsDeleting] = React.useState(false);
@@ -105,8 +107,11 @@ export default function EmployeeFormPage() {
     });
 
     const fetchEmployeeData = React.useCallback(async () => {
+            setLoading(true);
+            const pConfig = await getProductConfig();
+            setProductConfig(pConfig);
+
             if (isEditMode) {
-                setLoading(true);
                 const data = await getEmployee(id);
                 if (data) {
                     setEmployee(data);
@@ -206,7 +211,7 @@ export default function EmployeeFormPage() {
                 ...finalData,
                 dateOfBirth: data.dateOfBirth.toISOString(),
                 dateOfJoining: data.dateOfJoining.toISOString(),
-                idProofs: updatedProofs.map(({file, ...rest}) => rest),
+                idProofs: updatedProofs.map(({file, ...rest}) => rest) as IdProofDocument[],
             };
 
             if (isEditMode) {
@@ -780,7 +785,8 @@ export default function EmployeeFormPage() {
                         <EmployeeFormBankDetails form={form} isDisabled={isLocked} />
 
                         <EmployeeFormIdProof
-                            control={form.control}
+                            form={form}
+                            productConfig={productConfig}
                             fields={idProofFields}
                             onAppend={() => appendIdProof({ id: `new_${Date.now()}`, type: 'Aadhar Card', url: '', fileName: '', file: undefined })}
                             onRemove={handleRemoveIdProof}

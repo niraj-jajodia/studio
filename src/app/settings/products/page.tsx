@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -20,6 +21,7 @@ const SIMPLE_CONFIG_KEYS = {
   pvcOptions: "PVC Options",
   designOptions: "Design Options",
   pvcTypeOptions: "PVC Types",
+  idProofOptions: "ID Proof Options",
   chemicalNames: "Chemical Names",
   orderItemStatusOptions: "Order Item Status Options",
   paperSizeOptions: "Paper Size Options (for AC-Room Stock)",

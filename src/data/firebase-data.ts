@@ -518,7 +518,20 @@ export async function getProductConfig(): Promise<ProductConfig> {
             return snapshot.val();
         }
         // Fallback to default if nothing in DB
-        return { designOptions: defaultDesignOptions.map((d, i) => ({id: String(i), value: d})), boardTypes: [], laminationOptions: [], finishOptions: [], pvcOptions: [], orderItemStatusOptions: [], paperSizeOptions: [], chemicalNames: [], pvcTypeOptions: [], incomeCategories: [], expenseCategories: [] };
+        return { 
+            designOptions: defaultDesignOptions.map((d, i) => ({id: String(i), value: d})), 
+            boardTypes: [], 
+            laminationOptions: [], 
+            finishOptions: [], 
+            pvcOptions: [],
+            idProofOptions: [],
+            orderItemStatusOptions: [], 
+            paperSizeOptions: [], 
+            chemicalNames: [], 
+            pvcTypeOptions: [], 
+            incomeCategories: [], 
+            expenseCategories: [] 
+        };
     } catch (error) {
         console.error("Firebase read failed for product config:", error);
         throw error;
@@ -905,4 +918,5 @@ export async function runPackingQuantityMigration(): Promise<{ processed: number
 
     return { processed: processedCount, updated: updatedCount };
 }
+
 
