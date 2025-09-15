@@ -153,11 +153,11 @@ export async function addOrUpdateDailyCashExpense(expense: DailyCashExpense & { 
         }
     });
 
-    const finalData: Omit<DailyCashExpense, 'date'> = {
+    const finalData: Partial<DailyCashExpense> = {
         creditItems: finalCreditItems,
         debitItems: finalDebitItems,
-        slipUrl: oldExpense.slipUrl,
-        slipFileName: oldExpense.slipFileName,
+        slipUrl: oldExpense.slipUrl || null,
+        slipFileName: oldExpense.slipFileName || null,
     };
     
     if (slipFile) {
@@ -256,3 +256,4 @@ export async function recalculateAndSetCashExpenseTotals(): Promise<CashExpenseT
     await set(totalsRef, totals);
     return totals;
 }
+
