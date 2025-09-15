@@ -231,7 +231,6 @@ export default function EmployeeFormPage() {
                     startDate: e.startDate ? e.startDate.toISOString() : null,
                     endDate: e.endDate ? e.endDate.toISOString() : null,
                 })) || null) as PreviousEmployment[],
-                // Convert undefined optional fields to null for Firebase
                 maritalStatus: data.maritalStatus || null,
                 bloodGroup: data.bloodGroup || null,
                 fatherName: data.fatherName || null,
@@ -277,7 +276,6 @@ export default function EmployeeFormPage() {
         if (!isEditMode) return;
         setIsSaving(true);
         try {
-            // First, ensure the latest form data is saved before changing status
             const isValid = await form.trigger();
             if (!isValid) {
                  toast({ title: "Invalid Form", description: "Please correct the errors before submitting.", variant: "destructive" });
@@ -288,7 +286,6 @@ export default function EmployeeFormPage() {
             
             await onSubmit(form.getValues());
 
-            // Then, update the status
             await updateEmployee(id, { employeeStatus: newStatus });
             toast({ title: "Status Updated", description: `Employee status changed to ${newStatus}.` });
             fetchEmployeeData(); // Refresh data to show new status
@@ -345,7 +342,6 @@ export default function EmployeeFormPage() {
             const data = form.getValues();
             const doc = new jsPDF({ compress: true });
 
-            // ----- Introduction Section -----
             let y = 65;
             const leftMargin = 15;
             const rightMargin = 115;
@@ -377,7 +373,6 @@ export default function EmployeeFormPage() {
             }
             y += lineHeight * 2;
 
-            // ----- Details Section -----
             doc.setFontSize(10);
             let yCol1 = y;
             let yCol2 = y;
@@ -408,7 +403,6 @@ export default function EmployeeFormPage() {
                  if (column === 'left') yCol1 = currentY; else yCol2 = currentY;
             };
 
-            // Column 1: Personal Details
             addSection("Personal Details", 'left');
             if (data.dateOfBirth) addField("Date of Birth", format(data.dateOfBirth, 'PPP'), 'left');
             addField("Gender", data.gender, 'left');
@@ -426,7 +420,6 @@ export default function EmployeeFormPage() {
             }
             
 
-            // Column 2: Employment & Bank Details
             addSection("Employment Details", 'right');
             addField("Employee No", data.employeeNumber, 'right');
             addField("Referred By", data.referredBy, 'right');
@@ -440,10 +433,8 @@ export default function EmployeeFormPage() {
                 addField("IFSC Code", data.ifscCode, 'right');
             }
 
-            // Move final Y position to the bottom of the longest column
             y = Math.max(yCol1, yCol2) + lineHeight * 3;
             
-            // ----- Closing -----
             doc.setFont('helvetica', 'normal');
             doc.setFontSize(11);
             doc.text("Welcome to the team!", leftMargin, y);
@@ -476,9 +467,9 @@ export default function EmployeeFormPage() {
         const loadImage = (src: string): Promise<HTMLImageElement> => {
             return new Promise((resolve, reject) => {
                 const img = new Image();
-                img.crossOrigin = "anonymous"; // Important for CORS
+                img.crossOrigin = "anonymous";
                 img.onload = () => resolve(img);
-                img.onerror = (e) => reject(new Error(`Failed to load image from ${src}. This may be a CORS issue if the image is from another domain.`));
+                img.onerror = (e) => reject(new Error(`Failed to load image from ${src}. Check browser console for CORS errors.`));
                 img.src = src;
             });
         };
@@ -508,11 +499,9 @@ export default function EmployeeFormPage() {
             canvas.width = cardWidth;
             canvas.height = cardHeight;
 
-            // --- Drawing Logic ---
             ctx.fillStyle = '#FFFFFF';
             ctx.fillRect(0, 0, cardWidth, cardHeight);
 
-            // Header Shapes
             ctx.fillStyle = primaryColor;
             ctx.beginPath();
             ctx.moveTo(0, 0);
@@ -534,7 +523,6 @@ export default function EmployeeFormPage() {
             ctx.fillStyle = '#000000';
             ctx.fillRect(0, 145, cardWidth, 5);
 
-            // Footer Shapes
             const footerY = 820;
             ctx.fillStyle = primaryColor;
             ctx.beginPath();
@@ -554,13 +542,11 @@ export default function EmployeeFormPage() {
             ctx.closePath();
             ctx.fill();
 
-            // Logo
             const logoAspectRatio = logoImg.width / logoImg.height;
             const logoHeight = 70;
             const logoWidth = logoHeight * logoAspectRatio;
             ctx.drawImage(logoImg, (cardWidth - logoWidth) / 2, 200, logoWidth, logoHeight);
 
-            // Profile Picture
             const picSize = 250;
             const picX = (cardWidth - picSize) / 2;
             const picY = 300;
@@ -577,44 +563,37 @@ export default function EmployeeFormPage() {
             ctx.stroke();
             ctx.restore();
             
-            // Text Content
             let textYStart = picY + picSize + 60;
             ctx.textAlign = 'center';
             
             const fullName = `${data.firstName} ${data.middleName || ''} ${data.lastName}`.replace(/ +/g, ' ');
 
-            // Employee Number
             ctx.font = 'bold 36px Arial';
             ctx.fillStyle = primaryColor;
             ctx.fillText(`[${data.employeeNumber}]`, cardWidth / 2, textYStart);
             textYStart += 50;
 
-            // Name
             ctx.font = 'bold 42px Arial';
             ctx.fillStyle = '#000000';
             ctx.fillText(fullName.toUpperCase(), cardWidth / 2, textYStart);
             textYStart += 35;
 
-            // Job Title
             ctx.font = '28px Arial';
             ctx.fillStyle = '#555555';
             ctx.fillText(`[${data.jobTitle}]`, cardWidth / 2, textYStart);
             textYStart += 35;
 
-            // Contact Number
             if (data.contactNumber) {
                 ctx.fillText(`[${data.contactNumber}]`, cardWidth / 2, textYStart);
                 textYStart += 35;
             }
 
-            // Email
             if (data.email) {
                 ctx.fillText(`[${data.email}]`, cardWidth / 2, textYStart);
                 textYStart += 35;
             }
 
-            // Website
-            textYStart += 10; // Extra space
+            textYStart += 10;
             ctx.font = '24px Arial';
             ctx.fillStyle = '#000000';
             ctx.fillText('www.jupolymers.com', cardWidth / 2, textYStart);
@@ -765,7 +744,7 @@ export default function EmployeeFormPage() {
 
             <Form {...form}>
                 <form>
-                    <div className="flex items-start md:items-center justify-between flex-col md:flex-row gap-4">
+                    <div className="flex items-start md:items-center justify-between flex-col md:flex-row gap-4 mb-8">
                         <PageHeader
                             title={isEditMode ? "Edit Employee" : "Add New Employee"}
                             description="Fill in the details below."
