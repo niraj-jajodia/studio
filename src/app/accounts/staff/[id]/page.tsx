@@ -7,7 +7,7 @@ import { useForm, useFieldArray, FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
-import { Loader2 } from "lucide-react";
+import { Loader2, Copy, AlertTriangle } from "lucide-react";
 import { useRouter, useParams } from "next/navigation";
 import {
   AlertDialog,
@@ -19,6 +19,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription as DialogDescriptionComponent,
+    DialogFooter as DialogFooterComponent,
+    DialogHeader as DialogHeaderComponent,
+    DialogTitle as DialogTitleComponent
+} from "@/components/ui/dialog";
 import { Form } from "@/components/ui/form";
 import { Employee, EmployeeStatus, IdProofDocument, UserRole } from "@/lib/types";
 import { EmployeeFormValues, employeeSchema } from "@/lib/employee-schema";
@@ -31,7 +39,6 @@ import { EmployeeFormEmploymentDetails } from "@/components/employees/employee-f
 import { EmployeeFormBankDetails } from "@/components/employees/employee-form-bank-details";
 import { EmployeeFormIdProof } from "@/components/employees/employee-form-id-proof";
 import { Button } from "@/components/ui/button";
-import { Copy } from "lucide-react";
 import { letterheadDataUri } from "@/lib/letterhead";
 import { format } from "date-fns";
 
@@ -57,6 +64,7 @@ export default function EmployeeFormPage() {
     const [isGeneratingResignationForm, setIsGeneratingResignationForm] = React.useState(false);
     const [isDobPickerOpen, setIsDobPickerOpen] = React.useState(false);
     const [isDojPickerOpen, setIsDojPickerOpen] = React.useState(false);
+    const [errorDetails, setErrorDetails] = React.useState<string | null>(null);
     
     const form = useForm<EmployeeFormValues>({
         resolver: zodResolver(employeeSchema),
@@ -162,6 +170,7 @@ export default function EmployeeFormPage() {
 
     const onSubmit = async (data: EmployeeFormValues) => {
         setIsSaving(true);
+        setErrorDetails(null);
         try {
             let finalData = { ...data };
 
@@ -202,8 +211,8 @@ export default function EmployeeFormPage() {
             console.error("Failed to save employee", error);
             const errorMessage = error.code === 'auth/email-already-in-use'
                 ? "This email address is already in use by another account."
-                : "Could not save employee details.";
-            toast({ title: "Error", description: errorMessage, variant: "destructive" });
+                : (error.message || "Could not save employee details.");
+            setErrorDetails(errorMessage);
         } finally {
             setIsSaving(false);
         }
@@ -669,6 +678,26 @@ export default function EmployeeFormPage() {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
+            
+            <Dialog open={!!errorDetails} onOpenChange={() => setErrorDetails(null)}>
+                <DialogContent>
+                    <DialogHeaderComponent>
+                        <DialogTitleComponent className="flex items-center gap-2">
+                           <AlertTriangle className="text-destructive"/> Save Failed
+                        </DialogTitleComponent>
+                        <DialogDescriptionComponent>
+                           There was an error trying to save the employee record.
+                        </DialogDescriptionComponent>
+                    </DialogHeaderComponent>
+                    <div className="p-4 bg-muted text-destructive rounded-md text-sm font-mono max-h-60 overflow-y-auto">
+                        {errorDetails}
+                    </div>
+                    <DialogFooterComponent>
+                        <Button onClick={() => setErrorDetails(null)}>Close</Button>
+                    </DialogFooterComponent>
+                </DialogContent>
+            </Dialog>
+
             <Form {...form}>
                 <form>
                     <div className="flex items-start md:items-center justify-between flex-col md:flex-row gap-4">
