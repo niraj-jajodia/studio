@@ -9,7 +9,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, PlusCircle, CalendarIcon, Pencil, Trash2, Wallet, ArrowDown, ArrowUp, Settings, Upload, Eye, Download, GitMerge, Replace } from "lucide-react";
+import { ArrowLeft, Loader2, PlusCircle, CalendarIcon, Pencil, Trash2, Wallet, ArrowDown, ArrowUp, Settings, Upload, Eye, Download, GitMerge, Replace, AlertTriangle } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
@@ -86,6 +86,7 @@ export default function CashExpensesPage() {
     const [mergeState, setMergeState] = React.useState<MergeReplaceState | null>(null);
     const [carouselApi, setCarouselApi] = React.useState<CarouselApi>();
     const [currentWeekIndex, setCurrentWeekIndex] = React.useState(0);
+    const [errorDetails, setErrorDetails] = React.useState<string | null>(null);
 
     const isEditMode = !!entryToEdit;
 
@@ -180,7 +181,7 @@ export default function CashExpensesPage() {
                 
                 // No conflict, so it's a simple move.
                 await deleteDailyCashExpense(entryToEdit!.date);
-                await addOrUpdateDailyCashExpense({ ...data, date: newDateString, slipFile: data.slipFile }, false, undefined);
+                await addOrUpdateDailyCashExpense({ ...data, date: newDateString, slipFile: data.slipFile || undefined }, false, undefined);
 
             } else {
                 // It's a standard update or a new entry
@@ -194,8 +195,9 @@ export default function CashExpensesPage() {
             toast({ title: "Success", description: `Expenses for ${format(data.date, 'PPP')} have been saved.` });
             setIsModalOpen(false);
             fetchWalletsAndExpenses();
-        } catch (error) {
-            toast({ title: "Error", description: "Failed to save expenses.", variant: "destructive" });
+        } catch (error: any) {
+            console.error("Failed to save expenses:", error);
+            setErrorDetails(error.message || 'An unknown error occurred.');
         } finally {
             setIsSubmitting(false);
         }
@@ -231,8 +233,8 @@ export default function CashExpensesPage() {
             toast({ title: "Success", description: `Expenses have been ${strategy === 'merge' ? 'merged' : 'replaced'}.` });
             fetchWalletsAndExpenses();
             
-        } catch (error) {
-            toast({ title: "Operation Failed", description: "Could not complete the operation.", variant: "destructive" });
+        } catch (error: any) {
+            setErrorDetails(error.message || "Could not complete the operation.");
         } finally {
             setIsSubmitting(false);
         }
@@ -347,6 +349,25 @@ export default function CashExpensesPage() {
                     <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction></AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
+
+            <Dialog open={!!errorDetails} onOpenChange={() => setErrorDetails(null)}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2">
+                           <AlertTriangle className="text-destructive"/> Save Failed
+                        </DialogTitle>
+                        <DialogDescription>
+                           There was an error trying to save the expense record. Please see the details below.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="p-4 bg-muted text-destructive rounded-md text-sm">
+                        {errorDetails}
+                    </div>
+                    <DialogFooter>
+                        <Button onClick={() => setErrorDetails(null)}>Close</Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
             
             <Dialog open={isBalanceModalOpen} onOpenChange={setIsBalanceModalOpen}>
                 <DialogContent>
@@ -398,12 +419,12 @@ export default function CashExpensesPage() {
                                     <CardHeader><CardTitle className="text-green-600">Credit / Income</CardTitle></CardHeader>
                                     <CardContent className="space-y-2">
                                         {creditFields.map((field, index) => (
-                                            <div key={field.id} className="grid grid-cols-1 sm:grid-cols-[2fr_1fr_1fr_1fr_auto] gap-x-2 p-2 border-b items-end">
+                                            <div key={field.id} className="grid grid-cols-1 sm:grid-cols-[2fr_1fr_1fr_1fr_auto] gap-x-2 p-2 border-b items-start">
                                                 <FormField control={form.control} name={`creditItems.${index}.description`} render={({ field }) => (<FormItem className="grow"><FormLabel className="text-xs">Description</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage className="text-xs" /></FormItem>)} />
                                                 <FormField control={form.control} name={`creditItems.${index}.category`} render={({ field }) => (<FormItem className="grow"><FormLabel className="text-xs">Category</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl><SelectContent className="h-auto max-h-96">{productConfig?.incomeCategories?.map(c => <SelectItem key={c.id} value={c.value}>{c.value}</SelectItem>)}</SelectContent></Select><FormMessage className="text-xs" /></FormItem>)} />
                                                 <FormField control={form.control} name={`creditItems.${index}.walletId`} render={({ field }) => (<FormItem className="grow"><FormLabel className="text-xs">Wallet</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl><SelectContent className="h-auto max-h-96">{wallets.map(w => <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>)}</SelectContent></Select><FormMessage className="text-xs" /></FormItem>)} />
                                                 <FormField control={form.control} name={`creditItems.${index}.amount`} render={({ field }) => (<FormItem className="grow"><FormLabel className="text-xs">Amount</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage className="text-xs" /></FormItem>)} />
-                                                <div><Button type="button" size="icon" variant="ghost" onClick={() => removeCredit(index)}><Trash2 className="h-4 w-4 text-destructive" /></Button></div>
+                                                <div className="mt-6"><Button type="button" size="icon" variant="ghost" onClick={() => removeCredit(index)}><Trash2 className="h-4 w-4 text-destructive" /></Button></div>
                                             </div>
                                         ))}
                                         <div className="flex justify-end">
@@ -415,12 +436,12 @@ export default function CashExpensesPage() {
                                     <CardHeader><CardTitle className="text-red-600">Debit / Expense</CardTitle></CardHeader>
                                     <CardContent className="space-y-2">
                                         {debitFields.map((field, index) => (
-                                            <div key={field.id} className="grid grid-cols-1 sm:grid-cols-[2fr_1fr_1fr_1fr_auto] gap-x-2 p-2 border-b items-end">
+                                            <div key={field.id} className="grid grid-cols-1 sm:grid-cols-[2fr_1fr_1fr_1fr_auto] gap-x-2 p-2 border-b items-start">
                                                 <FormField control={form.control} name={`debitItems.${index}.description`} render={({ field }) => (<FormItem className="grow"><FormLabel className="text-xs">Description</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage className="text-xs" /></FormItem>)} />
                                                 <FormField control={form.control} name={`debitItems.${index}.category`} render={({ field }) => (<FormItem className="grow"><FormLabel className="text-xs">Category</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl><SelectContent className="h-auto max-h-96">{productConfig?.expenseCategories?.map(c => <SelectItem key={c.id} value={c.value}>{c.value}</SelectItem>)}</SelectContent></Select><FormMessage className="text-xs" /></FormItem>)} />
                                                 <FormField control={form.control} name={`debitItems.${index}.walletId`} render={({ field }) => (<FormItem className="grow"><FormLabel className="text-xs">Wallet</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl><SelectContent className="h-auto max-h-96">{wallets.map(w => <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>)}</SelectContent></Select><FormMessage className="text-xs" /></FormItem>)} />
                                                 <FormField control={form.control} name={`debitItems.${index}.amount`} render={({ field }) => (<FormItem className="grow"><FormLabel className="text-xs">Amount</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage className="text-xs" /></FormItem>)} />
-                                                <div><Button type="button" size="icon" variant="ghost" onClick={() => removeDebit(index)}><Trash2 className="h-4 w-4 text-destructive" /></Button></div>
+                                                <div className="mt-6"><Button type="button" size="icon" variant="ghost" onClick={() => removeDebit(index)}><Trash2 className="h-4 w-4 text-destructive" /></Button></div>
                                             </div>
                                         ))}
                                         <div className="flex justify-end">
