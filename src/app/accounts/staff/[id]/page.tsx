@@ -469,7 +469,7 @@ export default function EmployeeFormPage() {
                 const img = new Image();
                 img.crossOrigin = "anonymous";
                 img.onload = () => resolve(img);
-                img.onerror = (e) => reject(new Error(`Failed to load image from ${src}. Check browser console for CORS errors.`));
+                img.onerror = (e) => reject(new Error(`Failed to load image from ${src}.`));
                 img.src = src;
             });
         };
@@ -483,7 +483,7 @@ export default function EmployeeFormPage() {
                 return;
             }
     
-            const logoUrl = "https://img1.wsimg.com/isteam/ip/e9d35c00-7097-44c7-b6ce-a35f0a588585/Logo-9619b9d.png";
+            const logoUrl = "https://firebasestorage.googleapis.com/v0/b/juordermanagement.firebasestorage.app/o/resources%2FJU%20Logo.png?alt=media&token=e95b1616-1605-4f46-a4c7-1339891c1072";
             const photoUrl = data.photoURL || 'https://placehold.co/400x400.png';
             
             const [logoImg, profilePicImg] = await Promise.all([
