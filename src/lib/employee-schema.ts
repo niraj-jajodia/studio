@@ -6,7 +6,7 @@ import * as z from "zod";
 
 export const idProofSchema = z.object({
     id: z.string(),
-    type: z.enum(['Aadhar Card', 'PAN Card', 'Passport', 'Driving License'], { required_error: "Document type is required." }),
+    type: z.string().min(1, "Document type is required."),
     url: z.string(),
     fileName: z.string(),
     file: z.instanceof(File).optional(),
