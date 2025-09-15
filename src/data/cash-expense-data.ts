@@ -257,3 +257,5 @@ export async function recalculateAndSetCashExpenseTotals(): Promise<CashExpenseT
     await set(totalsRef, totals);
     return totals;
 }
+
+    
