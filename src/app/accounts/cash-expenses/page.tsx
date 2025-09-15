@@ -64,7 +64,7 @@ type WeeklyExpenses = {
 }
 
 type MergeReplaceState = {
-    fromData: DailyCashExpense;
+    fromData: DailyCashExpense & { slipFile?: File };
     targetDate: string;
 }
 
@@ -170,7 +170,7 @@ export default function CashExpensesPage() {
                 
                 if (entryExistsOnNewDate) {
                     setMergeState({ 
-                        fromData: { ...data, date: entryToEdit!.date }, // Use old date for 'from'
+                        fromData: { ...data, date: entryToEdit!.date, slipFile: data.slipFile }, // Use old date for 'from'
                         targetDate: newDateString
                     });
                     setIsModalOpen(false); // Close edit modal
@@ -180,13 +180,14 @@ export default function CashExpensesPage() {
                 
                 // No conflict, so it's a simple move.
                 await deleteDailyCashExpense(entryToEdit!.date);
-                await addOrUpdateDailyCashExpense({ ...data, date: newDateString }, false, undefined);
+                await addOrUpdateDailyCashExpense({ ...data, date: newDateString, slipFile: data.slipFile }, false, undefined);
 
             } else {
                 // It's a standard update or a new entry
                 await addOrUpdateDailyCashExpense({
                     ...data,
                     date: format(data.date, "yyyy-MM-dd"),
+                    slipFile: data.slipFile,
                 }, isEditMode, isEditMode ? entryToEdit?.date : undefined);
             }
             
@@ -224,7 +225,7 @@ export default function CashExpensesPage() {
                  // Delete old entry at target date, then move the new one
                  await deleteDailyCashExpense(targetDate);
                  await deleteDailyCashExpense(fromData.date);
-                 await addOrUpdateDailyCashExpense({ ...fromData, date: targetDate }, false, undefined);
+                 await addOrUpdateDailyCashExpense({ ...fromData, date: targetDate, slipFile: fromData.slipFile }, false, undefined);
             }
             
             toast({ title: "Success", description: `Expenses have been ${strategy === 'merge' ? 'merged' : 'replaced'}.` });
@@ -397,7 +398,7 @@ export default function CashExpensesPage() {
                                     <CardHeader><CardTitle className="text-green-600">Credit / Income</CardTitle></CardHeader>
                                     <CardContent className="space-y-2">
                                         {creditFields.map((field, index) => (
-                                            <div key={field.id} className="grid grid-cols-1 sm:grid-cols-[2fr,1fr,1fr,1fr,auto] gap-x-2 p-2 border-b items-end">
+                                            <div key={field.id} className="grid grid-cols-1 sm:grid-cols-[2fr_1fr_1fr_1fr_auto] gap-x-2 p-2 border-b items-end">
                                                 <FormField control={form.control} name={`creditItems.${index}.description`} render={({ field }) => (<FormItem className="grow"><FormLabel className="text-xs">Description</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage className="text-xs" /></FormItem>)} />
                                                 <FormField control={form.control} name={`creditItems.${index}.category`} render={({ field }) => (<FormItem className="grow"><FormLabel className="text-xs">Category</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl><SelectContent className="h-auto max-h-96">{productConfig?.incomeCategories?.map(c => <SelectItem key={c.id} value={c.value}>{c.value}</SelectItem>)}</SelectContent></Select><FormMessage className="text-xs" /></FormItem>)} />
                                                 <FormField control={form.control} name={`creditItems.${index}.walletId`} render={({ field }) => (<FormItem className="grow"><FormLabel className="text-xs">Wallet</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl><SelectContent className="h-auto max-h-96">{wallets.map(w => <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>)}</SelectContent></Select><FormMessage className="text-xs" /></FormItem>)} />
@@ -414,7 +415,7 @@ export default function CashExpensesPage() {
                                     <CardHeader><CardTitle className="text-red-600">Debit / Expense</CardTitle></CardHeader>
                                     <CardContent className="space-y-2">
                                         {debitFields.map((field, index) => (
-                                            <div key={field.id} className="grid grid-cols-1 sm:grid-cols-[2fr,1fr,1fr,1fr,auto] gap-x-2 p-2 border-b items-end">
+                                            <div key={field.id} className="grid grid-cols-1 sm:grid-cols-[2fr_1fr_1fr_1fr_auto] gap-x-2 p-2 border-b items-end">
                                                 <FormField control={form.control} name={`debitItems.${index}.description`} render={({ field }) => (<FormItem className="grow"><FormLabel className="text-xs">Description</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage className="text-xs" /></FormItem>)} />
                                                 <FormField control={form.control} name={`debitItems.${index}.category`} render={({ field }) => (<FormItem className="grow"><FormLabel className="text-xs">Category</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl><SelectContent className="h-auto max-h-96">{productConfig?.expenseCategories?.map(c => <SelectItem key={c.id} value={c.value}>{c.value}</SelectItem>)}</SelectContent></Select><FormMessage className="text-xs" /></FormItem>)} />
                                                 <FormField control={form.control} name={`debitItems.${index}.walletId`} render={({ field }) => (<FormItem className="grow"><FormLabel className="text-xs">Wallet</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl><SelectContent className="h-auto max-h-96">{wallets.map(w => <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>)}</SelectContent></Select><FormMessage className="text-xs" /></FormItem>)} />
