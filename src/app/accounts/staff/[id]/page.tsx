@@ -476,24 +476,15 @@ export default function EmployeeFormPage() {
         setIdCardError(null);
         const data = form.getValues();
 
-        const loadImage = (src: string): Promise<HTMLImageElement> => {
-             return new Promise((resolve, reject) => {
+        const loadImage = (src: string, isCrossOrigin: boolean): Promise<HTMLImageElement> => {
+            return new Promise((resolve, reject) => {
                 const img = new Image();
+                if (isCrossOrigin) {
+                    img.crossOrigin = "anonymous";
+                }
                 img.onload = () => resolve(img);
-                img.onerror = (e) => reject(new Error(`Failed to load image from ${src}.`));
-
-                fetch(src)
-                .then(response => {
-                    if (!response.ok) {
-                        throw new Error(`Network response was not ok for ${src}.`);
-                    }
-                    return response.blob();
-                })
-                .then(blob => {
-                    const objectURL = URL.createObjectURL(blob);
-                    img.src = objectURL;
-                })
-                .catch(error => reject(error));
+                img.onerror = (e) => reject(new Error(`Failed to load image from ${src}. This may be a CORS issue if the image is from another domain.`));
+                img.src = src;
             });
         };
 
@@ -510,8 +501,8 @@ export default function EmployeeFormPage() {
             const photoUrl = data.photoURL || 'https://placehold.co/400x400.png';
             
             const [logoImg, profilePicImg] = await Promise.all([
-                loadImage(logoUrl),
-                loadImage(photoUrl)
+                loadImage(logoUrl, true),
+                loadImage(photoUrl, true)
             ]);
 
             const cardWidth = 600;
