@@ -492,15 +492,12 @@ export default function EmployeeFormPage() {
                 return;
             }
     
-            const CORS_PROXY = "https://cors-anywhere.herokuapp.com/";
-    
             const logoUrl = "https://img1.wsimg.com/isteam/ip/e9d35c00-7097-44c7-b6ce-a35f0a588585/Logo-9619b9d.png";
             const photoUrl = data.photoURL || 'https://placehold.co/400x400.png';
             
-            // Use the CORS proxy for both images
             const [logoImg, profilePicImg] = await Promise.all([
-                loadImage(CORS_PROXY + logoUrl),
-                loadImage(CORS_PROXY + photoUrl)
+                loadImage(logoUrl),
+                loadImage(photoUrl)
             ]);
 
             const cardWidth = 600;
