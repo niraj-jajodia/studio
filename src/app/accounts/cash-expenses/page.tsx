@@ -68,15 +68,6 @@ type MergeReplaceState = {
     targetDate: string;
 }
 
-const descriptionToCategoryMap: Record<string, { category: string; type: 'income' | 'debit' }> = {
-    'daala': { category: 'Daala Received', type: 'income' },
-    'salary': { category: 'Staff Salary', type: 'debit' },
-    'advance': { category: 'Staff Advance', type: 'debit' },
-    'gas cylinder': { category: 'Canteen', type: 'debit' },
-    'khori': { category: 'Firewood', type: 'debit' },
-    'labour': { category: 'Labour Expenses', type: 'debit' },
-};
-
 
 export default function CashExpensesPage() {
     const { setIsNavigating } = useAuth();
@@ -108,21 +99,6 @@ export default function CashExpensesPage() {
     const { fields: creditFields, append: appendCredit, remove: removeCredit } = useFieldArray({ control: form.control, name: "creditItems" });
     const { fields: debitFields, append: appendDebit, remove: removeDebit } = useFieldArray({ control: form.control, name: "debitItems" });
     const { setValue } = form;
-
-    const handleDescriptionBlur = (description: string, index: number, type: 'credit' | 'debit') => {
-        const lowerCaseDesc = description.toLowerCase();
-        for (const keyword in descriptionToCategoryMap) {
-            if (lowerCaseDesc.includes(keyword)) {
-                const mapEntry = descriptionToCategoryMap[keyword];
-                if ((type === 'credit' && mapEntry.type === 'income') || (type === 'debit' && mapEntry.type === 'debit')) {
-                    const fieldName = `${type}Items.${index}.category` as const;
-                    setValue(fieldName, mapEntry.category, { shouldValidate: true });
-                    break;
-                }
-            }
-        }
-    };
-
 
     const fetchWalletsAndExpenses = React.useCallback(async () => {
         setLoading(true);
@@ -467,7 +443,7 @@ export default function CashExpensesPage() {
                                         {creditFields.map((field, index) => (
                                             <div key={field.id} className="grid grid-cols-1 sm:grid-cols-[2fr_1fr_1fr_1fr_auto] gap-x-2 p-2 border-b">
                                                 <div>
-                                                    <FormField control={form.control} name={`creditItems.${index}.description`} render={({ field }) => (<FormItem><FormLabel className="text-xs">Description</FormLabel><FormControl><Input {...field} onBlur={() => handleDescriptionBlur(field.value, index, 'credit')} /></FormControl><FormMessage className="text-xs" /></FormItem>)} />
+                                                    <FormField control={form.control} name={`creditItems.${index}.description`} render={({ field }) => (<FormItem><FormLabel className="text-xs">Description</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage className="text-xs" /></FormItem>)} />
                                                 </div>
                                                 <div>
                                                     <FormField control={form.control} name={`creditItems.${index}.category`} render={({ field }) => (<FormItem><FormLabel className="text-xs">Category</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl><SelectContent className="h-auto max-h-96">{productConfig?.incomeCategories?.map(c => <SelectItem key={c.id} value={c.value}>{c.value}</SelectItem>)}</SelectContent></Select><FormMessage className="text-xs" /></FormItem>)} />
@@ -492,7 +468,7 @@ export default function CashExpensesPage() {
                                         {debitFields.map((field, index) => (
                                             <div key={field.id} className="grid grid-cols-1 sm:grid-cols-[2fr_1fr_1fr_1fr_auto] gap-x-2 p-2 border-b">
                                                 <div>
-                                                    <FormField control={form.control} name={`debitItems.${index}.description`} render={({ field }) => (<FormItem><FormLabel className="text-xs">Description</FormLabel><FormControl><Input {...field} onBlur={() => handleDescriptionBlur(field.value, index, 'debit')} /></FormControl><FormMessage className="text-xs" /></FormItem>)} />
+                                                    <FormField control={form.control} name={`debitItems.${index}.description`} render={({ field }) => (<FormItem><FormLabel className="text-xs">Description</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage className="text-xs" /></FormItem>)} />
                                                 </div>
                                                 <div>
                                                     <FormField control={form.control} name={`debitItems.${index}.category`} render={({ field }) => (<FormItem><FormLabel className="text-xs">Category</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl><SelectContent className="h-auto max-h-96">{productConfig?.expenseCategories?.map(c => <SelectItem key={c.id} value={c.value}>{c.value}</SelectItem>)}</SelectContent></Select><FormMessage className="text-xs" /></FormItem>)} />
