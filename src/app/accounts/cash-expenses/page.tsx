@@ -107,34 +107,22 @@ export default function CashExpensesPage() {
 
     const { fields: creditFields, append: appendCredit, remove: removeCredit } = useFieldArray({ control: form.control, name: "creditItems" });
     const { fields: debitFields, append: appendDebit, remove: removeDebit } = useFieldArray({ control: form.control, name: "debitItems" });
-    const { watch, setValue } = form;
+    const { setValue } = form;
 
-    const creditItemsWatch = watch('creditItems');
-    const debitItemsWatch = watch('debitItems');
-
-    React.useEffect(() => {
-        creditItemsWatch.forEach((item, index) => {
-            const description = item.description.toLowerCase();
-            for (const keyword in descriptionToCategoryMap) {
-                if (description.includes(keyword) && descriptionToCategoryMap[keyword].type === 'income') {
-                    setValue(`creditItems.${index}.category`, descriptionToCategoryMap[keyword].category, { shouldValidate: true });
+    const handleDescriptionBlur = (description: string, index: number, type: 'credit' | 'debit') => {
+        const lowerCaseDesc = description.toLowerCase();
+        for (const keyword in descriptionToCategoryMap) {
+            if (lowerCaseDesc.includes(keyword)) {
+                const mapEntry = descriptionToCategoryMap[keyword];
+                if ((type === 'credit' && mapEntry.type === 'income') || (type === 'debit' && mapEntry.type === 'debit')) {
+                    const fieldName = `${type}Items.${index}.category` as const;
+                    setValue(fieldName, mapEntry.category, { shouldValidate: true });
                     break;
                 }
             }
-        });
-    }, [creditItemsWatch, setValue]);
+        }
+    };
 
-     React.useEffect(() => {
-        debitItemsWatch.forEach((item, index) => {
-            const description = item.description.toLowerCase();
-            for (const keyword in descriptionToCategoryMap) {
-                if (description.includes(keyword) && descriptionToCategoryMap[keyword].type === 'debit') {
-                    setValue(`debitItems.${index}.category`, descriptionToCategoryMap[keyword].category, { shouldValidate: true });
-                    break;
-                }
-            }
-        });
-    }, [debitItemsWatch, setValue]);
 
     const fetchWalletsAndExpenses = React.useCallback(async () => {
         setLoading(true);
@@ -469,7 +457,7 @@ export default function CashExpensesPage() {
                 <DialogContent className="max-w-4xl">
                     <DialogHeader><DialogTitle>{isEditMode ? 'Edit' : 'Add'} Cash Expenses</DialogTitle><DialogDescription>Record petty cash transactions for a specific day.</DialogDescription></DialogHeader>
                     <Form {...form}>
-                        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 max-h-[70vh] overflow-y-auto pr-4">
+                        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 max-h-[80vh] overflow-y-auto pr-4">
                             <FormField control={form.control} name="date" render={({ field }) => (<FormItem className="flex flex-col w-full sm:w-1/3"><FormLabel>Date</FormLabel><Popover><PopoverTrigger asChild><FormControl><Button variant={"outline"} className={cn("pl-3 text-left font-normal",!field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : (<span>Pick a date</span>)}</Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={field.onChange} disabled={(date) => date > new Date()} /></PopoverContent></Popover><FormMessage /></FormItem>)} />
                             
                             <div className="space-y-6">
@@ -477,12 +465,12 @@ export default function CashExpensesPage() {
                                     <CardHeader><CardTitle className="text-green-600">Credit / Income</CardTitle></CardHeader>
                                     <CardContent className="space-y-2">
                                         {creditFields.map((field, index) => (
-                                            <div key={field.id} className="grid grid-cols-1 sm:grid-cols-[2fr_1fr_1fr_1fr_auto] gap-x-2 p-2 border-b">
-                                                <FormField control={form.control} name={`creditItems.${index}.description`} render={({ field }) => (<FormItem className="grow"><FormLabel className="text-xs">Description</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage className="text-xs" /></FormItem>)} />
-                                                <FormField control={form.control} name={`creditItems.${index}.category`} render={({ field }) => (<FormItem className="grow"><FormLabel className="text-xs">Category</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl><SelectContent className="h-auto max-h-96">{productConfig?.incomeCategories?.map(c => <SelectItem key={c.id} value={c.value}>{c.value}</SelectItem>)}</SelectContent></Select><FormMessage className="text-xs" /></FormItem>)} />
-                                                <FormField control={form.control} name={`creditItems.${index}.walletId`} render={({ field }) => (<FormItem className="grow"><FormLabel className="text-xs">Wallet</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl><SelectContent className="h-auto max-h-96">{wallets.map(w => <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>)}</SelectContent></Select><FormMessage className="text-xs" /></FormItem>)} />
-                                                <FormField control={form.control} name={`creditItems.${index}.amount`} render={({ field }) => (<FormItem className="grow"><FormLabel className="text-xs">Amount</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage className="text-xs" /></FormItem>)} />
-                                                <div className="mt-6"><Button type="button" size="icon" variant="ghost" onClick={() => removeCredit(index)}><Trash2 className="h-4 w-4 text-destructive" /></Button></div>
+                                            <div key={field.id} className="grid grid-cols-1 sm:grid-cols-[2fr_1fr_1fr_1fr_auto] gap-x-2 p-2 border-b items-start">
+                                                <FormField control={form.control} name={`creditItems.${index}.description`} render={({ field }) => (<FormItem><FormLabel className="text-xs">Description</FormLabel><FormControl><Input {...field} onBlur={() => handleDescriptionBlur(field.value, index, 'credit')} /></FormControl><FormMessage className="text-xs" /></FormItem>)} />
+                                                <FormField control={form.control} name={`creditItems.${index}.category`} render={({ field }) => (<FormItem><FormLabel className="text-xs">Category</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl><SelectContent className="h-auto max-h-96">{productConfig?.incomeCategories?.map(c => <SelectItem key={c.id} value={c.value}>{c.value}</SelectItem>)}</SelectContent></Select><FormMessage className="text-xs" /></FormItem>)} />
+                                                <FormField control={form.control} name={`creditItems.${index}.walletId`} render={({ field }) => (<FormItem><FormLabel className="text-xs">Wallet</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl><SelectContent className="h-auto max-h-96">{wallets.map(w => <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>)}</SelectContent></Select><FormMessage className="text-xs" /></FormItem>)} />
+                                                <FormField control={form.control} name={`creditItems.${index}.amount`} render={({ field }) => (<FormItem><FormLabel className="text-xs">Amount</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage className="text-xs" /></FormItem>)} />
+                                                <div className="self-center pt-5"><Button type="button" size="icon" variant="ghost" onClick={() => removeCredit(index)}><Trash2 className="h-4 w-4 text-destructive" /></Button></div>
                                             </div>
                                         ))}
                                         <div className="flex justify-end">
@@ -494,12 +482,12 @@ export default function CashExpensesPage() {
                                     <CardHeader><CardTitle className="text-red-600">Debit / Expense</CardTitle></CardHeader>
                                     <CardContent className="space-y-2">
                                         {debitFields.map((field, index) => (
-                                            <div key={field.id} className="grid grid-cols-1 sm:grid-cols-[2fr_1fr_1fr_1fr_auto] gap-x-2 p-2 border-b">
-                                                <FormField control={form.control} name={`debitItems.${index}.description`} render={({ field }) => (<FormItem className="grow"><FormLabel className="text-xs">Description</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage className="text-xs" /></FormItem>)} />
-                                                <FormField control={form.control} name={`debitItems.${index}.category`} render={({ field }) => (<FormItem className="grow"><FormLabel className="text-xs">Category</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl><SelectContent className="h-auto max-h-96">{productConfig?.expenseCategories?.map(c => <SelectItem key={c.id} value={c.value}>{c.value}</SelectItem>)}</SelectContent></Select><FormMessage className="text-xs" /></FormItem>)} />
-                                                <FormField control={form.control} name={`debitItems.${index}.walletId`} render={({ field }) => (<FormItem className="grow"><FormLabel className="text-xs">Wallet</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl><SelectContent className="h-auto max-h-96">{wallets.map(w => <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>)}</SelectContent></Select><FormMessage className="text-xs" /></FormItem>)} />
-                                                <FormField control={form.control} name={`debitItems.${index}.amount`} render={({ field }) => (<FormItem className="grow"><FormLabel className="text-xs">Amount</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage className="text-xs" /></FormItem>)} />
-                                                <div className="mt-6"><Button type="button" size="icon" variant="ghost" onClick={() => removeDebit(index)}><Trash2 className="h-4 w-4 text-destructive" /></Button></div>
+                                            <div key={field.id} className="grid grid-cols-1 sm:grid-cols-[2fr_1fr_1fr_1fr_auto] gap-x-2 p-2 border-b items-start">
+                                                <FormField control={form.control} name={`debitItems.${index}.description`} render={({ field }) => (<FormItem><FormLabel className="text-xs">Description</FormLabel><FormControl><Input {...field} onBlur={() => handleDescriptionBlur(field.value, index, 'debit')} /></FormControl><FormMessage className="text-xs" /></FormItem>)} />
+                                                <FormField control={form.control} name={`debitItems.${index}.category`} render={({ field }) => (<FormItem><FormLabel className="text-xs">Category</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl><SelectContent className="h-auto max-h-96">{productConfig?.expenseCategories?.map(c => <SelectItem key={c.id} value={c.value}>{c.value}</SelectItem>)}</SelectContent></Select><FormMessage className="text-xs" /></FormItem>)} />
+                                                <FormField control={form.control} name={`debitItems.${index}.walletId`} render={({ field }) => (<FormItem><FormLabel className="text-xs">Wallet</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl><SelectContent className="h-auto max-h-96">{wallets.map(w => <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>)}</SelectContent></Select><FormMessage className="text-xs" /></FormItem>)} />
+                                                <FormField control={form.control} name={`debitItems.${index}.amount`} render={({ field }) => (<FormItem><FormLabel className="text-xs">Amount</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage className="text-xs" /></FormItem>)} />
+                                                <div className="self-center pt-5"><Button type="button" size="icon" variant="ghost" onClick={() => removeDebit(index)}><Trash2 className="h-4 w-4 text-destructive" /></Button></div>
                                             </div>
                                         ))}
                                         <div className="flex justify-end">
