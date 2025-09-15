@@ -9,12 +9,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, PlusCircle, CalendarIcon, Pencil, Trash2, Wallet, ArrowDown, ArrowUp, Settings, Upload, Eye, Download } from "lucide-react";
+import { ArrowLeft, Loader2, PlusCircle, CalendarIcon, Pencil, Trash2, Wallet, ArrowDown, ArrowUp, Settings, Upload, Eye, Download, GitMerge, Replace } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { DailyCashExpense, Wallet as WalletType, ProductConfig, CashExpenseTotals } from "@/lib/types";
-import { getDailyCashExpenses, addOrUpdateDailyCashExpense, deleteDailyCashExpense, getWallets, getCashExpenseTotals } from "@/data/cash-expense-data";
+import { getDailyCashExpenses, addOrUpdateDailyCashExpense, deleteDailyCashExpense, getWallets, getCashExpenseTotals, mergeCashExpenses } from "@/data/cash-expense-data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -63,6 +63,11 @@ type WeeklyExpenses = {
     expenses: DailyCashExpense[];
 }
 
+type MergeReplaceState = {
+    fromData: DailyCashExpense;
+    targetDate: string;
+}
+
 export default function CashExpensesPage() {
     const { setIsNavigating } = useAuth();
     const { toast } = useToast();
@@ -78,6 +83,7 @@ export default function CashExpensesPage() {
     const [csvDateRange, setCsvDateRange] = React.useState<DateRange | undefined>(undefined);
     const [entryToEdit, setEntryToEdit] = React.useState<DailyCashExpense | null>(null);
     const [entryToDelete, setEntryToDelete] = React.useState<DailyCashExpense | null>(null);
+    const [mergeState, setMergeState] = React.useState<MergeReplaceState | null>(null);
     const [carouselApi, setCarouselApi] = React.useState<CarouselApi>();
     const [currentWeekIndex, setCurrentWeekIndex] = React.useState(0);
 
@@ -161,22 +167,21 @@ export default function CashExpensesPage() {
             if (dateHasChanged) {
                 const newDateString = format(data.date, "yyyy-MM-dd");
                 const entryExistsOnNewDate = expenses.some(exp => exp.date === newDateString);
+                
                 if (entryExistsOnNewDate) {
-                    toast({
-                        title: "Date Conflict",
-                        description: "An expense record already exists for the selected date. Please choose a different date.",
-                        variant: "destructive",
+                    setMergeState({ 
+                        fromData: { ...data, date: entryToEdit.date }, // Use old date for 'from'
+                        targetDate: newDateString
                     });
-                    setIsSubmitting(false);
-                    return;
+                    setIsModalOpen(false); // Close edit modal
+                    setIsSubmitting(false); // Stop spinner
+                    return; // Stop execution, wait for user action in merge dialog
                 }
-                // It's a move, so delete the old record first.
+                
+                // No conflict, so it's a simple move.
                 await deleteDailyCashExpense(entryToEdit.date);
-                // Then treat it as a new entry creation.
-                await addOrUpdateDailyCashExpense({
-                    ...data,
-                    date: format(data.date, "yyyy-MM-dd"),
-                }, false, undefined); // `isEditMode` is false to force creation
+                await addOrUpdateDailyCashExpense({ ...data, date: newDateString }, false, undefined);
+
             } else {
                 // It's a standard update or a new entry
                 await addOrUpdateDailyCashExpense({
@@ -190,6 +195,43 @@ export default function CashExpensesPage() {
             fetchWalletsAndExpenses();
         } catch (error) {
             toast({ title: "Error", description: "Failed to save expenses.", variant: "destructive" });
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    const handleMergeOrReplace = async (strategy: 'merge' | 'replace') => {
+        if (!mergeState) return;
+        
+        setIsSubmitting(true);
+        setMergeState(null);
+        
+        const { fromData, targetDate } = mergeState;
+
+        try {
+            if (strategy === 'merge') {
+                const existingTargetData = expenses.find(e => e.date === targetDate);
+                if(!existingTargetData) throw new Error("Target date data not found for merging.");
+                
+                // Combine items
+                const combinedCredit = [...(existingTargetData.creditItems || []), ...(fromData.creditItems || [])];
+                const combinedDebit = [...(existingTargetData.debitItems || []), ...(fromData.debitItems || [])];
+
+                // Perform merge operation (update target, delete source)
+                await mergeCashExpenses(targetDate, { creditItems: combinedCredit, debitItems: combinedDebit }, fromData.date);
+
+            } else { // 'replace'
+                 // Delete old entry at target date, then move the new one
+                 await deleteDailyCashExpense(targetDate);
+                 await deleteDailyCashExpense(fromData.date);
+                 await addOrUpdateDailyCashExpense({ ...fromData, date: targetDate }, false, undefined);
+            }
+            
+            toast({ title: "Success", description: `Expenses have been ${strategy === 'merge' ? 'merged' : 'replaced'}.` });
+            fetchWalletsAndExpenses();
+            
+        } catch (error) {
+            toast({ title: "Operation Failed", description: "Could not complete the operation.", variant: "destructive" });
         } finally {
             setIsSubmitting(false);
         }
@@ -278,6 +320,26 @@ export default function CashExpensesPage() {
 
     return (
         <MainLayout>
+             <AlertDialog open={!!mergeState} onOpenChange={() => setMergeState(null)}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Date Conflict</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            An expense record already exists for {mergeState ? format(parseISO(mergeState.targetDate), 'PPP') : ''}.
+                            Do you want to merge the new items with the existing ones, or replace the entire entry for that day?
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <Button variant="secondary" onClick={() => handleMergeOrReplace('merge')} disabled={isSubmitting}>
+                            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}<GitMerge className="mr-2 h-4 w-4" />Merge
+                        </Button>
+                        <AlertDialogAction onClick={() => handleMergeOrReplace('replace')} className="bg-destructive hover:bg-destructive/90" disabled={isSubmitting}>
+                            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}<Replace className="mr-2 h-4 w-4" />Replace
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
             <AlertDialog open={!!entryToDelete} onOpenChange={() => setEntryToDelete(null)}>
                 <AlertDialogContent>
                     <AlertDialogHeader><AlertDialogTitle>Are you sure?</AlertDialogTitle><AlertDialogDescription>This will permanently delete the expense record for {entryToDelete ? format(parseISO(entryToDelete.date), 'PPP') : ''}. This action will also update the wallet balances and delete any attached slip.</AlertDialogDescription></AlertDialogHeader>
