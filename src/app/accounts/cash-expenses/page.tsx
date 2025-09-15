@@ -156,11 +156,11 @@ export default function CashExpensesPage() {
     const onSubmit = async (data: FormValues) => {
         setIsSubmitting(true);
         try {
-            // If editing and the date has changed, check for conflicts.
-            if (isEditMode && entryToEdit && !isSameDay(data.date, parseISO(entryToEdit.date))) {
+            const dateHasChanged = isEditMode && entryToEdit && !isSameDay(data.date, parseISO(entryToEdit.date));
+
+            if (dateHasChanged) {
                 const newDateString = format(data.date, "yyyy-MM-dd");
                 const entryExistsOnNewDate = expenses.some(exp => exp.date === newDateString);
-
                 if (entryExistsOnNewDate) {
                     toast({
                         title: "Date Conflict",
@@ -170,14 +170,20 @@ export default function CashExpensesPage() {
                     setIsSubmitting(false);
                     return;
                 }
-                
+                // It's a move, so delete the old record first.
                 await deleteDailyCashExpense(entryToEdit.date);
+                // Then treat it as a new entry creation.
+                await addOrUpdateDailyCashExpense({
+                    ...data,
+                    date: format(data.date, "yyyy-MM-dd"),
+                }, false, undefined); // `isEditMode` is false to force creation
+            } else {
+                // It's a standard update or a new entry
+                await addOrUpdateDailyCashExpense({
+                    ...data,
+                    date: format(data.date, "yyyy-MM-dd"),
+                }, isEditMode, isEditMode ? entryToEdit?.date : undefined);
             }
-            
-            await addOrUpdateDailyCashExpense({
-                ...data,
-                date: format(data.date, "yyyy-MM-dd"),
-            }, isEditMode, isEditMode ? entryToEdit?.date : undefined);
             
             toast({ title: "Success", description: `Expenses for ${format(data.date, 'PPP')} have been saved.` });
             setIsModalOpen(false);
