@@ -1,10 +1,11 @@
 
 import { db } from "@/lib/firebase";
-import { Vehicle, PendingPayment } from "@/lib/types";
-import { get, ref, set, update } from "firebase/database";
+import { Vehicle, PendingPayment, VehiclePaymentRequest } from "@/lib/types";
+import { get, ref, set, update, push } from "firebase/database";
 import { format } from "date-fns";
 
 const vehiclesRef = ref(db, 'vehicles');
+const vehiclePaymentRequestRef = ref(db, 'vehiclePaymentRequests');
 
 export async function getVehicles(): Promise<Vehicle[]> {
     try {
@@ -24,7 +25,7 @@ export async function getVehicles(): Promise<Vehicle[]> {
     }
 }
 
-export async function addOrUpdateVehicle(vehicleNumber: string, vehicleData: Omit<Vehicle, 'createdAt' | 'updatedAt' | 'vehicleNumber'>): Promise<void> {
+export async function addOrUpdateVehicle(vehicleNumber: string, vehicleData: Omit<Vehicle, 'createdAt' | 'updatedAt' | 'vehicleNumber'>): Promise<string> {
     // We use the vehicle number as the key, so it's not a push, but a set/update on a specific path.
     const safeVehicleNumber = vehicleNumber.replace(/[.#$[\]/]/g, "_"); // Firebase keys sanitization
     const vehicleRef = ref(db, `vehicles/${safeVehicleNumber}`);
@@ -48,40 +49,67 @@ export async function addOrUpdateVehicle(vehicleNumber: string, vehicleData: Omi
             const newData = { ...dataToSave, createdAt: now, updatedAt: now };
             await set(vehicleRef, newData);
         }
+        return safeVehicleNumber;
     } catch (error) {
         console.error(`Firebase: Could not add or update vehicle ${vehicleNumber}`, error);
         throw error;
     }
 }
 
-export async function addPendingPaymentToVehicle(vehicleNumber: string, dispatchId: string, pendingAmount: number): Promise<void> {
-    const safeVehicleNumber = vehicleNumber.replace(/[.#$[\]/]/g, "_");
-    const pendingPaymentRef = ref(db, `vehicles/${safeVehicleNumber}/pendingPayments/${dispatchId}`);
-    try {
-        const paymentData: PendingPayment = {
-            id: dispatchId,
-            dispatchDate: format(new Date(), 'yyyy-MM-dd'),
-            amount: pendingAmount,
-            status: 'Pending'
-        };
-        await set(pendingPaymentRef, paymentData);
-    } catch (error) {
-        console.error(`Firebase: Could not add pending payment for vehicle ${vehicleNumber}`, error);
-        throw error;
+export async function addVehiclePaymentRequest(requestData: Omit<VehiclePaymentRequest, 'id' | 'createdAt' | 'vehicleId'> & { vehicleId?: string }): Promise<void> {
+    const { date, vehicleNumber, totalFare, advancePaid, notes, vehicleId } = requestData;
+    
+    // 1. Ensure vehicle exists or create it
+    const vehicleRecordId = vehicleId || await addOrUpdateVehicle(vehicleNumber, { vehicleNumber } as any);
+    
+    // 2. Create the payment request entry
+    const newRequestRef = push(vehiclePaymentRequestRef);
+    const newRequestId = newRequestRef.key;
+    if (!newRequestId) throw new Error("Failed to generate new request ID.");
+
+    const newRequest: VehiclePaymentRequest = {
+        id: newRequestId,
+        date: format(date, 'yyyy-MM-dd'),
+        vehicleId: vehicleRecordId,
+        vehicleNumber,
+        totalFare,
+        advancePaid: advancePaid || 0,
+        notes: notes || '',
+        createdAt: new Date().toISOString()
+    };
+    
+    // 3. Create the pending payment entry
+    const pendingAmount = totalFare - (advancePaid || 0);
+    if(pendingAmount <= 0) {
+        throw new Error("Total fare must be greater than advance paid to create a pending payment.");
     }
+    
+    const newPendingPaymentRef = push(ref(db, `vehicles/${vehicleRecordId}/pendingPayments`));
+    const newPendingPaymentId = newPendingPaymentRef.key;
+    if (!newPendingPaymentId) throw new Error("Failed to generate new pending payment ID.");
+    
+    const paymentData: PendingPayment = {
+        id: newPendingPaymentId,
+        dispatchDate: format(date, 'yyyy-MM-dd'),
+        amount: pendingAmount,
+        status: 'Pending'
+    };
+
+    // 4. Perform atomic update
+    const updates: Record<string, any> = {};
+    updates[`vehiclePaymentRequests/${newRequestId}`] = newRequest;
+    updates[`vehicles/${vehicleRecordId}/pendingPayments/${newPendingPaymentId}`] = paymentData;
+
+    return update(ref(db), updates);
 }
 
 export async function updatePendingPaymentStatus(vehicleNumber: string, dispatchId: string, status: 'Approved' | 'Paid'): Promise<void> {
     const safeVehicleNumber = vehicleNumber.replace(/[.#$[\]/]/g, "_");
     const paymentRef = ref(db, `vehicles/${safeVehicleNumber}/pendingPayments/${dispatchId}`);
-    const updates: Partial<PendingPayment> & { amount?: number } = { status };
+    const updates: Partial<PendingPayment> = { status };
 
     if (status === 'Paid') {
-        const snapshot = await get(paymentRef);
-        if (snapshot.exists()) {
-            const paymentData = snapshot.val() as PendingPayment;
-            updates.amount = 0; // Set pending amount to 0
-        }
+        updates.amount = 0;
     }
     
     try {

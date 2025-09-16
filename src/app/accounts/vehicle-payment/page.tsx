@@ -2,12 +2,15 @@
 "use client";
 
 import * as React from "react";
+import * as z from "zod";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
-import { Loader2, ArrowLeft, ChevronsUpDown, Info, CheckCircle, IndianRupee, FileText } from "lucide-react";
+import { Loader2, ArrowLeft, ChevronsUpDown, Info, CheckCircle, IndianRupee, FileText, PlusCircle, CalendarIcon } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Vehicle, PendingPayment, DispatchPlan } from "@/lib/types";
-import { getVehicles, updatePendingPaymentStatus, batchUpdatePendingPaymentStatus } from "@/data/vehicle-data";
+import { getVehicles, updatePendingPaymentStatus, batchUpdatePendingPaymentStatus, addVehiclePaymentRequest } from "@/data/vehicle-data";
 import { useToast } from "@/hooks/use-toast";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -27,6 +30,7 @@ import {
   DialogTitle,
   DialogDescription,
   DialogFooter,
+  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { cn } from "@/lib/utils";
@@ -34,6 +38,13 @@ import { getDispatchPlanById } from "@/data/dispatch-data";
 import { format } from "date-fns";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
+import { Check } from "lucide-react";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Calendar } from "@/components/ui/calendar";
+import { Textarea } from "@/components/ui/textarea";
 
 const statusColors: Record<PendingPayment['status'], string> = {
     'Pending': "border-yellow-500 text-yellow-500",
@@ -41,22 +52,52 @@ const statusColors: Record<PendingPayment['status'], string> = {
     'Paid': "border-green-500 text-green-500",
 };
 
+const requestPaymentSchema = z.object({
+    date: z.date({ required_error: "A date is required."}),
+    vehicleNumber: z.string().min(1, "Vehicle number is required"),
+    vehicleId: z.string().optional(),
+    totalFare: z.coerce.number().min(0, "Total fare must be a positive number."),
+    advancePaid: z.coerce.number().min(0, "Advance must be a positive number.").optional(),
+    notes: z.string().optional(),
+}).refine(data => !data.totalFare || (data.advancePaid || 0) <= data.totalFare, {
+    message: "Advance paid cannot be more than the total fare.",
+    path: ["advancePaid"],
+});
+
+type PaymentRequestFormValues = z.infer<typeof requestPaymentSchema>;
+
+
 export default function VehiclePaymentPage() {
     const { setIsNavigating, userDetails } = useAuth();
     const [vehicles, setVehicles] = React.useState<Vehicle[]>([]);
+    const [allVehicles, setAllVehicles] = React.useState<Vehicle[]>([]);
     const [loading, setLoading] = React.useState(true);
     const { toast } = useToast();
     const [selectedVehicle, setSelectedVehicle] = React.useState<Vehicle | null>(null);
     const [selectedDispatch, setSelectedDispatch] = React.useState<DispatchPlan | null>(null);
-    const [selectedPayments, setSelectedPayments] = React.useState<Record<string, boolean>>({}); // { dispatchId: true }
+    const [selectedPayments, setSelectedPayments] = React.useState<Record<string, boolean>>({});
+    const [isRequestModalOpen, setIsRequestModalOpen] = React.useState(false);
+    const [isSubmitting, setIsSubmitting] = React.useState(false);
+    const [isVehiclePopoverOpen, setIsVehiclePopoverOpen] = React.useState(false);
     
     const isAdmin = userDetails?.role === 'Admin';
+    
+    const form = useForm<PaymentRequestFormValues>({
+        resolver: zodResolver(requestPaymentSchema),
+        defaultValues: {
+            date: new Date(),
+            totalFare: undefined,
+            advancePaid: undefined,
+            notes: "",
+        }
+    });
 
     const fetchVehicleData = React.useCallback(async () => {
         setLoading(true);
         try {
-            const allVehicles = await getVehicles();
-            const vehiclesWithPending = allVehicles.filter(v => v.pendingPayments && Object.values(v.pendingPayments).some(p => p.status !== 'Paid'));
+            const fetchedVehicles = await getVehicles();
+            setAllVehicles(fetchedVehicles);
+            const vehiclesWithPending = fetchedVehicles.filter(v => v.pendingPayments && Object.values(v.pendingPayments).some(p => p.status !== 'Paid'));
             setVehicles(vehiclesWithPending);
         } catch (error) {
             toast({
@@ -78,13 +119,13 @@ export default function VehiclePaymentPage() {
         const vehicleForDispatch = vehicles.find(v => v.pendingPayments && v.pendingPayments[dispatchId]);
         if (!vehicleForDispatch) return;
 
-        const dispatchDate = Object.values(vehicleForDispatch.pendingPayments!)[0].dispatchDate;
-        if (!dispatchDate) {
+        const payment = Object.values(vehicleForDispatch.pendingPayments!).find(p => p.id === dispatchId);
+        if(!payment || !payment.dispatchDate) {
              toast({ title: "Error", description: "Dispatch date not found for this payment.", variant: "destructive"});
             return;
         }
 
-        const plan = await getDispatchPlanById(dispatchDate, dispatchId);
+        const plan = await getDispatchPlanById(payment.dispatchDate, dispatchId);
         if (plan) {
             setSelectedDispatch(plan);
         } else {
@@ -118,6 +159,32 @@ export default function VehiclePaymentPage() {
              toast({ title: "Error", description: "Failed to disburse selected payments.", variant: "destructive" });
         }
     };
+    
+    const handleVehicleSelect = (vehicle: Vehicle | null) => {
+        if(vehicle) {
+            form.setValue("vehicleNumber", vehicle.vehicleNumber);
+            form.setValue("vehicleId", vehicle.vehicleNumber); // Using vehicleNumber as ID for vehicles
+        } else {
+            const currentInput = form.getValues("vehicleNumber");
+            form.setValue("vehicleId", undefined);
+        }
+        setIsVehiclePopoverOpen(false);
+    }
+    
+    const onSubmitRequest = async (data: PaymentRequestFormValues) => {
+        setIsSubmitting(true);
+        try {
+            await addVehiclePaymentRequest(data);
+            toast({ title: "Success", description: "Payment request submitted and pending payment created."});
+            setIsRequestModalOpen(false);
+            form.reset({ date: new Date(), totalFare: undefined, advancePaid: undefined, notes: "", vehicleNumber: "" });
+            fetchVehicleData();
+        } catch(error: any) {
+            toast({ title: "Error", description: error.message || "Failed to submit request.", variant: "destructive" });
+        } finally {
+            setIsSubmitting(false);
+        }
+    }
 
     if (loading) {
         return (
@@ -191,18 +258,47 @@ export default function VehiclePaymentPage() {
                     </DialogContent>
                 </Dialog>
             )}
+            
+            <Dialog open={isRequestModalOpen} onOpenChange={setIsRequestModalOpen}>
+                 <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Request New Vehicle Payment</DialogTitle>
+                        <DialogDescription>Create a payment request not associated with a dispatch plan.</DialogDescription>
+                    </DialogHeader>
+                    <Form {...form}>
+                        <form onSubmit={form.handleSubmit(onSubmitRequest)} className="space-y-4">
+                             <FormField control={form.control} name="date" render={({ field }) => (<FormItem className="flex flex-col"><FormLabel>Payment Date</FormLabel><Popover><PopoverTrigger asChild><FormControl><Button variant={"outline"} className={cn("pl-3 text-left font-normal",!field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : (<span>Pick a date</span>)}</Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover><FormMessage /></FormItem>)} />
+                             <FormField control={form.control} name="vehicleNumber" render={({ field }) => (<FormItem className="flex flex-col"><FormLabel>Vehicle Number</FormLabel><Popover open={isVehiclePopoverOpen} onOpenChange={setIsVehiclePopoverOpen}><PopoverTrigger asChild><FormControl><Button variant="outline" role="combobox" className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>{field.value || "Select or type vehicle..."}<ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" /></Button></FormControl></PopoverTrigger><PopoverContent className="w-[--radix-popover-trigger-width] p-0"><Command><CommandInput placeholder="Search vehicle..." onValueChange={(search) => field.onChange(search)} value={field.value || ''}/><CommandList><CommandEmpty onSelect={() => handleVehicleSelect(null)}><div className="p-2 text-sm">No vehicle found. Click to add "{field.value}".</div></CommandEmpty><CommandGroup>{allVehicles.map((vehicle) => (<CommandItem value={vehicle.vehicleNumber} key={vehicle.vehicleNumber} onSelect={() => handleVehicleSelect(vehicle)}><Check className={cn("mr-2 h-4 w-4", vehicle.vehicleNumber === field.value ? "opacity-100" : "opacity-0")} />{vehicle.vehicleNumber}</CommandItem>))}</CommandGroup></CommandList></Command></PopoverContent></Popover><FormMessage /></FormItem>)} />
+                            <FormField control={form.control} name="totalFare" render={({ field }) => (<FormItem><FormLabel>Total Fare (₹)</FormLabel><FormControl><Input type="number" placeholder="0" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                            <FormField control={form.control} name="advancePaid" render={({ field }) => (<FormItem><FormLabel>Advance Paid (₹)</FormLabel><FormControl><Input type="number" placeholder="0" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                            <FormField control={form.control} name="notes" render={({ field }) => (<FormItem><FormLabel>Notes</FormLabel><FormControl><Textarea placeholder="Add any relevant notes..." {...field} /></FormControl><FormMessage /></FormItem>)} />
+                             <DialogFooter>
+                                <Button type="button" variant="outline" onClick={() => setIsRequestModalOpen(false)}>Cancel</Button>
+                                <Button type="submit" disabled={isSubmitting}>{isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Submit Request</Button>
+                            </DialogFooter>
+                        </form>
+                    </Form>
+                 </DialogContent>
+            </Dialog>
+
             <div className="flex flex-col gap-4">
                 <div className="flex items-center justify-between">
                     <PageHeader
                         title="Vehicle Payments"
                         description="Manage outstanding payments for vehicles."
                     />
-                    <Button asChild variant="outline">
-                        <Link href="/accounts/dashboard">
-                            <ArrowLeft className="mr-2 h-4 w-4" />
-                            Back to Dashboard
-                        </Link>
-                    </Button>
+                    <div className="flex gap-2">
+                        <Button asChild variant="outline">
+                            <Link href="/accounts/dashboard">
+                                <ArrowLeft className="mr-2 h-4 w-4" />
+                                Back to Dashboard
+                            </Link>
+                        </Button>
+                        <Button onClick={() => setIsRequestModalOpen(true)}>
+                            <PlusCircle className="mr-2 h-4 w-4" />
+                            Request Payment
+                        </Button>
+                    </div>
                 </div>
 
                 <Card>
@@ -220,7 +316,7 @@ export default function VehiclePaymentPage() {
                        ) : (
                            <Accordion type="multiple" className="w-full space-y-2">
                                 {vehicles.map(vehicle => {
-                                    const pendingPayments = Object.entries(vehicle.pendingPayments || {}).map(([id, payment]) => ({id, ...payment})).filter(p => p.status !== 'Paid');
+                                    const pendingPayments = Object.values(vehicle.pendingPayments || {}).filter(p => p.status !== 'Paid');
                                     const totalPending = pendingPayments.reduce((sum, payment) => sum + (payment.amount || 0), 0);
                                     
                                     if(totalPending <= 0) return null;
@@ -252,6 +348,7 @@ export default function VehiclePaymentPage() {
                                                     <TableHeader>
                                                         <TableRow>
                                                             {isAdmin && <TableHead className="w-12"></TableHead>}
+                                                            <TableHead>Dispatch Date</TableHead>
                                                             <TableHead>Dispatch ID</TableHead>
                                                             <TableHead>Status</TableHead>
                                                             <TableHead className="text-right">Pending Amount</TableHead>
@@ -268,6 +365,7 @@ export default function VehiclePaymentPage() {
                                                                         onCheckedChange={(checked) => setSelectedPayments(prev => ({ ...prev, [payment.id]: !!checked }))}
                                                                     />
                                                                 </TableCell>}
+                                                                <TableCell>{format(new Date(payment.dispatchDate), "PPP")}</TableCell>
                                                                 <TableCell>
                                                                     <Button variant="link" className="p-0 h-auto font-mono text-xs" onClick={() => handleDispatchIdClick(payment.id)}>{payment.id.substring(0, 8)}...</Button>
                                                                 </TableCell>

@@ -1,5 +1,4 @@
 
-
 import type { ThemeName } from "./themes";
 import { SortOption, FilterValues } from "./types-ui";
 
@@ -296,37 +295,37 @@ export type Employee = {
     employmentType?: EmploymentType;
     dateOfBirth: string; // ISO string
     gender: 'Male' | 'Female' | 'Other';
-    maritalStatus?: 'Single' | 'Married' | 'Other';
-    bloodGroup?: string;
-    fatherName?: string;
-    motherName?: string;
-    residentialAddress?: string;
+    maritalStatus?: 'Single' | 'Married' | 'Other' | null;
+    bloodGroup?: string | null;
+    fatherName?: string | null;
+    motherName?: string | null;
+    residentialAddress?: string | null;
     photoURL?: string;
-    contactNumber?: string;
+    contactNumber?: string | null;
     email?: string;
     // Employment Details
     employeeNumber: string;
     jobTitle: string;
     dateOfJoining: string; // ISO string
-    referredBy?: string;
+    referredBy?: string | null;
     salary?: number;
     salaryBreakdown?: Partial<SalaryBreakdown>;
     epf?: Partial<EPFDetails>;
     esic?: Partial<ESICDetails>;
     employeeStatus: EmployeeStatus;
     // Bank Details
-    accountHolderName?: string;
-    bankName?: string;
-    ifscCode?: string;
-    accountNumber?: string;
+    accountHolderName?: string | null;
+    bankName?: string | null;
+    ifscCode?: string | null;
+    accountNumber?: string | null;
     // Salary Advance
     salaryAdvance?: Record<string, MonthlySalaryAdvance>;
     // Identification Proof
     idProofs: IdProofDocument[];
     // Emergency Contact
-    emergencyContact?: EmergencyContact;
+    emergencyContact?: EmergencyContact | null;
     // Previous Employment
-    previousEmployment?: PreviousEmployment[];
+    previousEmployment?: PreviousEmployment[] | null;
     // System fields
     createdAt: string;
     updatedAt: string;
@@ -713,3 +712,14 @@ export type CashExpenseTotals = {
     totalCredit: number;
     totalDebit: number;
 };
+
+export type VehiclePaymentRequest = {
+  id: string;
+  date: string;
+  vehicleId: string;
+  vehicleNumber: string;
+  totalFare: number;
+  advancePaid?: number;
+  notes?: string;
+  createdAt: string;
+}
