@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -112,7 +113,7 @@ export default function VehiclePaymentPage() {
     const vehicleDetailsHasError = 
         !isDetailsExpanded &&
         isNewVehicle && 
-        (errors.vehicleType || errors.ownerType || errors.ownerName);
+        (!!errors.vehicleNumber || !!errors.vehicleType || !!errors.ownerType || !!errors.ownerName);
 
     const fetchVehicleData = React.useCallback(async () => {
         setLoading(true);
@@ -182,7 +183,7 @@ export default function VehiclePaymentPage() {
         }
     };
     
-    const handleVehicleSelect = (vehicle: Vehicle | null) => {
+     const handleVehicleSelect = (vehicle: Vehicle | null) => {
         if (vehicle) {
             form.setValue("vehicleNumber", vehicle.vehicleNumber);
             form.setValue("vehicleId", vehicle.vehicleNumber);
@@ -197,9 +198,9 @@ export default function VehiclePaymentPage() {
                 accountNumber: vehicle.ownerBankDetails?.accountNumber || '',
             });
             setIsDetailsExpanded(false);
-        } else {
+        } else { // This is for creating a new vehicle
             const currentInput = form.getValues("vehicleNumber");
-            form.reset({
+             form.reset({
                 ...form.getValues(),
                 vehicleId: undefined,
                 vehicleType: undefined,
@@ -208,10 +209,16 @@ export default function VehiclePaymentPage() {
                 ownerContactNumber: '',
                 ownerBankDetails: { accountHolderName: '', bankName: '', ifscCode: '', accountNumber: '' },
             });
-            form.setValue("vehicleNumber", currentInput);
+             form.setValue("vehicleNumber", currentInput);
             setIsDetailsExpanded(true);
         }
         setIsVehiclePopoverOpen(false);
+    };
+
+    const handleSearchChange = (search: string) => {
+        form.setValue("vehicleNumber", search);
+        form.setValue("vehicleId", undefined); // Clear vehicleId when typing
+        setIsDetailsExpanded(true); // Always expand when user is typing
     };
     
     const onSubmitRequest = async (data: PaymentRequestFormValues) => {
@@ -314,7 +321,7 @@ export default function VehiclePaymentPage() {
                                 <CardHeader><CardTitle>Payment Details</CardTitle></CardHeader>
                                 <CardContent className="space-y-6">
                                     <FormField control={form.control} name="date" render={({ field }) => (<FormItem className="flex flex-col"><FormLabel>Dispatch Date</FormLabel><Popover><PopoverTrigger asChild><FormControl><Button variant={"outline"} className={cn("pl-3 text-left font-normal",!field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : (<span>Pick a date</span>)}</Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover><FormMessage /></FormItem>)} />
-                                    <FormField control={form.control} name="vehicleNumber" render={({ field }) => (<FormItem className="flex flex-col"><FormLabel>Vehicle Number</FormLabel><Popover open={isVehiclePopoverOpen} onOpenChange={setIsVehiclePopoverOpen}><PopoverTrigger asChild><FormControl><Button variant="outline" role="combobox" className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>{field.value || "Select or type vehicle..."}<ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" /></Button></FormControl></PopoverTrigger><PopoverContent className="w-[--radix-popover-trigger-width] p-0"><Command><CommandInput placeholder="Search vehicle..." onValueChange={(search) => { field.onChange(search); handleVehicleSelect(null); }} value={field.value || ''}/><CommandList><CommandEmpty onSelect={() => handleVehicleSelect(null)}><div className="p-2 text-sm cursor-pointer hover:bg-accent">No vehicle found. Click to add "{field.value}".</div></CommandEmpty><CommandGroup>{allVehicles.map((vehicle) => (<CommandItem value={vehicle.vehicleNumber} key={vehicle.vehicleNumber} onSelect={() => handleVehicleSelect(vehicle)}><Check className={cn("mr-2 h-4 w-4", vehicle.vehicleNumber === field.value ? "opacity-100" : "opacity-0")} />{vehicle.vehicleNumber}</CommandItem>))}</CommandGroup></CommandList></Command></PopoverContent></Popover><FormMessage /></FormItem>)} />
+                                    <FormField control={form.control} name="vehicleNumber" render={({ field }) => (<FormItem className="flex flex-col"><FormLabel>Vehicle Number</FormLabel><Popover open={isVehiclePopoverOpen} onOpenChange={setIsVehiclePopoverOpen}><PopoverTrigger asChild><FormControl><Button variant="outline" role="combobox" className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>{field.value || "Select or type vehicle..."}<ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" /></Button></FormControl></PopoverTrigger><PopoverContent className="w-[--radix-popover-trigger-width] p-0"><Command><CommandInput placeholder="Search vehicle..." onValueChange={handleSearchChange} value={field.value || ''}/><CommandList><CommandEmpty onSelect={() => handleVehicleSelect(null)}><div className="p-2 text-sm cursor-pointer hover:bg-accent">No vehicle found. Click to add "{field.value}".</div></CommandEmpty><CommandGroup>{allVehicles.map((vehicle) => (<CommandItem value={vehicle.vehicleNumber} key={vehicle.vehicleNumber} onSelect={() => handleVehicleSelect(vehicle)}><Check className={cn("mr-2 h-4 w-4", vehicle.vehicleNumber === field.value ? "opacity-100" : "opacity-0")} />{vehicle.vehicleNumber}</CommandItem>))}</CommandGroup></CommandList></Command></PopoverContent></Popover><FormMessage /></FormItem>)} />
                                      <div className="grid grid-cols-2 gap-4">
                                         <FormField control={form.control} name="totalFare" render={({ field }) => (<FormItem><FormLabel>Total Fare (₹)</FormLabel><FormControl><Input type="number" placeholder="0" {...field} /></FormControl><FormMessage /></FormItem>)} />
                                         <FormField control={form.control} name="advancePaid" render={({ field }) => (<FormItem><FormLabel>Advance Paid (₹)</FormLabel><FormControl><Input type="number" placeholder="0" {...field} /></FormControl><FormMessage /></FormItem>)} />
@@ -328,7 +335,7 @@ export default function VehiclePaymentPage() {
                                      <CollapsibleTrigger asChild>
                                         <CardHeader className="flex flex-row items-center justify-between cursor-pointer">
                                             <div className="flex items-center gap-2">
-                                                <CardTitle className={cn(vehicleDetailsHasError && "text-destructive", isNewVehicle && "text-destructive")}>
+                                                <CardTitle className={cn(vehicleDetailsHasError && "text-destructive", isNewVehicle && "text-blue-600")}>
                                                     Vehicle & Owner Details
                                                 </CardTitle>
                                                 {vehicleDetailsHasError && (
@@ -336,8 +343,8 @@ export default function VehiclePaymentPage() {
                                                         <AlertCircle className="h-4 w-4"/> Please provide details
                                                     </span>
                                                 )}
-                                                {isNewVehicle && (
-                                                    <span className="text-xs text-destructive flex items-center gap-1">
+                                                {isNewVehicle && !vehicleDetailsHasError && (
+                                                    <span className="text-xs text-blue-600 flex items-center gap-1">
                                                         <AlertCircle className="h-4 w-4"/> New vehicle - please fill out details.
                                                     </span>
                                                 )}
