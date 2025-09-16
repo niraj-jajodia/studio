@@ -1,6 +1,7 @@
 
+
 import { db } from "@/lib/firebase";
-import { Vehicle, PendingPayment, VehiclePaymentRequest } from "@/lib/types";
+import { Vehicle, PendingPayment, VehiclePaymentRequest, BankDetails } from "@/lib/types";
 import { get, ref, set, update, push } from "firebase/database";
 import { format } from "date-fns";
 
@@ -26,16 +27,25 @@ export async function getVehicles(): Promise<Vehicle[]> {
 }
 
 export async function addOrUpdateVehicle(vehicleNumber: string, vehicleData: Omit<Vehicle, 'createdAt' | 'updatedAt' | 'vehicleNumber'>): Promise<string> {
-    // We use the vehicle number as the key, so it's not a push, but a set/update on a specific path.
-    const safeVehicleNumber = vehicleNumber.replace(/[.#$[\]/]/g, "_"); // Firebase keys sanitization
+    const safeVehicleNumber = vehicleNumber.replace(/[.#$[\]/]/g, "_");
     const vehicleRef = ref(db, `vehicles/${safeVehicleNumber}`);
     
-    // Create a mutable copy to work with
+    // Create a mutable copy to work with and ensure optional fields are null, not undefined
     const dataToSave = { ...vehicleData };
-    // Ensure permittedWeight is not undefined before saving
+    
     if (dataToSave.permittedWeight === undefined) {
         delete dataToSave.permittedWeight;
     }
+    
+    dataToSave.ownerContactNumber = dataToSave.ownerContactNumber || null;
+
+    const bankDetails: Partial<BankDetails> = {};
+    bankDetails.accountHolderName = dataToSave.ownerBankDetails?.accountHolderName || null;
+    bankDetails.bankName = dataToSave.ownerBankDetails?.bankName || null;
+    bankDetails.ifscCode = dataToSave.ownerBankDetails?.ifscCode || null;
+    bankDetails.accountNumber = dataToSave.ownerBankDetails?.accountNumber || null;
+    dataToSave.ownerBankDetails = bankDetails;
+
 
     try {
         const snapshot = await get(vehicleRef);
