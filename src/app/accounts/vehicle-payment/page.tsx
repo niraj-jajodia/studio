@@ -300,7 +300,7 @@ export default function VehiclePaymentPage() {
                         <DialogDescription>Create a payment request not associated with a dispatch plan.</DialogDescription>
                     </DialogHeader>
                     <Form {...form}>
-                        <form onSubmit={form.handleSubmit(onSubmitRequest)} className="space-y-4">
+                        <form onSubmit={form.handleSubmit(onSubmitRequest)} className="space-y-4 max-h-[80vh] overflow-y-auto pr-4">
                             <Card>
                                 <CardHeader><CardTitle>Payment Details</CardTitle></CardHeader>
                                 <CardContent className="space-y-6">
