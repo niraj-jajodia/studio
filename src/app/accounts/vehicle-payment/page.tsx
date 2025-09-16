@@ -108,8 +108,10 @@ export default function VehiclePaymentPage() {
     const { formState: { errors } } = form;
 
     const isNewVehicle = !form.watch("vehicleId");
+    
     const vehicleDetailsHasError = 
-        !isDetailsExpanded && 
+        !isDetailsExpanded &&
+        isNewVehicle && 
         (errors.vehicleType || errors.ownerType || errors.ownerName);
 
     const fetchVehicleData = React.useCallback(async () => {
@@ -498,5 +500,7 @@ export default function VehiclePaymentPage() {
         </MainLayout>
     );
 }
+
+    
 
     
