@@ -7,7 +7,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
-import { Loader2, ArrowLeft, ChevronsUpDown, Info, CheckCircle, IndianRupee, FileText, PlusCircle, CalendarIcon } from "lucide-react";
+import { Loader2, ArrowLeft, ChevronsUpDown, Info, CheckCircle, IndianRupee, FileText, PlusCircle, CalendarIcon, ChevronDown } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Vehicle, PendingPayment, DispatchPlan } from "@/lib/types";
 import { getVehicles, updatePendingPaymentStatus, batchUpdatePendingPaymentStatus, addVehiclePaymentRequest } from "@/data/vehicle-data";
@@ -45,6 +45,8 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Calendar } from "@/components/ui/calendar";
 import { Textarea } from "@/components/ui/textarea";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 const statusColors: Record<PendingPayment['status'], string> = {
     'Pending': "border-yellow-500 text-yellow-500",
@@ -56,6 +58,16 @@ const requestPaymentSchema = z.object({
     date: z.date({ required_error: "A date is required."}),
     vehicleNumber: z.string().min(1, "Vehicle number is required"),
     vehicleId: z.string().optional(),
+    vehicleType: z.enum(["Truck", "DI"], { required_error: "Vehicle type is required." }),
+    ownerType: z.enum(["Transport", "Individual"], { required_error: "Owner type is required." }),
+    ownerName: z.string().min(1, "Owner/Transport name is required."),
+    ownerContactNumber: z.string().optional(),
+    ownerBankDetails: z.object({
+        accountHolderName: z.string().optional(),
+        bankName: z.string().optional(),
+        ifscCode: z.string().optional(),
+        accountNumber: z.string().optional(),
+    }).optional(),
     totalFare: z.coerce.number().min(0, "Total fare must be a positive number."),
     advancePaid: z.coerce.number().min(0, "Advance must be a positive number.").optional(),
     notes: z.string().optional(),
@@ -79,6 +91,7 @@ export default function VehiclePaymentPage() {
     const [isRequestModalOpen, setIsRequestModalOpen] = React.useState(false);
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const [isVehiclePopoverOpen, setIsVehiclePopoverOpen] = React.useState(false);
+    const [isDetailsExpanded, setIsDetailsExpanded] = React.useState(false);
     
     const isAdmin = userDetails?.role === 'Admin';
     
@@ -161,15 +174,36 @@ export default function VehiclePaymentPage() {
     };
     
     const handleVehicleSelect = (vehicle: Vehicle | null) => {
-        if(vehicle) {
+        if (vehicle) {
             form.setValue("vehicleNumber", vehicle.vehicleNumber);
-            form.setValue("vehicleId", vehicle.vehicleNumber); // Using vehicleNumber as ID for vehicles
+            form.setValue("vehicleId", vehicle.vehicleNumber);
+            form.setValue("vehicleType", vehicle.vehicleType);
+            form.setValue("ownerType", vehicle.ownerType);
+            form.setValue("ownerName", vehicle.ownerName);
+            form.setValue("ownerContactNumber", vehicle.ownerContactNumber || '');
+            form.setValue("ownerBankDetails", {
+                accountHolderName: vehicle.ownerBankDetails?.accountHolderName || '',
+                bankName: vehicle.ownerBankDetails?.bankName || '',
+                ifscCode: vehicle.ownerBankDetails?.ifscCode || '',
+                accountNumber: vehicle.ownerBankDetails?.accountNumber || '',
+            });
+            setIsDetailsExpanded(false);
         } else {
             const currentInput = form.getValues("vehicleNumber");
-            form.setValue("vehicleId", undefined);
+            form.reset({
+                ...form.getValues(),
+                vehicleNumber: currentInput,
+                vehicleId: undefined,
+                vehicleType: undefined,
+                ownerType: undefined,
+                ownerName: '',
+                ownerContactNumber: '',
+                ownerBankDetails: { accountHolderName: '', bankName: '', ifscCode: '', accountNumber: '' },
+            });
+            setIsDetailsExpanded(true);
         }
         setIsVehiclePopoverOpen(false);
-    }
+    };
     
     const onSubmitRequest = async (data: PaymentRequestFormValues) => {
         setIsSubmitting(true);
@@ -260,18 +294,58 @@ export default function VehiclePaymentPage() {
             )}
             
             <Dialog open={isRequestModalOpen} onOpenChange={setIsRequestModalOpen}>
-                 <DialogContent>
+                 <DialogContent className="max-w-2xl">
                     <DialogHeader>
                         <DialogTitle>Request New Vehicle Payment</DialogTitle>
                         <DialogDescription>Create a payment request not associated with a dispatch plan.</DialogDescription>
                     </DialogHeader>
                     <Form {...form}>
                         <form onSubmit={form.handleSubmit(onSubmitRequest)} className="space-y-4">
-                             <FormField control={form.control} name="date" render={({ field }) => (<FormItem className="flex flex-col"><FormLabel>Payment Date</FormLabel><Popover><PopoverTrigger asChild><FormControl><Button variant={"outline"} className={cn("pl-3 text-left font-normal",!field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : (<span>Pick a date</span>)}</Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover><FormMessage /></FormItem>)} />
-                             <FormField control={form.control} name="vehicleNumber" render={({ field }) => (<FormItem className="flex flex-col"><FormLabel>Vehicle Number</FormLabel><Popover open={isVehiclePopoverOpen} onOpenChange={setIsVehiclePopoverOpen}><PopoverTrigger asChild><FormControl><Button variant="outline" role="combobox" className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>{field.value || "Select or type vehicle..."}<ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" /></Button></FormControl></PopoverTrigger><PopoverContent className="w-[--radix-popover-trigger-width] p-0"><Command><CommandInput placeholder="Search vehicle..." onValueChange={(search) => field.onChange(search)} value={field.value || ''}/><CommandList><CommandEmpty onSelect={() => handleVehicleSelect(null)}><div className="p-2 text-sm">No vehicle found. Click to add "{field.value}".</div></CommandEmpty><CommandGroup>{allVehicles.map((vehicle) => (<CommandItem value={vehicle.vehicleNumber} key={vehicle.vehicleNumber} onSelect={() => handleVehicleSelect(vehicle)}><Check className={cn("mr-2 h-4 w-4", vehicle.vehicleNumber === field.value ? "opacity-100" : "opacity-0")} />{vehicle.vehicleNumber}</CommandItem>))}</CommandGroup></CommandList></Command></PopoverContent></Popover><FormMessage /></FormItem>)} />
-                            <FormField control={form.control} name="totalFare" render={({ field }) => (<FormItem><FormLabel>Total Fare (₹)</FormLabel><FormControl><Input type="number" placeholder="0" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                            <FormField control={form.control} name="advancePaid" render={({ field }) => (<FormItem><FormLabel>Advance Paid (₹)</FormLabel><FormControl><Input type="number" placeholder="0" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                            <FormField control={form.control} name="notes" render={({ field }) => (<FormItem><FormLabel>Notes</FormLabel><FormControl><Textarea placeholder="Add any relevant notes..." {...field} /></FormControl><FormMessage /></FormItem>)} />
+                            <Card>
+                                <CardHeader><CardTitle>Payment Details</CardTitle></CardHeader>
+                                <CardContent className="space-y-6">
+                                    <FormField control={form.control} name="date" render={({ field }) => (<FormItem className="flex flex-col"><FormLabel>Dispatch Date</FormLabel><Popover><PopoverTrigger asChild><FormControl><Button variant={"outline"} className={cn("pl-3 text-left font-normal",!field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : (<span>Pick a date</span>)}</Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover><FormMessage /></FormItem>)} />
+                                     <div className="grid grid-cols-2 gap-4">
+                                        <FormField control={form.control} name="totalFare" render={({ field }) => (<FormItem><FormLabel>Total Fare (₹)</FormLabel><FormControl><Input type="number" placeholder="0" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                        <FormField control={form.control} name="advancePaid" render={({ field }) => (<FormItem><FormLabel>Advance Paid (₹)</FormLabel><FormControl><Input type="number" placeholder="0" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                    </div>
+                                    <FormField control={form.control} name="notes" render={({ field }) => (<FormItem><FormLabel>Notes</FormLabel><FormControl><Textarea placeholder="Add any relevant notes..." {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                </CardContent>
+                            </Card>
+
+                            <Collapsible open={isDetailsExpanded} onOpenChange={setIsDetailsExpanded}>
+                                <Card>
+                                     <CollapsibleTrigger asChild>
+                                        <CardHeader className="flex flex-row items-center justify-between cursor-pointer">
+                                            <CardTitle>Vehicle & Owner Details</CardTitle>
+                                            <Button variant="ghost" size="sm" className="w-9 p-0">
+                                                <ChevronDown className="h-4 w-4 transition-transform duration-200 data-[state=open]:rotate-180" />
+                                                <span className="sr-only">Toggle</span>
+                                            </Button>
+                                        </CardHeader>
+                                    </CollapsibleTrigger>
+                                    <CollapsibleContent>
+                                        <CardContent className="space-y-6">
+                                            <FormField control={form.control} name="vehicleNumber" render={({ field }) => (<FormItem className="flex flex-col"><FormLabel>Vehicle Number</FormLabel><Popover open={isVehiclePopoverOpen} onOpenChange={setIsVehiclePopoverOpen}><PopoverTrigger asChild><FormControl><Button variant="outline" role="combobox" className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>{field.value || "Select or type vehicle..."}<ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" /></Button></FormControl></PopoverTrigger><PopoverContent className="w-[--radix-popover-trigger-width] p-0"><Command><CommandInput placeholder="Search vehicle..." onValueChange={(search) => field.onChange(search)} value={field.value || ''}/><CommandList><CommandEmpty onSelect={() => handleVehicleSelect(null)}><div className="p-2 text-sm">No vehicle found. Click to add "{field.value}".</div></CommandEmpty><CommandGroup>{allVehicles.map((vehicle) => (<CommandItem value={vehicle.vehicleNumber} key={vehicle.vehicleNumber} onSelect={() => handleVehicleSelect(vehicle)}><Check className={cn("mr-2 h-4 w-4", vehicle.vehicleNumber === field.value ? "opacity-100" : "opacity-0")} />{vehicle.vehicleNumber}</CommandItem>))}</CommandGroup></CommandList></Command></PopoverContent></Popover><FormMessage /></FormItem>)} />
+                                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-6">
+                                                <FormField control={form.control} name="vehicleType" render={({ field }) => (<FormItem className="space-y-3"><FormLabel>Vehicle Type</FormLabel><FormControl><RadioGroup onValueChange={field.onChange} value={field.value} className="flex space-x-4"><FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="Truck" /></FormControl><FormLabel className="font-normal">Truck</FormLabel></FormItem><FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="DI" /></FormControl><FormLabel className="font-normal">DI</FormLabel></FormItem></RadioGroup></FormControl><FormMessage /></FormItem>)} />
+                                                <FormField control={form.control} name="ownerType" render={({ field }) => (<FormItem className="space-y-3"><FormLabel>Owner Type</FormLabel><FormControl><RadioGroup onValueChange={field.onChange} value={field.value} className="flex space-x-4"><FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="Transport" /></FormControl><FormLabel className="font-normal">Transport</FormLabel></FormItem><FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="Individual" /></FormControl><FormLabel className="font-normal">Individual</FormLabel></FormItem></RadioGroup></FormControl><FormMessage /></FormItem>)} />
+                                                <FormField control={form.control} name="ownerName" render={({ field }) => (<FormItem><FormLabel>Owner/Transport Name</FormLabel><FormControl><Input {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>)} />
+                                                <FormField control={form.control} name="ownerContactNumber" render={({ field }) => (<FormItem><FormLabel>Contact Number</FormLabel><FormControl><Input {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>)} />
+                                            </div>
+                                             <div className="pt-4 border-t">
+                                                <h4 className="text-sm font-medium mb-4">Owner/Transport Bank Details</h4>
+                                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                                    <FormField control={form.control} name="ownerBankDetails.accountHolderName" render={({ field }) => (<FormItem><FormLabel>Name as per Bank</FormLabel><FormControl><Input {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>)} />
+                                                    <FormField control={form.control} name="ownerBankDetails.bankName" render={({ field }) => (<FormItem><FormLabel>Bank Name</FormLabel><FormControl><Input {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>)} />
+                                                    <FormField control={form.control} name="ownerBankDetails.accountNumber" render={({ field }) => (<FormItem><FormLabel>Account Number</FormLabel><FormControl><Input {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>)} />
+                                                    <FormField control={form.control} name="ownerBankDetails.ifscCode" render={({ field }) => (<FormItem><FormLabel>IFSC Code</FormLabel><FormControl><Input {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>)} />
+                                                </div>
+                                            </div>
+                                        </CardContent>
+                                    </CollapsibleContent>
+                                </Card>
+                            </Collapsible>
                              <DialogFooter>
                                 <Button type="button" variant="outline" onClick={() => setIsRequestModalOpen(false)}>Cancel</Button>
                                 <Button type="submit" disabled={isSubmitting}>{isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Submit Request</Button>

@@ -56,11 +56,14 @@ export async function addOrUpdateVehicle(vehicleNumber: string, vehicleData: Omi
     }
 }
 
-export async function addVehiclePaymentRequest(requestData: Omit<VehiclePaymentRequest, 'id' | 'createdAt' | 'vehicleId'> & { vehicleId?: string }): Promise<void> {
-    const { date, vehicleNumber, totalFare, advancePaid, notes, vehicleId } = requestData;
+export async function addVehiclePaymentRequest(requestData: Omit<VehiclePaymentRequest, 'id' | 'createdAt'>): Promise<void> {
+    const { date, vehicleNumber, totalFare, advancePaid, notes, vehicleType, ownerName, ownerType, ownerContactNumber, ownerBankDetails } = requestData;
     
     // 1. Ensure vehicle exists or create it
-    const vehicleRecordId = vehicleId || await addOrUpdateVehicle(vehicleNumber, { vehicleNumber } as any);
+     const vehicleData: Omit<Vehicle, 'createdAt' | 'updatedAt' | 'vehicleNumber'> = {
+        vehicleNumber, vehicleType, ownerType, ownerName, ownerContactNumber, ownerBankDetails
+    };
+    const vehicleRecordId = await addOrUpdateVehicle(vehicleNumber, vehicleData);
     
     // 2. Create the payment request entry
     const newRequestRef = push(vehiclePaymentRequestRef);

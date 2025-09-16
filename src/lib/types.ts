@@ -718,6 +718,11 @@ export type VehiclePaymentRequest = {
   date: string;
   vehicleId: string;
   vehicleNumber: string;
+  vehicleType: "Truck" | "DI";
+  ownerType: "Transport" | "Individual";
+  ownerName: string;
+  ownerContactNumber?: string;
+  ownerBankDetails?: BankDetails;
   totalFare: number;
   advancePaid?: number;
   notes?: string;

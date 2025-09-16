@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -29,6 +28,7 @@ import { useAuth } from "@/context/auth-context";
 import { Badge } from "../ui/badge";
 import { getVehicles } from "@/data/vehicle-data";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../ui/collapsible";
+import { Textarea } from "../ui/textarea";
 
 const dispatchFormSchema = z.object({
   dispatchDate: z.date({ required_error: "A dispatch date is required." }),
@@ -460,4 +460,3 @@ export function DispatchForm({ plan, defaultDate }: DispatchFormProps) {
     </Form>
   );
 }
-
