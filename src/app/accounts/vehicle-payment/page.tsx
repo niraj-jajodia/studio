@@ -91,7 +91,7 @@ export default function VehiclePaymentPage() {
     const [isRequestModalOpen, setIsRequestModalOpen] = React.useState(false);
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const [isVehiclePopoverOpen, setIsVehiclePopoverOpen] = React.useState(false);
-    const [isDetailsExpanded, setIsDetailsExpanded] = React.useState(true);
+    const [isDetailsExpanded, setIsDetailsExpanded] = React.useState(false);
     
     const isAdmin = userDetails?.role === 'Admin';
     
@@ -316,6 +316,7 @@ export default function VehiclePaymentPage() {
                                         <FormField control={form.control} name="totalFare" render={({ field }) => (<FormItem><FormLabel>Total Fare (₹)</FormLabel><FormControl><Input type="number" placeholder="0" {...field} /></FormControl><FormMessage /></FormItem>)} />
                                         <FormField control={form.control} name="advancePaid" render={({ field }) => (<FormItem><FormLabel>Advance Paid (₹)</FormLabel><FormControl><Input type="number" placeholder="0" {...field} /></FormControl><FormMessage /></FormItem>)} />
                                     </div>
+                                    <FormField control={form.control} name="vehicleNumber" render={({ field }) => (<FormItem><FormLabel>Vehicle Number</FormLabel><FormControl><Input {...field} readOnly className="text-muted-foreground" /></FormControl></FormItem>)} />
                                     <FormField control={form.control} name="notes" render={({ field }) => (<FormItem><FormLabel>Notes</FormLabel><FormControl><Textarea placeholder="Add any relevant notes..." {...field} /></FormControl><FormMessage /></FormItem>)} />
                                 </CardContent>
                             </Card>
