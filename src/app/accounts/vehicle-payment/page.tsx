@@ -7,7 +7,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
-import { Loader2, ArrowLeft, ChevronsUpDown, Info, CheckCircle, IndianRupee, FileText, PlusCircle, CalendarIcon, ChevronDown } from "lucide-react";
+import { Loader2, ArrowLeft, ChevronsUpDown, Info, CheckCircle, IndianRupee, FileText, PlusCircle, CalendarIcon, ChevronDown, AlertCircle } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Vehicle, PendingPayment, DispatchPlan } from "@/lib/types";
 import { getVehicles, updatePendingPaymentStatus, batchUpdatePendingPaymentStatus, addVehiclePaymentRequest } from "@/data/vehicle-data";
@@ -91,7 +91,7 @@ export default function VehiclePaymentPage() {
     const [isRequestModalOpen, setIsRequestModalOpen] = React.useState(false);
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const [isVehiclePopoverOpen, setIsVehiclePopoverOpen] = React.useState(false);
-    const [isDetailsExpanded, setIsDetailsExpanded] = React.useState(false);
+    const [isDetailsExpanded, setIsDetailsExpanded] = React.useState(true);
     
     const isAdmin = userDetails?.role === 'Admin';
     
@@ -104,6 +104,13 @@ export default function VehiclePaymentPage() {
             notes: "",
         }
     });
+
+    const { formState: { errors } } = form;
+
+    const vehicleDetailsHasError = 
+        !isDetailsExpanded && 
+        (errors.vehicleNumber || errors.vehicleType || errors.ownerType || errors.ownerName);
+
 
     const fetchVehicleData = React.useCallback(async () => {
         setLoading(true);
@@ -317,7 +324,16 @@ export default function VehiclePaymentPage() {
                                 <Card>
                                      <CollapsibleTrigger asChild>
                                         <CardHeader className="flex flex-row items-center justify-between cursor-pointer">
-                                            <CardTitle>Vehicle & Owner Details</CardTitle>
+                                            <div className="flex items-center gap-2">
+                                                <CardTitle className={cn(vehicleDetailsHasError && "text-destructive")}>
+                                                    Vehicle & Owner Details
+                                                </CardTitle>
+                                                {vehicleDetailsHasError && (
+                                                    <span className="text-xs text-destructive flex items-center gap-1">
+                                                        <AlertCircle className="h-4 w-4"/> Please provide details
+                                                    </span>
+                                                )}
+                                            </div>
                                             <Button variant="ghost" size="sm" className="w-9 p-0">
                                                 <ChevronDown className="h-4 w-4 transition-transform duration-200 data-[state=open]:rotate-180" />
                                                 <span className="sr-only">Toggle</span>
