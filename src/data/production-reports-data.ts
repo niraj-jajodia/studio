@@ -1,4 +1,5 @@
 
+"use client";
 
 import { db, storage } from "@/lib/firebase";
 import { get, ref, remove, set, update, increment, query, orderByChild, equalTo, push } from "firebase/database";
@@ -6,10 +7,9 @@ import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "fi
 import { format, parse, parseISO } from "date-fns";
 import type { ProductionReportEntry, DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, ReadyBoardStockItem, Order, OrderItem, FulfillPaperInventoryMapping, KettlePlanEntry, ReportChemicalUsage, PlanAttachment, AcRoomPaperStockItem, ProductConfig } from "@/lib/types";
 import { addReadyBoardStock, updateReadyBoardStockQuantity, deleteReadyBoardStock, findOrCreateGenericReadyStock, incrementReadyBoardStockQuantity, getStockKeyForRawBoardItem, createStockKey, getPaperRollStock, getAcRoomPaperStock } from "./inventory-data";
-import { calculateWeight } from "./production-plan-data";
-import { getProductConfig } from "./firebase-data";
-import { getDryerPlanEntry, getPress1PlanEntry, getPress2PlanEntry, getPackingPlanEntry, getKettlePlanEntries, findMappingByPlanId } from "./production-plan-data";
-import { getOrderByIdFirebase, updateOrderFirebase } from "./firebase-data";
+import { calculateWeight, findMappingByPlanId } from "./production-plan-data";
+import { getProductConfig, getOrderByIdFirebase, updateOrderFirebase } from "./firebase-data";
+import { getDryerPlanEntry, getPress1PlanEntry, getPress2PlanEntry, getPackingPlanEntry, getKettlePlanEntries } from "./production-plan-data";
 
 
 const productionReportsRef = ref(db, 'production-reports');
