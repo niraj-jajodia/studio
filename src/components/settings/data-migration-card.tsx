@@ -4,7 +4,7 @@
 import * as React from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { DatabaseZap, Loader2, AlertTriangle } from "lucide-react";
+import { DatabaseZap, Loader2, AlertTriangle, Upload } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,12 +26,17 @@ import {
 
 import { useToast } from "@/hooks/use-toast";
 import { recalculateAndSetCashExpenseTotals } from "@/data/cash-expense-data";
+import { Input } from "../ui/input";
+import { importLegacyProductionReport } from "@/data/production-reports-data";
+import { Label } from "../ui/label";
 
 export function DataMigrationCard() {
     const { toast } = useToast();
     const [isMigrating, setIsMigrating] = React.useState<string | null>(null);
     const [alertState, setAlertState] = React.useState<{ isOpen: boolean; type: string | null }>({ isOpen: false, type: null });
     const [errorDetails, setErrorDetails] = React.useState<string | null>(null);
+    const dryerImportRef = React.useRef<HTMLInputElement>(null);
+    const pressImportRef = React.useRef<HTMLInputElement>(null);
     
     const handleRunMigration = async (type: string) => {
         setAlertState({ isOpen: false, type: null });
@@ -55,6 +60,31 @@ export function DataMigrationCard() {
             });
         } finally {
             setIsMigrating(null);
+        }
+    };
+    
+    const handleFileImport = async (event: React.ChangeEvent<HTMLInputElement>, machineType: 'dryer' | 'press') => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+
+        setIsMigrating(`import-${machineType}`);
+        setErrorDetails(null);
+        
+        try {
+            const result = await importLegacyProductionReport(file, machineType);
+             toast({
+                title: "Import Complete",
+                description: `${result.processed} rows processed successfully.`,
+            });
+        } catch (error: any) {
+            console.error("Import failed:", error);
+             setErrorDetails(error.message || `An unknown error occurred during ${machineType} data import.`);
+        } finally {
+            setIsMigrating(null);
+            // Reset file input
+            if (event.target) {
+                event.target.value = "";
+            }
         }
     };
     
@@ -128,6 +158,35 @@ export function DataMigrationCard() {
                             </Button>
                         </div>
                     ))}
+                    
+                    <div className="rounded-lg border p-4">
+                         <div className="flex items-center gap-4 mb-4">
+                            <DatabaseZap className="h-6 w-6 text-primary" />
+                            <div>
+                                <p className="font-semibold">Import Old Production Data</p>
+                                <p className="text-sm text-muted-foreground">Import historical production from CSV files.</p>
+                            </div>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t">
+                            <div className="space-y-2">
+                                 <Label htmlFor="dryer-import">Dryer Production CSV</Label>
+                                 <Input id="dryer-import" type="file" accept=".csv" ref={dryerImportRef} onChange={(e) => handleFileImport(e, 'dryer')} disabled={!!isMigrating} />
+                                 <p className="text-xs text-muted-foreground">Headers: Date, Design Name, Width, Paper Size, Produced Qty, Paper Used, Paper Wastage, Notes</p>
+                            </div>
+                            <div className="space-y-2">
+                                 <Label htmlFor="press-import">Press Production CSV</Label>
+                                 <Input id="press-import" type="file" accept=".csv" ref={pressImportRef} onChange={(e) => handleFileImport(e, 'press')} disabled={!!isMigrating} />
+                                 <p className="text-xs text-muted-foreground">Headers: Date, Machine, Board Type, Thickness, Size, Lamination, Design 1, Design 2, Finish, PVC, Produced Qty, B-Grade Qty, Notes</p>
+                            </div>
+                        </div>
+                        {isMigrating?.startsWith('import-') && (
+                            <div className="flex items-center justify-center pt-4">
+                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                <span>Processing file...</span>
+                            </div>
+                        )}
+                    </div>
+
                 </CardContent>
             </Card>
         </>

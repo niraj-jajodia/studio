@@ -3,10 +3,10 @@
 import { db, storage } from "@/lib/firebase";
 import { get, ref, remove, set, update, increment, query, orderByChild, equalTo, push } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
-import { format, parseISO } from "date-fns";
-import type { ProductionReportEntry, DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, ReadyBoardStockItem, Order, OrderItem, FulfillPaperInventoryMapping, KettlePlanEntry, ReportChemicalUsage, PlanAttachment, AcRoomPaperStockItem } from "@/lib/types";
-import { addReadyBoardStock, updateReadyBoardStockQuantity, deleteReadyBoardStock, findOrCreateGenericReadyStock, incrementReadyBoardStockQuantity, getStockKeyForRawBoardItem, createStockKey } from "./inventory-data";
-import { getPaperRollStock, calculateWeight } from "./production-plan-data";
+import { format, parse, parseISO } from "date-fns";
+import type { ProductionReportEntry, DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, ReadyBoardStockItem, Order, OrderItem, FulfillPaperInventoryMapping, KettlePlanEntry, ReportChemicalUsage, PlanAttachment, AcRoomPaperStockItem, ProductConfig } from "@/lib/types";
+import { addReadyBoardStock, updateReadyBoardStockQuantity, deleteReadyBoardStock, findOrCreateGenericReadyStock, incrementReadyBoardStockQuantity, getStockKeyForRawBoardItem, createStockKey, getPaperRollStock, getAcRoomPaperStock } from "./inventory-data";
+import { calculateWeight, getProductConfig } from "./production-plan-data";
 import { getDryerPlanEntry, getPress1PlanEntry, getPress2PlanEntry, getPackingPlanEntry, getKettlePlanEntries, findMappingByPlanId } from "./production-plan-data";
 import { getOrderByIdFirebase, updateOrderFirebase } from "./firebase-data";
 
@@ -508,7 +508,114 @@ export async function setProductionShutdownStatus(date: Date, isShutdown: boolea
     return update(reportRef, updates);
 }
 
+export async function importLegacyProductionReport(file: File, machineType: 'dryer' | 'press'): Promise<{ processed: number }> {
+    const text = await file.text();
+    const lines = text.split('\n').filter(line => line.trim() !== '');
+    if (lines.length < 2) throw new Error("CSV file is empty or has no data rows.");
     
+    const headers = lines[0].trim().split(',').map(h => h.trim());
+    const dataRows = lines.slice(1);
 
+    const productConfig = await getProductConfig();
+    const allUpdates: Record<string, any> = {};
 
+    if (machineType === 'dryer') {
+        // Headers: Date, Design Name, Width, Paper Size, Produced Qty, Paper Used, Paper Wastage, Notes
+        for (const line of dataRows) {
+            const values = line.trim().split(',');
+            const row = headers.reduce((obj, header, index) => {
+                obj[header] = values[index];
+                return obj;
+            }, {} as Record<string, string>);
 
+            const date = parse(row['Date'], 'yyyy-MM-dd', new Date());
+            const dateString = format(date, 'yyyy-MM-dd');
+            const planId = `legacy-dryer-${dateString}-${row['Design Name']}-${row['Width']}-${row['Paper Size']}`;
+
+            const reportEntry: Partial<ProductionReportEntry> = {
+                id: planId,
+                planId: planId,
+                producedQty: Number(row['Produced Qty']),
+                paperUsed: Number(row['Paper Used']),
+                paperWastage: Number(row['Paper Wastage']),
+                notes: row['Notes'],
+            };
+
+            const planEntry: Partial<DryerPlanEntry> = {
+                id: planId,
+                design: row['Design Name'],
+                width: Number(row['Width']),
+                paperSize: row['Paper Size'],
+                quantity: Number(row['Produced Qty']),
+            };
+
+            allUpdates[`production-reports/${dateString}/dryer/${planId}`] = { ...reportEntry, planEntry };
+
+            // Update inventory
+            const paperRollKey = `${row['Design Name'].replace(/[.$#[\]/]/g, '_')}-${row['Width']}`;
+            allUpdates[`inventory/paperRollStock/${paperRollKey}/usedWeight`] = increment(reportEntry.paperUsed || 0);
+            allUpdates[`inventory/paperRollStock/${paperRollKey}/damagedWeight`] = increment(reportEntry.paperWastage || 0);
+            const acRoomStockKey = createStockKey(row['Design Name'], row['Paper Size']);
+            allUpdates[`inventory/acRoomPaperStock/${acRoomStockKey}/quantity`] = increment(reportEntry.producedQty || 0);
+        }
+
+    } else if (machineType === 'press') {
+        // Headers: Date, Machine, Board Type, Thickness, Size, Lamination, Design 1, Design 2, Finish, PVC, Produced Qty, B-Grade Qty, Notes
+        for (const line of dataRows) {
+            const values = line.trim().split(',');
+            const row = headers.reduce((obj, header, index) => {
+                obj[header] = values[index];
+                return obj;
+            }, {} as Record<string, string>);
+
+            const date = parse(row['Date'], 'yyyy-MM-dd', new Date());
+            const dateString = format(date, 'yyyy-MM-dd');
+            const machine = row['Machine'].toLowerCase().replace(' ', '');
+            if (machine !== 'press1' && machine !== 'press2') continue;
+
+            const itemSpec: Omit<OrderItem, 'orderId' | 'quantity'> = {
+                boardType: row['Board Type'],
+                thickness: Number(row['Thickness']),
+                size: row['Size'],
+                lamination: row['Lamination'],
+                side1Design: row['Design 1'],
+                side2Design: row['Design 2'],
+                laminateFinish: row['Finish'],
+                pvc: row['PVC'],
+            };
+            const planId = `legacy-press-${dateString}-${machine}-${itemSpec.boardType}-${itemSpec.thickness}-${itemSpec.size}-${itemSpec.side1Design}`;
+
+            const reportEntry: Partial<ProductionReportEntry> = {
+                id: planId,
+                planId: planId,
+                producedQty: Number(row['Produced Qty']),
+                bGradeQty: Number(row['B-Grade Qty']),
+                notes: row['Notes'],
+            };
+
+            const planEntry: Partial<Press1PlanEntry> = {
+                id: planId,
+                orderId: 'legacy',
+                customerName: 'Stock',
+                item: { ...itemSpec, quantity: reportEntry.producedQty!, orderId: 'legacy' },
+                plannedQuantity: reportEntry.producedQty!,
+                plannedLamination: itemSpec.lamination,
+                shift: 'Day',
+            };
+
+            allUpdates[`production-reports/${dateString}/${machine}/${planId}`] = { ...reportEntry, planEntry };
+
+            // Update Inventory
+            const readyStockId = await findOrCreateGenericReadyStock({ ...itemSpec });
+            allUpdates[`inventory/readyBoardStock/${readyStockId}/readyQuantity`] = increment(reportEntry.producedQty || 0);
+            
+            const rawBoardKey = getStockKeyForRawBoardItem(itemSpec);
+            allUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(reportEntry.producedQty || 0);
+            allUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(reportEntry.bGradeQty || 0);
+        }
+    }
+    
+    await update(ref(db), allUpdates);
+    
+    return { processed: dataRows.length };
+}
