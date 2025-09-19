@@ -72,13 +72,13 @@ async function sendNewOrderNotification(newOrder: Order) {
     
     Object.values(allUsers).forEach(user => {
       if (user.role === 'Manager' || user.role === 'Admin') {
-        const userNotificationsRef = ref(db, `notifications/${user.uid}`);
+        const userNotificationsRef = ref(db, `notifications/${'${user.uid}'}`);
         const newNotificationRef = push(userNotificationsRef);
 
         const notification: Notification = {
           id: newNotificationRef.key!,
           type: 'new_order',
-          title: `New Order: ${newOrder.customerName}`,
+          title: `New Order: ${'${newOrder.customerName}'}`,
           message: `A new order #${newOrder.id.substring(0, 6)} has been created.`,
           orderId: newOrder.id,
           createdAt: new Date().toISOString(),
@@ -106,14 +106,14 @@ async function sendOrderUpdateNotification(order: Order, actionText: string) {
         
         Object.values(allUsers).forEach(user => {
             if (user.role === 'Manager' || user.role === 'Admin') {
-                const userNotificationsRef = ref(db, `notifications/${user.uid}`);
+                const userNotificationsRef = ref(db, `notifications/${'${user.uid}'}`);
                 const newNotificationRef = push(userNotificationsRef);
 
                 const notification: Notification = {
                     id: newNotificationRef.key!,
                     type: 'status_update',
-                    title: `Order ${actionText}: #${order.id.substring(0, 6)}`,
-                    message: `Order for ${order.customerName} was ${actionText.toLowerCase()}.`,
+                    title: `Order ${'${actionText}'}: #${order.id.substring(0, 6)}`,
+                    message: `Order for ${'${order.customerName}'} was ${'${actionText.toLowerCase()}'}.`,
                     orderId: order.id,
                     createdAt: new Date().toISOString(),
                     read: false,
@@ -125,7 +125,7 @@ async function sendOrderUpdateNotification(order: Order, actionText: string) {
 
         await Promise.all(notificationPromises);
     } catch (error) {
-        console.error(`Failed to send ${actionText} notifications:`, error);
+        console.error(`Failed to send ${'${actionText}'} notifications:`, error);
     }
 }
 
@@ -152,7 +152,7 @@ export async function addOrderFirebase(order: Omit<Order, 'id'>): Promise<Order>
     };
     
     const updates: Record<string, any> = {};
-    updates[`orders/${newId}`] = savableObject(savableOrder);
+    updates[`orders/${'${newId}'}`] = savableObject(savableOrder);
 
     const draftItems = savableOrder.items.filter(item => !item.isFulfilledFromStock && (item.orderItemStatus === 'Draft' || !item.orderItemStatus));
     if(draftItems.length > 0) {
@@ -179,7 +179,7 @@ export async function addOrderFirebase(order: Omit<Order, 'id'>): Promise<Order>
 }
 
 export async function updateOrderFirebase(orderId: string, updates: Partial<Omit<Order, 'id' | 'createdAt'>>, oldOrder?: Order): Promise<void> {
-    const orderRef = ref(db, `orders/${orderId}`);
+    const orderRef = ref(db, `orders/${'${orderId}'}`);
     
     const updatesWithTimestamp: Record<string, any> = { ...updates };
 
@@ -250,7 +250,7 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
     }
     
     const finalDataForUpdate = { ...oldOrderSafe, ...updatesWithTimestamp };
-    finalUpdates[`orders/${orderId}`] = savableObject(finalDataForUpdate);
+    finalUpdates[`orders/${'${orderId}'}`] = savableObject(finalDataForUpdate);
 
 
     await update(ref(db), finalUpdates);
@@ -258,7 +258,7 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
     if (updates.status && updates.status !== oldOrder?.status && updates.status !== 'draft') {
         const fullOrder = await getOrderByIdFirebase(orderId);
         if (fullOrder) {
-            const actionText = `Status changed to ${updates.status.replace('-', ' ')}`;
+            const actionText = `Status changed to ${'${updates.status.replace(\'-\', \' \')}'}`;
             await sendOrderUpdateNotification(fullOrder, actionText);
         }
     }
@@ -268,7 +268,7 @@ const savableObject = (obj: any) => JSON.parse(JSON.stringify(obj));
 
 
 export async function deleteOrderFirebase(orderId: string): Promise<void> {
-    const orderRef = ref(db, `orders/${orderId}`);
+    const orderRef = ref(db, `orders/${'${orderId}'}`);
     const snapshot = await get(orderRef);
     const updates: Record<string, any> = {};
 
@@ -285,26 +285,26 @@ export async function deleteOrderFirebase(orderId: string): Promise<void> {
         }
     }
     
-    updates[`orders/${orderId}`] = null;
+    updates[`orders/${'${orderId}'}`] = null;
     return update(ref(db), updates);
 }
 
 export async function uploadOrderFile(orderId: string, file: File, fileType: 'loadingSlip' | 'invoice'): Promise<string> {
-    const filePath = `orders/${orderId}/${fileType}/${file.name}`;
+    const filePath = `orders/${'${orderId}'}/${'${fileType}'}/${'${file.name}'}`;
     const fileStorageRef = storageRef(storage, filePath);
 
     await uploadBytes(fileStorageRef, file);
     const downloadUrl = await getDownloadURL(fileStorageRef);
     
-    const updates = { [`${fileType}Url`]: downloadUrl };
-    await update(ref(db, `orders/${orderId}`), updates);
+    const updates = { [`${'${fileType}'}Url`]: downloadUrl };
+    await update(ref(db, `orders/${'${orderId}'}`), updates);
     
     return downloadUrl;
 }
 
 
 export async function getOrderByIdFirebase(orderId: string): Promise<Order | null> {
-  const orderRef = ref(db, `orders/${orderId}`);
+  const orderRef = ref(db, `orders/${'${orderId}'}`);
   try {
     const snapshot = await get(orderRef);
     if (snapshot.exists()) {
@@ -334,7 +334,7 @@ export async function getCustomersFirebase(): Promise<Customer[]> {
 }
 
 export async function getCustomerByIdFirebase(customerId: string): Promise<Customer | null> {
-  const customerRef = ref(db, `customers/${customerId}`);
+  const customerRef = ref(db, `customers/${'${customerId}'}`);
   try {
     const snapshot = await get(customerRef);
     if (snapshot.exists()) {
@@ -353,7 +353,7 @@ export async function getOrdersByCustomerId(customerId: string): Promise<Order[]
         const customerOrders = allOrders.filter(order => order.customerId === customerId);
         return customerOrders.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     } catch (error) {
-        console.error(`Error fetching orders for customer ${customerId}`, error);
+        console.error(`Error fetching orders for customer ${'${customerId}'}`, error);
         return [];
     }
 }
@@ -375,12 +375,12 @@ export async function addCustomerFirebase(customer: Omit<Customer, 'id'>): Promi
 }
 
 export async function updateCustomerFirebase(customerId: string, updates: Partial<Omit<Customer, 'id'>>): Promise<void> {
-    const customerRef = ref(db, `customers/${customerId}`);
+    const customerRef = ref(db, `customers/${'${customerId}'}`);
     return update(customerRef, updates);
 }
 
 export async function deleteCustomerFirebase(customerId: string): Promise<void> {
-    const customerRef = ref(db, `customers/${customerId}`);
+    const customerRef = ref(db, `customers/${'${customerId}'}`);
     return remove(customerRef);
 }
 
@@ -409,8 +409,8 @@ export async function mergeCustomers(sourceCustomerId: string, targetCustomer: C
         const allOrders: Record<string, Order> = allOrdersSnapshot.val();
         for (const orderId in allOrders) {
             if (allOrders[orderId].customerId === sourceCustomerId) {
-                updates[`orders/${orderId}/customerId`] = targetCustomer.id;
-                updates[`orders/${orderId}/customerName`] = targetCustomer.name;
+                updates[`orders/${'${orderId}'}/customerId`] = targetCustomer.id;
+                updates[`orders/${'${orderId}'}/customerName`] = targetCustomer.name;
                 sourceCustomerOrders.add(orderId);
             }
         }
@@ -425,12 +425,12 @@ export async function mergeCustomers(sourceCustomerId: string, targetCustomer: C
                 const machinePlan = allProdPlans[date][machine];
                 for (const entryId in machinePlan) {
                     if (sourceCustomerOrders.has(machinePlan[entryId].orderId)) {
-                        updates[`productionPlan/${date}/${machine}/${entryId}/customerName`] = targetCustomer.name;
+                        updates[`productionPlan/${'${date}'}/${'${machine}'}/${'${entryId}'}/customerName`] = targetCustomer.name;
                         // The 'order' object in the plan is a snapshot and doesn't need to be updated live.
                         // However, for consistency, we'll update it too.
-                        if (updates[`productionPlan/${date}/${machine}/${entryId}/order`]) {
-                             updates[`productionPlan/${date}/${machine}/${entryId}/order/customerName`] = targetCustomer.name;
-                             updates[`productionPlan/${date}/${machine}/${entryId}/order/customerId`] = targetCustomer.id;
+                        if (updates[`productionPlan/${'${date}'}/${'${machine}'}/${'${entryId}'}/order`]) {
+                             updates[`productionPlan/${'${date}'}/${'${machine}'}/${'${entryId}'}/order/customerName`] = targetCustomer.name;
+                             updates[`productionPlan/${'${date}'}/${'${machine}'}/${'${entryId}'}/order/customerId`] = targetCustomer.id;
                         }
                     }
                 }
@@ -453,7 +453,7 @@ export async function mergeCustomers(sourceCustomerId: string, targetCustomer: C
                     return item;
                 });
                 if (planUpdated) {
-                    updates[`dispatchPlans/${date}/${planId}/items`] = updatedItems;
+                    updates[`dispatchPlans/${'${date}'}/${'${planId}'}/items`] = updatedItems;
                 }
             }
         }
@@ -464,9 +464,9 @@ export async function mergeCustomers(sourceCustomerId: string, targetCustomer: C
         const allMappings: Record<string, FulfillInventoryMapping> = allFulfillInventoryMappingsSnapshot.val();
         for(const mappingId in allMappings) {
             if (sourceCustomerOrders.has(allMappings[mappingId].orderId)) {
-                updates[`fulfillInventoryMapping/${mappingId}/fulfilledRecord/customerName`] = targetCustomer.name;
+                updates[`fulfillInventoryMapping/${'${mappingId}'}/fulfilledRecord/customerName`] = targetCustomer.name;
                 if(allMappings[mappingId].sourceStockItem?.customerName){
-                     updates[`fulfillInventoryMapping/${mappingId}/sourceStockItem/customerName`] = targetCustomer.name;
+                     updates[`fulfillInventoryMapping/${'${mappingId}'}/sourceStockItem/customerName`] = targetCustomer.name;
                 }
             }
         }
@@ -478,7 +478,7 @@ export async function mergeCustomers(sourceCustomerId: string, targetCustomer: C
         for (const mappingId in allMappings) {
             if (sourceCustomerOrders.has(allMappings[mappingId].orderId)) {
                 // The order item within the mapping is a snapshot, but we'll update the name for consistency
-                updates[`fulfillPaperInventoryMapping/${mappingId}/orderItem/customerName`] = targetCustomer.name;
+                updates[`fulfillPaperInventoryMapping/${'${mappingId}'}/orderItem/customerName`] = targetCustomer.name;
             }
         }
     }
@@ -495,7 +495,7 @@ export async function mergeCustomers(sourceCustomerId: string, targetCustomer: C
                     const planEntry = report.planEntry; // Assuming planEntry is stored on the report
                     if (planEntry && sourceCustomerOrders.has(planEntry.orderId)) {
                         if (report.readyBoardStockId) {
-                            updates[`inventory/readyBoardStock/${report.readyBoardStockId}/customerName`] = targetCustomer.name;
+                            updates[`inventory/readyBoardStock/${'${report.readyBoardStockId}'}/customerName`] = targetCustomer.name;
                         }
                     }
                 }
@@ -504,7 +504,7 @@ export async function mergeCustomers(sourceCustomerId: string, targetCustomer: C
     }
 
     // 7. Delete the old customer record
-    updates[`customers/${sourceCustomerId}`] = null;
+    updates[`customers/${'${sourceCustomerId}'}`] = null;
 
     // Execute all updates atomically
     await update(ref(db), updates);
@@ -544,7 +544,7 @@ export async function updateProductConfig(newConfig: ProductConfig): Promise<voi
 
 // --- User Details ---
 export async function getUserDetails(uid: string): Promise<UserDetails | null> {
-    const userRef = ref(db, `users/${uid}`);
+    const userRef = ref(db, `users/${'${uid}'}`);
     const snapshot = await get(userRef);
     if(snapshot.exists()) {
         return snapshot.val() as UserDetails;
@@ -553,17 +553,17 @@ export async function getUserDetails(uid: string): Promise<UserDetails | null> {
 }
 
 export async function setUserDetails(uid: string, details: UserDetails): Promise<void> {
-    const userRef = ref(db, `users/${uid}`);
+    const userRef = ref(db, `users/${'${uid}'}`);
     return set(userRef, details);
 }
 
 export async function updateUserDetails(uid: string, updates: Partial<UserDetails>): Promise<void> {
-    const userRef = ref(db, `users/${uid}`);
+    const userRef = ref(db, `users/${'${uid}'}`);
     return update(userRef, updates);
 }
 
 export async function uploadProfilePicture(uid: string, file: File): Promise<string> {
-  const filePath = `profile-pictures/${uid}/${file.name}`;
+  const filePath = `profile-pictures/${'${uid}'}/${'${file.name}'}`;
   const fileRef = storageRef(storage, filePath);
   await uploadBytes(fileRef, file);
   return getDownloadURL(fileRef);
@@ -572,7 +572,7 @@ export async function uploadProfilePicture(uid: string, file: File): Promise<str
 
 // --- Notifications ---
 export async function getNotificationsForUser(uid: string): Promise<Notification[]> {
-    const userNotificationsRef = query(ref(db, `notifications/${uid}`), orderByChild('createdAt'));
+    const userNotificationsRef = query(ref(db, `notifications/${'${uid}'}`), orderByChild('createdAt'));
     try {
         const snapshot = await get(userNotificationsRef);
         if (snapshot.exists()) {
@@ -589,17 +589,17 @@ export async function getNotificationsForUser(uid: string): Promise<Notification
 }
 
 export async function markNotificationAsRead(uid: string, notificationId: string): Promise<void> {
-    const notificationRef = ref(db, `notifications/${uid}/${notificationId}/read`);
+    const notificationRef = ref(db, `notifications/${'${uid}'}/${'${notificationId}'}/read`);
     return set(notificationRef, true);
 }
 
 export async function markAllNotificationsAsRead(uid: string): Promise<void> {
-    const userNotificationsRef = ref(db, `notifications/${uid}`);
+    const userNotificationsRef = ref(db, `notifications/${'${uid}'}`);
     const snapshot = await get(userNotificationsRef);
     if (snapshot.exists()) {
         const updates: Record<string, boolean> = {};
         snapshot.forEach(childSnapshot => {
-            updates[`${childSnapshot.key}/read`] = true;
+            updates[`${'${childSnapshot.key}'}/read`] = true;
         });
         await update(userNotificationsRef, updates);
     }
@@ -631,14 +631,14 @@ export async function sendExpiryNotifications() {
         const daysRemaining = differenceInDays(expiryDate, today);
         const isExpired = isBefore(expiryDate, today);
 
-        const title = isExpired ? `EXPIRED: ${cert.title}` : `Expiry Alert: ${cert.title}`;
+        const title = isExpired ? `EXPIRED: ${'${cert.title}'}` : `Expiry Alert: ${'${cert.title}'}`;
         const message = isExpired 
-            ? `This document expired ${format(expiryDate, 'PPP')}.`
-            : `This document will expire in ${daysRemaining} day(s) on ${format(expiryDate, 'PPP')}.`;
+            ? `This document expired ${'${format(expiryDate, \'PPP\')}'}.`
+            : `This document will expire in ${'${daysRemaining}'} day(s) on ${'${format(expiryDate, \'PPP\')}'}.`;
             
         // Check if a similar notification was already sent today
         const notificationCheckPromises = adminsAndManagers.map(async (user) => {
-            const userNotificationsRef = ref(db, `notifications/${user.uid}`);
+            const userNotificationsRef = ref(db, `notifications/${'${user.uid}'}`);
             const snapshot = await get(userNotificationsRef);
             if (snapshot.exists()) {
                 const existingNotifs = Object.values(snapshot.val()) as Notification[];
@@ -656,7 +656,7 @@ export async function sendExpiryNotifications() {
         
         results.forEach(({ user, alreadySent }) => {
             if (!alreadySent) {
-                const newNotificationRef = push(ref(db, `notifications/${user.uid}`));
+                const newNotificationRef = push(ref(db, `notifications/${'${user.uid}'}`));
                 const notification: Notification = {
                     id: newNotificationRef.key!,
                     type: 'license_expiry',
@@ -677,11 +677,11 @@ export async function sendExpiryNotifications() {
 
 // --- Shared Documents ---
 export async function uploadSharedDocument(docType: SharedDocument, file: File): Promise<string> {
-    const filePath = `documents/${docType}/${file.name}`;
+    const filePath = `documents/${'${docType}'}/${'${file.name}'}`;
     const fileRef = storageRef(storage, filePath);
     
     // List and delete previous files in the directory
-    const folderRef = storageRef(storage, `documents/${docType}`);
+    const folderRef = storageRef(storage, `documents/${'${docType}'}`);
     const existingFiles = await listAll(folderRef);
     await Promise.all(existingFiles.items.map(itemRef => deleteObject(itemRef)));
 
@@ -690,7 +690,7 @@ export async function uploadSharedDocument(docType: SharedDocument, file: File):
 }
 
 export async function getDocumentUrl(docType: SharedDocument): Promise<string | null> {
-     const folderRef = storageRef(storage, `documents/${docType}`);
+     const folderRef = storageRef(storage, `documents/${'${docType}'}`);
      try {
         const fileList = await listAll(folderRef);
         if (fileList.items.length > 0) {
@@ -699,7 +699,7 @@ export async function getDocumentUrl(docType: SharedDocument): Promise<string | 
         }
         return null;
      } catch (error) {
-        console.error(`Failed to get URL for ${docType}`, error);
+        console.error(`Failed to get URL for ${'${docType}'}`, error);
         return null;
      }
 }
@@ -725,7 +725,7 @@ export async function uploadCertificate(file: File, title: string, expiresAt?: D
     const newCertRef = push(certificatesRef);
     const newId = newCertRef.key!;
     
-    const filePath = `certificates/${newId}/${file.name}`;
+    const filePath = `certificates/${'${newId}'}/${'${file.name}'}`;
     const fileStorageRef = storageRef(storage, filePath);
     await uploadBytes(fileStorageRef, file);
     const downloadUrl = await getDownloadURL(fileStorageRef);
@@ -752,7 +752,7 @@ export async function updateCertificate(
     newExpiresAt?: Date, 
     newFile?: File
 ): Promise<void> {
-    const certRef = ref(db, `certificates/${originalCert.id}`);
+    const certRef = ref(db, `certificates/${'${originalCert.id}'}`);
     
     const updates: Partial<Certificate> = {
         title: newTitle,
@@ -772,12 +772,12 @@ export async function updateCertificate(
                 const oldFileRef = storageRef(storage, originalCert.url);
                 await deleteObject(oldFileRef);
             } catch (e) {
-                console.warn(`Could not delete old certificate file ${originalCert.fileName}`, e);
+                console.warn(`Could not delete old certificate file ${'${originalCert.fileName}'}`, e);
             }
         }
         
         // Upload new file
-        const filePath = `certificates/${originalCert.id}/${newFile.name}`;
+        const filePath = `certificates/${'${originalCert.id}'}/${'${newFile.name}'}`;
         const fileStorageRef = storageRef(storage, filePath);
         await uploadBytes(fileStorageRef, newFile);
         const downloadUrl = await getDownloadURL(fileStorageRef);
@@ -795,13 +795,13 @@ export async function updateCertificate(
 }
 
 export async function deleteCertificate(certificate: Certificate): Promise<void> {
-    const certRef = ref(db, `certificates/${certificate.id}`);
+    const certRef = ref(db, `certificates/${'${certificate.id}'}`);
     
     try {
         const fileRef = storageRef(storage, certificate.url);
         await deleteObject(fileRef);
     } catch(e) {
-        console.warn(`Could not delete file ${certificate.fileName} from storage.`, e);
+        console.warn(`Could not delete file ${'${certificate.fileName}'} from storage.`, e);
     }
     
     return remove(certRef);
@@ -830,7 +830,7 @@ export async function getBoardPhotos(): Promise<BoardPhoto[]> {
 export async function uploadBoardPhoto(designName: string, file: File): Promise<BoardPhoto> {
     const newPhotoRef = push(boardPhotosRef);
     const newId = newPhotoRef.key!;
-    const filePath = `boardPhotos/${newId}/${file.name}`;
+    const filePath = `boardPhotos/${'${newId}'}/${'${file.name}'}`;
     const fileStorageRef = storageRef(storage, filePath);
 
     await uploadBytes(fileStorageRef, file);
@@ -849,7 +849,7 @@ export async function uploadBoardPhoto(designName: string, file: File): Promise<
 
 
 export async function deleteBoardPhoto(photo: BoardPhoto): Promise<void> {
-    const dbRef = ref(db, `boardPhotos/${photo.id}`);
+    const dbRef = ref(db, `boardPhotos/${'${photo.id}'}`);
     try {
         const fileRef = storageRef(storage, photo.url);
         await deleteObject(fileRef);
@@ -857,27 +857,6 @@ export async function deleteBoardPhoto(photo: BoardPhoto): Promise<void> {
         console.warn(`Could not delete photo file from storage`, e);
     }
     return remove(dbRef);
-}
-
-// --- DANGEROUS -- 
-export async function resetAllData(): Promise<void> {
-    // This is a highly destructive operation and should be used with extreme caution.
-    // In a real production app, this would be behind much stricter controls.
-    const ordersPath = ref(db, 'orders');
-    const customersPath = ref(db, 'customers');
-    const productionPlanPath = ref(db, 'productionPlan');
-    const productionReportsPath = ref(db, 'production-reports');
-    const inventoryPath = ref(db, 'inventory');
-    
-    const promises = [
-        remove(ordersPath),
-        remove(customersPath),
-        remove(productionPlanPath),
-        remove(productionReportsPath),
-        remove(inventoryPath),
-    ];
-    
-    await Promise.all(promises);
 }
 
 // --- ONE TIME MIGRATIONS ---
@@ -907,7 +886,7 @@ export async function runPackingQuantityMigration(): Promise<{ processed: number
         });
 
         if(orderNeedsUpdate) {
-            updates[`/orders/${orderId}/items`] = updatedItems;
+            updates[`/orders/${'${orderId}'}/items`] = updatedItems;
             updatedCount++;
         }
     }
@@ -918,5 +897,6 @@ export async function runPackingQuantityMigration(): Promise<{ processed: number
 
     return { processed: processedCount, updated: updatedCount };
 }
+
 
 

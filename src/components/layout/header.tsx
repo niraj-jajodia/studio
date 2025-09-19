@@ -35,7 +35,7 @@ import { useAuth } from "@/context/auth-context";
 import { useTheme } from "next-themes";
 import * as React from "react";
 import { useToast } from "@/hooks/use-toast";
-import { resetAllData, sendExpiryNotifications } from "@/data/firebase-data";
+import { sendExpiryNotifications } from "@/data/firebase-data";
 import { cn } from "@/lib/utils";
 import { NotificationsPopover } from "../notifications/notifications-popover";
 import { useRouter } from "next/navigation";
@@ -48,7 +48,6 @@ export function Header() {
   const { setTheme } = useTheme();
   const { toast } = useToast();
   const router = useRouter();
-  const [isResetAlertOpen, setIsResetAlertOpen] = React.useState(false);
   const [isCalculatorOpen, setIsCalculatorOpen] = React.useState(false);
   const [isAboutModalOpen, setIsAboutModalOpen] = React.useState(false);
   const isAdmin = userDetails?.role === 'Admin';
@@ -92,7 +91,7 @@ export function Header() {
 
   const getDisplayName = () => {
     if (userDetails?.firstName && userDetails?.lastName) {
-      return `${userDetails.firstName} ${userDetails.lastName}`;
+      return `${'${userDetails.firstName}'} ${'${userDetails.lastName}'}`;
     }
     return user?.displayName || user?.email;
   }
@@ -104,27 +103,6 @@ export function Header() {
     return user?.displayName?.charAt(0).toUpperCase() || 'U';
   }
 
-  const handleResetData = async () => {
-    try {
-        await resetAllData();
-        toast({
-            title: "Data Reset Successful",
-            description: "All order data has been cleared.",
-        });
-        // Reload the page to reflect the cleared state
-        window.location.reload();
-    } catch (error) {
-        console.error("Failed to reset data", error);
-        toast({
-            title: "Error",
-            description: "Failed to reset order data.",
-            variant: "destructive",
-        });
-    } finally {
-        setIsResetAlertOpen(false);
-    }
-  };
-
   const handleRefresh = () => {
     window.location.reload();
   }
@@ -132,23 +110,6 @@ export function Header() {
 
   return (
     <>
-      <AlertDialog open={isResetAlertOpen} onOpenChange={setIsResetAlertOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This action is irreversible. All order data will be permanently deleted from the database.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleResetData} className="bg-destructive hover:bg-destructive/90">
-              Yes, delete all order data
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
       <Dialog open={isAboutModalOpen} onOpenChange={setIsAboutModalOpen}>
         <DialogContent className="sm:max-w-md text-center">
             <DialogHeader className="space-y-4">
@@ -261,12 +222,6 @@ export function Header() {
                                   </DropdownMenuSubContent>
                               </DropdownMenuPortal>
                           </DropdownMenuSub>
-                           {isAdmin && (
-                            <DropdownMenuItem onClick={() => setIsResetAlertOpen(true)} className="text-destructive focus:bg-destructive/10 focus:text-destructive">
-                                <Trash2 className="mr-2"/>
-                                <span>Reset Order Data</span>
-                            </DropdownMenuItem>
-                           )}
                            <DropdownMenuSeparator />
                            <DropdownMenuItem onClick={() => setIsAboutModalOpen(true)}>
                                <Info className="mr-2" />
