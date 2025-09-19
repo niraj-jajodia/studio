@@ -30,19 +30,17 @@ export function EditDispatchClientPage() {
 
 
     if (loading) {
-      return <MainLayout><div className="flex justify-center items-center h-full"><Loader2 className="h-8 w-8 animate-spin" /></div></MainLayout>;
+      return <div className="flex justify-center items-center h-full"><Loader2 className="h-8 w-8 animate-spin" /></div>;
     }
 
     if (!plan) {
-        return <MainLayout><div>Dispatch plan not found.</div></MainLayout>
+        return <div>Dispatch plan not found.</div>
     }
 
     return (
-        <MainLayout>
-            <div className="flex flex-col gap-8">
-                <PageHeader title={`Edit Dispatch Plan ${plan.id.substring(0, 6)}...`} description="Update the details of this dispatch plan." />
-                <DispatchForm plan={plan} />
-            </div>
-        </MainLayout>
+        <div className="flex flex-col gap-8">
+            <PageHeader title={`Edit Dispatch Plan ${plan.id.substring(0, 6)}...`} description="Update the details of this dispatch plan." />
+            <DispatchForm plan={plan} />
+        </div>
     );
 }

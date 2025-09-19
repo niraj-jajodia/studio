@@ -1,4 +1,6 @@
 
+"use client";
+
 import * as React from "react";
 import { Suspense } from "react";
 import { DryerPlanClientPage } from "./dryer-plan-client-page";
