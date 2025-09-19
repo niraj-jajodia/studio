@@ -26,7 +26,6 @@ import {
 
 import { useToast } from "@/hooks/use-toast";
 import { recalculateAndSetCashExpenseTotals } from "@/data/cash-expense-data";
-import { runPackingQuantityMigration } from "@/data/firebase-data";
 
 export function DataMigrationCard() {
     const { toast } = useToast();
@@ -44,12 +43,6 @@ export function DataMigrationCard() {
                 toast({
                     title: "Calculation Complete",
                     description: `Totals updated. Credit: ₹${totalCredit.toLocaleString()}, Debit: ₹${totalDebit.toLocaleString()}`,
-                });
-            } else if (type === 'packing-quantity') {
-                const { processed, updated } = await runPackingQuantityMigration();
-                toast({
-                    title: "Migration Complete",
-                    description: `Processed ${processed} orders and updated ${updated} with remainingPackingQuantity.`,
                 });
             }
         } catch (error: any) {
@@ -71,12 +64,6 @@ export function DataMigrationCard() {
             title: 'Recalculate Cash Expense Totals',
             description: 'Fix the total credit/debit dashboard amounts.',
             alertDescription: 'This will scan all existing cash expenses and recalculate the all-time total credit and debit amounts. This action cannot be undone.'
-        },
-        {
-            type: 'packing-quantity',
-            title: 'Initialize Remaining Packing Quantity',
-            description: 'Set remainingPackingQuantity for items with PVC in existing active orders.',
-            alertDescription: 'This will update all "active" orders. For items with PVC, it will set "remainingPackingQuantity" equal to the order quantity if it doesn\'t exist.'
         }
     ];
 
