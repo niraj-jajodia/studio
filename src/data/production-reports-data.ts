@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import { db, storage } from "@/lib/firebase";
@@ -375,7 +376,7 @@ export async function deleteProductionReportEntry(date: string, machine: Machine
         if (bGradeQty > 0) {
             updates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(-bGradeQty);
         }
-
+        
         // Revert paper consumption for presses
         if (producedQty > 0) {
             const paperPlan = pressPlan as Press1PlanEntry | Press2PlanEntry;
@@ -404,8 +405,8 @@ export async function deleteProductionReportEntry(date: string, machine: Machine
         }
 
     } else if (machine === 'packing') {
-        const packingPlan = reportToDelete.planEntry as PackingPlanEntry;
         if (producedQty > 0) {
+            const packingPlan = reportToDelete.planEntry as PackingPlanEntry;
             const order = await getOrderByIdFirebase(packingPlan.orderId);
             if(order) {
                 const itemIndex = order.items.findIndex(i => i.id === packingPlan.item.id);
@@ -519,6 +520,7 @@ export async function importLegacyProductionReport(file: File, machineType: 'dry
 
     const productConfig = await getProductConfig();
     const allUpdates: Record<string, any> = {};
+    const processedDates = new Set<string>();
 
     if (machineType === 'dryer') {
         // Headers: Date, Design Name, Width, Paper Size, Produced Qty, Paper Used, Paper Wastage, Notes
@@ -535,6 +537,8 @@ export async function importLegacyProductionReport(file: File, machineType: 'dry
                 throw new Error(`Invalid time value for date on row ${i + 2}: "${dateStr}"`);
             }
             const dateString = format(date, 'yyyy-MM-dd');
+            processedDates.add(dateString);
+
             const safeDesignName = row['Design Name'].replace(/[.\s]/g, '_');
             const planId = `legacy-dryer-${dateString}-${safeDesignName}-${row['Width']}-${row['Paper Size']}`.replace(/[.\s]/g, '_');
 
@@ -584,6 +588,8 @@ export async function importLegacyProductionReport(file: File, machineType: 'dry
             }
 
             const dateString = format(date, 'yyyy-MM-dd');
+            processedDates.add(dateString);
+
             const machine = row['Machine'].toLowerCase().replace(' ', '');
             if (machine !== 'press1' && machine !== 'press2') continue;
 
@@ -631,15 +637,14 @@ export async function importLegacyProductionReport(file: File, machineType: 'dry
         }
     }
     
+    // Freeze all processed dates
+    processedDates.forEach(dateString => {
+        allUpdates[`productionPlan/${dateString}/isFrozen`] = true;
+        allUpdates[`production-reports/${dateString}/isFrozen`] = true;
+    });
+
     await update(ref(db), allUpdates);
     
     return { processed: dataRows.length };
 }
 
-
-
-    
-
-    
-
-    
