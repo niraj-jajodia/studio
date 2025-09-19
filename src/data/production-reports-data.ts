@@ -247,7 +247,7 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
             if (order) {
                 const itemIndex = order.items.findIndex(i => i.id === packingPlan.item.id);
                 if (itemIndex > -1) {
-                    const currentItem = order.items[itemIndex];
+                     const currentItem = order.items[itemIndex];
                     const currentRemaining = currentItem.remainingPackingQuantity ?? 0;
                     const newRemaining = currentRemaining - producedQtyDiff;
                     const newStatus = newRemaining <= 0 ? "Completed" : "Pending Packing";
@@ -522,14 +522,18 @@ export async function importLegacyProductionReport(file: File, machineType: 'dry
 
     if (machineType === 'dryer') {
         // Headers: Date, Design Name, Width, Paper Size, Produced Qty, Paper Used, Paper Wastage, Notes
-        for (const line of dataRows) {
+        for (const [i, line] of dataRows.entries()) {
             const values = line.trim().split(',');
             const row = headers.reduce((obj, header, index) => {
                 obj[header] = values[index];
                 return obj;
             }, {} as Record<string, string>);
 
-            const date = parse(row['Date'], 'yyyy-MM-dd', new Date());
+            const dateStr = row['Date'];
+            const date = new Date(dateStr);
+            if (isNaN(date.getTime())) {
+                throw new Error(`Invalid time value for date on row ${i + 2}: "${dateStr}"`);
+            }
             const dateString = format(date, 'yyyy-MM-dd');
             const planId = `legacy-dryer-${dateString}-${row['Design Name']}-${row['Width']}-${row['Paper Size']}`;
 
@@ -562,14 +566,19 @@ export async function importLegacyProductionReport(file: File, machineType: 'dry
 
     } else if (machineType === 'press') {
         // Headers: Date, Machine, Board Type, Thickness, Size, Lamination, Design 1, Design 2, Finish, PVC, Produced Qty, B-Grade Qty, Notes
-        for (const line of dataRows) {
+        for (const [i, line] of dataRows.entries()) {
             const values = line.trim().split(',');
             const row = headers.reduce((obj, header, index) => {
                 obj[header] = values[index];
                 return obj;
             }, {} as Record<string, string>);
 
-            const date = parse(row['Date'], 'yyyy-MM-dd', new Date());
+            const dateStr = row['Date'];
+            const date = new Date(dateStr);
+            if (isNaN(date.getTime())) {
+                throw new Error(`Invalid time value for date on row ${i + 2}: "${dateStr}"`);
+            }
+
             const dateString = format(date, 'yyyy-MM-dd');
             const machine = row['Machine'].toLowerCase().replace(' ', '');
             if (machine !== 'press1' && machine !== 'press2') continue;
