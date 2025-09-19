@@ -48,7 +48,7 @@ export default function SettingsPage() {
         },
         {
             title: "Account Settings",
-            description: "Manage salary advance limits and expense categories.",
+            description: "Manage salary advance limits, expense categories, and ID proofs.",
             icon: Landmark,
             href: "/settings/account-settings",
             adminOnly: true,

@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -29,6 +30,7 @@ type FormValues = z.infer<typeof formSchema>;
 const SIMPLE_CONFIG_KEYS = {
   incomeCategories: "Income Categories",
   expenseCategories: "Expense Categories",
+  idProofOptions: "ID Proof Options",
 };
 
 export default function AccountSettingsPage() {
