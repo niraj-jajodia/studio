@@ -511,7 +511,7 @@ export async function setProductionShutdownStatus(date: Date, isShutdown: boolea
 
 export async function importLegacyProductionReport(file: File, machineType: 'dryer' | 'press'): Promise<{ processed: number }> {
     const text = await file.text();
-    const lines = text.split('\n').filter(line => line.trim() !== '');
+    const lines = text.split('\\n').filter(line => line.trim() !== '');
     if (lines.length < 2) throw new Error("CSV file is empty or has no data rows.");
     
     const headers = lines[0].trim().split(',').map(h => h.trim());
@@ -531,12 +531,12 @@ export async function importLegacyProductionReport(file: File, machineType: 'dry
 
             const dateStr = row['Date'];
             const date = new Date(dateStr);
-            if (isNaN(date.getTime())) {
+             if (isNaN(date.getTime())) {
                 throw new Error(`Invalid time value for date on row ${i + 2}: "${dateStr}"`);
             }
             const dateString = format(date, 'yyyy-MM-dd');
-            const safeDesignName = row['Design Name'].replace(/[.\s]/g, '_');
-            const planId = `legacy-dryer-${dateString}-${safeDesignName}-${row['Width']}-${row['Paper Size']}`.replace(/[.\s]/g, '_');
+            const safeDesignName = row['Design Name'].replace(/[.\\s]/g, '_');
+            const planId = `legacy-dryer-${dateString}-${safeDesignName}-${row['Width']}-${row['Paper Size']}`.replace(/[.\\s]/g, '_');
 
             const reportEntry: Partial<ProductionReportEntry> = {
                 id: planId,
@@ -597,8 +597,8 @@ export async function importLegacyProductionReport(file: File, machineType: 'dry
                 laminateFinish: row['Finish'],
                 pvc: row['PVC'],
             };
-            const safeDesignName = (itemSpec.side1Design || '').replace(/[.\s]/g, '_');
-            const planId = `legacy-press-${dateString}-${machine}-${itemSpec.boardType}-${itemSpec.thickness}-${itemSpec.size}-${safeDesignName}`.replace(/[.\s]/g, '_');
+            const safeDesignName = (itemSpec.side1Design || '').replace(/[.\\s]/g, '_');
+            const planId = `legacy-press-${dateString}-${machine}-${itemSpec.boardType}-${itemSpec.thickness}-${itemSpec.size}-${safeDesignName}`.replace(/[.\\s]/g, '_');
 
             const reportEntry: Partial<ProductionReportEntry> = {
                 id: planId,
@@ -607,8 +607,8 @@ export async function importLegacyProductionReport(file: File, machineType: 'dry
                 bGradeQty: Number(row['B-Grade Qty']),
                 notes: row['Notes'],
             };
-
-            const planEntry: Partial<Press1PlanEntry> = {
+            
+             const planEntry: Partial<Press1PlanEntry> = {
                 id: planId,
                 orderId: 'legacy',
                 customerName: 'Stock',
@@ -619,6 +619,7 @@ export async function importLegacyProductionReport(file: File, machineType: 'dry
             };
 
             allUpdates[`production-reports/${dateString}/${machine}/${planId}`] = { ...reportEntry, planEntry };
+            allUpdates[`productionPlan/${dateString}/${machine}/${planId}`] = planEntry;
 
             // Update Inventory
             const readyStockId = await findOrCreateGenericReadyStock({ ...itemSpec });
@@ -636,5 +637,7 @@ export async function importLegacyProductionReport(file: File, machineType: 'dry
 }
 
 
+
+    
 
     
