@@ -535,7 +535,8 @@ export async function importLegacyProductionReport(file: File, machineType: 'dry
                 throw new Error(`Invalid time value for date on row ${i + 2}: "${dateStr}"`);
             }
             const dateString = format(date, 'yyyy-MM-dd');
-            const planId = `legacy-dryer-${dateString}-${row['Design Name']}-${row['Width']}-${row['Paper Size']}`;
+            const safeDesignName = row['Design Name'].replace(/\./g, '_');
+            const planId = `legacy-dryer-${dateString}-${safeDesignName}-${row['Width']}-${row['Paper Size']}`;
 
             const reportEntry: Partial<ProductionReportEntry> = {
                 id: planId,
@@ -593,7 +594,8 @@ export async function importLegacyProductionReport(file: File, machineType: 'dry
                 laminateFinish: row['Finish'],
                 pvc: row['PVC'],
             };
-            const planId = `legacy-press-${dateString}-${machine}-${itemSpec.boardType}-${itemSpec.thickness}-${itemSpec.size}-${itemSpec.side1Design}`;
+            const safeDesignName = (itemSpec.side1Design || '').replace(/\./g, '_');
+            const planId = `legacy-press-${dateString}-${machine}-${itemSpec.boardType}-${itemSpec.thickness}-${itemSpec.size}-${safeDesignName}`;
 
             const reportEntry: Partial<ProductionReportEntry> = {
                 id: planId,
@@ -629,3 +631,4 @@ export async function importLegacyProductionReport(file: File, machineType: 'dry
     
     return { processed: dataRows.length };
 }
+
