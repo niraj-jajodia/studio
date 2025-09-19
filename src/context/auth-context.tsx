@@ -64,7 +64,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const router = useRouter();
 
   const fetchUserDetails = useCallback(async (firebaseUser: User) => {
-    let details = await getUserDetails(firebaseUser.uid);
+    let details = await getUserDetails(firebaseUser.uid, firebaseUser.email || undefined);
     if (details) {
         setUserDetailsState(details);
     } else {
