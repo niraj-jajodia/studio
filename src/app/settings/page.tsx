@@ -47,10 +47,10 @@ export default function SettingsPage() {
             adminOnly: false,
         },
         {
-            title: "Salary Advance",
-            description: "Set the maximum amount a manager can approve.",
+            title: "Account Settings",
+            description: "Manage salary advance limits and expense categories.",
             icon: Landmark,
-            href: "/settings/advance-limit",
+            href: "/settings/account-settings",
             adminOnly: true,
         },
         {

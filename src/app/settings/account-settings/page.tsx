@@ -16,6 +16,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { useRouter } from "next/navigation";
+import { SimpleListEditor } from "@/components/settings/products/simple-list-editor";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { useAuth } from "@/context/auth-context";
 
 const formSchema = z.object({
     managerAdvanceApprovalLimit: z.coerce.number().min(0, "Amount must be zero or greater."),
@@ -23,9 +26,15 @@ const formSchema = z.object({
 
 type FormValues = z.infer<typeof formSchema>;
 
-export default function AdvanceLimitSettingsPage() {
+const SIMPLE_CONFIG_KEYS = {
+  incomeCategories: "Income Categories",
+  expenseCategories: "Expense Categories",
+};
+
+export default function AccountSettingsPage() {
     const { toast } = useToast();
     const router = useRouter();
+    const { setIsNavigating } = useAuth();
     const [config, setConfig] = React.useState<ProductConfig | null>(null);
     const [loading, setLoading] = React.useState(true);
     const [saving, setSaving] = React.useState(false);
@@ -55,21 +64,29 @@ export default function AdvanceLimitSettingsPage() {
         fetchConfig();
     }, [toast, form]);
 
-    const handleSave = async (data: FormValues) => {
+    const handleSave = async () => {
         if (!config) return;
         setSaving(true);
         try {
-            await updateProductConfig({ 
+            const formData = form.getValues();
+            const updatedConfig = { 
                 ...config, 
-                managerAdvanceApprovalLimit: data.managerAdvanceApprovalLimit 
-            });
-            toast({ title: "Success", description: "Setting saved successfully." });
+                managerAdvanceApprovalLimit: formData.managerAdvanceApprovalLimit 
+            };
+            await updateProductConfig(updatedConfig);
+            setConfig(updatedConfig);
+            toast({ title: "Success", description: "Account settings saved successfully." });
+            setIsNavigating(true);
             router.push('/settings');
         } catch (error) {
-            toast({ title: "Error", description: "Failed to save setting.", variant: "destructive" });
+            toast({ title: "Error", description: "Failed to save settings.", variant: "destructive" });
         } finally {
             setSaving(false);
         }
+    };
+    
+     const handleConfigChange = (newConfig: ProductConfig) => {
+        setConfig(newConfig);
     };
 
     if (loading) {
@@ -81,22 +98,32 @@ export default function AdvanceLimitSettingsPage() {
             </MainLayout>
         );
     }
+    
+    if (!config) {
+        return <MainLayout><div>Configuration data could not be loaded.</div></MainLayout>
+    }
 
     return (
         <MainLayout>
             <div className="flex flex-col gap-8">
-                <PageHeader
-                    title="Salary Advance Limit"
-                    description="Set the maximum amount a manager is allowed to approve for a salary advance."
-                />
+                 <div className="flex items-center justify-between">
+                    <PageHeader
+                        title="Account Settings"
+                        description="Manage general accounting and financial settings."
+                    />
+                    <Button onClick={handleSave} disabled={saving}>
+                        {saving ? <Loader2 className="animate-spin" /> : <Save />}
+                        <span>Save All Settings</span>
+                    </Button>
+                </div>
                 
                 <Card>
                     <Form {...form}>
-                        <form onSubmit={form.handleSubmit(handleSave)}>
+                        <form>
                             <CardHeader>
                                 <CardTitle>Manager Approval Limit</CardTitle>
                                 <CardDescription>
-                                    Requests for amounts greater than this will require Admin approval.
+                                    Set the maximum amount a manager is allowed to approve for a salary advance.
                                 </CardDescription>
                             </CardHeader>
                             <CardContent>
@@ -107,22 +134,38 @@ export default function AdvanceLimitSettingsPage() {
                                         <FormItem>
                                             <FormLabel>Amount (₹)</FormLabel>
                                             <FormControl>
-                                                <Input type="number" placeholder="Enter amount" {...field} value={field.value ?? ''} />
+                                                <Input type="number" placeholder="Enter amount" {...field} />
                                             </FormControl>
                                             <FormMessage />
                                         </FormItem>
                                     )}
                                 />
                             </CardContent>
-                            <div className="p-6 pt-0 flex justify-end">
-                                <Button type="submit" disabled={saving}>
-                                    {saving ? <Loader2 className="animate-spin" /> : <Save />}
-                                    <span>Save Setting</span>
-                                </Button>
-                            </div>
                         </form>
                     </Form>
                 </Card>
+
+                 <Accordion type="multiple" className="w-full space-y-4">
+                     {Object.entries(SIMPLE_CONFIG_KEYS).map(([key, label]) => (
+                        <AccordionItem value={key} key={key} className="border-none">
+                            <Card>
+                                <AccordionHeader className="p-4 border-b">
+                                    <AccordionTrigger className="p-0 hover:no-underline">
+                                        <CardTitle>{label}</CardTitle>
+                                    </AccordionTrigger>
+                                </AccordionHeader>
+                                <AccordionContent className="p-4 pt-0">
+                                    <SimpleListEditor 
+                                        configKey={key as keyof typeof SIMPLE_CONFIG_KEYS}
+                                        label={label}
+                                        config={config}
+                                        onConfigChange={handleConfigChange}
+                                    />
+                                </AccordionContent>
+                            </Card>
+                        </AccordionItem>
+                    ))}
+                 </Accordion>
             </div>
         </MainLayout>
     );
