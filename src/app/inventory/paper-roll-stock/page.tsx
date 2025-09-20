@@ -102,17 +102,16 @@ export default function PaperRollStockPage() {
         setSaving(true);
         try {
             const updatesToSave = Object.entries(stockData).reduce((acc, [key, data]) => {
-                if (data.totalProcured || data.usedWeight || data.damagedWeight || data.blockedWeight || data.inventoryAdjustment) {
-                    acc[key] = {
-                        designName: data.designName,
-                        width: data.width,
-                        totalProcured: data.totalProcured || 0,
-                        usedWeight: data.usedWeight || 0,
-                        damagedWeight: data.damagedWeight || 0,
-                        blockedWeight: data.blockedWeight || 0,
-                        inventoryAdjustment: data.inventoryAdjustment || 0,
-                    };
-                }
+                // Save all entries, including those that might have all zero values after an import/update.
+                acc[key] = {
+                    designName: data.designName,
+                    width: data.width,
+                    totalProcured: data.totalProcured || 0,
+                    usedWeight: data.usedWeight || 0,
+                    damagedWeight: data.damagedWeight || 0,
+                    blockedWeight: data.blockedWeight || 0,
+                    inventoryAdjustment: data.inventoryAdjustment || 0,
+                };
                 return acc;
             }, {} as Record<string, Partial<PaperRollStockItem>>);
 
