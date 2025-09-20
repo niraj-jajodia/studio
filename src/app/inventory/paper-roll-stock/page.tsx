@@ -103,18 +103,32 @@ export default function PaperRollStockPage() {
         setSaving(true);
         try {
             const updatesToSave: Record<string, PaperRollStockItem> = {};
-            for (const key in stockData) {
-                const item = stockData[key];
-                updatesToSave[key] = {
-                    key: item.key,
-                    designName: item.designName,
-                    width: item.width,
-                    totalProcured: item.totalProcured || 0,
-                    usedWeight: item.usedWeight || 0,
-                    damagedWeight: item.damagedWeight || 0,
-                    blockedWeight: item.blockedWeight || 0,
-                    inventoryAdjustment: item.inventoryAdjustment || 0,
-                };
+            Object.values(stockData).forEach(item => {
+                if (item.key) { // Ensure item has a key
+                    updatesToSave[item.key] = {
+                        key: item.key,
+                        designName: item.designName,
+                        width: item.width,
+                        totalProcured: item.totalProcured || 0,
+                        usedWeight: item.usedWeight || 0,
+                        damagedWeight: item.damagedWeight || 0,
+                        blockedWeight: item.blockedWeight || 0,
+                        inventoryAdjustment: item.inventoryAdjustment || 0,
+                    };
+                }
+            });
+
+            const debugItem = Object.values(updatesToSave).find(item => item.designName === "1311 - M Pink Sun Flower");
+            if (debugItem) {
+                toast({
+                    title: "Debug: 1311 - M Pink Sun Flower",
+                    description: (
+                        <pre className="mt-2 w-[340px] rounded-md bg-slate-950 p-4">
+                            <code className="text-white">{JSON.stringify(debugItem, null, 2)}</code>
+                        </pre>
+                    ),
+                    duration: 10000,
+                });
             }
 
             await updatePaperRollStock(updatesToSave);
@@ -415,4 +429,5 @@ export default function PaperRollStockPage() {
         </MainLayout>
     );
 }
+
 
