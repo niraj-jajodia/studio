@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -112,7 +113,7 @@ export function DataMigrationCard() {
                  toast({ title: "Import Complete", description: `${result.createdCount} order(s) created from ${result.rowCount} rows.` });
                  await getOrdersFirebase(); // To refresh any caches if applicable
             } else {
-                const result = await importLegacyProductionReport(file, dataType);
+                const result = await importLegacyProductionReport(file, dataType, setImportProgress);
                 toast({
                     title: "Import Complete",
                     description: `${result.processed} rows processed successfully.`,
@@ -229,7 +230,7 @@ export function DataMigrationCard() {
                             <div className="space-y-2">
                                  <Label htmlFor="order-import">Order Data CSV</Label>
                                  <Input id="order-import" type="file" accept=".csv" ref={orderImportRef} onChange={(e) => handleFileImport(e, 'orders')} disabled={!!isMigrating} />
-                                 <p className="text-xs text-muted-foreground">Headers: Order Date, Customer Name, Contact Number, Expected Dispatch Date, Board Type, Thickness (mm), Size (ft), Design 1, Design 2, Lamination, Finish, PVC, Order Quantity, Special Notes, Order Item Status</p>
+                                 <p className="text-xs text-muted-foreground">Headers: Order Date, Customer Name, Contact Number, Expected Dispatch Date, Board Type, Thickness (mm), Size (ft), Lamination, Finish, PVC, Design 1, Design 2, Quantity, Special Notes, Order Item Status</p>
                             </div>
                             <div className="space-y-2">
                                  <Label htmlFor="dryer-import">Dryer Production CSV</Label>

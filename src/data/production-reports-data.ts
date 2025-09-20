@@ -510,13 +510,19 @@ export async function setProductionShutdownStatus(date: Date, isShutdown: boolea
     return update(reportRef, updates);
 }
 
-export async function importLegacyProductionReport(file: File, machineType: 'dryer' | 'press'): Promise<{ processed: number }> {
+export async function importLegacyProductionReport(
+    file: File, 
+    machineType: 'dryer' | 'press',
+    setProgress: (progress: { processed: number; total: number } | null) => void
+): Promise<{ processed: number }> {
     const text = await file.text();
     const lines = text.split(/\r?\n/).filter(line => line.trim() !== '');
     if (lines.length < 2) throw new Error("CSV file is empty or has no data rows.");
     
     const headers = lines[0].trim().split(',').map(h => h.trim());
     const dataRows = lines.slice(1);
+    
+    setProgress({ processed: 0, total: dataRows.length });
 
     const productConfig = await getProductConfig();
     const allUpdates: Record<string, any> = {};
@@ -570,6 +576,8 @@ export async function importLegacyProductionReport(file: File, machineType: 'dry
             allUpdates[`inventory/paperRollStock/${paperRollKey}/damagedWeight`] = increment(reportEntry.paperWastage || 0);
             const acRoomStockKey = createStockKey(row['Design Name'], row['Paper Size']);
             allUpdates[`inventory/acRoomPaperStock/${acRoomStockKey}/quantity`] = increment(reportEntry.producedQty || 0);
+            
+            setProgress({ processed: i + 1, total: dataRows.length });
         }
 
     } else if (machineType === 'press') {
@@ -634,6 +642,8 @@ export async function importLegacyProductionReport(file: File, machineType: 'dry
             const rawBoardKey = getStockKeyForRawBoardItem(itemSpec);
             allUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(reportEntry.producedQty || 0);
             allUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalBGrade`] = increment(reportEntry.bGradeQty || 0);
+            
+            setProgress({ processed: i + 1, total: dataRows.length });
         }
     }
     
@@ -647,4 +657,3 @@ export async function importLegacyProductionReport(file: File, machineType: 'dry
     
     return { processed: dataRows.length };
 }
-
