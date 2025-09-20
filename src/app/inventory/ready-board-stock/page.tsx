@@ -7,7 +7,7 @@ import * as z from "zod";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, PlusCircle, ChevronsUpDown, Check, Undo2, Pencil, Trash2, Upload, Eye, FileSpreadsheet, Filter, Save, RefreshCw, Download, DatabaseZap } from "lucide-react";
+import { ArrowLeft, Loader2, PlusCircle, ChevronsUpDown, Check, Undo2, Pencil, Trash2, Upload, Eye, FileSpreadsheet, Filter, Save, RefreshCw, Download, DatabaseZap, AlertTriangle } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/hooks/use-toast";
@@ -69,6 +69,7 @@ export default function ReadyBoardStockPage() {
     const [itemToMove, setItemToMove] = React.useState<ReadyBoardStockItem | null>(null);
     const importInputRef = React.useRef<HTMLInputElement>(null);
     const [isConsolidateAlertOpen, setIsConsolidateAlertOpen] = React.useState(false);
+    const [importError, setImportError] = React.useState<string | null>(null);
 
     
     const [filters, setFilters] = React.useState({
@@ -153,11 +154,12 @@ export default function ReadyBoardStockPage() {
     const handleSave = async () => {
         setSaving(true);
         try {
-            const updatesToSave = stockData.reduce((acc, item) => {
-                acc[item.id] = item;
+            const dataToSave = stockData.reduce((acc, item) => {
+                const key = item.id || `item-${Date.now()}-${Math.random()}`; // Ensure key exists
+                acc[key] = { ...item, id: key };
                 return acc;
             }, {} as Record<string, ReadyBoardStockItem>);
-            await setReadyBoardStock(updatesToSave);
+            await setReadyBoardStock(dataToSave);
             toast({ title: "Success", description: "Ready stock levels saved." });
         } catch (e) {
             console.error("Failed to save stock", e);
@@ -198,7 +200,8 @@ export default function ReadyBoardStockPage() {
         const file = event.target.files?.[0];
         if (!file) return;
 
-        setImportProgress({ processed: 0, total: 1 }); // Indicate start
+        setImportProgress({ processed: 0, total: 1 });
+        setImportError(null);
 
         const reader = new FileReader();
         reader.onload = async (e) => {
@@ -285,7 +288,7 @@ export default function ReadyBoardStockPage() {
                 toast({ title: "Import Successful", description: "Ready stock data loaded from CSV. Please review and save." });
 
             } catch (error: any) {
-                toast({ title: "Import Failed", description: error.message, variant: "destructive", duration: 10000 });
+                setImportError(error.message);
             } finally {
                  if (importInputRef.current) {
                     importInputRef.current.value = "";
@@ -441,6 +444,24 @@ export default function ReadyBoardStockPage() {
     
     return (
         <MainLayout>
+            <Dialog open={!!importError} onOpenChange={() => setImportError(null)}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2">
+                           <AlertTriangle className="text-destructive"/> Import Failed
+                        </DialogTitle>
+                        <DialogDescription>
+                           There was an error trying to import the CSV file. Please see the details below.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="p-4 bg-muted text-destructive rounded-md text-sm font-mono max-h-60 overflow-y-auto">
+                        {importError}
+                    </div>
+                    <DialogFooter>
+                        <Button onClick={() => setImportError(null)}>Close</Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
             <AlertDialog open={isConsolidateAlertOpen} onOpenChange={setIsConsolidateAlertOpen}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
@@ -616,11 +637,11 @@ export default function ReadyBoardStockPage() {
                          {isFilterVisible && (
                             <div className="space-y-2 pt-4">
                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-                                    <Input placeholder="Filter by Order or Customer..." value={filters.text} onChange={(e) => handleFilterChange('text', e.target.value)} />
-                                    <Input placeholder="Filter by Board Type..." value={filters.boardType} onChange={(e) => handleFilterChange('boardType', e.target.value)} />
-                                    <Input placeholder="Filter by Thickness..." value={filters.thickness} onChange={(e) => handleFilterChange('thickness', e.target.value)} />
-                                    <Input placeholder="Filter by Size..." value={filters.size} onChange={(e) => handleFilterChange('size', e.target.value)} />
-                                     <Input placeholder="Filter by Design..." value={filters.design} onChange={(e) => handleFilterChange('design', e.target.value)} />
+                                    <Input placeholder="Filter by Order or Customer..." value={filters.text} onChange={e => handleFilterChange('text', e.target.value)} />
+                                    <Input placeholder="Filter by Board Type..." value={filters.boardType} onChange={e => handleFilterChange('boardType', e.target.value)} />
+                                    <Input placeholder="Filter by Thickness..." value={filters.thickness} onChange={e => handleFilterChange('thickness', e.target.value)} />
+                                    <Input placeholder="Filter by Size..." value={filters.size} onChange={e => handleFilterChange('size', e.target.value)} />
+                                     <Input placeholder="Filter by Design..." value={filters.design} onChange={e => handleFilterChange('design', e.target.value)} />
                                 </div>
                                 <div className="flex justify-end">
                                     <Button variant="ghost" onClick={handleResetFilters}>
@@ -736,5 +757,3 @@ export default function ReadyBoardStockPage() {
         </MainLayout>
     );
 }
-
-    
