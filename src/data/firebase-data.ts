@@ -950,17 +950,18 @@ export async function parseAndCreateOrders(
     
     const lines = text.split(/\r?\n/).filter(line => line.trim() !== '');
     const rowCount = lines.length - 1;
-    if (rowCount < 1) throw new Error("CSV has no data rows.");
+    if (rowCount < 1) throw new Error("CSV file is empty or has no data rows.");
     
     setProgress({ processed: 0, total: rowCount });
 
     const customerMap = new Map(customers.map(c => [c.name.toLowerCase(), c.id]));
     let createdCount = 0;
     
-    // Helper to parse DD-MM-YYYY or other common formats
-    const parseDate = (dateString: string): Date => {
-        if (!dateString) return new Date(); // Fallback to current date if string is empty
-    
+    const parseDate = (dateString: string, fieldName: string, rowNum: number): Date => {
+        if (!dateString || dateString.trim() === '') {
+            throw new Error(`Invalid ${fieldName} on row ${rowNum}: date string is empty.`);
+        }
+        
         // Try parsing DD-MM-YYYY
         const parts = dateString.match(/(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})/);
         if (parts) {
@@ -978,7 +979,7 @@ export async function parseAndCreateOrders(
         const fallbackDate = new Date(dateString);
         if (!isNaN(fallbackDate.getTime())) return fallbackDate;
         
-        throw new Error(`Could not parse date: "${dateString}"`);
+        throw new Error(`Invalid ${fieldName} on row ${rowNum}: could not parse date "${dateString}"`);
     };
 
     // Group rows by Order Date and Customer Name
@@ -1005,13 +1006,6 @@ export async function parseAndCreateOrders(
     for (const [key, rows] of ordersMap.entries()) {
         const firstRow = rows[0];
         const [orderDateStr, customerName, contactNumber, expectedDispatchDateStr] = firstRow;
-
-        if (!orderDateStr) {
-            throw new Error(`Order Date is empty for one of the rows for customer "${customerName}"`);
-        }
-        if(!expectedDispatchDateStr) {
-            throw new Error(`Expected Dispatch Date is empty for one of the rows for customer "${customerName}" on date "${orderDateStr}"`);
-        }
         
         let customerId = customerMap.get(customerName.toLowerCase());
         if (!customerId) {
@@ -1020,8 +1014,8 @@ export async function parseAndCreateOrders(
              customerMap.set(customerName.toLowerCase(), customerId);
         }
         
-        const orderDate = parseDate(orderDateStr);
-        const expectedDispatchDate = parseDate(expectedDispatchDateStr);
+        const orderDate = parseDate(orderDateStr, "Order Date", processedRows + 2);
+        const expectedDispatchDate = parseDate(expectedDispatchDateStr, "Expected Dispatch Date", processedRows + 2);
 
         const items: Omit<OrderItem, 'id'>[] = [];
         for (const row of rows) {
