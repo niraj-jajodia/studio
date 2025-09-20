@@ -937,6 +937,26 @@ export async function deleteAllCustomers(): Promise<{ deletedCount: number }> {
     return { deletedCount: customerCount };
 }
 
+function parseCsvRow(row: string): string[] {
+    const result: string[] = [];
+    let currentField = '';
+    let inQuotes = false;
+    for (let i = 0; i < row.length; i++) {
+        const char = row[i];
+        if (char === '"' && (i === 0 || row[i - 1] !== '\\')) {
+            inQuotes = !inQuotes;
+        } else if (char === ',' && !inQuotes) {
+            result.push(currentField.trim());
+            currentField = '';
+        } else {
+            currentField += char;
+        }
+    }
+    result.push(currentField.trim());
+    return result.map(field => field.startsWith('"') && field.endsWith('"') ? field.slice(1, -1) : field);
+}
+
+
 export async function parseAndCreateOrders(
     text: string, 
     productConfig: ProductConfig | null, 
@@ -962,7 +982,7 @@ export async function parseAndCreateOrders(
             throw new Error(`Invalid ${fieldName} on row ${rowNum}: date string is empty.`);
         }
         
-        // Try parsing DD-MM-YYYY
+        // Match DD-MM-YYYY or DD/MM/YYYY
         const parts = dateString.match(/(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})/);
         if (parts) {
             const day = parseInt(parts[1], 10);
@@ -971,7 +991,6 @@ export async function parseAndCreateOrders(
             if (year < 100) {
                 year += 2000; // Assume 21st century for 2-digit years
             }
-            // Use local time zone interpretation
             const date = new Date(year, month, day);
             if (!isNaN(date.getTime())) return date;
         }
@@ -988,7 +1007,7 @@ export async function parseAndCreateOrders(
         const line = lines[i].trim();
         if (!line) continue;
         
-        const values = line.split(',').map(v => v.trim().replace(/"/g, ''));
+        const values = parseCsvRow(line);
         const [orderDateStr, customerName] = values;
         if (!orderDateStr || !customerName) {
             console.warn(`Skipping row ${i+1} due to missing order date or customer name.`);
@@ -1007,6 +1026,14 @@ export async function parseAndCreateOrders(
         const firstRow = rows[0];
         const [orderDateStr, customerName, contactNumber, expectedDispatchDateStr] = firstRow;
         
+        if (!orderDateStr || orderDateStr.trim() === '') {
+            throw new Error(`Order Date is empty on one of the rows for customer "${customerName}". Please check your CSV.`);
+        }
+        if (!expectedDispatchDateStr || expectedDispatchDateStr.trim() === '') {
+             throw new Error(`Expected Dispatch Date is empty on one of the rows for customer "${customerName}". Please check your CSV.`);
+        }
+
+
         let customerId = customerMap.get(customerName.toLowerCase());
         if (!customerId) {
              const newCustomer = await addCustomerFirebase({ name: customerName, contactNumber: contactNumber || '' });
@@ -1058,3 +1085,5 @@ export async function parseAndCreateOrders(
     setProgress(null);
     return { createdCount, rowCount };
 }
+
+```
