@@ -1027,10 +1027,10 @@ export async function parseAndCreateOrders(
         const [orderDateStr, customerName, contactNumber, expectedDispatchDateStr] = firstRow;
         
         if (!orderDateStr || orderDateStr.trim() === '') {
-            throw new Error(`Order Date is empty on one of the rows for customer "${customerName}". Please check your CSV.`);
+            throw new Error(`Order Date is empty on one of the rows for customer "${customerName}" (Row ${processedRows + 2}). Please check your CSV.`);
         }
         if (!expectedDispatchDateStr || expectedDispatchDateStr.trim() === '') {
-             throw new Error(`Expected Dispatch Date is empty on one of the rows for customer "${customerName}". Please check your CSV.`);
+             throw new Error(`Expected Dispatch Date is empty on one of the rows for customer "${customerName}" (Row ${processedRows + 2}). Please check your CSV.`);
         }
 
 
@@ -1072,7 +1072,7 @@ export async function parseAndCreateOrders(
             contactNumber,
             expectedDispatchDate: expectedDispatchDate,
             items: items as OrderItem[],
-            specialNotes: firstRow[14], // Assuming one note per order
+            specialNotes: firstRow[13] || '', // special notes is column 14 (index 13)
             status: 'draft',
             createdAt: orderDate,
             updatedAt: orderDate,
@@ -1085,5 +1085,3 @@ export async function parseAndCreateOrders(
     setProgress(null);
     return { createdCount, rowCount };
 }
-
-```

@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -32,7 +31,7 @@ import { importLegacyProductionReport } from "@/data/production-reports-data";
 import { deleteAllOrders, deleteAllProductionData, deleteAllDispatchData, deleteAllCustomers, getProductConfig, getCustomersFirebase, parseAndCreateOrders, getOrdersFirebase } from "@/data/firebase-data";
 import { Label } from "../ui/label";
 import { useAuth } from "@/context/auth-context";
-import { ImportProgressBar } from "../orders/import-progress-bar";
+import { ImportProgressBar } from "@/components/import-progress-bar";
 
 export function DataMigrationCard() {
     const { toast } = useToast();
