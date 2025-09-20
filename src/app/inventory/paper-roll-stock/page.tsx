@@ -29,8 +29,6 @@ type DisplayStockItem = PaperRollStockItem & {
     netWeight: number;
 };
 
-const standardWidths = [4, 3];
-
 export default function PaperRollStockPage() {
     const { toast } = useToast();
     const router = useRouter();
@@ -137,7 +135,7 @@ export default function PaperRollStockPage() {
         const headers = ["Design Name", "Width (ft)", "Total Procured (kg)", "Used (kg)", "Damaged (kg)", "Blocked (kg)", "Inv. Adj. (kg)"];
         
         const allCombinations = productConfig.designOptions.flatMap(design => 
-            standardWidths.map(width => ({
+            [4, 3].map(width => ({
                 key: createStockKey(design.value, width),
                 designName: design.value,
                 width: width
@@ -172,13 +170,13 @@ export default function PaperRollStockPage() {
         if (!file) return;
 
         const reader = new FileReader();
-        reader.onload = (e) => {
+        reader.onload = async (e) => {
             try {
                 if (!e.target?.result) {
                     throw new Error("Could not read file content.");
                 }
                 const text = e.target.result as string;
-                const lines = text.split('\n').filter(line => line.trim() !== '');
+                const lines = text.split(/\r?\n/).filter(line => line.trim() !== '');
 
                 if (lines.length < 2) {
                     throw new Error("CSV file is empty or has no data rows.");
@@ -212,7 +210,7 @@ export default function PaperRollStockPage() {
                         console.warn(`Skipping row ${i + 1}: Invalid Design Name "${designName}"`);
                         continue;
                     }
-                    if (!standardWidths.includes(width)) {
+                    if (![3, 4].includes(width)) {
                         console.warn(`Skipping row ${i + 1}: Invalid Width "${width}"`);
                         continue;
                     }
@@ -342,7 +340,7 @@ export default function PaperRollStockPage() {
                                         </TooltipContent>
                                     </Tooltip>
                                     <Tooltip>
-                                        <TooltipTrigger as Child>
+                                        <TooltipTrigger asChild>
                                             <Button variant="outline" size="icon" onClick={handleExport}>
                                                 <Download />
                                             </Button>
@@ -352,7 +350,7 @@ export default function PaperRollStockPage() {
                                         </TooltipContent>
                                     </Tooltip>
                                     <Tooltip>
-                                        <TooltipTrigger as Child>
+                                        <TooltipTrigger asChild>
                                             <Button onClick={handleSave} disabled={saving}>
                                                 {saving ? <Loader2 className="animate-spin" /> : <Save />}
                                             </Button>
@@ -427,4 +425,3 @@ export default function PaperRollStockPage() {
     );
 }
 
-    
