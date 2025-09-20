@@ -222,11 +222,11 @@ export default function PaperRollStockPage() {
                         key,
                         designName,
                         width: numericWidth,
-                        totalProcured: Number(totalProcured),
-                        usedWeight: Number(usedWeight),
-                        damagedWeight: Number(damagedWeight),
-                        blockedWeight: Number(blockedWeight),
-                        inventoryAdjustment: Number(inventoryAdjustment),
+                        totalProcured: Number(totalProcured) || 0,
+                        usedWeight: Number(usedWeight) || 0,
+                        damagedWeight: Number(damagedWeight) || 0,
+                        blockedWeight: Number(blockedWeight) || 0,
+                        inventoryAdjustment: Number(inventoryAdjustment) || 0,
                     };
                     setImportProgress(prev => prev ? { ...prev, processed: i } : prev);
                 }
