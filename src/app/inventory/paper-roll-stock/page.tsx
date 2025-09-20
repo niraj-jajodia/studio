@@ -5,7 +5,7 @@ import * as React from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, Save, Upload, Download, Filter, RefreshCw } from "lucide-react";
+import { ArrowLeft, Loader2, Save, Download, Filter, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useToast } from "@/hooks/use-toast";
 import { getProductConfig } from "@/data/firebase-data";
@@ -19,7 +19,6 @@ import { useAuth } from "@/context/auth-context";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 const createStockKey = (design: string, width: number) => {
-    // Firebase keys can't contain ., $, #, [, ], /, or ASCII control characters.
     const safeDesign = design.replace(/[.$#[\]/]/g, '_');
     return `${safeDesign}-${width}`;
 }
@@ -32,15 +31,13 @@ type DisplayStockItem = PaperRollStockItem & {
 export default function PaperRollStockPage() {
     const { toast } = useToast();
     const router = useRouter();
-    const { setImportProgress, setIsNavigating } = useAuth();
+    const { setIsNavigating } = useAuth();
     const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
     const [stockData, setStockData] = React.useState<Record<string, PaperRollStockItem>>({});
     const [loading, setLoading] = React.useState(true);
     const [saving, setSaving] = React.useState(false);
     const [designFilter, setDesignFilter] = React.useState("");
     const [isFilterVisible, setIsFilterVisible] = React.useState(false);
-    const importInputRef = React.useRef<HTMLInputElement>(null);
-
 
     const fetchInitialData = React.useCallback(async () => {
         setLoading(true);
@@ -165,87 +162,6 @@ export default function PaperRollStockPage() {
         document.body.removeChild(link);
     };
 
-    const handleImport = (event: React.ChangeEvent<HTMLInputElement>) => {
-        const file = event.target.files?.[0];
-        if (!file) return;
-
-        const reader = new FileReader();
-        reader.onload = async (e) => {
-            try {
-                if (!e.target?.result) {
-                    throw new Error("Could not read file content.");
-                }
-                const text = e.target.result as string;
-                const lines = text.split(/\r?\n/).filter(line => line.trim() !== '');
-
-                if (lines.length < 2) {
-                    throw new Error("CSV file is empty or has no data rows.");
-                }
-                
-                const headers = lines[0].split(',').map(h => h.trim().replace(/"/g, ''));
-                const expectedHeaders = ["Design Name", "Width (ft)", "Total Procured (kg)", "Used (kg)", "Damaged (kg)", "Blocked (kg)", "Inv. Adj. (kg)"];
-                const headerMap: Record<string, number> = {};
-                
-                headers.forEach((header, index) => {
-                    headerMap[header] = index;
-                });
-                
-                for (const h of expectedHeaders) {
-                    if (headerMap[h] === undefined) {
-                        throw new Error(`Missing expected header in CSV: "${h}". Please use the exported template.`);
-                    }
-                }
-
-                const newStockData: Record<string, PaperRollStockItem> = {};
-                const validDesignNames = new Set((productConfig?.designOptions || []).map(d => d.value));
-
-                for (let i = 1; i < lines.length; i++) {
-                    const values = lines[i].split(',').map(v => v.trim().replace(/"/g, ''));
-                    if (values.length !== headers.length) continue; // Skip malformed rows
-                    
-                    const designName = values[headerMap["Design Name"]];
-                    const width = Number(values[headerMap["Width (ft)"]]);
-                    
-                    if (!validDesignNames.has(designName)) {
-                        console.warn(`Skipping row ${i + 1}: Invalid Design Name "${designName}"`);
-                        continue;
-                    }
-                    if (![3, 4].includes(width)) {
-                        console.warn(`Skipping row ${i + 1}: Invalid Width "${width}"`);
-                        continue;
-                    }
-                    
-                    const key = createStockKey(designName, width);
-                    
-                    newStockData[key] = {
-                        key,
-                        designName,
-                        width,
-                        totalProcured: Number(values[headerMap["Total Procured (kg)"]]) || 0,
-                        usedWeight: Number(values[headerMap["Used (kg)"]]) || 0,
-                        damagedWeight: Number(values[headerMap["Damaged (kg)"]]) || 0,
-                        blockedWeight: Number(values[headerMap["Blocked (kg)"]]) || 0,
-                        inventoryAdjustment: Number(values[headerMap["Inv. Adj. (kg)"]]) || 0,
-                    };
-                }
-                
-                setStockData(newStockData);
-                toast({ title: "Import Successful", description: "Stock data loaded from CSV. Please review and save." });
-
-            } catch (error: any) {
-                toast({ title: "Import Failed", description: error.message, variant: "destructive" });
-            } finally {
-                 if (importInputRef.current) {
-                    importInputRef.current.value = "";
-                }
-            }
-        };
-        reader.onerror = () => {
-             toast({ title: "Import Failed", description: "Could not read the selected file.", variant: "destructive" });
-        }
-        reader.readAsText(file);
-    };
-
     const handleToggleFilter = () => {
         const newVisibility = !isFilterVisible;
         if (!newVisibility) {
@@ -264,7 +180,6 @@ export default function PaperRollStockPage() {
         }));
     }
 
-
     if (loading) {
         return (
             <MainLayout>
@@ -277,13 +192,6 @@ export default function PaperRollStockPage() {
     
     return (
         <MainLayout>
-            <input
-                type="file"
-                ref={importInputRef}
-                className="hidden"
-                accept=".csv"
-                onChange={handleImport}
-            />
             <div className="flex flex-col gap-4">
                  <div className="flex items-center justify-between">
                     <PageHeader
@@ -327,16 +235,6 @@ export default function PaperRollStockPage() {
                                         </TooltipTrigger>
                                         <TooltipContent>
                                             <p>Refresh Data</p>
-                                        </TooltipContent>
-                                    </Tooltip>
-                                    <Tooltip>
-                                        <TooltipTrigger asChild>
-                                            <Button variant="outline" size="icon" onClick={() => importInputRef.current?.click()}>
-                                                <Upload />
-                                            </Button>
-                                        </TooltipTrigger>
-                                        <TooltipContent>
-                                            <p>Import CSV</p>
                                         </TooltipContent>
                                     </Tooltip>
                                     <Tooltip>
@@ -424,4 +322,3 @@ export default function PaperRollStockPage() {
         </MainLayout>
     );
 }
-
