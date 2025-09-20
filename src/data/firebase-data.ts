@@ -957,3 +957,90 @@ export async function deleteAllCustomers(): Promise<{ deletedCount: number }> {
 
     return { deletedCount: customerCount };
 }
+
+export async function parseAndCreateOrders(
+    text: string, 
+    productConfig: ProductConfig | null, 
+    customers: Customer[],
+    setProgress: (progress: { processed: number, total: number } | null) => void
+): Promise<{ createdCount: number, rowCount: number }> {
+
+    if (!productConfig || !customers) {
+        throw new Error("Product configuration and customers must be loaded.");
+    }
+    
+    const lines = text.split('\n').filter(line => line.trim() !== '');
+    const rowCount = lines.length - 1;
+    if (rowCount < 1) throw new Error("CSV has no data rows.");
+    
+    setProgress({ processed: 0, total: rowCount });
+
+    const customerMap = new Map(customers.map(c => [c.name.toLowerCase(), c.id]));
+    let createdCount = 0;
+    
+    // Group rows by Order Date and Customer Name
+    const ordersMap = new Map<string, any[]>();
+    for (let i = 1; i < lines.length; i++) {
+        const values = lines[i].split(',').map(v => v.trim().replace(/"/g, ''));
+        const [orderDate, customerName, contact] = values;
+        const key = `${orderDate}-${customerName}`;
+        if (!ordersMap.has(key)) {
+            ordersMap.set(key, []);
+        }
+        ordersMap.get(key)!.push(values);
+    }
+    
+    let processedRows = 0;
+
+    for (const [key, rows] of ordersMap.entries()) {
+        const firstRow = rows[0];
+        const [orderDateStr, customerName, contactNumber, expectedDispatchDateStr] = firstRow;
+        
+        let customerId = customerMap.get(customerName.toLowerCase());
+        if (!customerId) {
+             const newCustomer = await addCustomerFirebase({ name: customerName, contactNumber: contactNumber || '' });
+             customerId = newCustomer.id;
+             customerMap.set(customerName.toLowerCase(), customerId);
+        }
+
+        const items: Omit<OrderItem, 'id'>[] = [];
+        for (const row of rows) {
+            const [, , , , boardType, thickness, size, lamination, finish, pvc, design1, design2, quantity, notes, itemStatus] = row;
+            const newItem: Omit<OrderItem, 'id'> = {
+                orderId: '', // placeholder
+                boardType,
+                thickness: parseFloat(thickness),
+                size,
+                lamination,
+                laminateFinish: finish || '',
+                pvc: pvc || '',
+                side1Design: design1 || '',
+                side2Design: design2 || '',
+                quantity: parseInt(quantity, 10),
+                orderItemStatus: itemStatus || 'Draft',
+            };
+            items.push(newItem);
+            
+            processedRows++;
+            setProgress({ processed: processedRows, total: rowCount });
+        }
+        
+        const newOrder: Omit<Order, 'id'> = {
+            customerName,
+            customerId,
+            contactNumber,
+            expectedDispatchDate: new Date(expectedDispatchDateStr),
+            items: items as OrderItem[],
+            specialNotes: firstRow[14], // Assuming one note per order
+            status: 'draft',
+            createdAt: new Date(orderDateStr),
+            updatedAt: new Date(orderDateStr),
+        };
+
+        await addOrderFirebase(newOrder);
+        createdCount++;
+    }
+
+    setProgress(null);
+    return { createdCount, rowCount };
+}
