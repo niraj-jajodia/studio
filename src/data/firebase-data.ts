@@ -888,6 +888,7 @@ export async function deleteAllOrders(): Promise<{ deletedCount: number }> {
     return { deletedCount: orderCount };
 }
 
+
 export async function deleteAllProductionData(): Promise<{ dbNodes: number; storageFiles: number }> {
   const dbUpdates: Record<string, null> = {
     '/productionPlan': null,
@@ -958,7 +959,9 @@ export async function parseAndCreateOrders(
     
     // Helper to parse DD-MM-YYYY or other common formats
     const parseDate = (dateString: string): Date => {
-        if (!dateString) throw new Error("Date string is empty.");
+        if (!dateString) return new Date(); // Fallback to current date if string is empty
+    
+        // Try parsing DD-MM-YYYY
         const parts = dateString.match(/(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})/);
         if (parts) {
             const day = parseInt(parts[1], 10);
@@ -967,7 +970,8 @@ export async function parseAndCreateOrders(
             if (year < 100) {
                 year += 2000; // Assume 21st century for 2-digit years
             }
-            const date = new Date(Date.UTC(year, month, day)); // Use UTC to avoid timezone issues
+            // Use local time zone interpretation
+            const date = new Date(year, month, day);
             if (!isNaN(date.getTime())) return date;
         }
         // Fallback for other formats like YYYY-MM-DD
@@ -980,9 +984,16 @@ export async function parseAndCreateOrders(
     // Group rows by Order Date and Customer Name
     const ordersMap = new Map<string, any[]>();
     for (let i = 1; i < lines.length; i++) {
-        const values = lines[i].split(',').map(v => v.trim().replace(/"/g, ''));
-        const [orderDate, customerName, contact] = values;
-        const key = `${orderDate}-${customerName}`;
+        const line = lines[i].trim();
+        if (!line) continue;
+        
+        const values = line.split(',').map(v => v.trim().replace(/"/g, ''));
+        const [orderDateStr, customerName] = values;
+        if (!orderDateStr || !customerName) {
+            console.warn(`Skipping row ${i+1} due to missing order date or customer name.`);
+            continue;
+        }
+        const key = `${orderDateStr}-${customerName}`;
         if (!ordersMap.has(key)) {
             ordersMap.set(key, []);
         }
@@ -994,6 +1005,13 @@ export async function parseAndCreateOrders(
     for (const [key, rows] of ordersMap.entries()) {
         const firstRow = rows[0];
         const [orderDateStr, customerName, contactNumber, expectedDispatchDateStr] = firstRow;
+
+        if (!orderDateStr) {
+            throw new Error(`Order Date is empty for one of the rows for customer "${customerName}"`);
+        }
+        if(!expectedDispatchDateStr) {
+            throw new Error(`Expected Dispatch Date is empty for one of the rows for customer "${customerName}" on date "${orderDateStr}"`);
+        }
         
         let customerId = customerMap.get(customerName.toLowerCase());
         if (!customerId) {
@@ -1003,14 +1021,7 @@ export async function parseAndCreateOrders(
         }
         
         const orderDate = parseDate(orderDateStr);
-        if (isNaN(orderDate.getTime())) {
-            throw new Error(`Invalid Order Date on one of the rows for customer "${customerName}": "${orderDateStr}"`);
-        }
-        
         const expectedDispatchDate = parseDate(expectedDispatchDateStr);
-         if (isNaN(expectedDispatchDate.getTime())) {
-            throw new Error(`Invalid Expected Dispatch Date on one of the rows for customer "${customerName}": "${expectedDispatchDateStr}"`);
-        }
 
         const items: Omit<OrderItem, 'id'>[] = [];
         for (const row of rows) {
