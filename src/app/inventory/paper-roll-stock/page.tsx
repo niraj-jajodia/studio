@@ -66,8 +66,6 @@ export default function PaperRollStockPage() {
     }, [fetchInitialData]);
 
     const displayData: DisplayStockItem[] = React.useMemo((): DisplayStockItem[] => {
-        if (!productConfig) return [];
-        
         const allItems = Object.keys(stockData).map(key => {
             const item = stockData[key];
             const [designName, widthStr] = key.split(/-(?=[^-]*$)/);
@@ -85,8 +83,8 @@ export default function PaperRollStockPage() {
         });
 
         return allItems.map(item => {
-            const grossWeight = item.totalProcured - item.usedWeight - item.damagedWeight - item.inventoryAdjustment;
-            const netWeight = grossWeight - item.blockedWeight;
+            const grossWeight = (item.totalProcured || 0) - (item.usedWeight || 0) - (item.damagedWeight || 0) - (item.inventoryAdjustment || 0);
+            const netWeight = grossWeight - (item.blockedWeight || 0);
 
             return {
                 ...item,
@@ -101,7 +99,7 @@ export default function PaperRollStockPage() {
             return hasFilterMatch;
         });
 
-    }, [productConfig, stockData, designFilter]);
+    }, [stockData, designFilter]);
     
     const handleSave = async () => {
         setSaving(true);
