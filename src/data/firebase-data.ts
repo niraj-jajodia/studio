@@ -956,7 +956,6 @@ function parseCsvRow(row: string): string[] {
     return result.map(field => field.startsWith('"') && field.endsWith('"') ? field.slice(1, -1) : field);
 }
 
-
 export async function parseAndCreateOrders(
     text: string, 
     productConfig: ProductConfig | null, 
@@ -982,21 +981,21 @@ export async function parseAndCreateOrders(
             throw new Error(`Invalid ${fieldName} on row ${rowNum}: date string is empty.`);
         }
         
-        // Match DD-MM-YYYY or DD/MM/YYYY
+        // Match DD-MM-YYYY or DD/MM/YYYY and convert to YYYY-MM-DD
         const parts = dateString.match(/(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})/);
+        let parsableDateString = dateString;
         if (parts) {
-            const day = parseInt(parts[1], 10);
-            const month = parseInt(parts[2], 10) - 1; // Month is 0-indexed in JS
-            let year = parseInt(parts[3], 10);
-            if (year < 100) {
-                year += 2000; // Assume 21st century for 2-digit years
+            const day = parts[1].padStart(2, '0');
+            const month = parts[2].padStart(2, '0');
+            let year = parts[3];
+            if (year.length === 2) {
+                year = '20' + year;
             }
-            const date = new Date(year, month, day);
-            if (!isNaN(date.getTime())) return date;
+            parsableDateString = `${year}-${month}-${day}`;
         }
-        // Fallback for other formats like YYYY-MM-DD
-        const fallbackDate = new Date(dateString);
-        if (!isNaN(fallbackDate.getTime())) return fallbackDate;
+        
+        const date = new Date(parsableDateString);
+        if (!isNaN(date.getTime())) return date;
         
         throw new Error(`Invalid ${fieldName} on row ${rowNum}: could not parse date "${dateString}"`);
     };
@@ -1027,10 +1026,10 @@ export async function parseAndCreateOrders(
         const [orderDateStr, customerName, contactNumber, expectedDispatchDateStr] = firstRow;
         
         if (!orderDateStr || orderDateStr.trim() === '') {
-            throw new Error(`Order Date is empty on one of the rows for customer "${customerName}" (Row ${processedRows + 2}). Please check your CSV.`);
+             throw new Error(`Order Date is empty for customer "${customerName}" on row ${processedRows + 2}.`);
         }
         if (!expectedDispatchDateStr || expectedDispatchDateStr.trim() === '') {
-             throw new Error(`Expected Dispatch Date is empty on one of the rows for customer "${customerName}" (Row ${processedRows + 2}). Please check your CSV.`);
+             throw new Error(`Expected Dispatch Date is empty for customer "${customerName}" on row ${processedRows + 2}.`);
         }
 
 
@@ -1066,14 +1065,18 @@ export async function parseAndCreateOrders(
             setProgress({ processed: processedRows, total: rowCount });
         }
         
+        // Determine order status
+        const isAllDispatched = items.every(item => item.orderItemStatus === 'Dispatched');
+        const finalStatus = isAllDispatched ? 'dispatched' : 'draft';
+
         const newOrder: Omit<Order, 'id'> = {
             customerName,
             customerId,
             contactNumber,
             expectedDispatchDate: expectedDispatchDate,
             items: items as OrderItem[],
-            specialNotes: firstRow[13] || '', // special notes is column 14 (index 13)
-            status: 'draft',
+            specialNotes: firstRow[13] || '',
+            status: finalStatus,
             createdAt: orderDate,
             updatedAt: orderDate,
         };
