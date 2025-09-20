@@ -29,7 +29,7 @@ import { useToast } from "@/hooks/use-toast";
 import { recalculateAndSetCashExpenseTotals } from "@/data/cash-expense-data";
 import { Input } from "../ui/input";
 import { importLegacyProductionReport } from "@/data/production-reports-data";
-import { deleteAllOrders, deleteAllProductionData, deleteAllDispatchData } from "@/data/firebase-data";
+import { deleteAllOrders, deleteAllProductionData, deleteAllDispatchData, deleteAllCustomers } from "@/data/firebase-data";
 import { Label } from "../ui/label";
 
 export function DataMigrationCard() {
@@ -67,12 +67,19 @@ export function DataMigrationCard() {
                 });
             } else if (type === 'delete-dispatch') {
                 const { dbNodes, storageFiles } = await deleteAllDispatchData();
-                toast({
+                 toast({
                    title: "Deletion Complete",
                    description: `${dbNodes} database nodes and ${storageFiles} storage files deleted.`,
                    variant: "destructive"
                });
-           }
+            } else if (type === 'delete-parties') {
+                const { deletedCount } = await deleteAllCustomers();
+                toast({
+                    title: "Deletion Complete",
+                    description: `${deletedCount} customer(s) have been permanently deleted.`,
+                    variant: "destructive"
+                });
+            }
         } catch (error: any) {
             console.error("Migration failed", error);
             setErrorDetails(error.message || 'An unknown error occurred during migration.');
@@ -137,6 +144,13 @@ export function DataMigrationCard() {
             title: 'Delete All Dispatch Data',
             description: 'Permanently delete all dispatch plans, vehicles, and payment requests.',
             alertDescription: 'This action will erase all dispatch plans, vehicle records, payment requests, and their associated storage files. This action is irreversible. Are you sure?',
+            variant: 'destructive'
+        },
+        {
+            type: 'delete-parties',
+            title: 'Delete All Parties Data',
+            description: 'Permanently delete all customer/party records.',
+            alertDescription: 'This action will permanently erase all customer (party) records from the database. This is irreversible. Are you absolutely sure you want to proceed?',
             variant: 'destructive'
         }
     ];

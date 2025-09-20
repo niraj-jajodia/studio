@@ -945,3 +945,15 @@ export async function deleteAllDispatchData(): Promise<{ dbNodes: number, storag
 
     return { dbNodes: Object.keys(dbUpdates).length, storageFiles: deletedFilesCount };
 }
+
+export async function deleteAllCustomers(): Promise<{ deletedCount: number }> {
+    const snapshot = await get(customersRef);
+    if (!snapshot.exists()) {
+        return { deletedCount: 0 };
+    }
+
+    const customerCount = snapshot.size;
+    await remove(customersRef);
+
+    return { deletedCount: customerCount };
+}
