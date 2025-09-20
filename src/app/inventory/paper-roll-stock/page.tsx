@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -101,16 +102,15 @@ export default function PaperRollStockPage() {
     const handleSave = async () => {
         setSaving(true);
         try {
-            const updatesToSave = Object.entries(stockData).reduce((acc, [key, data]) => {
-                // Save all entries, including those that might have all zero values after an import/update.
-                acc[key] = {
-                    designName: data.designName,
-                    width: data.width,
-                    totalProcured: data.totalProcured || 0,
-                    usedWeight: data.usedWeight || 0,
-                    damagedWeight: data.damagedWeight || 0,
-                    blockedWeight: data.blockedWeight || 0,
-                    inventoryAdjustment: data.inventoryAdjustment || 0,
+            const updatesToSave = displayData.reduce((acc, item) => {
+                acc[item.key] = {
+                    designName: item.designName,
+                    width: item.width,
+                    totalProcured: item.totalProcured || 0,
+                    usedWeight: item.usedWeight || 0,
+                    damagedWeight: item.damagedWeight || 0,
+                    blockedWeight: item.blockedWeight || 0,
+                    inventoryAdjustment: item.inventoryAdjustment || 0,
                 };
                 return acc;
             }, {} as Record<string, Partial<PaperRollStockItem>>);
