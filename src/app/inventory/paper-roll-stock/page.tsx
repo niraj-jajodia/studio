@@ -65,45 +65,39 @@ export default function PaperRollStockPage() {
         fetchInitialData();
     }, [fetchInitialData]);
 
-    const displayData = React.useMemo((): DisplayStockItem[] => {
+    const displayData: DisplayStockItem[] = React.useMemo((): DisplayStockItem[] => {
         if (!productConfig) return [];
-        const allCombinations: PaperRollStockItem[] = [];
-
-        productConfig.designOptions.forEach(design => {
-            standardWidths.forEach(width => {
-                const key = createStockKey(design.value, width);
-                allCombinations.push({
-                    key,
-                    designName: design.value,
-                    width: width,
-                });
-            });
+        
+        const allItems = Object.keys(stockData).map(key => {
+            const item = stockData[key];
+            const [designName, widthStr] = key.split(/-(?=[^-]*$)/);
+            
+            return {
+                key,
+                designName: item.designName || designName.replace(/_/g, '.'),
+                width: item.width || Number(widthStr),
+                totalProcured: item.totalProcured || 0,
+                usedWeight: item.usedWeight || 0,
+                damagedWeight: item.damagedWeight || 0,
+                blockedWeight: item.blockedWeight || 0,
+                inventoryAdjustment: item.inventoryAdjustment || 0,
+            };
         });
 
-        return allCombinations.map(combo => {
-            const data = stockData[combo.key] || {};
-            const totalProcured = data.totalProcured || 0;
-            const usedWeight = data.usedWeight || 0;
-            const damagedWeight = data.damagedWeight || 0;
-            const blockedWeight = data.blockedWeight || 0;
-            const inventoryAdjustment = data.inventoryAdjustment || 0;
-
-            const grossWeight = totalProcured - usedWeight - damagedWeight - inventoryAdjustment;
-            const netWeight = grossWeight - blockedWeight;
+        return allItems.map(item => {
+            const grossWeight = item.totalProcured - item.usedWeight - item.damagedWeight - item.inventoryAdjustment;
+            const netWeight = grossWeight - item.blockedWeight;
 
             return {
-                ...combo,
-                ...data,
-                totalProcured,
+                ...item,
                 grossWeight,
                 netWeight,
-                inventoryAdjustment,
             };
         }).filter(item => {
             const hasStockValue = item.totalProcured || item.usedWeight || item.damagedWeight || item.blockedWeight || item.inventoryAdjustment;
             if (!hasStockValue) return false;
             
-            const hasFilterMatch = designFilter ? item.designName.toLowerCase().includes(designFilter.toLowerCase()) : true;
+            const hasFilterMatch = designFilter ? (item.designName || "").toLowerCase().includes(designFilter.toLowerCase()) : true;
             return hasFilterMatch;
         });
 
