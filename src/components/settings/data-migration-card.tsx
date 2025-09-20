@@ -29,7 +29,7 @@ import { useToast } from "@/hooks/use-toast";
 import { recalculateAndSetCashExpenseTotals } from "@/data/cash-expense-data";
 import { Input } from "../ui/input";
 import { importLegacyProductionReport } from "@/data/production-reports-data";
-import { deleteAllOrders } from "@/data/firebase-data";
+import { deleteAllOrders, deleteAllProductionData } from "@/data/firebase-data";
 import { Label } from "../ui/label";
 
 export function DataMigrationCard() {
@@ -56,6 +56,13 @@ export function DataMigrationCard() {
                  toast({
                     title: "Deletion Complete",
                     description: `${deletedCount} order(s) have been permanently deleted.`,
+                    variant: "destructive"
+                });
+            } else if (type === 'delete-production') {
+                 const { dbNodes, storageFiles } = await deleteAllProductionData();
+                 toast({
+                    title: "Deletion Complete",
+                    description: `${dbNodes} database nodes and ${storageFiles} storage files deleted.`,
                     variant: "destructive"
                 });
             }
@@ -110,6 +117,13 @@ export function DataMigrationCard() {
             description: 'Permanently delete all orders and related fulfillment data.',
             alertDescription: 'This action will permanently erase all order history from the database. This is irreversible. Are you absolutely sure you want to proceed?',
             variant: 'destructive'
+        },
+        {
+            type: 'delete-production',
+            title: 'Delete All Production Data',
+            description: 'Permanently delete all production plans, reports, and mappings.',
+            alertDescription: 'This will erase all production plans, reports, paper mappings, and their associated storage files. This action is irreversible. Are you absolutely sure?',
+            variant: 'destructive'
         }
     ];
 
@@ -127,7 +141,7 @@ export function DataMigrationCard() {
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
                         <AlertDialogAction 
                             onClick={() => handleRunMigration(alertState.type!)} 
-                            className={alertState.type === 'delete-orders' ? 'bg-destructive hover:bg-destructive/90' : ''}
+                            className={migrationOptions.find(m => m.type === alertState.type)?.variant === 'destructive' ? 'bg-destructive hover:bg-destructive/90' : ''}
                         >
                             Confirm Action
                         </AlertDialogAction>

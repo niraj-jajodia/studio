@@ -931,3 +931,38 @@ export async function deleteAllOrders(): Promise<{ deletedCount: number }> {
     return { deletedCount: orderCount };
 }
 
+export async function deleteAllProductionData(): Promise<{ dbNodes: number; storageFiles: number }> {
+  const dbUpdates: Record<string, null> = {
+    '/productionPlan': null,
+    '/production-reports': null,
+    '/fulfillPaperInventoryMapping': null,
+  };
+
+  const planAttachmentsFolder = storageRef(storage, 'production-plan-attachments');
+  const reportAttachmentsFolder = storageRef(storage, 'production-report-attachments');
+
+  let deletedFilesCount = 0;
+
+  const deleteFolderContents = async (folderRef: typeof storageRef) => {
+    try {
+        const { items, prefixes } = await listAll(folderRef);
+        const deleteFilePromises = items.map(item => deleteObject(item));
+        const deleteFolderPromises = prefixes.map(prefix => deleteFolderContents(prefix));
+        
+        await Promise.all([...deleteFilePromises, ...deleteFolderPromises]);
+        deletedFilesCount += items.length;
+    } catch (e) {
+        console.warn(`Could not fully delete contents of a folder.`, e);
+    }
+  };
+
+  // Perform all deletions
+  await Promise.all([
+    update(ref(db), dbUpdates),
+    deleteFolderContents(planAttachmentsFolder),
+    deleteFolderContents(reportAttachmentsFolder),
+  ]);
+
+  return { dbNodes: Object.keys(dbUpdates).length, storageFiles: deletedFilesCount };
+}
+
