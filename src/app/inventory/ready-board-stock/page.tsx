@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -152,7 +153,11 @@ export default function ReadyBoardStockPage() {
     const handleSave = async () => {
         setSaving(true);
         try {
-            await setReadyBoardStock(stockData);
+            const updatesToSave: Record<string, ReadyBoardStockItem> = {};
+            stockData.forEach(item => {
+                updatesToSave[item.id] = item;
+            });
+            await setReadyBoardStock(updatesToSave);
             toast({ title: "Success", description: "Ready stock levels saved." });
         } catch (e) {
             console.error("Failed to save stock", e);
@@ -522,7 +527,7 @@ export default function ReadyBoardStockPage() {
                     <Button asChild variant="outline" onClick={() => setIsNavigating(true)}>
                         <Link href="/inventory" aria-label="Back to Inventory">
                             <ArrowLeft className="mr-2" />
-                            Back
+                            Back to Inventory
                         </Link>
                     </Button>
                 </div>
