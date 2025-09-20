@@ -65,13 +65,15 @@ export default function PaperRollStockPage() {
     }, [fetchInitialData]);
 
     const displayData: DisplayStockItem[] = React.useMemo((): DisplayStockItem[] => {
-        const allItems = Object.keys(stockData).map(key => {
+         const allItems = Object.keys(stockData).map(key => {
             const item = stockData[key];
-            const [designName, widthStr] = key.split(/-(?=[^-]*$)/);
+            const lastDashIndex = key.lastIndexOf('-');
+            const designName = lastDashIndex !== -1 ? key.substring(0, lastDashIndex).replace(/_/g, '.') : key;
+            const widthStr = lastDashIndex !== -1 ? key.substring(lastDashIndex + 1) : '0';
             
             return {
                 key,
-                designName: item.designName || designName.replace(/_/g, '.'),
+                designName: item.designName || designName,
                 width: item.width || Number(widthStr),
                 totalProcured: item.totalProcured || 0,
                 usedWeight: item.usedWeight || 0,
@@ -106,6 +108,8 @@ export default function PaperRollStockPage() {
             const updatesToSave = Object.entries(stockData).reduce((acc, [key, data]) => {
                 if (data.totalProcured || data.usedWeight || data.damagedWeight || data.blockedWeight || data.inventoryAdjustment) {
                     acc[key] = {
+                        designName: data.designName,
+                        width: data.width,
                         totalProcured: data.totalProcured || 0,
                         usedWeight: data.usedWeight || 0,
                         damagedWeight: data.damagedWeight || 0,
@@ -192,7 +196,13 @@ export default function PaperRollStockPage() {
 
                 for (let i = 1; i < lines.length; i++) {
                     const values = lines[i].trim().split(',').map(v => v.replace(/"/g, '').trim());
-                    const [designName, width, totalProcured, usedWeight, damagedWeight, blockedWeight, inventoryAdjustment] = values;
+                    const rowData = headers.reduce((obj, header, index) => {
+                        obj[header] = values[index];
+                        return obj;
+                    }, {} as Record<string, string>);
+
+                    const designName = rowData["Design Name"];
+                    const width = rowData["Width (ft)"];
                     
                     if (!validDesignNames.has(designName)) {
                          throw new Error(`Invalid Design Name in CSV on row ${i+1}: "${designName}". Please ensure it exists in the product configuration.`);
@@ -213,11 +223,11 @@ export default function PaperRollStockPage() {
                         key,
                         designName,
                         width: numericWidth,
-                        totalProcured: Number(totalProcured) || 0,
-                        usedWeight: Number(usedWeight) || 0,
-                        damagedWeight: Number(damagedWeight) || 0,
-                        blockedWeight: Number(blockedWeight) || 0,
-                        inventoryAdjustment: Number(inventoryAdjustment) || 0,
+                        totalProcured: Number(rowData["Total Procured (kg)"]) || 0,
+                        usedWeight: Number(rowData["Used (kg)"]) || 0,
+                        damagedWeight: Number(rowData["Damaged (kg)"]) || 0,
+                        blockedWeight: Number(rowData["Blocked (kg)"]) || 0,
+                        inventoryAdjustment: Number(rowData["Inv. Adj. (kg)"]) || 0,
                     };
                     setImportProgress(prev => prev ? { ...prev, processed: i } : prev);
                 }
