@@ -29,16 +29,20 @@ import { useToast } from "@/hooks/use-toast";
 import { recalculateAndSetCashExpenseTotals } from "@/data/cash-expense-data";
 import { Input } from "../ui/input";
 import { importLegacyProductionReport } from "@/data/production-reports-data";
-import { deleteAllOrders, deleteAllProductionData, deleteAllDispatchData, deleteAllCustomers } from "@/data/firebase-data";
+import { deleteAllOrders, deleteAllProductionData, deleteAllDispatchData, deleteAllCustomers, getProductConfig, getCustomersFirebase, parseAndCreateOrders, getOrdersFirebase } from "@/data/firebase-data";
 import { Label } from "../ui/label";
+import { useAuth } from "@/context/auth-context";
+import { ImportProgressBar } from "../orders/import-progress-bar";
 
 export function DataMigrationCard() {
     const { toast } = useToast();
+    const { setImportProgress, importProgress } = useAuth();
     const [isMigrating, setIsMigrating] = React.useState<string | null>(null);
     const [alertState, setAlertState] = React.useState<{ isOpen: boolean; type: string | null }>({ isOpen: false, type: null });
     const [errorDetails, setErrorDetails] = React.useState<string | null>(null);
     const dryerImportRef = React.useRef<HTMLInputElement>(null);
     const pressImportRef = React.useRef<HTMLInputElement>(null);
+    const orderImportRef = React.useRef<HTMLInputElement>(null);
     
     const handleRunMigration = async (type: string) => {
         setAlertState({ isOpen: false, type: null });
@@ -93,25 +97,34 @@ export function DataMigrationCard() {
         }
     };
     
-    const handleFileImport = async (event: React.ChangeEvent<HTMLInputElement>, machineType: 'dryer' | 'press') => {
+    const handleFileImport = async (event: React.ChangeEvent<HTMLInputElement>, dataType: 'dryer' | 'press' | 'orders') => {
         const file = event.target.files?.[0];
         if (!file) return;
 
-        setIsMigrating(`import-${machineType}`);
+        setIsMigrating(`import-${dataType}`);
         setErrorDetails(null);
+        setImportProgress({ processed: 0, total: 1 });
         
         try {
-            const result = await importLegacyProductionReport(file, machineType);
-             toast({
-                title: "Import Complete",
-                description: `${result.processed} rows processed successfully.`,
-            });
+            if (dataType === 'orders') {
+                const [productConfig, customers] = await Promise.all([getProductConfig(), getCustomersFirebase()]);
+                const text = await file.text();
+                const result = await parseAndCreateOrders(text, productConfig, customers, setImportProgress);
+                 toast({ title: "Import Complete", description: `${result.createdCount} order(s) created from ${result.rowCount} rows.` });
+                 await getOrdersFirebase(); // To refresh any caches if applicable
+            } else {
+                const result = await importLegacyProductionReport(file, dataType);
+                toast({
+                    title: "Import Complete",
+                    description: `${result.processed} rows processed successfully.`,
+                });
+            }
         } catch (error: any) {
             console.error("Import failed:", error);
-             setErrorDetails(error.message || `An unknown error occurred during ${machineType} data import.`);
+            setErrorDetails(error.message || `An unknown error occurred during ${dataType} data import.`);
         } finally {
             setIsMigrating(null);
-            // Reset file input
+            setImportProgress(null);
             if (event.target) {
                 event.target.value = "";
             }
@@ -157,6 +170,7 @@ export function DataMigrationCard() {
 
     return (
         <>
+             {importProgress && <ImportProgressBar />}
             <AlertDialog open={alertState.isOpen} onOpenChange={(isOpen) => setAlertState({ isOpen, type: isOpen ? alertState.type : null })}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
@@ -204,31 +218,20 @@ export function DataMigrationCard() {
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                    {migrationOptions.map(option => (
-                        <div key={option.type} className="flex items-center justify-between rounded-lg border p-4">
-                            <div className="flex items-center gap-4">
-                                 {option.variant === 'destructive' ? <Trash2 className="h-6 w-6 text-destructive" /> : <DatabaseZap className="h-6 w-6 text-primary" />}
-                                <div>
-                                    <p className="font-semibold">{option.title}</p>
-                                    <p className="text-sm text-muted-foreground">{option.description}</p>
-                                </div>
-                            </div>
-                            <Button variant={option.variant === 'destructive' ? 'destructive' : 'default'} onClick={() => setAlertState({ isOpen: true, type: option.type })} disabled={!!isMigrating}>
-                                {isMigrating === option.type ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : (option.variant === 'destructive' ? <Trash2 className="mr-2 h-4 w-4" /> : <DatabaseZap className="mr-2 h-4 w-4" />)}
-                                <span>Run</span>
-                            </Button>
-                        </div>
-                    ))}
-                    
-                    <div className="rounded-lg border p-4">
+                     <div className="rounded-lg border p-4">
                          <div className="flex items-center gap-4 mb-4">
                             <DatabaseZap className="h-6 w-6 text-primary" />
                             <div>
-                                <p className="font-semibold">Import Old Production Data</p>
-                                <p className="text-sm text-muted-foreground">Import historical production from CSV files.</p>
+                                <p className="font-semibold">Import Old Data</p>
+                                <p className="text-sm text-muted-foreground">Import historical order and production from CSV files.</p>
                             </div>
                         </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t">
+                            <div className="space-y-2">
+                                 <Label htmlFor="order-import">Order Data CSV</Label>
+                                 <Input id="order-import" type="file" accept=".csv" ref={orderImportRef} onChange={(e) => handleFileImport(e, 'orders')} disabled={!!isMigrating} />
+                                 <p className="text-xs text-muted-foreground">Import historical sales orders.</p>
+                            </div>
                             <div className="space-y-2">
                                  <Label htmlFor="dryer-import">Dryer Production CSV</Label>
                                  <Input id="dryer-import" type="file" accept=".csv" ref={dryerImportRef} onChange={(e) => handleFileImport(e, 'dryer')} disabled={!!isMigrating} />
@@ -247,7 +250,22 @@ export function DataMigrationCard() {
                             </div>
                         )}
                     </div>
-
+                    
+                    {migrationOptions.map(option => (
+                        <div key={option.type} className="flex items-center justify-between rounded-lg border p-4">
+                            <div className="flex items-center gap-4">
+                                 {option.variant === 'destructive' ? <Trash2 className="h-6 w-6 text-destructive" /> : <DatabaseZap className="h-6 w-6 text-primary" />}
+                                <div>
+                                    <p className="font-semibold">{option.title}</p>
+                                    <p className="text-sm text-muted-foreground">{option.description}</p>
+                                </div>
+                            </div>
+                            <Button variant={option.variant === 'destructive' ? 'destructive' : 'default'} onClick={() => setAlertState({ isOpen: true, type: option.type })} disabled={!!isMigrating}>
+                                {isMigrating === option.type ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : (option.variant === 'destructive' ? <Trash2 className="mr-2 h-4 w-4" /> : <DatabaseZap className="mr-2 h-4 w-4" />)}
+                                <span>Run</span>
+                            </Button>
+                        </div>
+                    ))}
                 </CardContent>
             </Card>
         </>

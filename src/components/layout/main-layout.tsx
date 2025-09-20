@@ -5,7 +5,7 @@ import React from 'react';
 import { Footer } from "./footer";
 import { Header } from "./header";
 import { useAuth } from '@/context/auth-context';
-import { ImportProgressBar } from '../import-progress-bar';
+import { ImportProgressBar } from '../orders/import-progress-bar';
 import { usePathname } from 'next/navigation';
 
 
@@ -20,7 +20,7 @@ export function MainLayout({ children }: Props) {
   const mainPadding = "py-8";
   
   // Show progress bar on any page that handles imports
-  const showsImportProgress = pathname.startsWith('/orders') || pathname.startsWith('/inventory');
+  const showsImportProgress = pathname.startsWith('/settings');
 
   return (
       <div className="relative flex min-h-screen w-full flex-col bg-header-background">
