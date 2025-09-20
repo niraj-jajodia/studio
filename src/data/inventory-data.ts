@@ -102,8 +102,21 @@ export async function getPaperRollStock(): Promise<Record<string, PaperRollStock
     }
 }
 
-export async function updatePaperRollStock(updates: Record<string, Partial<PaperRollStockItem>>): Promise<void> {
-    return update(paperRollStockRef, updates);
+export async function updatePaperRollStock(stockData: Record<string, PaperRollStockItem>): Promise<void> {
+     const updatesToSave: Record<string, any> = {};
+    Object.keys(stockData).forEach(key => {
+        const item = stockData[key];
+        updatesToSave[item.key] = {
+            designName: item.designName,
+            width: item.width,
+            totalProcured: item.totalProcured || 0,
+            usedWeight: item.usedWeight || 0,
+            damagedWeight: item.damagedWeight || 0,
+            blockedWeight: item.blockedWeight || 0,
+            inventoryAdjustment: item.inventoryAdjustment || 0,
+        };
+    });
+    return update(paperRollStockRef, updatesToSave);
 }
 
 
@@ -233,12 +246,7 @@ export async function updateReadyBoardStockForFulfillment(
     // 1. Decrement the source stock item's readyQuantity
     updates[`inventory/readyBoardStock/${fulfilledFromStockId}/readyQuantity`] = increment(-quantity);
     
-    // 2. Decrement the raw board's totalReady count
-    const rawBoardKey = getStockKeyForRawBoardItem(sourceStockItem);
-    updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(-quantity);
-
-
-    // 3. Check if a record for this exact order item already exists in ready stock
+    // 2. Check if a record for this exact order item already exists in ready stock
     const q = query(readyBoardStockRef, orderByChild('orderItemId'), equalTo(orderItem.id));
     const existingSnapshot = await get(q);
     
@@ -273,7 +281,7 @@ export async function updateReadyBoardStockForFulfillment(
         updates[`inventory/readyBoardStock/${fulfilledRecordId}`] = fulfilledRecord;
     }
     
-    // 4. Create the fulfillment mapping record
+    // 3. Create the fulfillment mapping record
     const newMappingRef = push(fulfillInventoryMappingRef);
     const fulfillmentId = newMappingRef.key;
     if (!fulfillmentId) throw new Error("Could not generate a new ID for fulfillment mapping.");
@@ -335,10 +343,6 @@ export async function revertReadyBoardStockQuantity(orderId: string, orderItemId
     // Increment the source stock item's quantity back
     updates[`inventory/readyBoardStock/${sourceStockItem.id}/readyQuantity`] = increment(fulfilledQuantity);
     
-    // Increment the raw board stock's totalReady count
-    const rawBoardKey = getStockKeyForRawBoardItem(sourceStockItem);
-    updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(fulfilledQuantity);
-    
     // Delete the order-specific fulfilled item and the mapping record.
     updates[`inventory/readyBoardStock/${fulfilledRecordId}`] = null;
     updates[`fulfillInventoryMapping/${keyToDelete}`] = null;
@@ -350,27 +354,7 @@ export async function revertReadyBoardStockQuantity(orderId: string, orderItemId
 
 
 export async function setReadyBoardStock(items: ReadyBoardStockItem[]): Promise<void> {
-    // Before setting, consolidate any duplicate "Stock" items.
-    const consolidatedItems: Record<string, ReadyBoardStockItem> = {};
-    const otherItems: ReadyBoardStockItem[] = [];
-
-    items.forEach(item => {
-        if (item.orderId.toLowerCase() === 'stock') {
-            const key = `${item.boardType}-${item.thickness}-${item.size}-${item.lamination}-${item.laminateFinish || ''}-${item.pvc || ''}-${item.side1Design || ''}-${item.side2Design || ''}`.replace(/\./g, '_');
-            if (consolidatedItems[key]) {
-                consolidatedItems[key].readyQuantity += item.readyQuantity;
-            } else {
-                consolidatedItems[key] = { ...item };
-            }
-        } else {
-            otherItems.push(item);
-        }
-    });
-
-    const finalItems = [...Object.values(consolidatedItems), ...otherItems].filter(item => item.readyQuantity > 0);
-
-
-    const dataToSave = finalItems.reduce((acc, item) => {
+    const dataToSave = items.reduce((acc, item) => {
         const key = item.id || `item-${Date.now()}-${Math.random()}`; // Ensure key exists
         acc[key] = { ...item, id: key };
         return acc;
@@ -1352,5 +1336,6 @@ export async function migratePackingQuantities(): Promise<{ processed: number, u
 
     return { processed: processedCount, updated: updatedCount };
 }
+
 
 
