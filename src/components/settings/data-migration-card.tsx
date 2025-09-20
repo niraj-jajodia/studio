@@ -1,10 +1,11 @@
 
+
 "use client";
 
 import * as React from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { DatabaseZap, Loader2, AlertTriangle, Upload } from "lucide-react";
+import { DatabaseZap, Loader2, AlertTriangle, Upload, Trash2 } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,6 +29,7 @@ import { useToast } from "@/hooks/use-toast";
 import { recalculateAndSetCashExpenseTotals } from "@/data/cash-expense-data";
 import { Input } from "../ui/input";
 import { importLegacyProductionReport } from "@/data/production-reports-data";
+import { deleteAllOrders } from "@/data/firebase-data";
 import { Label } from "../ui/label";
 
 export function DataMigrationCard() {
@@ -48,6 +50,13 @@ export function DataMigrationCard() {
                 toast({
                     title: "Calculation Complete",
                     description: `Totals updated. Credit: ₹${totalCredit.toLocaleString()}, Debit: ₹${totalDebit.toLocaleString()}`,
+                });
+            } else if (type === 'delete-orders') {
+                const { deletedCount } = await deleteAllOrders();
+                 toast({
+                    title: "Deletion Complete",
+                    description: `${deletedCount} order(s) have been permanently deleted.`,
+                    variant: "destructive"
                 });
             }
         } catch (error: any) {
@@ -94,6 +103,13 @@ export function DataMigrationCard() {
             title: 'Recalculate Cash Expense Totals',
             description: 'Fix the total credit/debit dashboard amounts.',
             alertDescription: 'This will scan all existing cash expenses and recalculate the all-time total credit and debit amounts. This action cannot be undone.'
+        },
+        {
+            type: 'delete-orders',
+            title: 'Delete All Order Data',
+            description: 'Permanently delete all orders and related fulfillment data.',
+            alertDescription: 'This action will permanently erase all order history from the database. This is irreversible. Are you absolutely sure you want to proceed?',
+            variant: 'destructive'
         }
     ];
 
@@ -102,15 +118,18 @@ export function DataMigrationCard() {
             <AlertDialog open={alertState.isOpen} onOpenChange={(isOpen) => setAlertState({ isOpen, type: isOpen ? alertState.type : null })}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
-                        <AlertDialogTitle>Confirm Data Migration</AlertDialogTitle>
+                        <AlertDialogTitle>Confirm Data Action</AlertDialogTitle>
                         <AlertDialogDescription>
                             {migrationOptions.find(m => m.type === alertState.type)?.alertDescription}
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={() => handleRunMigration(alertState.type!)}>
-                            Run Migration
+                        <AlertDialogAction 
+                            onClick={() => handleRunMigration(alertState.type!)} 
+                            className={alertState.type === 'delete-orders' ? 'bg-destructive hover:bg-destructive/90' : ''}
+                        >
+                            Confirm Action
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
@@ -120,10 +139,10 @@ export function DataMigrationCard() {
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2">
-                           <AlertTriangle className="text-destructive"/> Migration Failed
+                           <AlertTriangle className="text-destructive"/> Action Failed
                         </DialogTitle>
                         <DialogDescription>
-                           There was an error trying to run the data migration. Please see the details below.
+                           There was an error trying to run the data script. Please see the details below.
                         </DialogDescription>
                     </DialogHeader>
                     <div className="p-4 bg-muted text-destructive rounded-md text-sm font-mono max-h-60 overflow-y-auto">
@@ -137,23 +156,23 @@ export function DataMigrationCard() {
 
             <Card>
                 <CardHeader>
-                    <CardTitle>Data Migration</CardTitle>
+                    <CardTitle>Data Management</CardTitle>
                     <CardDescription>
-                        Run one-time data fixes or updates for existing records.
+                        Run one-time data fixes, imports, or updates for existing records.
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                     {migrationOptions.map(option => (
                         <div key={option.type} className="flex items-center justify-between rounded-lg border p-4">
                             <div className="flex items-center gap-4">
-                                <DatabaseZap className="h-6 w-6 text-primary" />
+                                 {option.variant === 'destructive' ? <Trash2 className="h-6 w-6 text-destructive" /> : <DatabaseZap className="h-6 w-6 text-primary" />}
                                 <div>
                                     <p className="font-semibold">{option.title}</p>
                                     <p className="text-sm text-muted-foreground">{option.description}</p>
                                 </div>
                             </div>
-                            <Button onClick={() => setAlertState({ isOpen: true, type: option.type })} disabled={!!isMigrating}>
-                                {isMigrating === option.type ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <DatabaseZap className="mr-2 h-4 w-4" />}
+                            <Button variant={option.variant === 'destructive' ? 'destructive' : 'default'} onClick={() => setAlertState({ isOpen: true, type: option.type })} disabled={!!isMigrating}>
+                                {isMigrating === option.type ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : (option.variant === 'destructive' ? <Trash2 className="mr-2 h-4 w-4" /> : <DatabaseZap className="mr-2 h-4 w-4" />)}
                                 <span>Run</span>
                             </Button>
                         </div>

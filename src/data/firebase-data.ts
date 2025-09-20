@@ -554,7 +554,6 @@ export async function getUserDetails(uid: string, email?: string): Promise<UserD
   }
   
   // Fallback to email if UID lookup fails (for initial sign-in).
-  // This is a temporary measure for migration.
   if (email) {
     const safeEmail = email.replace(/\./g, ',');
     const emailRef = ref(db, `users/${safeEmail}`);
@@ -915,5 +914,20 @@ export async function runPackingQuantityMigration(): Promise<{ processed: number
 }
 
 
+export async function deleteAllOrders(): Promise<{ deletedCount: number }> {
+    const snapshot = await get(ordersRef);
+    if (!snapshot.exists()) {
+        return { deletedCount: 0 };
+    }
 
+    const orderCount = snapshot.size;
+    const updates: Record<string, null> = {
+        '/orders': null,
+        '/fulfillInventoryMapping': null,
+    };
+    
+    await update(ref(db), updates);
+
+    return { deletedCount: orderCount };
+}
 
