@@ -130,7 +130,7 @@ export default function PaperRollStockPage() {
     
     const handleExport = () => {
         if (!productConfig) return;
-        const headers = ["Design Name", "Width (ft)", "Total Procured (kg)", "Used Weight (kg)", "Damaged Weight (kg)", "Blocked Weight (kg)", "Inventory Adjustment (kg)"];
+        const headers = ["Design Name", "Width (ft)", "Total Procured (kg)", "Used (kg)", "Damaged (kg)", "Blocked (kg)", "Inv. Adj. (kg)"];
         
         const allCombinations = productConfig.designOptions.flatMap(design => 
             standardWidths.map(width => ({
@@ -179,7 +179,7 @@ export default function PaperRollStockPage() {
                 if (lines.length < 2) throw new Error("CSV file is empty or has no data rows.");
 
                 const headers = lines[0].trim().split(',').map(h => h.replace(/"/g, '').trim());
-                const expectedHeaders = ["Design Name", "Width (ft)", "Total Procured (kg)", "Used Weight (kg)", "Damaged Weight (kg)", "Blocked Weight (kg)", "Inventory Adjustment (kg)"];
+                const expectedHeaders = ["Design Name", "Width (ft)", "Total Procured (kg)", "Used (kg)", "Damaged (kg)", "Blocked (kg)", "Inv. Adj. (kg)"];
                 if (headers.length !== expectedHeaders.length || !headers.every((h, i) => h === expectedHeaders[i])) {
                      throw new Error("Invalid CSV headers. Expected: " + expectedHeaders.join(', '));
                 }
