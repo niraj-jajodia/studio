@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import { db, storage, productionPlanRef } from "@/lib/firebase";
@@ -643,10 +644,8 @@ export async function importLegacyProductionReport(
 
 
 export async function markUnreportedDaysAsShutdown(): Promise<{ markedCount: number }> {
-    const [allReports, planDatesSnapshot] = await Promise.all([
-        getProductionReports(),
-        get(productionPlanRef)
-    ]);
+    const planDatesSnapshot = await get(productionPlanRef);
+    const planDates = planDatesSnapshot.exists() ? planDatesSnapshot.val() : {};
     
     let markedCount = 0;
     const updates: Promise<void>[] = [];
@@ -654,18 +653,13 @@ export async function markUnreportedDaysAsShutdown(): Promise<{ markedCount: num
     const startDate = new Date('2023-10-01');
     const today = startOfDay(new Date());
 
-    const planDates = planDatesSnapshot.exists() ? planDatesSnapshot.val() : {};
-
     const datesToCheck = eachDayOfInterval({ start: startDate, end: today });
 
     for (const date of datesToCheck) {
         const dateString = format(date, 'yyyy-MM-dd');
         
-        const hasPlan = !!planDates[dateString];
-        const report = allReports[dateString];
-        const isAlreadyShutdown = report?.status === 'shutdown';
-        
-        if (!hasPlan && !isAlreadyShutdown) {
+        // If there's no entry for the date in productionPlan at all, mark as shutdown.
+        if (!planDates[dateString]) {
             const dayOfWeek = getDay(date); // 0 = Sunday, 1 = Monday
             const reason = dayOfWeek === 1 ? "Holiday" : "Shut Down";
             updates.push(setProductionShutdownStatus(date, true, reason));

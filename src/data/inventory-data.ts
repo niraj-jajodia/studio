@@ -103,18 +103,9 @@ export async function getPaperRollStock(): Promise<Record<string, PaperRollStock
 }
 
 export async function updatePaperRollStock(stockData: Record<string, PaperRollStockItem>): Promise<void> {
-     const updatesToSave: Record<string, any> = {};
+    const updatesToSave: Record<string, any> = {};
     Object.keys(stockData).forEach(key => {
-        const item = stockData[key];
-        updatesToSave[item.key] = {
-            designName: item.designName,
-            width: item.width,
-            totalProcured: item.totalProcured || 0,
-            usedWeight: item.usedWeight || 0,
-            damagedWeight: item.damagedWeight || 0,
-            blockedWeight: item.blockedWeight || 0,
-            inventoryAdjustment: item.inventoryAdjustment || 0,
-        };
+        updatesToSave[key] = stockData[key];
     });
     return update(paperRollStockRef, updatesToSave);
 }
@@ -1336,6 +1327,7 @@ export async function migratePackingQuantities(): Promise<{ processed: number, u
 
     return { processed: processedCount, updated: updatedCount };
 }
+
 
 
 
