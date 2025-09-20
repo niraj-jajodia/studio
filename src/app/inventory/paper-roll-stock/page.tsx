@@ -392,10 +392,10 @@ export default function PaperRollStockPage() {
                                         <TableRow key={item.key}>
                                             <TableCell className="font-medium">{item.designName}</TableCell>
                                             <TableCell>{item.width}</TableCell>
-                                            <TableCell>{item.totalProcured || 0}</TableCell>
-                                            <TableCell>{item.usedWeight || 0}</TableCell>
-                                            <TableCell>{item.damagedWeight || 0}</TableCell>
-                                            <TableCell>{item.blockedWeight || 0}</TableCell>
+                                            <TableCell>{(item.totalProcured || 0).toFixed(2)}</TableCell>
+                                            <TableCell>{(item.usedWeight || 0).toFixed(2)}</TableCell>
+                                            <TableCell>{(item.damagedWeight || 0).toFixed(2)}</TableCell>
+                                            <TableCell>{(item.blockedWeight || 0).toFixed(2)}</TableCell>
                                             <TableCell>
                                                 <Input
                                                     type="number"
@@ -404,8 +404,8 @@ export default function PaperRollStockPage() {
                                                     className="w-24"
                                                 />
                                             </TableCell>
-                                            <TableCell className="font-semibold">{item.grossWeight}</TableCell>
-                                            <TableCell className="font-semibold text-primary">{item.netWeight}</TableCell>
+                                            <TableCell className="font-semibold">{item.grossWeight.toFixed(2)}</TableCell>
+                                            <TableCell className="font-semibold text-primary">{item.netWeight.toFixed(2)}</TableCell>
                                         </TableRow>
                                     ))}
                                      {displayData.length === 0 && (
