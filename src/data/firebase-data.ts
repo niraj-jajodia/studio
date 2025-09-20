@@ -269,24 +269,6 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
 
 const savableObject = (obj: any) => JSON.parse(JSON.stringify(obj));
 
-
-export async function deleteAllOrders(): Promise<{ deletedCount: number }> {
-    const snapshot = await get(ordersRef);
-    if (!snapshot.exists()) {
-        return { deletedCount: 0 };
-    }
-
-    const orderCount = snapshot.size;
-    const updates: Record<string, null> = {
-        '/orders': null,
-        '/fulfillInventoryMapping': null,
-    };
-    
-    await update(ref(db), updates);
-
-    return { deletedCount: orderCount };
-}
-
 export async function uploadOrderFile(orderId: string, file: File, fileType: 'loadingSlip' | 'invoice'): Promise<string> {
     const filePath = `orders/${orderId}/${fileType}/${file.name}`;
     const fileStorageRef = storageRef(storage, filePath);
@@ -974,13 +956,25 @@ export async function parseAndCreateOrders(
     const customerMap = new Map(customers.map(c => [c.name.toLowerCase(), c.id]));
     let createdCount = 0;
     
-    // Helper to parse DD-MM-YYYY
+    // Helper to parse DD-MM-YYYY or other common formats
     const parseDate = (dateString: string): Date => {
-        const parts = dateString.match(/(\d+)[-/](\d+)[-/](\d+)/);
-        if (!parts) return new Date(dateString); // Fallback to direct parsing
-        const [, day, month, year] = parts;
-        // Reassemble as YYYY-MM-DD which is reliably parsed
-        return new Date(`${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}T00:00:00`);
+        if (!dateString) throw new Error("Date string is empty.");
+        const parts = dateString.match(/(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})/);
+        if (parts) {
+            const day = parseInt(parts[1], 10);
+            const month = parseInt(parts[2], 10) - 1; // Month is 0-indexed in JS
+            let year = parseInt(parts[3], 10);
+            if (year < 100) {
+                year += 2000; // Assume 21st century for 2-digit years
+            }
+            const date = new Date(Date.UTC(year, month, day)); // Use UTC to avoid timezone issues
+            if (!isNaN(date.getTime())) return date;
+        }
+        // Fallback for other formats like YYYY-MM-DD
+        const fallbackDate = new Date(dateString);
+        if (!isNaN(fallbackDate.getTime())) return fallbackDate;
+        
+        throw new Error(`Could not parse date: "${dateString}"`);
     };
 
     // Group rows by Order Date and Customer Name
