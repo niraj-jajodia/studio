@@ -524,7 +524,6 @@ export async function importLegacyProductionReport(
     
     setProgress({ processed: 0, total: dataRows.length });
 
-    const productConfig = await getProductConfig();
     const allUpdates: Record<string, any> = {};
     const processedDates = new Set<string>();
 
@@ -581,6 +580,17 @@ export async function importLegacyProductionReport(
         }
 
     } else if (machineType === 'press') {
+        const productConfig = await getProductConfig();
+        const readyStockSnapshot = await get(query(ref(db, 'inventory/readyBoardStock'), orderByChild('orderId'), equalTo('Stock')));
+        const genericStockItems: Record<string, ReadyBoardStockItem> = readyStockSnapshot.exists() ? readyStockSnapshot.val() : {};
+        
+        const genericStockMap = new Map<string, string>(); // specKey -> stockId
+        for(const id in genericStockItems) {
+            const item = genericStockItems[id];
+            const specKey = `${item.boardType}-${item.thickness}-${item.size}-${item.lamination}-${item.laminateFinish || ''}-${item.pvc || ''}-${item.side1Design || ''}-${item.side2Design || ''}`;
+            genericStockMap.set(specKey, id);
+        }
+
         // Headers: Date, Machine, Board Type, Thickness, Size, Lamination, Design 1, Design 2, Finish, PVC, Produced Qty, B-Grade Qty, Notes
         for (const [i, line] of dataRows.entries()) {
             const values = line.trim().split(',');
@@ -635,9 +645,26 @@ export async function importLegacyProductionReport(
             allUpdates[`production-reports/${dateString}/${machine}/${planId}`] = { ...reportEntry, planEntry };
             allUpdates[`productionPlan/${dateString}/${machine}/${planId}`] = planEntry;
 
-            // Update Inventory
-            const readyStockId = await findOrCreateGenericReadyStock({ ...itemSpec });
-            allUpdates[`inventory/readyBoardStock/${readyStockId}/readyQuantity`] = increment(reportEntry.producedQty || 0);
+            // Update Inventory (optimized)
+            const specKey = `${itemSpec.boardType}-${itemSpec.thickness}-${itemSpec.size}-${itemSpec.lamination}-${itemSpec.laminateFinish || ''}-${itemSpec.pvc || ''}-${itemSpec.side1Design || ''}-${itemSpec.side2Design || ''}`;
+            let genericStockId = genericStockMap.get(specKey);
+
+            if (!genericStockId) {
+                const newStockRef = push(ref(db, 'inventory/readyBoardStock'));
+                genericStockId = newStockRef.key!;
+                genericStockMap.set(specKey, genericStockId); // Cache it for next rows
+                const newStockItem: ReadyBoardStockItem = {
+                    ...itemSpec,
+                    id: genericStockId,
+                    orderId: 'Stock',
+                    readyQuantity: 0,
+                    orderQuantity: 0,
+                    createdAt: new Date().toISOString(),
+                };
+                allUpdates[`inventory/readyBoardStock/${genericStockId}`] = newStockItem;
+            }
+            
+            allUpdates[`inventory/readyBoardStock/${genericStockId}/readyQuantity`] = increment(reportEntry.producedQty || 0);
             
             const rawBoardKey = getStockKeyForRawBoardItem(itemSpec);
             allUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(reportEntry.producedQty || 0);

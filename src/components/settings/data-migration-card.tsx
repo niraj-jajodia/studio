@@ -103,7 +103,6 @@ export function DataMigrationCard() {
 
         setIsMigrating(`import-${dataType}`);
         setErrorDetails(null);
-        setImportProgress({ processed: 0, total: 1 });
         
         try {
             if (dataType === 'orders') {
