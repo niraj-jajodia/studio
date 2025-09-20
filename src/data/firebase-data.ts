@@ -1,4 +1,5 @@
 
+
 // @ts-nocheck
 import { db, storage } from "@/lib/firebase";
 import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem, BoardPhoto, StockAllocation, OrderItem, FulfillInventoryMapping, Notification, Certificate, DailyCashExpense, CashExpenseTotals, DispatchPlan, ProductionPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, DryerPlanEntry, KettlePlanEntry, FulfillPaperInventoryMapping, ProductionReportEntry, Vehicle, VehiclePaymentRequest } from "@/lib/types";
@@ -269,26 +270,21 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
 const savableObject = (obj: any) => JSON.parse(JSON.stringify(obj));
 
 
-export async function deleteOrderFirebase(orderId: string): Promise<void> {
-    const orderRef = ref(db, `orders/${orderId}`);
-    const snapshot = await get(orderRef);
-    const updates: Record<string, any> = {};
-
-    if (snapshot.exists()) {
-        const orderData: Order = toOrder(orderId, snapshot.val());
-        
-        const stockUpdates = await updateRawBoardStockForOrderEdit(orderData.items, []);
-        Object.assign(updates, stockUpdates);
-        
-        for (const item of orderData.items) {
-            if (item.isFulfilledFromStock) {
-                await revertReadyBoardStockQuantity(orderData.id, item.id!);
-            }
-        }
+export async function deleteAllOrders(): Promise<{ deletedCount: number }> {
+    const snapshot = await get(ordersRef);
+    if (!snapshot.exists()) {
+        return { deletedCount: 0 };
     }
+
+    const orderCount = snapshot.size;
+    const updates: Record<string, null> = {
+        '/orders': null,
+        '/fulfillInventoryMapping': null,
+    };
     
-    updates[`orders/${orderId}`] = null;
-    return update(ref(db), updates);
+    await update(ref(db), updates);
+
+    return { deletedCount: orderCount };
 }
 
 export async function uploadOrderFile(orderId: string, file: File, fileType: 'loadingSlip' | 'invoice'): Promise<string> {
@@ -978,6 +974,15 @@ export async function parseAndCreateOrders(
     const customerMap = new Map(customers.map(c => [c.name.toLowerCase(), c.id]));
     let createdCount = 0;
     
+    // Helper to parse DD-MM-YYYY
+    const parseDate = (dateString: string): Date => {
+        const parts = dateString.match(/(\d+)[-/](\d+)[-/](\d+)/);
+        if (!parts) return new Date(dateString); // Fallback to direct parsing
+        const [, day, month, year] = parts;
+        // Reassemble as YYYY-MM-DD which is reliably parsed
+        return new Date(`${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}T00:00:00`);
+    };
+
     // Group rows by Order Date and Customer Name
     const ordersMap = new Map<string, any[]>();
     for (let i = 1; i < lines.length; i++) {
@@ -1003,12 +1008,12 @@ export async function parseAndCreateOrders(
              customerMap.set(customerName.toLowerCase(), customerId);
         }
         
-        const orderDate = new Date(orderDateStr);
+        const orderDate = parseDate(orderDateStr);
         if (isNaN(orderDate.getTime())) {
             throw new Error(`Invalid Order Date on one of the rows for customer "${customerName}": "${orderDateStr}"`);
         }
         
-        const expectedDispatchDate = new Date(expectedDispatchDateStr);
+        const expectedDispatchDate = parseDate(expectedDispatchDateStr);
          if (isNaN(expectedDispatchDate.getTime())) {
             throw new Error(`Invalid Expected Dispatch Date on one of the rows for customer "${customerName}": "${expectedDispatchDateStr}"`);
         }
