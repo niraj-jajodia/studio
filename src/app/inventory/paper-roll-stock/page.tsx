@@ -171,69 +171,68 @@ export default function PaperRollStockPage() {
         const file = event.target.files?.[0];
         if (!file) return;
 
-        setImportProgress({ processed: 0, total: 1 }); // Indicate start
-
         const reader = new FileReader();
-        reader.onload = async (e) => {
-            const text = e.target?.result as string;
+        reader.onload = (e) => {
             try {
-                if (!productConfig) throw new Error("Product configuration not loaded yet.");
-
+                if (!e.target?.result) {
+                    throw new Error("Could not read file content.");
+                }
+                const text = e.target.result as string;
                 const lines = text.split('\n').filter(line => line.trim() !== '');
-                if (lines.length < 2) throw new Error("CSV file is empty or has no data rows.");
 
-                const headers = lines[0].trim().split(',').map(h => h.replace(/"/g, '').trim());
+                if (lines.length < 2) {
+                    throw new Error("CSV file is empty or has no data rows.");
+                }
+                
+                const headers = lines[0].split(',').map(h => h.trim().replace(/"/g, ''));
                 const expectedHeaders = ["Design Name", "Width (ft)", "Total Procured (kg)", "Used (kg)", "Damaged (kg)", "Blocked (kg)", "Inv. Adj. (kg)"];
-                if (headers.length !== expectedHeaders.length || !headers.every((h, i) => h === expectedHeaders[i])) {
-                     throw new Error("Invalid CSV headers. Expected: " + expectedHeaders.join(', '));
+                const headerMap: Record<string, number> = {};
+                
+                headers.forEach((header, index) => {
+                    headerMap[header] = index;
+                });
+                
+                for (const h of expectedHeaders) {
+                    if (headerMap[h] === undefined) {
+                        throw new Error(`Missing expected header in CSV: "${h}". Please use the exported template.`);
+                    }
                 }
 
-                setImportProgress({ processed: 0, total: lines.length - 1 });
-
                 const newStockData: Record<string, PaperRollStockItem> = {};
-                const validDesignNames = new Set(productConfig.designOptions.map(d => d.value));
-                const uniqueKeys = new Set<string>();
+                const validDesignNames = new Set((productConfig?.designOptions || []).map(d => d.value));
 
                 for (let i = 1; i < lines.length; i++) {
-                    const values = lines[i].trim().split(',').map(v => v.replace(/"/g, '').trim());
-                    const rowData = headers.reduce((obj, header, index) => {
-                        obj[header] = values[index];
-                        return obj;
-                    }, {} as Record<string, string>);
-
-                    const designName = rowData["Design Name"];
-                    const width = rowData["Width (ft)"];
+                    const values = lines[i].split(',').map(v => v.trim().replace(/"/g, ''));
+                    if (values.length !== headers.length) continue; // Skip malformed rows
+                    
+                    const designName = values[headerMap["Design Name"]];
+                    const width = Number(values[headerMap["Width (ft)"]]);
                     
                     if (!validDesignNames.has(designName)) {
-                         throw new Error(`Invalid Design Name in CSV on row ${i+1}: "${designName}". Please ensure it exists in the product configuration.`);
+                        console.warn(`Skipping row ${i + 1}: Invalid Design Name "${designName}"`);
+                        continue;
                     }
-
-                    const numericWidth = Number(width);
-                    if (![4, 3].includes(numericWidth)) {
-                         throw new Error(`Invalid Width in CSV on row ${i+1}: "${width}". It must be either 4 or 3.`);
+                    if (!standardWidths.includes(width)) {
+                        console.warn(`Skipping row ${i + 1}: Invalid Width "${width}"`);
+                        continue;
                     }
                     
-                    const key = createStockKey(designName, numericWidth);
-                     if (uniqueKeys.has(key)) {
-                        throw new Error(`Duplicate entry found in CSV on row ${i + 1} for Design: "${designName}" and Width: "${width}". Each combination must be unique.`);
-                    }
-                    uniqueKeys.add(key);
-
+                    const key = createStockKey(designName, width);
+                    
                     newStockData[key] = {
                         key,
                         designName,
-                        width: numericWidth,
-                        totalProcured: Number(rowData["Total Procured (kg)"]) || 0,
-                        usedWeight: Number(rowData["Used (kg)"]) || 0,
-                        damagedWeight: Number(rowData["Damaged (kg)"]) || 0,
-                        blockedWeight: Number(rowData["Blocked (kg)"]) || 0,
-                        inventoryAdjustment: Number(rowData["Inv. Adj. (kg)"]) || 0,
+                        width,
+                        totalProcured: Number(values[headerMap["Total Procured (kg)"]]) || 0,
+                        usedWeight: Number(values[headerMap["Used (kg)"]]) || 0,
+                        damagedWeight: Number(values[headerMap["Damaged (kg)"]]) || 0,
+                        blockedWeight: Number(values[headerMap["Blocked (kg)"]]) || 0,
+                        inventoryAdjustment: Number(values[headerMap["Inv. Adj. (kg)"]]) || 0,
                     };
-                    setImportProgress(prev => prev ? { ...prev, processed: i } : prev);
                 }
                 
                 setStockData(newStockData);
-                toast({ title: "Import Successful", description: "Stock levels loaded from CSV. Please review and save." });
+                toast({ title: "Import Successful", description: "Stock data loaded from CSV. Please review and save." });
 
             } catch (error: any) {
                 toast({ title: "Import Failed", description: error.message, variant: "destructive" });
@@ -241,8 +240,10 @@ export default function PaperRollStockPage() {
                  if (importInputRef.current) {
                     importInputRef.current.value = "";
                 }
-                setImportProgress(null);
             }
+        };
+        reader.onerror = () => {
+             toast({ title: "Import Failed", description: "Could not read the selected file.", variant: "destructive" });
         }
         reader.readAsText(file);
     };
@@ -341,7 +342,7 @@ export default function PaperRollStockPage() {
                                         </TooltipContent>
                                     </Tooltip>
                                     <Tooltip>
-                                        <TooltipTrigger asChild>
+                                        <TooltipTrigger as Child>
                                             <Button variant="outline" size="icon" onClick={handleExport}>
                                                 <Download />
                                             </Button>
@@ -351,7 +352,7 @@ export default function PaperRollStockPage() {
                                         </TooltipContent>
                                     </Tooltip>
                                     <Tooltip>
-                                        <TooltipTrigger asChild>
+                                        <TooltipTrigger as Child>
                                             <Button onClick={handleSave} disabled={saving}>
                                                 {saving ? <Loader2 className="animate-spin" /> : <Save />}
                                             </Button>
@@ -425,3 +426,5 @@ export default function PaperRollStockPage() {
         </MainLayout>
     );
 }
+
+    
