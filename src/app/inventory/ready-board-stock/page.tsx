@@ -153,10 +153,10 @@ export default function ReadyBoardStockPage() {
     const handleSave = async () => {
         setSaving(true);
         try {
-            const updatesToSave: Record<string, ReadyBoardStockItem> = {};
-            stockData.forEach(item => {
-                updatesToSave[item.id] = item;
-            });
+            const updatesToSave = stockData.reduce((acc, item) => {
+                acc[item.id] = item;
+                return acc;
+            }, {} as Record<string, ReadyBoardStockItem>);
             await setReadyBoardStock(updatesToSave);
             toast({ title: "Success", description: "Ready stock levels saved." });
         } catch (e) {
@@ -234,7 +234,7 @@ export default function ReadyBoardStockPage() {
 
                 for (let i = 1; i < lines.length; i++) {
                     const values = lines[i].trim().split(',').map(v => v.replace(/"/g, '').trim());
-                     const [orderId, customerName, orderItemId, boardType, thicknessStr, size, side1Design, side2Design, lamination, finish, pvc, orderQuantityStr, readyQuantityStr] = values;
+                    const [orderId, customerName, orderItemId, boardType, thicknessStr, size, side1Design, side2Design, lamination, finish, pvc, orderQuantityStr, readyQuantityStr] = values;
                     
                     const rowNum = i + 1;
                     const thickness = Number(thicknessStr);
@@ -285,7 +285,7 @@ export default function ReadyBoardStockPage() {
                 toast({ title: "Import Successful", description: "Ready stock data loaded from CSV. Please review and save." });
 
             } catch (error: any) {
-                toast({ title: "Import Failed", description: error.message, variant: "destructive" });
+                toast({ title: "Import Failed", description: error.message, variant: "destructive", duration: 10000 });
             } finally {
                  if (importInputRef.current) {
                     importInputRef.current.value = "";
@@ -736,3 +736,5 @@ export default function ReadyBoardStockPage() {
         </MainLayout>
     );
 }
+
+    
