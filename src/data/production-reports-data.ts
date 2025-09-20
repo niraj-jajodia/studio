@@ -1,3 +1,4 @@
+
 "use client";
 
 import { db, storage } from "@/lib/firebase";
@@ -6,7 +7,7 @@ import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "fi
 import { format, parse, parseISO, getDay, isBefore } from "date-fns";
 import type { ProductionReportEntry, DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, ReadyBoardStockItem, Order, OrderItem, FulfillPaperInventoryMapping, KettlePlanEntry, ReportChemicalUsage, PlanAttachment, AcRoomPaperStockItem, ProductConfig } from "@/lib/types";
 import { addReadyBoardStock, updateReadyBoardStockQuantity, deleteReadyBoardStock, findOrCreateGenericReadyStock, incrementReadyBoardStockQuantity, getStockKeyForRawBoardItem, createStockKey, getPaperRollStock, getAcRoomPaperStock } from "./inventory-data";
-import { calculateWeight, findMappingByPlanId, getProductionPlanDates } from "./production-plan-data";
+import { calculateWeight, findMappingByPlanId, getProductionPlanDates, productionPlanRef } from "./production-plan-data";
 import { getProductConfig, getOrderByIdFirebase, updateOrderFirebase } from "./firebase-data";
 import { getDryerPlanEntry, getPress1PlanEntry, getPress2PlanEntry, getPackingPlanEntry, getKettlePlanEntries } from "./production-plan-data";
 
@@ -511,7 +512,7 @@ export async function setProductionShutdownStatus(date: Date, isShutdown: boolea
 export async function importLegacyProductionReport(
     file: File, 
     dataType: 'dryer' | 'press',
-    setProgress: (progress: { processed: number; total: number } | null) => setProgress
+    setProgress: (progress: { processed: number; total: number } | null) => void
 ): Promise<{ processed: number }> {
     const text = await file.text();
     const lines = text.split(/\r?\n/).filter(line => line.trim() !== '');
