@@ -28,7 +28,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { recalculateAndSetCashExpenseTotals } from "@/data/cash-expense-data";
 import { Input } from "../ui/input";
-import { importLegacyProductionReport } from "@/data/production-reports-data";
+import { importLegacyProductionReport, markUnreportedDaysAsShutdown } from "@/data/production-reports-data";
 import { deleteAllOrders, deleteAllProductionData, deleteAllDispatchData, deleteAllCustomers, getProductConfig, getCustomersFirebase, parseAndCreateOrders, getOrdersFirebase } from "@/data/firebase-data";
 import { Label } from "../ui/label";
 import { useAuth } from "@/context/auth-context";
@@ -54,6 +54,12 @@ export function DataMigrationCard() {
                 toast({
                     title: "Calculation Complete",
                     description: `Totals updated. Credit: ₹${totalCredit.toLocaleString()}, Debit: ₹${totalDebit.toLocaleString()}`,
+                });
+            } else if (type === 'mark-shutdown') {
+                const { markedCount } = await markUnreportedDaysAsShutdown();
+                toast({
+                    title: "Marking Complete",
+                    description: `${markedCount} previously unreported day(s) have been marked as Shut Down.`,
                 });
             } else if (type === 'delete-orders') {
                 const { deletedCount } = await deleteAllOrders();
@@ -136,6 +142,12 @@ export function DataMigrationCard() {
             title: 'Recalculate Cash Expense Totals',
             description: 'Fix the total credit/debit dashboard amounts.',
             alertDescription: 'This will scan all existing cash expenses and recalculate the all-time total credit and debit amounts. This action cannot be undone.'
+        },
+        {
+            type: 'mark-shutdown',
+            title: 'Mark Unreported Days as Shutdown',
+            description: 'Mark days with production plans but no reports as "Shut Down".',
+            alertDescription: 'This will find all dates with a production plan but no dryer or press reports, and mark them as shutdown. Mondays will be marked as "Holiday". This action is irreversible.'
         },
         {
             type: 'delete-orders',

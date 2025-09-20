@@ -1,13 +1,14 @@
 
+
 "use client";
 
 import { db, storage } from "@/lib/firebase";
 import { get, ref, remove, set, update, increment, query, orderByChild, equalTo, push } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
-import { format, parse, parseISO } from "date-fns";
+import { format, parse, parseISO, getDay } from "date-fns";
 import type { ProductionReportEntry, DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, ReadyBoardStockItem, Order, OrderItem, FulfillPaperInventoryMapping, KettlePlanEntry, ReportChemicalUsage, PlanAttachment, AcRoomPaperStockItem, ProductConfig } from "@/lib/types";
 import { addReadyBoardStock, updateReadyBoardStockQuantity, deleteReadyBoardStock, findOrCreateGenericReadyStock, incrementReadyBoardStockQuantity, getStockKeyForRawBoardItem, createStockKey, getPaperRollStock, getAcRoomPaperStock } from "./inventory-data";
-import { calculateWeight, findMappingByPlanId } from "./production-plan-data";
+import { calculateWeight, findMappingByPlanId, getProductionPlanDates } from "./production-plan-data";
 import { getProductConfig, getOrderByIdFirebase, updateOrderFirebase } from "./firebase-data";
 import { getDryerPlanEntry, getPress1PlanEntry, getPress2PlanEntry, getPackingPlanEntry, getKettlePlanEntries } from "./production-plan-data";
 
@@ -511,7 +512,7 @@ export async function setProductionShutdownStatus(date: Date, isShutdown: boolea
 
 export async function importLegacyProductionReport(
     file: File, 
-    machineType: 'dryer' | 'press',
+    dataType: 'dryer' | 'press',
     setProgress: (progress: { processed: number; total: number } | null) => void
 ): Promise<{ processed: number }> {
     const text = await file.text();
@@ -526,7 +527,7 @@ export async function importLegacyProductionReport(
     const allUpdates: Record<string, any> = {};
     const processedDates = new Set<string>();
 
-    if (machineType === 'dryer') {
+    if (dataType === 'dryer') {
         // Headers: Date, Design Name, Width, Paper Size, Produced Qty, Paper Used, Paper Wastage, Notes
         for (const [i, line] of dataRows.entries()) {
             const values = line.trim().split(',');
@@ -571,7 +572,7 @@ export async function importLegacyProductionReport(
             setProgress({ processed: i + 1, total: dataRows.length });
         }
 
-    } else if (machineType === 'press') {
+    } else if (dataType === 'press') {
         // Headers: Date, Machine, Board Type, Thickness, Size, Lamination, Design 1, Design 2, Finish, PVC, Produced Qty, B-Grade Qty, Notes
         for (const [i, line] of dataRows.entries()) {
             const values = line.trim().split(',');
@@ -639,4 +640,39 @@ export async function importLegacyProductionReport(
     await update(ref(db), allUpdates);
     
     return { processed: dataRows.length };
+}
+
+
+export async function markUnreportedDaysAsShutdown(): Promise<{ markedCount: number }> {
+    const allReports = await getProductionReports();
+    const allPlanDates = await getProductionPlanDates();
+    let markedCount = 0;
+
+    const updates: Promise<void>[] = [];
+
+    for (const dateString in allPlanDates) {
+        if (allPlanDates[dateString]) {
+            const dailyReport = allReports[dateString];
+            const hasDryerReport = dailyReport && dailyReport.dryer && Object.keys(dailyReport.dryer).length > 0;
+            const hasPress1Report = dailyReport && dailyReport.press1 && Object.keys(dailyReport.press1).length > 0;
+            const hasPress2Report = dailyReport && dailyReport.press2 && Object.keys(dailyReport.press2).length > 0;
+
+            // If it's already shutdown, skip it
+            if (dailyReport?.status === 'shutdown') {
+                continue;
+            }
+
+            if (!hasDryerReport && !hasPress1Report && !hasPress2Report) {
+                const date = parseISO(dateString);
+                const dayOfWeek = getDay(date); // 0 = Sunday, 1 = Monday
+                const reason = dayOfWeek === 1 ? "Holiday" : "Shut Down";
+                
+                updates.push(setProductionShutdownStatus(date, true, reason));
+                markedCount++;
+            }
+        }
+    }
+
+    await Promise.all(updates);
+    return { markedCount };
 }
