@@ -121,6 +121,13 @@ export function ProductionTrendsChart({ reports }: { reports: Record<string, Rep
         { name: "B-Grade Production", dataKey: "bGradeProduction", color: COLORS[4] },
         { name: "Paper Wastage (kg)", dataKey: "paperWastage", color: COLORS[5] },
     ];
+    
+    const tooltipFormatter = (value: number, name: string) => {
+        if (name === "Paper Wastage (kg)") {
+            return `${value.toFixed(2)} kg`;
+        }
+        return `${value.toLocaleString()} pcs`;
+    };
 
   return (
     <>
@@ -156,11 +163,12 @@ export function ProductionTrendsChart({ reports }: { reports: Record<string, Rep
                     <XAxis dataKey="month" tick={{ fontSize: 10 }} />
                     <YAxis tick={{ fontSize: 10 }} />
                     <Tooltip 
-                         contentStyle={{
+                        contentStyle={{
                             background: "hsl(var(--background))",
                             borderColor: "hsl(var(--border))",
                             fontSize: "12px"
                         }}
+                        formatter={tooltipFormatter}
                     />
                     <Legend wrapperStyle={{ fontSize: "12px" }} />
                     {metrics.map(metric => (
