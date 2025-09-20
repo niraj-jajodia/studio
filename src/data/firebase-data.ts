@@ -978,10 +978,10 @@ export async function parseAndCreateOrders(
     
     const parseDate = (dateString: string, fieldName: string, rowNum: number): Date => {
         if (!dateString || dateString.trim() === '') {
-            throw new Error(`Invalid ${fieldName} on row ${rowNum}: date string is empty.`);
+             throw new Error(`Invalid ${fieldName} on row ${rowNum}: date string is empty.`);
         }
         
-        // Match DD-MM-YYYY or DD/MM/YYYY and convert to YYYY-MM-DD
+        // Match DD-MM-YYYY or DD/MM/YYYY and convert to YYYY-MM-DD for reliable parsing
         const parts = dateString.match(/(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})/);
         let parsableDateString = dateString;
         if (parts) {
@@ -1024,14 +1024,6 @@ export async function parseAndCreateOrders(
     for (const [key, rows] of ordersMap.entries()) {
         const firstRow = rows[0];
         const [orderDateStr, customerName, contactNumber, expectedDispatchDateStr] = firstRow;
-        
-        if (!orderDateStr || orderDateStr.trim() === '') {
-             throw new Error(`Order Date is empty for customer "${customerName}" on row ${processedRows + 2}.`);
-        }
-        if (!expectedDispatchDateStr || expectedDispatchDateStr.trim() === '') {
-             throw new Error(`Expected Dispatch Date is empty for customer "${customerName}" on row ${processedRows + 2}.`);
-        }
-
 
         let customerId = customerMap.get(customerName.toLowerCase());
         if (!customerId) {
@@ -1067,7 +1059,14 @@ export async function parseAndCreateOrders(
         
         // Determine order status
         const isAllDispatched = items.every(item => item.orderItemStatus === 'Dispatched');
-        const finalStatus = isAllDispatched ? 'dispatched' : 'draft';
+        const hasDraftItems = items.some(item => item.orderItemStatus === 'Draft');
+
+        let finalStatus: OrderStatus = 'draft';
+        if (isAllDispatched) {
+            finalStatus = 'dispatched';
+        } else if (hasDraftItems) {
+            finalStatus = 'active';
+        }
 
         const newOrder: Omit<Order, 'id'> = {
             customerName,
