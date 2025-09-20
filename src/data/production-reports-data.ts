@@ -1,11 +1,9 @@
-
-
 "use client";
 
 import { db, storage } from "@/lib/firebase";
 import { get, ref, remove, set, update, increment, query, orderByChild, equalTo, push } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
-import { format, parse, parseISO, getDay } from "date-fns";
+import { format, parse, parseISO, getDay, isBefore } from "date-fns";
 import type { ProductionReportEntry, DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, ReadyBoardStockItem, Order, OrderItem, FulfillPaperInventoryMapping, KettlePlanEntry, ReportChemicalUsage, PlanAttachment, AcRoomPaperStockItem, ProductConfig } from "@/lib/types";
 import { addReadyBoardStock, updateReadyBoardStockQuantity, deleteReadyBoardStock, findOrCreateGenericReadyStock, incrementReadyBoardStockQuantity, getStockKeyForRawBoardItem, createStockKey, getPaperRollStock, getAcRoomPaperStock } from "./inventory-data";
 import { calculateWeight, findMappingByPlanId, getProductionPlanDates } from "./production-plan-data";
@@ -513,7 +511,7 @@ export async function setProductionShutdownStatus(date: Date, isShutdown: boolea
 export async function importLegacyProductionReport(
     file: File, 
     dataType: 'dryer' | 'press',
-    setProgress: (progress: { processed: number; total: number } | null) => void
+    setProgress: (progress: { processed: number; total: number } | null) => setProgress
 ): Promise<{ processed: number }> {
     const text = await file.text();
     const lines = text.split(/\r?\n/).filter(line => line.trim() !== '');
@@ -644,30 +642,41 @@ export async function importLegacyProductionReport(
 
 
 export async function markUnreportedDaysAsShutdown(): Promise<{ markedCount: number }> {
-    const allReports = await getProductionReports();
-    const allPlanDates = await getProductionPlanDates();
+    const allReportsSnapshot = await get(productionReportsRef);
+    const allPlanSnapshot = await get(productionPlanRef);
+    
+    const allReports = allReportsSnapshot.exists() ? allReportsSnapshot.val() : {};
+    const allPlanDates = allPlanSnapshot.exists() ? allPlanSnapshot.val() : {};
     let markedCount = 0;
-
+    
     const updates: Promise<void>[] = [];
+    const startDate = new Date('2023-10-01');
 
     for (const dateString in allPlanDates) {
-        if (allPlanDates[dateString]) {
+        const planDate = parseISO(dateString);
+        if (isBefore(planDate, startDate)) {
+            continue; // Skip dates before Oct 1, 2023
+        }
+
+        const dailyPlan = allPlanDates[dateString];
+        // Check if there is a meaningful plan (not just 'isFrozen' or 'attachments')
+        const hasPlanEntries = dailyPlan.dryer || dailyPlan.press1 || dailyPlan.press2 || dailyPlan.kettle || dailyPlan.packing;
+        
+        if (hasPlanEntries) {
             const dailyReport = allReports[dateString];
             const hasDryerReport = dailyReport && dailyReport.dryer && Object.keys(dailyReport.dryer).length > 0;
             const hasPress1Report = dailyReport && dailyReport.press1 && Object.keys(dailyReport.press1).length > 0;
             const hasPress2Report = dailyReport && dailyReport.press2 && Object.keys(dailyReport.press2).length > 0;
-
-            // If it's already shutdown, skip it
+            
             if (dailyReport?.status === 'shutdown') {
                 continue;
             }
 
             if (!hasDryerReport && !hasPress1Report && !hasPress2Report) {
-                const date = parseISO(dateString);
-                const dayOfWeek = getDay(date); // 0 = Sunday, 1 = Monday
+                const dayOfWeek = getDay(planDate); // 0 = Sunday, 1 = Monday
                 const reason = dayOfWeek === 1 ? "Holiday" : "Shut Down";
                 
-                updates.push(setProductionShutdownStatus(date, true, reason));
+                updates.push(setProductionShutdownStatus(planDate, true, reason));
                 markedCount++;
             }
         }
