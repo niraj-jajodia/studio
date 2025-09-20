@@ -212,7 +212,7 @@ export default function ReadyBoardStockPage() {
                 const headers = lines[0].trim().split(',').map(h => h.replace(/"/g, '').trim());
                 const expectedHeaders = ["Order ID", "Customer Name", "Order Item ID", "Board Type", "Thickness (mm)", "Size (ft)", "Design 1", "Design 2", "Lamination", "Finish", "PVC", "Order Quantity", "Ready Quantity"];
                 if (headers.length !== expectedHeaders.length || !headers.every((h, i) => h === expectedHeaders[i])) {
-                    throw new Error("Invalid CSV headers. Expected: " + expectedHeaders.join(', '));
+                    throw new Error(`Invalid CSV headers. Expected: ${expectedHeaders.join(', ')}`);
                 }
 
                 setImportProgress({ processed: 0, total: lines.length - 1 });
@@ -234,28 +234,30 @@ export default function ReadyBoardStockPage() {
 
                 for (let i = 1; i < lines.length; i++) {
                     const values = lines[i].trim().split(',').map(v => v.replace(/"/g, '').trim());
-                    const [orderId, customerName, orderItemId, boardType, thickness, size, side1Design, side2Design, lamination, finish, pvc, orderQuantity, readyQuantity] = values;
+                     const [orderId, customerName, orderItemId, boardType, thicknessStr, size, side1Design, side2Design, lamination, finish, pvc, orderQuantityStr, readyQuantityStr] = values;
+                    
+                    const rowNum = i + 1;
+                    const thickness = Number(thicknessStr);
+                    const orderQuantity = Number(orderQuantityStr);
+                    const readyQuantity = Number(readyQuantityStr);
 
-                    if (orderId.toLowerCase() !== 'stock' && !customerIdSet.has(orderId)) {
-                        // This check is slightly incorrect as we should be checking order IDs, not customer IDs
-                        // For now we will allow any string for orderId
-                    }
-
-                    if (!allProductOptions.boardType.has(boardType)) throw new Error(`Invalid Board Type on row ${i + 1}: "${boardType}".`);
-                    if (!allProductOptions.thickness.has(Number(thickness))) throw new Error(`Invalid Thickness on row ${i + 1}: "${thickness}".`);
-                    if (!allProductOptions.size.has(size)) throw new Error(`Invalid Size on row ${i + 1}: "${size}".`);
-                    if (!allProductOptions.lamination.has(lamination)) throw new Error(`Invalid Lamination on row ${i + 1}: "${lamination}".`);
-                    if (finish && !allProductOptions.finish.has(finish)) throw new Error(`Invalid Finish on row ${i + 1}: "${finish}".`);
-                    if (pvc && !allProductOptions.pvc.has(pvc)) throw new Error(`Invalid PVC on row ${i + 1}: "${pvc}".`);
-                    if (side1Design && !allProductOptions.design.has(side1Design)) throw new Error(`Invalid Design 1 on row ${i + 1}: "${side1Design}".`);
-                    if (side2Design && !allProductOptions.design.has(side2Design)) throw new Error(`Invalid Design 2 on row ${i + 1}: "${side2Design}".`);
+                    if (!allProductOptions.boardType.has(boardType)) throw new Error(`Row ${rowNum}: Invalid Board Type "${boardType}".`);
+                    if (isNaN(thickness) || !allProductOptions.thickness.has(thickness)) throw new Error(`Row ${rowNum}: Invalid Thickness "${thicknessStr}".`);
+                    if (!allProductOptions.size.has(size)) throw new Error(`Row ${rowNum}: Invalid Size "${size}".`);
+                    if (!allProductOptions.lamination.has(lamination)) throw new Error(`Row ${rowNum}: Invalid Lamination "${lamination}".`);
+                    if (finish && !allProductOptions.finish.has(finish)) throw new Error(`Row ${rowNum}: Invalid Finish "${finish}".`);
+                    if (pvc && !allProductOptions.pvc.has(pvc)) throw new Error(`Row ${rowNum}: Invalid PVC "${pvc}".`);
+                    if (side1Design && !allProductOptions.design.has(side1Design)) throw new Error(`Row ${rowNum}: Invalid Design 1 "${side1Design}".`);
+                    if (side2Design && !allProductOptions.design.has(side2Design)) throw new Error(`Row ${rowNum}: Invalid Design 2 "${side2Design}".`);
+                    if (isNaN(orderQuantity)) throw new Error(`Row ${rowNum}: Order Quantity "${orderQuantityStr}" is not a valid number.`);
+                    if (isNaN(readyQuantity)) throw new Error(`Row ${rowNum}: Ready Quantity "${readyQuantityStr}" is not a valid number.`);
                     
                     const uniqueKey = orderId.toLowerCase() === 'stock'
                         ? `stock-${boardType}-${thickness}-${size}-${lamination}-${side1Design}-${side2Design}-${finish}-${pvc}`.replace(/\./g, '_')
                         : `${orderId}-${orderItemId}`;
 
                      if (uniqueKeys.has(uniqueKey)) {
-                        throw new Error(`Duplicate entry found in CSV on row ${i + 1}. Each combination must be unique.`);
+                        throw new Error(`Row ${rowNum}: Duplicate entry found for this item combination. Each combination must be unique.`);
                     }
                     uniqueKeys.add(uniqueKey);
 
@@ -263,15 +265,15 @@ export default function ReadyBoardStockPage() {
                         id: uniqueKey,
                         orderId,
                         boardType,
-                        thickness: Number(thickness),
+                        thickness: thickness,
                         size,
                         side1Design,
                         side2Design,
                         lamination,
                         laminateFinish: finish,
                         pvc,
-                        orderQuantity: Number(orderQuantity),
-                        readyQuantity: Number(readyQuantity),
+                        orderQuantity: orderQuantity,
+                        readyQuantity: readyQuantity,
                         customerName,
                         orderItemId,
                         createdAt: new Date().toISOString()
@@ -410,7 +412,11 @@ export default function ReadyBoardStockPage() {
             ];
 
             // 4. Update state and save
-            await setReadyBoardStock(finalStockList);
+            await setReadyBoardStock(finalStockList.reduce((acc, item) => {
+                acc[item.id] = item;
+                return acc;
+            }, {} as Record<string, ReadyBoardStockItem>));
+
             setStockData(finalStockList);
 
             toast({ title: "Consolidation Complete", description: "Duplicate stock items merged and zero-quantity items removed." });
@@ -609,16 +615,16 @@ export default function ReadyBoardStockPage() {
                         </div>
                          {isFilterVisible && (
                             <div className="space-y-2 pt-4">
-                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                                    <Input placeholder="Filter by Order ID or Customer..." value={filters.text} onChange={(e) => handleFilterChange('text', e.target.value)} />
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                                    <Input placeholder="Filter by Order or Customer..." value={filters.text} onChange={(e) => handleFilterChange('text', e.target.value)} />
                                     <Input placeholder="Filter by Board Type..." value={filters.boardType} onChange={(e) => handleFilterChange('boardType', e.target.value)} />
                                     <Input placeholder="Filter by Thickness..." value={filters.thickness} onChange={(e) => handleFilterChange('thickness', e.target.value)} />
                                     <Input placeholder="Filter by Size..." value={filters.size} onChange={(e) => handleFilterChange('size', e.target.value)} />
+                                     <Input placeholder="Filter by Design..." value={filters.design} onChange={(e) => handleFilterChange('design', e.target.value)} />
                                 </div>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                                     <Input placeholder="Filter by Design..." value={filters.design} onChange={(e) => handleFilterChange('design', e.target.value)} className="lg:col-span-1" />
-                                    <Button variant="ghost" onClick={handleResetFilters} className="lg:col-start-4">
-                                        Reset All Filters
+                                <div className="flex justify-end">
+                                    <Button variant="ghost" onClick={handleResetFilters}>
+                                        Reset Filters
                                     </Button>
                                 </div>
                             </div>
