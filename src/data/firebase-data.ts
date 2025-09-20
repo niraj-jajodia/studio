@@ -1,7 +1,7 @@
 
 
 import { db, storage } from "@/lib/firebase";
-import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem, BoardPhoto, StockAllocation, OrderItem, FulfillInventoryMapping, Notification, Certificate, DailyCashExpense, CashExpenseTotals, DispatchPlan, ProductionPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, DryerPlanEntry, KettlePlanEntry, FulfillPaperInventoryMapping, ProductionReportEntry } from "@/lib/types";
+import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem, BoardPhoto, StockAllocation, OrderItem, FulfillInventoryMapping, Notification, Certificate, DailyCashExpense, CashExpenseTotals, DispatchPlan, ProductionPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, DryerPlanEntry, KettlePlanEntry, FulfillPaperInventoryMapping, ProductionReportEntry, Vehicle, VehiclePaymentRequest } from "@/lib/types";
 import { get, ref, remove, set, update, push, increment, query, orderByChild, equalTo } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, listAll, deleteObject } from "firebase/storage";
 import { designOptions as defaultDesignOptions } from "./design-options";
@@ -20,6 +20,8 @@ const totalsRef = ref(db, 'cashExpenseTotals');
 const productionPlanRef = ref(db, 'productionPlan');
 const productionReportsRef = ref(db, 'production-reports');
 const dispatchPlansRef = ref(db, 'dispatchPlans');
+const vehiclesRef = ref(db, 'vehicles');
+const vehiclePaymentRequestsRef = ref(db, 'vehiclePaymentRequests');
 const fulfillInventoryMappingRef = ref(db, 'fulfillInventoryMapping');
 const fulfillPaperInventoryMappingRef = ref(db, 'fulfillPaperInventoryMapping');
 
@@ -875,44 +877,21 @@ export async function deleteBoardPhoto(photo: BoardPhoto): Promise<void> {
 }
 
 // --- ONE TIME MIGRATIONS ---
-export async function runPackingQuantityMigration(): Promise<{ processed: number, updated: number }> {
-    const activeOrdersQuery = query(ref(db, 'orders'), orderByChild('status'), equalTo('active'));
-    const snapshot = await get(activeOrdersQuery);
-    if (!snapshot.exists()) {
-        return { processed: 0, updated: 0 };
+
+const deleteFolderContents = async (folderRef: any) => {
+    let deletedFilesCount = 0;
+    try {
+        const { items, prefixes } = await listAll(folderRef);
+        const deleteFilePromises = items.map(item => deleteObject(item));
+        const deleteFolderPromises = prefixes.map(prefix => deleteFolderContents(prefix));
+        
+        await Promise.all([...deleteFilePromises, ...deleteFolderPromises]);
+        deletedFilesCount += items.length;
+    } catch (e) {
+        console.warn(`Could not fully delete contents of a folder.`, e);
     }
-    
-    const updates: Record<string, any> = {};
-    let processedCount = 0;
-    let updatedCount = 0;
-
-    const orders = snapshot.val();
-    for(const orderId in orders) {
-        processedCount++;
-        const order = orders[orderId] as Order;
-        let orderNeedsUpdate = false;
-        const updatedItems = (order.items || []).map(item => {
-            const needsPacking = item.pvc && item.pvc !== 'No PVC';
-            if(needsPacking && typeof item.remainingPackingQuantity !== 'number') {
-                orderNeedsUpdate = true;
-                return {...item, remainingPackingQuantity: item.quantity };
-            }
-            return item;
-        });
-
-        if(orderNeedsUpdate) {
-            updates[`/orders/${orderId}/items`] = updatedItems;
-            updatedCount++;
-        }
-    }
-
-    if (Object.keys(updates).length > 0) {
-        await update(ref(db), updates);
-    }
-
-    return { processed: processedCount, updated: updatedCount };
-}
-
+    return deletedFilesCount;
+};
 
 export async function deleteAllOrders(): Promise<{ deletedCount: number }> {
     const snapshot = await get(ordersRef);
@@ -941,28 +920,28 @@ export async function deleteAllProductionData(): Promise<{ dbNodes: number; stor
   const planAttachmentsFolder = storageRef(storage, 'production-plan-attachments');
   const reportAttachmentsFolder = storageRef(storage, 'production-report-attachments');
 
-  let deletedFilesCount = 0;
-
-  const deleteFolderContents = async (folderRef: typeof storageRef) => {
-    try {
-        const { items, prefixes } = await listAll(folderRef);
-        const deleteFilePromises = items.map(item => deleteObject(item));
-        const deleteFolderPromises = prefixes.map(prefix => deleteFolderContents(prefix));
-        
-        await Promise.all([...deleteFilePromises, ...deleteFolderPromises]);
-        deletedFilesCount += items.length;
-    } catch (e) {
-        console.warn(`Could not fully delete contents of a folder.`, e);
-    }
-  };
-
-  // Perform all deletions
-  await Promise.all([
-    update(ref(db), dbUpdates),
+  const [deletedPlanFiles, deletedReportFiles] = await Promise.all([
     deleteFolderContents(planAttachmentsFolder),
     deleteFolderContents(reportAttachmentsFolder),
   ]);
 
-  return { dbNodes: Object.keys(dbUpdates).length, storageFiles: deletedFilesCount };
+  await update(ref(db), dbUpdates);
+
+  return { dbNodes: Object.keys(dbUpdates).length, storageFiles: deletedPlanFiles + deletedReportFiles };
 }
 
+export async function deleteAllDispatchData(): Promise<{ dbNodes: number, storageFiles: number }> {
+    const dbUpdates: Record<string, null> = {
+        '/dispatchPlans': null,
+        '/vehicles': null,
+        '/vehiclePaymentRequests': null,
+    };
+
+    const dispatchStorageFolder = storageRef(storage, 'dispatch');
+    
+    const deletedFilesCount = await deleteFolderContents(dispatchStorageFolder);
+
+    await update(ref(db), dbUpdates);
+
+    return { dbNodes: Object.keys(dbUpdates).length, storageFiles: deletedFilesCount };
+}
