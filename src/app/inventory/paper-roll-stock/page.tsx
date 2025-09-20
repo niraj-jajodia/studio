@@ -102,9 +102,11 @@ export default function PaperRollStockPage() {
     const handleSave = async () => {
         setSaving(true);
         try {
-            const updatesToSave = Object.keys(stockData).reduce((acc, key) => {
+            const updatesToSave: Record<string, PaperRollStockItem> = {};
+            for (const key in stockData) {
                 const item = stockData[key];
-                acc[item.key] = {
+                updatesToSave[key] = {
+                    key: item.key,
                     designName: item.designName,
                     width: item.width,
                     totalProcured: item.totalProcured || 0,
@@ -113,20 +115,19 @@ export default function PaperRollStockPage() {
                     blockedWeight: item.blockedWeight || 0,
                     inventoryAdjustment: item.inventoryAdjustment || 0,
                 };
-                return acc;
-            }, {} as Record<string, Partial<PaperRollStockItem>>);
+            }
 
             await updatePaperRollStock(updatesToSave);
             toast({ title: "Success", description: "Stock levels saved." });
             setIsNavigating(true);
             router.push('/inventory');
-        } catch(e) {
+        } catch (e) {
             console.error("Failed to save stock", e);
             toast({ title: "Error", description: "Failed to save stock data.", variant: "destructive" });
         } finally {
             setSaving(false);
         }
-    }
+    };
     
     const handleExport = () => {
         if (!productConfig) return;
@@ -414,3 +415,4 @@ export default function PaperRollStockPage() {
         </MainLayout>
     );
 }
+
