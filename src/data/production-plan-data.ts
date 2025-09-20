@@ -1,16 +1,16 @@
 
 
-import { db } from "@/lib/firebase";
+import { db, productionPlanRef } from "@/lib/firebase";
 import { DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PaperRollStockItem, PackingPlanEntry, OrderItem, ProductionShift, RawBoardStockItem, AcRoomPaperStockItem, FulfillPaperInventoryMapping, Order, KettlePlanEntry } from "@/lib/types";
 import { get, ref, remove, set, push, update, increment, query, orderByChild, equalTo } from "firebase/database";
 import { getOrderByIdFirebase, updateOrderFirebase } from "./firebase-data";
+import { getProductionReports } from "./production-reports-data";
 
 const getDryerPlanRefForDate = (date: string) => ref(db, `productionPlan/${date}/dryer`);
 const getPress1PlanRefForDate = (date: string) => ref(db, `productionPlan/${date}/press1`);
 const getPress2PlanRefForDate = (date: string) => ref(db, `productionPlan/${date}/press2`);
 const getPackingPlanRefForDate = (date: string) => ref(db, `productionPlan/${date}/packing`);
 const getKettlePlanRefForDate = (date: string) => ref(db, `productionPlan/${date}/kettle`);
-const productionPlanRef = ref(db, 'productionPlan');
 const paperRollStockRef = ref(db, 'inventory/paperRollStock');
 const acRoomPaperStockRef = ref(db, 'inventory/acRoomPaperStock');
 const rawBoardStockRef = ref(db, 'inventory/rawBoardStock');

@@ -1,13 +1,14 @@
 
+
 "use client";
 
-import { db, storage } from "@/lib/firebase";
+import { db, storage, productionPlanRef } from "@/lib/firebase";
 import { get, ref, remove, set, update, increment, query, orderByChild, equalTo, push } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
 import { format, parse, parseISO, getDay, isBefore } from "date-fns";
 import type { ProductionReportEntry, DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, ReadyBoardStockItem, Order, OrderItem, FulfillPaperInventoryMapping, KettlePlanEntry, ReportChemicalUsage, PlanAttachment, AcRoomPaperStockItem, ProductConfig } from "@/lib/types";
 import { addReadyBoardStock, updateReadyBoardStockQuantity, deleteReadyBoardStock, findOrCreateGenericReadyStock, incrementReadyBoardStockQuantity, getStockKeyForRawBoardItem, createStockKey, getPaperRollStock, getAcRoomPaperStock } from "./inventory-data";
-import { calculateWeight, findMappingByPlanId, getProductionPlanDates, productionPlanRef } from "./production-plan-data";
+import { calculateWeight, findMappingByPlanId, getProductionPlanDates } from "./production-plan-data";
 import { getProductConfig, getOrderByIdFirebase, updateOrderFirebase } from "./firebase-data";
 import { getDryerPlanEntry, getPress1PlanEntry, getPress2PlanEntry, getPackingPlanEntry, getKettlePlanEntries } from "./production-plan-data";
 
@@ -645,11 +646,11 @@ export async function importLegacyProductionReport(
 export async function markUnreportedDaysAsShutdown(): Promise<{ markedCount: number }> {
     const allReportsSnapshot = await get(productionReportsRef);
     const allPlanSnapshot = await get(productionPlanRef);
-    
+
     const allReports = allReportsSnapshot.exists() ? allReportsSnapshot.val() : {};
     const allPlanDates = allPlanSnapshot.exists() ? allPlanSnapshot.val() : {};
     let markedCount = 0;
-    
+
     const updates: Promise<void>[] = [];
     const startDate = new Date('2023-10-01');
 
@@ -660,9 +661,8 @@ export async function markUnreportedDaysAsShutdown(): Promise<{ markedCount: num
         }
 
         const dailyPlan = allPlanDates[dateString];
-        // Check if there is a meaningful plan (not just 'isFrozen' or 'attachments')
-        const hasPlanEntries = dailyPlan.dryer || dailyPlan.press1 || dailyPlan.press2 || dailyPlan.kettle || dailyPlan.packing;
-        
+        const hasPlanEntries = dailyPlan.dryer || dailyPlan.press1 || dailyPlan.press2;
+
         if (hasPlanEntries) {
             const dailyReport = allReports[dateString];
             const hasDryerReport = dailyReport && dailyReport.dryer && Object.keys(dailyReport.dryer).length > 0;
