@@ -956,6 +956,7 @@ function parseCsvRow(row: string): string[] {
     return result.map(field => field.startsWith('"') && field.endsWith('"') ? field.slice(1, -1) : field);
 }
 
+
 export async function parseAndCreateOrders(
     text: string, 
     productConfig: ProductConfig | null, 
@@ -1059,11 +1060,14 @@ export async function parseAndCreateOrders(
         
         // Determine order status
         const isAllDispatched = items.every(item => item.orderItemStatus === 'Dispatched');
+        const isAllCancelled = items.every(item => item.orderItemStatus === 'Cancelled');
         const hasDraftItems = items.some(item => item.orderItemStatus === 'Draft');
 
-        let finalStatus: OrderStatus = 'draft';
+        let finalStatus: OrderStatus = 'draft'; // Default
         if (isAllDispatched) {
             finalStatus = 'dispatched';
+        } else if (isAllCancelled) {
+            finalStatus = 'cancelled';
         } else if (hasDraftItems) {
             finalStatus = 'active';
         }
