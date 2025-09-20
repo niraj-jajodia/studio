@@ -102,7 +102,8 @@ export default function PaperRollStockPage() {
     const handleSave = async () => {
         setSaving(true);
         try {
-            const updatesToSave = displayData.reduce((acc, item) => {
+            const updatesToSave = Object.keys(stockData).reduce((acc, key) => {
+                const item = stockData[key];
                 acc[item.key] = {
                     designName: item.designName,
                     width: item.width,
