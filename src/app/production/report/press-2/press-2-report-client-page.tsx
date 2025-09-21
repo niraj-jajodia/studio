@@ -7,24 +7,34 @@ import { format, parseISO } from "date-fns";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, FileText, AlertTriangle } from "lucide-react";
+import { ArrowLeft, ChevronsUpDown, Check, Loader2, Trash2, Pencil, AlertTriangle, FileText } from "lucide-react";
 import Link from "next/link";
-import { useToast } from "@/hooks/use-toast";
-import { useAuth } from "@/context/auth-context";
-import { Press2PlanEntry, ProductionReportEntry } from "@/lib/types";
-import { getPress2PlanEntries } from "@/data/production-plan-data";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Order, Press2PlanEntry, ProductConfig, OrderItem, ProductionShift, ProductionReportEntry } from "@/lib/types";
+import { getOrdersFirebase, getProductConfig, updateOrderFirebase, getOrderByIdFirebase } from "@/data/firebase-data";
 import { getProductionReportsForMachine, getProductionReports } from "@/data/production-reports-data";
-import { ProductionReportCard } from "@/components/production/report/production-report-card";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
+import { useToast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
+import { ItemSelectionCard } from "@/components/production/press/item-selection-card";
+import { addPress2PlanEntry, getPress2PlanEntries, deletePress2PlanEntry, getPress1PlanEntries, updatePress2PlanEntry, getPackingPlanEntries } from "@/data/production-plan-data";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useAuth } from "@/context/auth-context";
+import { EditPressPlanEntryModal } from "@/components/production/press/edit-press-plan-entry-modal";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ShiftSelectionModal } from "@/components/production/press/shift-selection-modal";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogHeader,
-} from "@/components/ui/alert-dialog";
-import { DialogFooter, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { ProductionReportCard } from "@/components/production/report/production-report-card";
 
 
 interface ExtendedPress2PlanEntry extends Press2PlanEntry {

@@ -104,9 +104,9 @@ export default function PackingPlanClientPage() {
 
     }, [dateParam, toast, router]);
 
-    return (
-        <MainLayout>
-            <ErrorDetailModal error={error} onClose={() => setError(null)} />
+  return (
+    <MainLayout>
+        <ErrorDetailModal error={error} onClose={() => setError(null)} />
     
           <div className="flex flex-col gap-4">
             <div className="flex items-center justify-between">

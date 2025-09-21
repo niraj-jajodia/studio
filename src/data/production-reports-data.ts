@@ -71,10 +71,8 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
     
     const updates: Record<string, any> = {};
 
-    const cleanPlanEntry = { ...planEntry };
-    if ('report' in cleanPlanEntry) {
-        delete cleanPlanEntry.report;
-    }
+    const cleanPlanEntry = planEntry ? { ...planEntry, report: undefined } : undefined;
+
 
     let newReportData: ProductionReportEntry = {
         ...existingReport,
@@ -157,6 +155,7 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
                 const order = await getOrderByIdFirebase(pressPlan.orderId);
                 if (!order) throw new Error(`Order ${pressPlan.orderId} not found, cannot file report.`);
 
+                // Match item by properties, not ID, to handle legacy data or ID changes
                 const planItemSpec = pressPlan.item;
                 const orderItem = order.items.find(i => 
                     i.boardType === planItemSpec.boardType &&
@@ -165,7 +164,7 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
                     i.lamination === planItemSpec.lamination &&
                     i.side1Design === planItemSpec.side1Design
                 );
-
+                
                 if (!orderItem || !orderItem.id) {
                     throw new Error(`Could not find a valid item ID for order ${pressPlan.orderId}. The plan may be out of date.`);
                 }
@@ -180,7 +179,7 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
                     if(mappingKey) mapping = mappings[mappingKey];
                 }
                 
-                let readyBoardStockId: string | null = reportToDelete?.readyBoardStockId || mapping?.fulfilledRecordId || null;
+                let readyBoardStockId: string | null = existingReport?.readyBoardStockId || mapping?.fulfilledRecordId || null;
 
                 if (existingReport && producedQtyDiff < 0) { // Quantity is being reduced
                     const reduction = Math.abs(producedQtyDiff);
@@ -223,7 +222,7 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
                         updates[`fulfillInventoryMapping/${newMappingRef.key}`] = { /* create mapping */ 
                             fulfillmentId: newMappingRef.key, orderId: pressPlan.orderId, orderItemId: orderItem.id,
                             timestamp: new Date().toISOString(), fulfilledQuantity: 0, 
-                            sourceStockItem: {id: 'production', boardType: '', thickness: 0, size: '', readyQuantity: 0, createdAt: ''},
+                            sourceStockItem: { id: 'production', orderItemId: orderItem.id, ...orderItem},
                             fulfilledRecordId: readyBoardStockId,
                             planEntry: cleanPlanEntry,
                         };
@@ -245,12 +244,16 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
                         
                         const newExcessMappingRef = push(fulfillInventoryMappingRef);
                         updates[`fulfillInventoryMapping/${newExcessMappingRef.key}`] = {
-                            fulfillmentId: newExcessMappingRef.key, orderId: order.id, orderItemId: orderItem.id,
-                            timestamp: new Date().toISOString(), fulfilledQuantity: excessQuantity, isExcess: true,
+                            fulfillmentId: newExcessMappingRef.key,
+                            orderId: order.id,
+                            orderItemId: orderItem.id,
+                            timestamp: new Date().toISOString(),
+                            fulfilledQuantity: excessQuantity,
+                            isExcess: true,
                             sourceStockItem: { id: 'production-excess', orderItemId: orderItem.id, ...orderItem},
-                            fulfilledRecordId: genericStockId
+                            fulfilledRecordId: genericStockId,
+                            planEntry: existingReport?.planEntry ? { ...existingReport.planEntry, report: undefined } : undefined
                         };
-
                     } else {
                         updates[`inventory/readyBoardStock/${readyBoardStockId}/readyQuantity`] = increment(producedQtyDiff);
                     }
@@ -321,16 +324,16 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
                         const snapshot = await get(q);
                         if (snapshot.exists()) {
                             const stockItems = snapshot.val();
-                            const readyStockId = Object.keys(stockItems).find(key => stockItems[key].orderId === packingPlan.orderId) || null;
+                            const readyBoardStockId = Object.keys(stockItems).find(key => stockItems[key].orderId === packingPlan.orderId) || null;
                             
-                            if (readyStockId) {
+                            if (readyBoardStockId) {
                                 let finalPvcStatus = 'No PVC';
                                 if (packingPlan.side1Pvc && packingPlan.side2Pvc) {
                                     finalPvcStatus = 'Both Side PVC';
                                 } else if (packingPlan.side1Pvc || packingPlan.side2Pvc) {
                                     finalPvcStatus = 'One Side PVC';
                                 }
-                                updates[`inventory/readyBoardStock/${readyStockId}/pvc`] = finalPvcStatus;
+                                updates[`inventory/readyBoardStock/${readyBoardStockId}/pvc`] = finalPvcStatus;
                             }
                         }
                     }
@@ -589,4 +592,5 @@ export async function markUnreportedDaysAsShutdown(): Promise<{ markedCount: num
 
     return { markedCount };
 }
+
 
