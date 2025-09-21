@@ -168,7 +168,7 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
             const excessDiff = newExcess - oldExcess;
 
             if (producedForOrderDiff !== 0 && pressPlan.item.id) {
-                const q = query(ref(db, 'inventory/readyBoardStock'), orderByChild('orderItemId'), equalTo(pressPlan.item.id!));
+                const q = query(ref(db, 'inventory/readyBoardStock'), orderByChild('orderItemId'), equalTo(pressPlan.item.id));
                 const snapshot = await get(q);
                 let readyStockId: string | null = null;
                 if (snapshot.exists()) {
@@ -542,3 +542,4 @@ export async function markUnreportedDaysAsShutdown(): Promise<{ markedCount: num
 
     return { markedCount };
 }
+
