@@ -414,9 +414,7 @@ export function OrderForm({ order }: OrderFormProps) {
     setIsSubmitting(true);
     setSubmissionError(null);
     try {
-      let customerId = data.customerId;
-        const nonStockCustomers = customers.filter(c => c && c.name);
-        const localCustomerMap = new Map(nonStockCustomers.map(c => [c.name.toLowerCase(), c.id]));
+        let customerId = data.customerId;
         
         let existingCustomer: Customer | undefined | null = null;
         if (data.customerName) {
@@ -430,7 +428,7 @@ export function OrderForm({ order }: OrderFormProps) {
             if (data.contactNumber && data.contactNumber !== existingCustomer?.contactNumber) {
                 await updateCustomerFirebase(existingCustomer.id, { contactNumber: data.contactNumber });
             }
-        } else if (!isEditMode && data.customerName) {
+        } else if (data.customerName) {
              const newCustomer = await addCustomerFirebase({ name: data.customerName.trim(), contactNumber: data.contactNumber || '' });
              customerId = newCustomer.id;
              setCustomers(prev => [...prev, newCustomer]);
@@ -846,7 +844,7 @@ export function OrderForm({ order }: OrderFormProps) {
 
   const handleCreateNewCustomer = (name: string) => {
     if (!name) return;
-    setValue('customerName', name);
+    setValue('customerName', name.trim());
     setValue('customerId', undefined);
     setValue('contactNumber', '');
     setIsCustomerPopoverOpen(false);
@@ -995,8 +993,7 @@ export function OrderForm({ order }: OrderFormProps) {
                                     )}
                                  </CommandEmpty>
                                 <CommandGroup>
-                                    {filteredCustomers
-                                        .map((customer) => (
+                                    {filteredCustomers.map((customer) => (
                                         <CommandItem
                                             value={customer.name}
                                             key={customer.id}
