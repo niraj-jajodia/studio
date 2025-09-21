@@ -416,7 +416,9 @@ export function OrderForm({ order }: OrderFormProps) {
     }
   };
   
-  const executeDatabaseOperations = async (data: OrderFormValues, status: OrderStatus, itemsToPutOnHold: string[] = []) => {
+  const executeDatabaseOperations = async (data: OrderFormValues, status: OrderStatus, itemsToPutOnHold: string[] = [], isDebug = false) => {
+    const log = (message: string) => isDebug && setDebugLogs(prev => [...prev, message]);
+    
     setIsSubmitting(true);
     try {
       let customerId = data.customerId;
@@ -424,17 +426,22 @@ export function OrderForm({ order }: OrderFormProps) {
         const localCustomerMap = new Map(nonStockCustomers.map(c => [c.name.toLowerCase(), c.id]));
         const existingCustomer = localCustomerMap.get(data.customerName.toLowerCase().trim());
         
+        log("Checking or creating customer record...");
         if (isEditMode && order) {
             customerId = order.customerId;
+             log(`Edit mode. Customer ID is ${customerId}.`);
         } else if (existingCustomer) {
             customerId = existingCustomer;
+            log(`Found existing customer. ID: ${customerId}.`);
             if (data.contactNumber && data.contactNumber !== customers.find(c=>c.id===customerId)?.contactNumber) {
                 await updateCustomerFirebase(existingCustomer, { contactNumber: data.contactNumber });
+                 log(`Updated contact number for customer ${customerId}.`);
             }
         } else if (!isEditMode) {
              const newCustomer = await addCustomerFirebase({ name: data.customerName.trim(), contactNumber: data.contactNumber || '' });
              customerId = newCustomer.id;
              setCustomers(prev => [...prev, newCustomer]);
+             log(`Created new customer. ID: ${customerId}.`);
         }
         
       const itemsWithId = data.items.map((item, index) => {
@@ -447,8 +454,10 @@ export function OrderForm({ order }: OrderFormProps) {
           remainingPackingQuantity: (item.pvc && item.pvc !== 'No PVC') ? item.quantity : item.remainingPackingQuantity,
         };
       });
+      log(`Processed ${itemsWithId.length} items to include IDs and hold status.`);
 
       const finalTotalWeight = itemsWithId.reduce((acc, item) => acc + (calculateWeight(item, productConfig) || 0), 0);
+      log(`Calculated total order weight: ${finalTotalWeight.toFixed(2)} kgs.`);
 
       const orderData = {
         ...data,
@@ -461,36 +470,58 @@ export function OrderForm({ order }: OrderFormProps) {
       
       if (isEditMode && order) {
         const updatedData: Partial<Order> = { ...orderData, status };
+        log("Calling updateOrderFirebase...");
         await updateOrderFirebase(order.id, updatedData, oldOrder || undefined);
         savedOrder = { ...order, ...updatedData } as Order;
+        log(`Order ${order.id} updated successfully.`);
         toast({ title: "Order Updated!" });
       } else {
         const newOrderData = { ...orderData, status, createdAt: new Date(), updatedAt: new Date() } as Omit<Order, 'id'>;
+        log("Calling addOrderFirebase...");
         savedOrder = await addOrderFirebase(newOrderData);
+         log(`New order created with ID: ${savedOrder.id}.`);
         toast({ title: "Order Saved!" });
       }
+
+      if (isDebug) {
+          log("Submission successful. Navigation is paused for debug mode.");
+          setDebugStatus('success');
+      } else {
+          form.reset({}, { keepValues: false });
+          setIsNavigating(true);
+          router.push(status === 'draft' ? '/orders/draft' : '/orders');
+      }
       
-      form.reset({}, { keepValues: false });
-      setIsNavigating(true);
-      router.push(status === 'draft' ? '/orders/draft' : '/orders');
 
     } catch (error: any) {
         console.error("Final submission failed", error);
+        log(`ERROR during database operations: ${error.message}`);
+        setDebugStatus('failed');
         setSubmissionError(error.message || "An unknown error occurred during the final save operation.");
     } finally {
-        setIsSubmitting(false);
+        if (!isDebug) { // Don't stop submitting if in debug, so modal stays open
+            setIsSubmitting(false);
+        }
     }
   }
 
-  const continueSubmissionAfterSuggestions = async (data: OrderFormValues, status: OrderStatus) => {
+  const continueSubmissionAfterSuggestions = async (data: OrderFormValues, status: OrderStatus, isDebug = false) => {
+    const log = (message: string) => isDebug && setDebugLogs(prev => [...prev, message]);
+    
+    log("Continuing submission after suggestion modal...");
     // Stock validation for raw boards
     const rawBoardStock = await getRawBoardStock();
     const itemsFailingStockCheck: FailingItemInfo[] = [];
     
+    log(`Raw board stock fetched. Found ${Object.keys(rawBoardStock).length} entries.`);
+    
     const allOrderItems = data.items;
     
     for (const item of allOrderItems) {
-        if(item.isFulfilledFromStock) continue; // Skip stock check for fulfilled items
+        if(item.isFulfilledFromStock) {
+            log(`Item ${item.id} is fulfilled from stock. Skipping raw board check.`);
+            continue; // Skip stock check for fulfilled items
+        }
 
         const key = getStockKeyForRawBoardItem(item);
         const stockItem = rawBoardStock[key];
@@ -514,7 +545,9 @@ export function OrderForm({ order }: OrderFormProps) {
 
         const netQuantity = totalProcured - totalOrder - totalReady - totalBGrade - totalDispatched - inventoryAdjustment;
         
+        log(`Checking item ${item.id}: Order Qty=${item.quantity}, Net Stock=${netQuantity}`);
         if (item.quantity > netQuantity) {
+            log(`--> STOCK CHECK FAILED for item ${item.id}.`);
             itemsFailingStockCheck.push({
                 itemId: item.id!,
                 boardType: item.boardType,
@@ -531,36 +564,49 @@ export function OrderForm({ order }: OrderFormProps) {
     setStatusToSubmit(status);
 
     if (itemsFailingStockCheck.length > 0) {
+        log(`Found ${itemsFailingStockCheck.length} items failing stock check. Opening stock warning alert.`);
         setIsStockAlertOpen(true);
+        if(isDebug){ setDebugStatus('failed'); } // Indicate a pause/problem in debug
         return;
     }
     
-    await executeDatabaseOperations(data, status);
+    log("All raw board stock checks passed. Proceeding to save.");
+    await executeDatabaseOperations(data, status, [], isDebug);
   };
   
-  const handleSubmitFromModal = async () => {
+  const handleSubmitFromModal = async (isDebug = false) => {
     setIsSuggestionModalOpen(false); // Close modal first
     const data = getValues();
     const status = isEditMode && order?.status === 'draft' ? 'active' : (isEditMode && order ? order.status : 'active');
     // Re-trigger validation for safety
     const isValid = await form.trigger();
     if (isValid) {
-      await continueSubmissionAfterSuggestions(data, status);
+      await continueSubmissionAfterSuggestions(data, status, isDebug);
     } else {
         toast({
             title: "Invalid Order",
             description: "Please correct the errors before submitting.",
             variant: "destructive"
         })
+        if (isDebug) {
+            setDebugLogs(prev => [...prev, "Form validation failed on continue. Aborting."]);
+            setDebugStatus('failed');
+        }
     }
   };
   
-  const runSuggestionMatching = (currentData: OrderFormValues, currentReadyStock: ReadyBoardStockItem[]): SuggestedMatch[] => {
+  const runSuggestionMatching = (currentData: OrderFormValues, currentReadyStock: ReadyBoardStockItem[], isDebug = false): SuggestedMatch[] => {
+      const log = (message: string) => isDebug && setDebugLogs(prev => [...prev, message]);
       const allMatches: SuggestedMatch[] = [];
       const orderForMatching = { ...currentData, id: order?.id || 'new-order' };
 
+      log(`Running suggestion matching on ${currentData.items.length} items.`);
       currentData.items.forEach((item, index) => {
-          if (item.isFulfilledFromStock || ((item.remainingqty ?? item.quantity) <= 0)) return;
+          log(`-- Checking item ${index + 1}: ${item.boardType} ${item.thickness}mm`);
+          if (item.isFulfilledFromStock || ((item.remainingqty ?? item.quantity) <= 0)) {
+              log(`   -> Skipping item as it is already fulfilled or has 0 remaining quantity.`);
+              return;
+          }
 
           const isExactMatch = (stockItem: ReadyBoardStockItem, orderItem: OrderItem) =>
               stockItem.boardType === orderItem.boardType &&
@@ -577,6 +623,7 @@ export function OrderForm({ order }: OrderFormProps) {
           const exactMatches = genericStock.filter(stockItem => isExactMatch(stockItem, item));
 
           if (exactMatches.length > 0) {
+               log(`   -> Found ${exactMatches.length} exact match(es) in ready stock.`);
               allMatches.push({
                   order: orderForMatching as Order,
                   orderItem: item,
@@ -593,6 +640,7 @@ export function OrderForm({ order }: OrderFormProps) {
               !isExactMatch(stockItem, item)
           );
           if (similarMatches.length > 0) {
+              log(`   -> Found ${similarMatches.length} similar match(es) in ready stock.`);
               allMatches.push({
                   order: orderForMatching as Order,
                   orderItem: item,
@@ -607,8 +655,8 @@ export function OrderForm({ order }: OrderFormProps) {
 
 
   const onSubmit = (status: OrderStatus) => async (data: OrderFormValues) => {
+    // This is the standard submit flow, not debug
     setIsSubmitting(true);
-    // Don't show suggestion modal for drafts or stock orders
     if (status === 'draft' || data.customerName.toLowerCase() === 'stock') {
         await continueSubmissionAfterSuggestions(data, status);
         return;
@@ -626,6 +674,15 @@ export function OrderForm({ order }: OrderFormProps) {
   
   const handleSuggestionModalClose = () => {
     setIsSuggestionModalOpen(false);
+    // If we're in debug mode, we don't automatically proceed. The user must click a button.
+    if (isDebugModalOpen) {
+      setDebugLogs(prev => [...prev, "Suggestion modal closed by user. Click 'Submit' to proceed without suggestions."]);
+    } else {
+      // In normal mode, if the user closes the modal, continue with the submission
+      const data = getValues();
+      const status = isEditMode && order?.status === 'draft' ? 'active' : (isEditMode && order ? order.status : 'active');
+      continueSubmissionAfterSuggestions(data, status);
+    }
   };
 
   const handleUpdateFromSuggestion = async (orderItemIndex: number, fulfilledQuantity: number, stockItem: ReadyBoardStockItem, isSplit: boolean) => {
@@ -743,7 +800,10 @@ export function OrderForm({ order }: OrderFormProps) {
         update(matchIndex, newItem);
         toast({ title: "Item Merged", description: "An identical item was found and the quantities have been merged." });
     } else {
-        append(newItemData);
+        append({
+            ...newItemData,
+            remainingqty: newItemData.quantity, // Ensure remainingqty is set
+        });
     }
 
     setShowNewItemForm(false);
@@ -845,7 +905,7 @@ export function OrderForm({ order }: OrderFormProps) {
 
   const handleProceedWithStockWarning = () => {
     if (formDataToSubmit) {
-        executeDatabaseOperations(formDataToSubmit, statusToSubmit, failingItems.map(f => f.itemId));
+        executeDatabaseOperations(formDataToSubmit, statusToSubmit, failingItems.map(f => f.itemId), isDebugModalOpen);
     }
     setIsStockAlertOpen(false);
   };
@@ -876,26 +936,21 @@ export function OrderForm({ order }: OrderFormProps) {
         
         if (status === 'draft' || data.customerName.toLowerCase() === 'stock') {
             log("3. Status is 'draft' or customer is 'Stock'. Skipping suggestion modal.");
-            await continueSubmissionAfterSuggestions(data, status);
-            log("4. Submission process finished.");
-            setDebugStatus('success');
+            await continueSubmissionAfterSuggestions(data, status, true);
             return;
         }
 
         log(`3. Initial ready stock count: ${readyStock.length}`);
-        const allMatches = runSuggestionMatching(data, readyStock);
+        const allMatches = runSuggestionMatching(data, readyStock, true);
         log(`4. Suggestion matching complete. Found ${allMatches.length} potential matches.`);
-        log(`5. Matches found:\n${JSON.stringify(allMatches, null, 2)}`);
-
+        
         if (allMatches.length > 0) {
-            log("6. Opening suggestion modal.");
+            log("5. Opening suggestion modal.");
             setSuggestedMatches(allMatches);
             setIsSuggestionModalOpen(true);
         } else {
-            log("6. No matches found. Proceeding with submission without suggestions.");
-            await continueSubmissionAfterSuggestions(data, status);
-            log("7. Submission process finished.");
-            setDebugStatus('success');
+            log("5. No matches found. Proceeding with submission without suggestions.");
+            await continueSubmissionAfterSuggestions(data, status, true);
         }
     } catch (e: any) {
         log(`ERROR: ${e.message}`);
@@ -903,11 +958,16 @@ export function OrderForm({ order }: OrderFormProps) {
     }
 };
 
-  const SubmitButton = () => {
+  const SubmitButton = ({ isDebug = false }) => {
     const text = isEditMode ? "Submit" : "Submit";
     const status = isEditMode && order?.status === 'draft' ? 'active' : (isEditMode && order ? order.status : 'active');
+    
+    const handleClick = isDebug 
+        ? () => form.handleSubmit(runSubmissionWithDebug, onFormError)()
+        : form.handleSubmit(onSubmit(status), onFormError);
+
     return (
-        <Button type="button" onClick={form.handleSubmit(onSubmit(status), onFormError)} disabled={isSubmitting}>
+        <Button type="button" onClick={handleClick} disabled={isSubmitting}>
             {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {text}
         </Button>
@@ -976,7 +1036,7 @@ export function OrderForm({ order }: OrderFormProps) {
         onClose={handleSuggestionModalClose}
         matches={suggestedMatches}
         onUpdateItem={handleUpdateFromSuggestion}
-        onSubmit={handleSubmitFromModal}
+        onSubmit={() => handleSubmitFromModal(isDebugModalOpen)}
         isSubmitting={isSubmitting}
       />
       
