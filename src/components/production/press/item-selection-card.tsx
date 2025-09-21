@@ -77,6 +77,10 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
     
     const shouldShowSide2 = item.side2Design && !(item.lamination === 'BSL' && item.side1Design === item.side2Design);
     
+    React.useEffect(() => {
+        setProductionQuantity(remainingQuantity);
+    }, [remainingQuantity, item.id]);
+    
     const calculateRequirements = React.useCallback(async () => {
         if (plannedLamination === 'Plain' || !productionQuantity) {
             setDesignRequirements([]);
