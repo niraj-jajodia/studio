@@ -395,14 +395,14 @@ export function OrderForm({ order }: OrderFormProps) {
     }
   };
   
- const executeDatabaseOperations = async (data: OrderFormValues, status: OrderStatus) => {
+ const executeDatabaseOperations = async (data: OrderFormValues, status: OrderStatus, itemsToPutOnHold: number[] = []) => {
     setIsSubmitting(true);
     setSubmissionError(null);
     try {
         const customersList = await getCustomersFirebase(); // Fetch fresh customer list
         setCustomers(customersList);
         const customerNameLower = data.customerName?.toLowerCase().trim();
-        let existingCustomer = customersList.find(c => c && c.name && customerNameLower && c.name.toLowerCase() === customerNameLower);
+        let existingCustomer = customerNameLower ? customersList.find(c => c.name.toLowerCase() === customerNameLower) : undefined;
         
         let customerId = data.customerId;
         
@@ -419,11 +419,16 @@ export function OrderForm({ order }: OrderFormProps) {
              setCustomers(prev => [...prev, newCustomer]);
         }
         
-      const itemsWithId = data.items.map((item, index) => ({
-          ...item,
-          id: item.id && !item.id.startsWith('new-') ? item.id : `item-${Date.now()}-${index}`,
-          remainingPackingQuantity: (item.pvc && item.pvc !== 'No PVC') ? item.quantity : item.remainingPackingQuantity,
-      }));
+      const itemsWithId = data.items.map((item, index) => {
+          const isOnHold = itemsToPutOnHold.includes(index);
+          return {
+              ...item,
+              id: item.id && !item.id.startsWith('new-') ? item.id : `item-${Date.now()}-${index}`,
+              remainingPackingQuantity: (item.pvc && item.pvc !== 'No PVC') ? item.quantity : item.remainingPackingQuantity,
+              orderItemStatus: isOnHold ? 'On Hold' : item.orderItemStatus || 'Draft',
+          };
+      });
+
 
       const finalTotalWeight = itemsWithId.reduce((acc, item) => acc + (calculateWeight(item, productConfig) || 0), 0);
 
@@ -458,28 +463,29 @@ export function OrderForm({ order }: OrderFormProps) {
         setIsSubmitting(false);
     }
   }
-  
-  const continueSubmissionAfterSuggestions = async (data: OrderFormValues, status: OrderStatus) => {
-        // No stock check here, just save
-        await executeDatabaseOperations(data, status);
-  }
 
   const onSubmit = (status: OrderStatus) => async (data: OrderFormValues) => {
-        setFormDataToSubmit({ ...data, status });
-        
-        const newItems = data.items.filter(item => oldOrder ? !oldOrder.items.some(old => old.id === item.id) : true);
-        const matches = findFulfilledFromStock(newItems, initialReadyStock, productConfig, isEditMode ? oldOrder : null);
+    setFormDataToSubmit({ ...data, status });
 
-        if (matches.length > 0 && status === 'active') {
-            setSuggestedMatches(matches);
-            setIsSuggestionModalOpen(true);
-        } else {
-            await continueSubmissionAfterSuggestions(data, status);
-        }
+    const newItems = data.items.filter(item => {
+        // Only consider new items or items that aren't already fulfilled from stock
+        const isNew = !oldOrder || !oldOrder.items.some(old => old.id === item.id);
+        const isNotFulfilled = !item.isFulfilledFromStock;
+        return (isNew || isDirty) && isNotFulfilled;
+    });
+
+    const matches = findFulfilledFromStock(newItems, initialReadyStock, productConfig, isEditMode ? oldOrder : null);
+
+    if (matches.length > 0 && status === 'active' && !isEditMode) {
+        setSuggestedMatches(matches);
+        setIsSuggestionModalOpen(true);
+    } else {
+        await executeDatabaseOperations(data, status);
+    }
   };
   
     const handleProceedWithStockWarning = (isEditing: boolean, data: z.infer<typeof orderItemSchema>) => {
-        onSave(data, 'On Hold');
+        onSave(data, 'On Hold', isEditing);
     };
 
     const handleSuggestionModalUpdate = async (orderItemIndex: number, fulfilledQuantity: number, stockItem: ReadyBoardStockItem, isSplit: boolean) => {
@@ -513,39 +519,12 @@ export function OrderForm({ order }: OrderFormProps) {
     };
   
   const handleAddNewItem = (data: z.infer<typeof orderItemSchema>, status: OrderItem['orderItemStatus'] = 'Draft') => {
-        const existingItems = getValues('items');
-        const matchIndex = existingItems.findIndex(item => 
-            item.id !== data.id &&
-            item.orderItemStatus !== 'Fulfilled from Ready Stock' &&
-            item.boardType === data.boardType &&
-            item.thickness === data.thickness &&
-            item.size === data.size &&
-            item.lamination === data.lamination &&
-            item.laminateFinish === data.laminateFinish &&
-            item.pvc === data.pvc &&
-            item.side1Design === data.side1Design &&
-            item.side2Design === data.side2Design
-        );
-
-        const isCurrentlyEditing = editingItemIndex !== null;
-
-        if (matchIndex !== -1 && !isCurrentlyEditing) {
-            const matchedItem = existingItems[matchIndex];
-            const newQuantity = matchedItem.quantity + data.quantity;
-            const newItem = {
-                ...matchedItem,
-                quantity: newQuantity,
-                remainingqty: newQuantity,
-                weight: calculateWeight({ ...matchedItem, quantity: newQuantity }, productConfig),
-                orderItemStatus: status || matchedItem.orderItemStatus,
-            };
-            update(matchIndex, newItem);
-            toast({ title: "Item Merged", description: "An identical item was found and the quantities have been merged." });
-        } else {
-            const itemWithStatus = { ...data, orderItemStatus: status || productConfig?.orderItemStatusOptions[0]?.value || "Draft" };
-            append(itemWithStatus);
-        }
-
+        const itemWithStatusAndWeight = {
+            ...data,
+            orderItemStatus: status,
+            weight: calculateWeight(data, productConfig)
+        };
+        append(itemWithStatusAndWeight);
         setShowNewItemForm(false);
         setItemToDuplicate(null);
     };
@@ -564,6 +543,7 @@ export function OrderForm({ order }: OrderFormProps) {
                 isFulfilledFromStock: false,
                 fulfilledFromStockId: '',
                 orderItemStatus: status,
+                weight: calculateWeight(data, productConfig),
                 remainingqty: data.quantity, 
                 remainingPackingQuantity: (data.pvc && data.pvc !== 'No PVC') ? data.quantity : 0 
             };
@@ -577,6 +557,15 @@ export function OrderForm({ order }: OrderFormProps) {
         setEditingItemIndex(null);
         setShowNewItemForm(false);
     };
+
+    const onSave = (data: z.infer<typeof orderItemSchema>, status: OrderItem['orderItemStatus'], isEditing: boolean) => {
+        if(isEditing) {
+            handleUpdateItem(data, status);
+        } else {
+            handleAddNewItem(data, status);
+        }
+    }
+
 
     const handleEditItem = (index: number) => {
         const itemToEdit = watchedItems[index];
@@ -681,7 +670,7 @@ export function OrderForm({ order }: OrderFormProps) {
         onClose={() => {
             setIsSuggestionModalOpen(false);
             if (formDataToSubmit) {
-                continueSubmissionAfterSuggestions(formDataToSubmit, formDataToSubmit.status);
+                executeDatabaseOperations(formDataToSubmit, formDataToSubmit.status);
             }
         }}
         matches={suggestedMatches}
@@ -689,7 +678,7 @@ export function OrderForm({ order }: OrderFormProps) {
         onSubmit={() => {
             setIsSuggestionModalOpen(false);
             if (formDataToSubmit) {
-                continueSubmissionAfterSuggestions(formDataToSubmit, formDataToSubmit.status);
+                executeDatabaseOperations(formDataToSubmit, formDataToSubmit.status);
             }
         }}
         isSubmitting={isSubmitting}
@@ -875,7 +864,7 @@ export function OrderForm({ order }: OrderFormProps) {
           {(showNewItemForm) && productConfig && (
               <OrderItemForm 
                   key={editingItemIndex !== null ? fields[editingItemIndex]?.id : (itemToDuplicate?.id ?? 'new')}
-                  onSave={isEditing ? handleUpdateItem : handleAddNewItem}
+                  onSave={(data, status) => onSave(data, status, editingItemIndex !== null)}
                   onCancel={() => {
                       setShowNewItemForm(false);
                       setEditingItemIndex(null);
@@ -972,3 +961,5 @@ export function OrderForm({ order }: OrderFormProps) {
     </>
   );
 }
+
+    
