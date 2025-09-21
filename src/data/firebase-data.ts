@@ -206,8 +206,8 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
           if (newItem.id) {
             const oldItem = oldOrderSafe.items.find((i) => i.id === newItem.id);
             if (oldItem && oldItem.isFulfilledFromStock && !newItem.isFulfilledFromStock) {
-              const revertUpdates = await finalizeFulfilledItemAndMoveToStock(orderId, oldItem.id);
-              Object.assign(finalUpdates, revertUpdates);
+                const revertUpdates = await finalizeFulfilledItemAndMoveToStock(orderId, oldItem.id);
+                Object.assign(finalUpdates, revertUpdates);
             }
           }
         }
@@ -344,7 +344,13 @@ export async function addCustomerFirebase(customer: Omit<Customer, 'id'>): Promi
     if (snapshot.exists()) {
         const data = snapshot.val();
         const existingKey = Object.keys(data)[0];
-        return { ...data[existingKey], id: existingKey };
+        const existingCustomer = { ...data[existingKey], id: existingKey };
+        // If contact number is different, update it.
+        if (customer.contactNumber && customer.contactNumber !== existingCustomer.contactNumber) {
+            await updateCustomerFirebase(existingKey, { contactNumber: customer.contactNumber });
+            existingCustomer.contactNumber = customer.contactNumber;
+        }
+        return existingCustomer;
     }
     const newCustomerRef = push(customersRef);
     const newId = newCustomerRef.key;

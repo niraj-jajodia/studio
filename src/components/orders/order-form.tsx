@@ -188,7 +188,7 @@ function ErrorDetailModal({ error, onClose }: { error: string | null; onClose: (
 export function OrderForm({ order }: OrderFormProps) {
     const { toast } = useToast();
     const router = useRouter();
-    const { customers, productConfig, readyStock: initialReadyStock, loading: dataLoading } = useOrderFormData();
+    const { customers, setCustomers, productConfig, readyStock: initialReadyStock, loading: dataLoading } = useOrderFormData();
     const { setIsNavigating } = useAuth();
     
     const [editingItemIndex, setEditingItemIndex] = React.useState<number | null>(null);
@@ -416,23 +416,22 @@ export function OrderForm({ order }: OrderFormProps) {
       let customerId = data.customerId;
         const nonStockCustomers = customers.filter(c => c.name.toLowerCase() !== 'stock');
         const localCustomerMap = new Map(nonStockCustomers.map(c => [c.name.toLowerCase(), c.id]));
-        let existingCustomer = localCustomerMap.get(data.customerName.toLowerCase().trim());
+        const existingCustomer = localCustomerMap.get(data.customerName.toLowerCase().trim());
         
         if (isEditMode && order) {
             customerId = order.customerId;
+        } else if (existingCustomer) {
+            customerId = existingCustomer;
+            if (data.contactNumber && data.contactNumber !== customers.find(c=>c.id===customerId)?.contactNumber) {
+                await updateCustomerFirebase(existingCustomer, { contactNumber: data.contactNumber });
+            }
         } else {
-             if (existingCustomer) {
-                customerId = existingCustomer;
-                if (data.contactNumber && data.contactNumber !== customers.find(c=>c.id===customerId)?.contactNumber) {
-                    await updateCustomerFirebase(existingCustomer, { contactNumber: data.contactNumber });
-                }
-            } else {
-                 const newCustomer = await addCustomerFirebase({
-                    name: data.customerName,
-                    contactNumber: data.contactNumber || ''
-                });
-                customerId = newCustomer.id;
-             }
+             const newCustomer = await addCustomerFirebase({
+                name: data.customerName,
+                contactNumber: data.contactNumber || ''
+            });
+            customerId = newCustomer.id;
+            setCustomers(prev => [...prev, newCustomer]);
         }
         
       const itemsWithId = data.items.map((item, index) => {
@@ -852,6 +851,29 @@ export function OrderForm({ order }: OrderFormProps) {
     )
   }
 
+  const handleCreateNewCustomer = async (field: any) => {
+      const newName = customerSearch.trim();
+      if (!newName || newName.toLowerCase() === 'stock') return;
+      
+      setIsSubmitting(true);
+      try {
+          const newCustomer = await addCustomerFirebase({ name: newName, contactNumber: '' });
+          setCustomers(prev => [...prev, newCustomer]);
+          field.onChange(newCustomer.name);
+          form.setValue('customerId', newCustomer.id);
+          form.setValue('contactNumber', '');
+          toast({ title: 'Customer Created', description: `Successfully created ${newName}.` });
+      } catch (e: any) {
+          toast({ title: 'Error', description: e.message || 'Failed to create customer.', variant: 'destructive'});
+      } finally {
+          setIsSubmitting(false);
+          setCustomerSearch('');
+          setIsCustomerPopoverOpen(false);
+          contactNumberRef.current?.focus();
+      }
+  }
+
+
   if (dataLoading) {
       return (
           <div className="flex h-64 w-full items-center justify-center">
@@ -967,22 +989,7 @@ export function OrderForm({ order }: OrderFormProps) {
                                 />
                               <CommandList>
                                 <CommandEmpty
-                                    onSelect={() => {
-                                        if (customerSearch.toLowerCase() === 'stock') {
-                                            const stockCustomer = customers.find(c => c.name.toLowerCase() === 'stock');
-                                            if (stockCustomer) {
-                                                field.onChange(stockCustomer.name);
-                                                form.setValue('contactNumber', stockCustomer.contactNumber);
-                                                form.setValue('customerId', stockCustomer.id);
-                                            }
-                                        } else {
-                                            field.onChange(customerSearch);
-                                            form.setValue('contactNumber', '');
-                                            form.setValue('customerId', undefined);
-                                        }
-                                        setIsCustomerPopoverOpen(false);
-                                        contactNumberRef.current?.focus();
-                                    }}
+                                    onSelect={() => handleCreateNewCustomer(field)}
                                     className="p-2 text-sm cursor-pointer hover:bg-accent"
                                 >
                                     Create "{customerSearch}"

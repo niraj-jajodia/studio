@@ -9,6 +9,7 @@ import { useToast } from './use-toast';
 
 type OrderFormData = {
     customers: Customer[];
+    setCustomers: React.Dispatch<React.SetStateAction<Customer[]>>;
     productConfig: ProductConfig | null;
     readyStock: ReadyBoardStockItem[];
     loading: boolean;
@@ -47,5 +48,5 @@ export function useOrderFormData(): OrderFormData {
         fetchInitialData();
     }, [toast]);
 
-    return { customers, productConfig, readyStock, loading };
+    return { customers, setCustomers, productConfig, readyStock, loading };
 }
