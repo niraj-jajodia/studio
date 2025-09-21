@@ -1,4 +1,5 @@
 
+
 // @ts-nocheck
 import { db, storage } from "@/lib/firebase";
 import { AcRoomPaperStockItem, ChemicalStockItem, OrderItem, PaperRollSupply, PvcStockItem, RawBoardStockItem, RawBoardSupply, ReadyBoardStockItem, ChemicalSupply, PvcSupply, StockAllocation, Order, FulfillInventoryMapping, GoodsReturn, PackingPlanEntry, ProductionShift } from "@/lib/types";
@@ -115,7 +116,7 @@ export async function updatePaperRollStock(items: Record<string, PaperRollStockI
     const itemsArray = Array.isArray(items) ? items : Object.values(items);
     const dataToSave = itemsArray.reduce((acc, item) => {
         const key = item.key;
-        if (key) {
+        if (key) { // Ensure item has a key
             acc[key] = {
                 key: item.key,
                 designName: item.designName,
@@ -278,8 +279,8 @@ export async function updateReadyBoardStockForFulfillment(
         fulfilledRecordId = existingFulfilledId;
     } else {
         // If not, create a new entry for the fulfilled item.
-        const newFulfilledRef = push(readyBoardStockRef);
-        fulfilledRecordId = newFulfilledRef.key!;
+        const newItemRef = push(readyBoardStockRef);
+        fulfilledRecordId = newItemRef.key!;
         if (!fulfilledRecordId) throw new Error("Could not generate new ID for fulfilled stock record.");
         
         const fulfilledRecord: ReadyBoardStockItem = {

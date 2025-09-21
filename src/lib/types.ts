@@ -1,4 +1,5 @@
 
+
 import type { ThemeName } from "./themes";
 import { SortOption, FilterValues } from "./types-ui";
 
@@ -633,6 +634,7 @@ export type FulfillInventoryMapping = {
     fulfilledQuantity: number;
     sourceStockItem: ReadyBoardStockItem;
     fulfilledRecordId: string;
+    planEntry?: Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
 };
 
 
