@@ -412,6 +412,7 @@ export function OrderForm({ order }: OrderFormProps) {
   
   const executeDatabaseOperations = async (data: OrderFormValues, status: OrderStatus, itemsToPutOnHold: string[] = []) => {
     setIsSubmitting(true);
+    setSubmissionError(null);
     try {
       let customerId = data.customerId;
         const nonStockCustomers = customers.filter(c => c && c.name);
@@ -441,7 +442,7 @@ export function OrderForm({ order }: OrderFormProps) {
         return {
           ...item,
           id: itemId,
-          orderItemStatus: isOnHold ? "On Hold" : (item.orderItemStatus || ""),
+          orderItemStatus: isOnHold ? "On Hold" : (item.orderItemStatus || "Draft"),
           remainingPackingQuantity: (item.pvc && item.pvc !== 'No PVC') ? item.quantity : item.remainingPackingQuantity,
         };
       });
