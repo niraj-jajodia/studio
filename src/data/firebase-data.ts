@@ -463,7 +463,7 @@ export async function mergeCustomers(sourceCustomerId: string, targetCustomer: C
 
     // 5. Update Fulfill Paper Mappings
     if (allFulfillPaperMappingsSnapshot.exists()) {
-        const allMappings: Record<string, FulfillPaperInventoryMapping> = allFulfillPaperInventoryMappingSnapshot.val();
+        const allMappings: Record<string, FulfillPaperInventoryMapping> = allFulfillPaperMappingsSnapshot.val();
         for (const mappingId in allMappings) {
             if (sourceCustomerOrders.has(allMappings[mappingId].orderId)) {
                 // The order item within the mapping is a snapshot, but we'll update the name for consistency
@@ -1030,8 +1030,7 @@ export async function parseAndCreateOrders(
     }
     
     let processedRows = 0;
-    const newOrderRefForItems = push(ref(db, 'orders'));
-
+    
     for (const [key, rows] of ordersMap.entries()) {
         const firstRow = rows[0];
         const [orderDateStr, customerName, contactNumber, expectedDispatchDateStr] = firstRow;
@@ -1047,6 +1046,8 @@ export async function parseAndCreateOrders(
         const expectedDispatchDate = parseDate(expectedDispatchDateStr, "Expected Dispatch Date", processedRows + 2);
 
         const items: OrderItem[] = [];
+        const newOrderRefForItems = push(ref(db, 'orders')); // Generate a ref to get item keys from
+        
         for (const row of rows) {
             const [, , , , boardType, thickness, size, lamination, finish, pvc, design1, design2, quantity, notes, itemStatus] = row;
             const newItem: OrderItem = {
@@ -1142,6 +1143,45 @@ export async function migratePB16to17(): Promise<{ updatedOrders: number, update
     return { updatedOrders: updatedOrdersCount, updatedItems: updatedItemsCount };
 }
 
+export async function addMissingItemIdsToOrders(): Promise<{ updatedOrders: number, updatedItems: number }> {
+    const ordersSnapshot = await get(ordersRef);
+    if (!ordersSnapshot.exists()) {
+        return { updatedOrders: 0, updatedItems: 0 };
+    }
+
+    const updates: Record<string, any> = {};
+    let updatedOrdersCount = 0;
+    let updatedItemsCount = 0;
+
+    const ordersData = ordersSnapshot.val();
+    for (const orderId in ordersData) {
+        const order = ordersData[orderId];
+        let orderWasUpdated = false;
+        
+        if (order.items && Array.isArray(order.items)) {
+            const newItems = order.items.map((item: OrderItem, index: number) => {
+                if (!item.id) {
+                    const newId = push(ref(db, `orders/${orderId}/items`)).key;
+                    updates[`/orders/${orderId}/items/${index}/id`] = newId;
+                    updatedItemsCount++;
+                    orderWasUpdated = true;
+                    return { ...item, id: newId };
+                }
+                return item;
+            });
+            if (orderWasUpdated) {
+                 updates[`/orders/${orderId}/updatedAt`] = new Date().toISOString();
+                 updatedOrdersCount++;
+            }
+        }
+    }
+
+    if (Object.keys(updates).length > 0) {
+        await update(ref(db), updates);
+    }
+
+    return { updatedOrders: updatedOrdersCount, updatedItems: updatedItemsCount };
+}
   
 
 

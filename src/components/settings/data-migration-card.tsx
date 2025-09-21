@@ -29,7 +29,7 @@ import { useToast } from "@/hooks/use-toast";
 import { recalculateAndSetCashExpenseTotals } from "@/data/cash-expense-data";
 import { Input } from "../ui/input";
 import { importLegacyProductionReport, markUnreportedDaysAsShutdown } from "@/data/production-reports-data";
-import { deleteAllOrders, deleteAllProductionData, deleteAllDispatchData, deleteAllCustomers, getProductConfig, getCustomersFirebase, parseAndCreateOrders, getOrdersFirebase, migratePB16to17 } from "@/data/firebase-data";
+import { deleteAllOrders, deleteAllProductionData, deleteAllDispatchData, deleteAllCustomers, getProductConfig, getCustomersFirebase, parseAndCreateOrders, getOrdersFirebase, migratePB16to17, addMissingItemIdsToOrders } from "@/data/firebase-data";
 import { Label } from "../ui/label";
 import { useAuth } from "@/context/auth-context";
 import { ImportProgressBar } from "@/components/import-progress-bar";
@@ -66,6 +66,12 @@ export function DataMigrationCard() {
                  toast({
                     title: "Migration Complete",
                     description: `Updated ${updatedItems} item(s) across ${updatedOrders} order(s).`,
+                });
+            } else if (type === 'add-missing-ids') {
+                 const { updatedOrders, updatedItems } = await addMissingItemIdsToOrders();
+                 toast({
+                    title: "Migration Complete",
+                    description: `Added unique IDs to ${updatedItems} item(s) across ${updatedOrders} order(s).`,
                 });
             } else if (type === 'delete-orders') {
                 const { deletedCount } = await deleteAllOrders();
@@ -143,6 +149,12 @@ export function DataMigrationCard() {
     };
     
     const migrationOptions = [
+        {
+            type: 'add-missing-ids',
+            title: 'Add Missing Item IDs to Orders',
+            description: "Fixes legacy orders by adding unique IDs to items that don't have one.",
+            alertDescription: "This will scan all orders and add a unique ID to any item missing one. This action is safe to run multiple times but should only be needed once."
+        },
         {
             type: 'migrate-pb-16-17',
             title: 'Migrate PB 16mm to 17mm',
