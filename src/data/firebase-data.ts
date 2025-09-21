@@ -342,7 +342,9 @@ export async function addCustomerFirebase(customer: Omit<Customer, 'id'>): Promi
     const q = query(customersRef, orderByChild('name'), equalTo(customer.name));
     const snapshot = await get(q);
     if (snapshot.exists()) {
-        throw new Error("Customer name must be unique.");
+        const data = snapshot.val();
+        const existingKey = Object.keys(data)[0];
+        return { ...data[existingKey], id: existingKey };
     }
     const newCustomerRef = push(customersRef);
     const newId = newCustomerRef.key;
@@ -1129,3 +1131,5 @@ export async function migratePB16to17(): Promise<{ updatedOrders: number, update
 
     return { updatedOrders: updatedOrdersCount, updatedItems: updatedItemsCount };
 }
+
+  

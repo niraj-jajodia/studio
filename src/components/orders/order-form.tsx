@@ -58,7 +58,7 @@ import {
 } from "@/components/ui/dialog";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
-import { getRawBoardStock, revertReadyBoardStockQuantity, updateReadyBoardStockForFulfillment, deleteReadyBoardStockByOrderItem } from "@/data/inventory-data";
+import { getRawBoardStock, revertReadyBoardStockQuantity, updateReadyBoardStockForFulfillment, deleteReadyBoardStockByOrderItem, finalizeFulfilledItemAndMoveToStock } from "@/data/inventory-data";
 import { ReadyStockSuggestionModal, SuggestedMatch } from "./ready-stock-suggestion-modal";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell, TableFooter } from "../ui/table";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
@@ -979,7 +979,7 @@ export function OrderForm({ order }: OrderFormProps) {
                                         contactNumberRef.current?.focus();
                                     }}
                                 >
-                                    <div className="p-2 text-sm cursor-pointer hover:bg-accent">Create "{customerSearch}"</div>
+                                    Create "{customerSearch}"
                                 </CommandEmpty>
                                 <CommandGroup>
                                     {customers
@@ -1195,3 +1195,5 @@ export function OrderForm({ order }: OrderFormProps) {
     </>
   );
 }
+
+  
