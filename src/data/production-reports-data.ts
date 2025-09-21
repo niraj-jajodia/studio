@@ -6,7 +6,7 @@ import { db, storage, productionPlanRef } from "@/lib/firebase";
 import { get, ref, remove, set, update, increment, query, orderByChild, equalTo, push } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
 import { format, parse, parseISO, getDay, isBefore, eachDayOfInterval, isAfter, startOfDay } from "date-fns";
-import type { ProductionReportEntry, DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, ReadyBoardStockItem, Order, OrderItem, FulfillPaperInventoryMapping, KettlePlanEntry, ReportChemicalUsage, PlanAttachment, AcRoomPaperStockItem, ProductConfig } from "@/lib/types";
+import type { ProductionReportEntry, DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, ReadyBoardStockItem, Order, OrderItem, FulfillPaperInventoryMapping, KettlePlanEntry, ReportChemicalUsage, PlanAttachment, ProductConfig } from "@/lib/types";
 import { addReadyBoardStock, updateReadyBoardStockQuantity, deleteReadyBoardStock, findOrCreateGenericReadyStock, incrementReadyBoardStockQuantity, getStockKeyForRawBoardItem, createStockKey, getPaperRollStock, getAcRoomPaperStock } from "./inventory-data";
 import { calculateWeight, findMappingByPlanId, getProductionPlanDates, getKettlePlanEntries } from "./production-plan-data";
 import { getProductConfig, getOrderByIdFirebase, updateOrderFirebase } from "./firebase-data";
@@ -167,7 +167,7 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
             const producedForOrderDiff = newProducedForOrder - oldProducedForOrder;
             const excessDiff = newExcess - oldExcess;
 
-            if (producedForOrderDiff !== 0) {
+            if (producedForOrderDiff !== 0 && pressPlan.item.id) {
                 const q = query(ref(db, 'inventory/readyBoardStock'), orderByChild('orderItemId'), equalTo(pressPlan.item.id!));
                 const snapshot = await get(q);
                 let readyStockId: string | null = null;
