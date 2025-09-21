@@ -1,5 +1,4 @@
 
-
 // @ts-nocheck
 import { db, storage, productionPlanRef } from "@/lib/firebase";
 import { get, ref, remove, set, update, increment, query, orderByChild, equalTo, onValue, push } from "firebase/database";
@@ -71,7 +70,7 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
     
     const updates: Record<string, any> = {};
 
-    const cleanPlanEntry = planEntry ? { ...planEntry, report: undefined } : undefined;
+    const { report: _report, ...cleanPlanEntry } = planEntry || {};
 
 
     let newReportData: ProductionReportEntry = {
@@ -194,9 +193,11 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
                             if (excessMapping.isExcess) {
                                 const genericStockId = excessMapping.fulfilledRecordId;
                                 const amountToPull = Math.min(reduction - reducedFromExcess, excessMapping.fulfilledQuantity);
-                                updates[`inventory/readyBoardStock/${genericStockId}/readyQuantity`] = increment(-amountToPull);
-                                updates[`fulfillInventoryMapping/${excessKey}/fulfilledQuantity`] = increment(-amountToPull);
-                                reducedFromExcess += amountToPull;
+                                if(amountToPull > 0) {
+                                    updates[`inventory/readyBoardStock/${genericStockId}/readyQuantity`] = increment(-amountToPull);
+                                    updates[`fulfillInventoryMapping/${excessKey}/fulfilledQuantity`] = increment(-amountToPull);
+                                    reducedFromExcess += amountToPull;
+                                }
                                 if (reducedFromExcess >= reduction) break;
                             }
                         }
@@ -207,28 +208,29 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
                     }
 
                 } else if (producedQtyDiff > 0) { // Quantity is being added
+                    let newReadyBoardStockId = readyBoardStockId;
                     if (!readyBoardStockId) {
                         const newItemRef = push(ref(db, 'inventory/readyBoardStock'));
-                        readyBoardStockId = newItemRef.key!;
+                        newReadyBoardStockId = newItemRef.key!;
                         const newStockItem: ReadyBoardStockItem = { /* create new item */ 
-                             id: readyBoardStockId, orderId: pressPlan.orderId, orderItemId: orderItem.id, customerName: pressPlan.customerName,
+                             id: newReadyBoardStockId, orderId: pressPlan.orderId, orderItemId: orderItem.id, customerName: pressPlan.customerName,
                             boardType: pressPlan.item.boardType, thickness: pressPlan.item.thickness, size: pressPlan.item.size, lamination: pressPlan.item.lamination,
                             laminateFinish: pressPlan.item.laminateFinish, side1Design: pressPlan.item.side1Design, side2Design: pressPlan.item.side2Design,
                             pvc: pressPlan.item.pvc, readyQuantity: 0, orderQuantity: pressPlan.item.quantity, createdAt: new Date().toISOString(),
                         };
-                        updates[`inventory/readyBoardStock/${readyBoardStockId}`] = newStockItem;
+                        updates[`inventory/readyBoardStock/${newReadyBoardStockId}`] = newStockItem;
                         
                         const newMappingRef = push(fulfillInventoryMappingRef);
                         updates[`fulfillInventoryMapping/${newMappingRef.key}`] = { /* create mapping */ 
                             fulfillmentId: newMappingRef.key, orderId: pressPlan.orderId, orderItemId: orderItem.id,
                             timestamp: new Date().toISOString(), fulfilledQuantity: 0, 
                             sourceStockItem: { id: 'production', orderItemId: orderItem.id, ...orderItem},
-                            fulfilledRecordId: readyBoardStockId,
+                            fulfilledRecordId: newReadyBoardStockId,
                             planEntry: cleanPlanEntry,
                         };
                     }
                     
-                    const readyStockItemRef = ref(db, `inventory/readyBoardStock/${readyBoardStockId}`);
+                    const readyStockItemRef = ref(db, `inventory/readyBoardStock/${newReadyBoardStockId}`);
                     const readyStockSnapshot = await get(readyStockItemRef);
                     const existingReadyQty = readyStockSnapshot.exists() ? readyStockSnapshot.val().readyQuantity : 0;
                     const newTotalReadyQty = existingReadyQty + producedQtyDiff;
@@ -237,12 +239,14 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
                         const excessQuantity = newTotalReadyQty - orderItem.quantity;
                         const finalOrderSpecificQty = orderItem.quantity;
                         
-                        updates[`inventory/readyBoardStock/${readyBoardStockId}/readyQuantity`] = finalOrderSpecificQty;
+                        updates[`inventory/readyBoardStock/${newReadyBoardStockId}/readyQuantity`] = finalOrderSpecificQty;
                         
                         const genericStockId = await findOrCreateGenericReadyStock(orderItem);
                         updates[`inventory/readyBoardStock/${genericStockId}/readyQuantity`] = increment(excessQuantity);
                         
                         const newExcessMappingRef = push(fulfillInventoryMappingRef);
+                        const { report: _r, ...cleanExistingPlanEntry } = existingReport?.planEntry || {};
+
                         updates[`fulfillInventoryMapping/${newExcessMappingRef.key}`] = {
                             fulfillmentId: newExcessMappingRef.key,
                             orderId: order.id,
@@ -252,11 +256,12 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
                             isExcess: true,
                             sourceStockItem: { id: 'production-excess', orderItemId: orderItem.id, ...orderItem},
                             fulfilledRecordId: genericStockId,
-                            planEntry: existingReport?.planEntry ? { ...existingReport.planEntry, report: undefined } : undefined
+                            planEntry: cleanExistingPlanEntry
                         };
                     } else {
-                        updates[`inventory/readyBoardStock/${readyBoardStockId}/readyQuantity`] = increment(producedQtyDiff);
+                        updates[`inventory/readyBoardStock/${newReadyBoardStockId}/readyQuantity`] = increment(producedQtyDiff);
                     }
+                    readyBoardStockId = newReadyBoardStockId;
                 }
 
                 newReportData.readyBoardStockId = readyBoardStockId;
@@ -592,5 +597,3 @@ export async function markUnreportedDaysAsShutdown(): Promise<{ markedCount: num
 
     return { markedCount };
 }
-
-
