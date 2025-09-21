@@ -42,16 +42,12 @@ import { getRawBoardStock, getStockKeyForRawBoardItem } from '@/data/inventory-d
 
 
 interface OrderItemFormProps {
-    onSave: (data: z.infer<typeof orderItemSchema>, status: OrderItem['orderItemStatus'], isEditing: boolean) => void;
+    onSave: (data: z.infer<typeof orderItemSchema>, status: OrderItem['orderItemStatus']) => void;
     onCancel: () => void;
     initialData?: z.infer<typeof orderItemSchema>;
     order?: Order | null;
     productConfig: ProductConfig | null;
     isEditing: boolean;
-    onProceedWithSave: (isEditing: boolean, data: z.infer<typeof orderItemSchema>) => void;
-    isStockAlertOpen: boolean;
-    setIsStockAlertOpen: (isOpen: boolean) => void;
-    failingItemInfo: { itemIndex: number, boardType: string, thickness: number, size: string, orderQuantity: number, netQuantity: number } | null;
 }
 
 type PopoverState = {
@@ -65,8 +61,20 @@ type PopoverState = {
     side2Design: boolean;
 };
 
-export function OrderItemForm({ onSave, onCancel, initialData, order, productConfig, isEditing, onProceedWithSave, isStockAlertOpen, setIsStockAlertOpen, failingItemInfo }: OrderItemFormProps) {
+type FailingItemInfo = {
+    itemIndex: number;
+    boardType: string;
+    thickness: number;
+    size: string;
+    orderQuantity: number;
+    netQuantity: number;
+};
+
+
+export function OrderItemForm({ onSave, onCancel, initialData, order, productConfig, isEditing }: OrderItemFormProps) {
     const { toast } = useToast();
+    const [isStockAlertOpen, setIsStockAlertOpen] = React.useState(false);
+    const [failingItemInfo, setFailingItemInfo] = React.useState<FailingItemInfo | null>(null);
     
     const [openPopovers, setOpenPopovers] = React.useState<PopoverState>({
         boardType: false, thickness: false, size: false, lamination: false,
@@ -169,14 +177,11 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
     
     const proceedWithSave = (data: z.infer<typeof orderItemSchema>, status?: OrderItem['orderItemStatus']) => {
         const itemWithWeight = { ...data, weight: calculateWeight(data), remainingqty: data.lamination === 'Plain' ? 0 : data.quantity };
-        onSave(itemWithWeight, status, isEditing);
+        onSave(itemWithWeight, status || 'Draft');
     }
 
     const handleSave = form.handleSubmit(async (data) => {
-        if (data.isFulfilledFromStock) {
-            proceedWithSave(data, 'Fulfilled from Ready Stock');
-            return;
-        }
+        setFormDataToSubmit(data);
 
         // Run stock check
         const rawBoardStock = await getRawBoardStock();
@@ -204,7 +209,15 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
         const netQuantity = totalProcured - totalOrder - totalReady - totalBGrade - totalDispatched - inventoryAdjustment;
 
         if(data.quantity > netQuantity) {
-            onProceedWithSave(isEditing, data);
+            setFailingItemInfo({
+                itemIndex: -1, // Not relevant for this single form
+                boardType: data.boardType,
+                thickness: data.thickness,
+                size: data.size,
+                orderQuantity: data.quantity,
+                netQuantity,
+            });
+            setIsStockAlertOpen(true);
         } else {
             proceedWithSave(data, 'Draft');
         }
@@ -215,6 +228,7 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
         if (formDataToSubmit) {
             proceedWithSave(formDataToSubmit, 'On Hold');
         }
+        setIsStockAlertOpen(false);
     };
 
 
@@ -269,7 +283,7 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
                     </Table>
                     <AlertDialogFooter>
                         <AlertDialogCancel onClick={() => setFormDataToSubmit(null)}>Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={() => onProceedWithSave(isEditing, formDataToSubmit!)}>
+                        <AlertDialogAction onClick={handleProceedWithStockWarning}>
                             Proceed Anyway
                         </AlertDialogAction>
                     </AlertDialogFooter>
