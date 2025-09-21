@@ -30,17 +30,17 @@ export function DebugModal({ isOpen, onClose, logs, status }: DebugModalProps) {
             {status === 'running' && <Loader2 className="h-5 w-5 animate-spin text-primary" />}
             {status === 'success' && <CheckCircle className="h-5 w-5 text-green-500" />}
             {status === 'failed' && <XCircle className="h-5 w-5 text-destructive" />}
-            <span>Update Process Debugger</span>
+            <span>Submission Process Debugger</span>
           </DialogTitle>
           <DialogDescription>
-            This modal shows the real-time steps of the update process.
+            This modal shows the real-time steps of the submit process.
           </DialogDescription>
         </DialogHeader>
         <ScrollArea className="max-h-80 w-full rounded-md border p-4 font-mono text-xs">
           {logs.map((log, index) => (
             <div key={index} className="flex gap-2">
                 <span className="text-muted-foreground">{String(index + 1).padStart(2, '0')}</span>
-                <span>{log}</span>
+                <span className="whitespace-pre-wrap">{log}</span>
             </div>
           ))}
         </ScrollArea>

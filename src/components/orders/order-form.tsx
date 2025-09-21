@@ -613,7 +613,6 @@ export function OrderForm({ order }: OrderFormProps) {
     if (allMatches.length > 0) {
         setSuggestedMatches(allMatches);
         setIsSuggestionModalOpen(true);
-        setIsSubmitting(false); 
     } else {
         await continueSubmissionAfterSuggestions(data, status);
     }
@@ -722,8 +721,9 @@ export function OrderForm({ order }: OrderFormProps) {
         item.side2Design === data.side2Design &&
         item.orderItemStatus === data.orderItemStatus
     );
-
+    
     const newItemData = { ...data, orderItemStatus: status || data.orderItemStatus, remainingqty: data.quantity, quantity: data.quantity };
+
 
     if (matchIndex !== -1) {
         const matchedItem = existingItems[matchIndex];
@@ -767,7 +767,6 @@ export function OrderForm({ order }: OrderFormProps) {
             update(editingItemIndex, updatedData);
             
             if (Object.keys(updates).length > 0) {
-                // This would be better inside a transaction on final save.
             }
         } catch (error: any) {
             setSubmissionError(JSON.stringify({ message: error.message, keys: error.keys }));
@@ -810,17 +809,13 @@ export function OrderForm({ order }: OrderFormProps) {
     };
 
   const handleDeleteItem = async (index: number) => {
-    const itemToDelete = { ...fields[index] }; // Create a copy
-    // Ensure the item has an orderId if we're in edit mode.
+    const itemToDelete = { ...fields[index] }; 
     if (isEditMode && order && !itemToDelete.orderId) {
         itemToDelete.orderId = order.id;
     }
 
     if (itemToDelete.isFulfilledFromStock && itemToDelete.fulfilledFromStockId) {
         const revertUpdates = await revertReadyBoardStockQuantity(order!.id, itemToDelete.id!);
-        // This is a complex operation that should ideally be part of a transaction.
-        // For now, we will perform the DB update directly.
-        // await update(ref(db), revertUpdates);
     }
     
     remove(index);
@@ -829,7 +824,7 @@ export function OrderForm({ order }: OrderFormProps) {
 
   const handleDuplicateItem = (index: number) => {
     const item = { ...watchedItems[index] };
-    setEditingItemIndex(null); // Ensure we are not in edit mode
+    setEditingItemIndex(null);
     
     if (item.orderItemStatus === 'Fulfilled from Ready Stock') {
         item.orderItemStatus = productConfig?.orderItemStatusOptions[0]?.value || "Draft";
@@ -854,7 +849,7 @@ export function OrderForm({ order }: OrderFormProps) {
       if (!newName || newName.toLowerCase() === 'stock') return;
       
       field.onChange(newName);
-      form.setValue('customerId', ''); // Clear any existing ID
+      form.setValue('customerId', '');
       form.setValue('contactNumber', '');
       setIsCustomerPopoverOpen(false);
       setCustomerSearch('');
@@ -1216,5 +1211,3 @@ export function OrderForm({ order }: OrderFormProps) {
     </>
   );
 }
-
-    
