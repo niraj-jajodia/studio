@@ -1,3 +1,4 @@
+
 // @ts-nocheck
 import { db, storage } from "@/lib/firebase";
 import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem, BoardPhoto, StockAllocation, OrderItem, FulfillInventoryMapping, Notification, Certificate, DailyCashExpense, CashExpenseTotals, DispatchPlan, ProductionPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, DryerPlanEntry, KettlePlanEntry, FulfillPaperInventoryMapping, ProductionReportEntry, Vehicle, VehiclePaymentRequest } from "@/lib/types";
@@ -205,7 +206,7 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
           if (newItem.id) {
             const oldItem = oldOrderSafe.items.find((i) => i.id === newItem.id);
             if (oldItem && oldItem.isFulfilledFromStock && !newItem.isFulfilledFromStock) {
-              const revertUpdates = await revertReadyBoardStockQuantity(orderId, oldItem.id);
+              const revertUpdates = await finalizeFulfilledItemAndMoveToStock(orderId, oldItem.id);
               Object.assign(finalUpdates, revertUpdates);
             }
           }
@@ -221,7 +222,7 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
     if (updates.status === 'cancelled' && oldOrderSafe) {
         for (const item of oldOrderSafe.items) {
             if (item.isFulfilledFromStock) {
-                const revertUpdates = await revertReadyBoardStockQuantity(orderId, item.id);
+                const revertUpdates = await finalizeFulfilledItemAndMoveToStock(orderId, item.id);
                 Object.assign(finalUpdates, revertUpdates);
             }
         }

@@ -422,9 +422,9 @@ export function OrderForm({ order }: OrderFormProps) {
             customerId = order.customerId;
         } else {
              if (existingCustomer) {
-                customerId = existingCustomer.id;
-                if (data.contactNumber && data.contactNumber !== existingCustomer.contactNumber) {
-                    await updateCustomerFirebase(existingCustomer.id, { contactNumber: data.contactNumber });
+                customerId = existingCustomer;
+                if (data.contactNumber && data.contactNumber !== customers.find(c=>c.id===customerId)?.contactNumber) {
+                    await updateCustomerFirebase(existingCustomer, { contactNumber: data.contactNumber });
                 }
             } else {
                  const newCustomer = await addCustomerFirebase({
@@ -965,7 +965,7 @@ export function OrderForm({ order }: OrderFormProps) {
                           <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                             <Command>
                                <CommandInput 
-                                    placeholder="Search customer..." 
+                                    placeholder="Search or type new customer..." 
                                     value={customerSearch}
                                     onValueChange={setCustomerSearch}
                                 />
@@ -974,6 +974,7 @@ export function OrderForm({ order }: OrderFormProps) {
                                     onSelect={() => {
                                         field.onChange(customerSearch);
                                         form.setValue('contactNumber', '');
+                                        form.setValue('customerId', undefined);
                                         setIsCustomerPopoverOpen(false);
                                         contactNumberRef.current?.focus();
                                     }}
