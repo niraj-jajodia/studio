@@ -414,9 +414,9 @@ export function OrderForm({ order }: OrderFormProps) {
     setIsSubmitting(true);
     try {
       let customerId = data.customerId;
-        const nonStockCustomers = customers.filter(c => c && c.name && c.name.toLowerCase() !== 'stock');
+        const nonStockCustomers = customers.filter(c => c.name && c.name.toLowerCase() !== 'stock');
         const localCustomerMap = new Map(nonStockCustomers.map(c => [c.name.toLowerCase(), c.id]));
-        const existingCustomer = data.customerName ? localCustomerMap.get(data.customerName.toLowerCase().trim()) : undefined;
+        const existingCustomer = localCustomerMap.get(data.customerName.toLowerCase().trim());
         
         if (isEditMode && order) {
             customerId = order.customerId;
@@ -476,13 +476,7 @@ export function OrderForm({ order }: OrderFormProps) {
     }
   }
 
-  const continueSubmissionAfterSuggestions = async () => {
-    if (!formDataToSubmit) return;
-    const data = formDataToSubmit;
-    const status = statusToSubmit;
-
-    setIsSuggestionModalOpen(false);
-
+  const continueSubmissionAfterSuggestions = async (data: OrderFormValues, status: OrderStatus) => {
     // Stock validation for raw boards
     const rawBoardStock = await getRawBoardStock();
     const itemsFailingStockCheck: FailingItemInfo[] = [];
@@ -519,6 +513,8 @@ export function OrderForm({ order }: OrderFormProps) {
     }
 
     setFailingItems(itemsFailingStockCheck);
+    setFormDataToSubmit(data);
+    setStatusToSubmit(status);
 
     if (itemsFailingStockCheck.length > 0) {
         setIsStockAlertOpen(true);
@@ -529,14 +525,27 @@ export function OrderForm({ order }: OrderFormProps) {
   };
 
   const handleSubmitFromModal = async () => {
-    await continueSubmissionAfterSuggestions();
+    setIsSuggestionModalOpen(false); // Close modal first
+    const data = getValues();
+    setStatusToSubmit('active'); // When submitting from modal, it's always to active
+    // Re-trigger validation for safety
+    const isValid = await form.trigger();
+    if (isValid) {
+      await continueSubmissionAfterSuggestions(data, 'active');
+    } else {
+        toast({
+            title: "Invalid Order",
+            description: "Please correct the errors before submitting.",
+            variant: "destructive"
+        })
+    }
   };
   
   const runSuggestionMatching = (currentData: OrderFormValues, currentReadyStock: ReadyBoardStockItem[]): SuggestedMatch[] => {
       const allMatches: SuggestedMatch[] = [];
       const orderForMatching = { ...currentData, id: order?.id || 'new-order' };
 
-      currentData.items.forEach((item, index) => {
+      orderForMatching.items.forEach((item, index) => {
           if (item.isFulfilledFromStock || (item.remainingqty !== undefined && item.remainingqty <= 0)) return;
 
           const isExactMatch = (stockItem: ReadyBoardStockItem, orderItem: OrderItem) =>
@@ -585,8 +594,6 @@ export function OrderForm({ order }: OrderFormProps) {
 
   const onSubmit = (status: OrderStatus) => async (data: OrderFormValues) => {
     setIsSubmitting(true);
-    setFormDataToSubmit(data);
-    setStatusToSubmit(status);
     // Don't show suggestion modal for drafts or stock orders
     if (status === 'draft' || data.customerName.toLowerCase() === 'stock') {
         await executeDatabaseOperations(data, status);
@@ -596,13 +603,10 @@ export function OrderForm({ order }: OrderFormProps) {
     const allMatches = runSuggestionMatching(data, readyStock);
     
     setIsSubmitting(false); // Stop main form spinner before opening modal
-
-    if(allMatches.length > 0) {
-        setSuggestedMatches(allMatches);
-        setIsSuggestionModalOpen(true);
-    } else {
-        await continueSubmissionAfterSuggestions();
-    }
+    setSuggestedMatches(allMatches);
+    setIsSuggestionModalOpen(true);
+    setFormDataToSubmit(data); // Save form data to continue later
+    setStatusToSubmit(status);
   };
   
   const handleSuggestionModalClose = () => {
@@ -693,27 +697,25 @@ export function OrderForm({ order }: OrderFormProps) {
     trigger('items');
   };
 
-  const handleAddNewItem = (data: z.infer<typeof orderItemSchema>, status?: OrderItem['orderItemStatus']) => {
-    const dataWithStatus = { ...data, orderItemStatus: status || "Draft" };
-    
+  const handleAddNewItem = (data: z.infer<typeof orderItemSchema>) => {
     const existingItems = getValues('items');
     const matchIndex = existingItems.findIndex(item => 
-        item.id !== dataWithStatus.id &&
+        item.id !== data.id &&
         item.orderItemStatus !== 'Fulfilled from Ready Stock' &&
-        item.boardType === dataWithStatus.boardType &&
-        item.thickness === dataWithStatus.thickness &&
-        item.size === dataWithStatus.size &&
-        item.lamination === dataWithStatus.lamination &&
-        item.laminateFinish === dataWithStatus.laminateFinish &&
-        item.pvc === dataWithStatus.pvc &&
-        item.side1Design === dataWithStatus.side1Design &&
-        item.side2Design === dataWithStatus.side2Design &&
-        item.orderItemStatus === dataWithStatus.orderItemStatus
+        item.boardType === data.boardType &&
+        item.thickness === data.thickness &&
+        item.size === data.size &&
+        item.lamination === data.lamination &&
+        item.laminateFinish === data.laminateFinish &&
+        item.pvc === data.pvc &&
+        item.side1Design === data.side1Design &&
+        item.side2Design === data.side2Design &&
+        item.orderItemStatus === data.orderItemStatus
     );
 
     if (matchIndex !== -1) {
         const matchedItem = existingItems[matchIndex];
-        const newQuantity = matchedItem.quantity + dataWithStatus.quantity;
+        const newQuantity = matchedItem.quantity + data.quantity;
         const newItem = {
             ...matchedItem,
             quantity: newQuantity,
@@ -723,32 +725,29 @@ export function OrderForm({ order }: OrderFormProps) {
         update(matchIndex, newItem);
         toast({ title: "Item Merged", description: "An identical item was found and the quantities have been merged." });
     } else {
-        append(dataWithStatus);
+        append(data);
     }
 
     setShowNewItemForm(false);
     setItemToDuplicate(null);
   };
   
-    const handleUpdateItem = async (data: z.infer<typeof orderItemSchema>, status?: OrderItem['orderItemStatus']) => {
+    const handleUpdateItem = async (data: z.infer<typeof orderItemSchema>) => {
         if (editingItemIndex === null) return;
         
         try {
             const originalItem = oldOrder?.items.find(i => i.id === data.id);
             const updates: Record<string, any> = {};
-
-            if (isEditMode && order) { 
-                if (originalItem?.isFulfilledFromStock && !data.isFulfilledFromStock) {
-                    const revertUpdates = await revertReadyBoardStockQuantity(order!.id, originalItem.id!);
-                    Object.assign(updates, revertUpdates);
-                }
+            if (originalItem?.isFulfilledFromStock && !data.isFulfilledFromStock) {
+                const revertUpdates = await revertReadyBoardStockQuantity(order!.id, originalItem.id!);
+                Object.assign(updates, revertUpdates);
             }
             
             const updatedData = { 
                 ...data, 
                 isFulfilledFromStock: false,
                 fulfilledFromStockId: '',
-                orderItemStatus: status || productConfig?.orderItemStatusOptions[0]?.value || "Draft",
+                orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || 'Draft',
                 remainingqty: data.quantity, 
                 remainingPackingQuantity: (data.pvc && data.pvc !== 'No PVC') ? data.quantity : 0 
             };
@@ -756,7 +755,9 @@ export function OrderForm({ order }: OrderFormProps) {
             update(editingItemIndex, updatedData);
             
             if (Object.keys(updates).length > 0) {
-                // This logic is complex. Re-evaluating how to handle this atomically.
+                // Apply the revert updates to the database separately if needed
+                // Note: This happens outside the final form submission transaction, which can be risky.
+                // A better approach is to handle all DB changes on final submit.
             }
         } catch (error: any) {
             setSubmissionError(JSON.stringify({ message: error.message, keys: error.keys }));
@@ -991,7 +992,8 @@ export function OrderForm({ order }: OrderFormProps) {
                                     )}
                                  </CommandEmpty>
                                 <CommandGroup>
-                                    {filteredCustomers.map((customer) => (
+                                    {filteredCustomers
+                                        .map((customer) => (
                                         <CommandItem
                                             value={customer.name}
                                             key={customer.id}
@@ -1115,7 +1117,7 @@ export function OrderForm({ order }: OrderFormProps) {
                   initialData={itemToDuplicate ? itemToDuplicate : (editingItemIndex !== null ? watchedItems[editingItemIndex] : undefined)}
                   order={order}
                   productConfig={productConfig}
-                  isEditing={isEditMode}
+                  isEditing={editingItemIndex !== null}
               />
           )}
           
@@ -1203,4 +1205,3 @@ export function OrderForm({ order }: OrderFormProps) {
     </>
   );
 }
-
