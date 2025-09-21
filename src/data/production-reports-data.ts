@@ -2,7 +2,7 @@
 
 // @ts-nocheck
 import { db, storage, productionPlanRef } from "@/lib/firebase";
-import { get, ref, remove, set, update, increment, query, orderByChild, equalTo, push } from "firebase/database";
+import { get, ref, remove, set, update, increment, query, orderByChild, equalTo, onValue } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
 import { format, parse, parseISO, getDay, isBefore, eachDayOfInterval, isAfter, startOfDay } from "date-fns";
 import type { ProductionReportEntry, DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, ReadyBoardStockItem, Order, OrderItem, FulfillPaperInventoryMapping, KettlePlanEntry, ReportChemicalUsage, PlanAttachment, ProductConfig, FulfillInventoryMapping } from "@/lib/types";
@@ -154,9 +154,15 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
             if (isStockCustomer) {
                 readyBoardStockId = await findOrCreateGenericReadyStock(pressPlan.item);
             } else {
-                // Fetch the latest order to ensure item IDs are correct
-                const freshOrder = await getOrderByIdFirebase(pressPlan.orderId);
-                const freshOrderItem = freshOrder?.items.find(i => i.id === pressPlan.item.id);
+                 const freshOrder = await getOrderByIdFirebase(pressPlan.orderId);
+                const freshOrderItem = freshOrder?.items.find(i => 
+                    i.boardType === pressPlan.item.boardType &&
+                    i.thickness === pressPlan.item.thickness &&
+                    i.size === pressPlan.item.size &&
+                    i.lamination === pressPlan.item.lamination &&
+                    i.side1Design === pressPlan.item.side1Design &&
+                    i.side2Design === pressPlan.item.side2Design
+                );
                 const orderItemIdForQuery = freshOrderItem?.id;
 
                 if (!orderItemIdForQuery) {
