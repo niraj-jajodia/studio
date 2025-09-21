@@ -141,13 +141,12 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
 
     } else if (machine === 'press1' || machine === 'press2') {
         const pressPlan = planEntry as Press1PlanEntry | Press2PlanEntry;
-        
         const oldBGradeQty = existingReport?.bGradeQty || 0;
         const newBGradeQty = data.bGradeQty || 0;
         const bGradeDiff = newBGradeQty - oldBGradeQty;
 
         const rawBoardKey = getStockKeyForRawBoardItem(pressPlan.item);
-        
+
         if (producedQtyDiff !== 0) {
             const isStockCustomer = pressPlan.customerName?.toLowerCase() === 'stock';
 
@@ -155,92 +154,108 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
                 const stockId = await findOrCreateGenericReadyStock(pressPlan.item);
                 updates[`inventory/readyBoardStock/${stockId}/readyQuantity`] = increment(producedQtyDiff);
             } else {
-                 const order = await getOrderByIdFirebase(pressPlan.orderId);
+                const order = await getOrderByIdFirebase(pressPlan.orderId);
                 if (!order) throw new Error(`Order ${pressPlan.orderId} not found, cannot file report.`);
-                
+
                 const planItemSpec = pressPlan.item;
-                const orderItem = order.items.find(i =>
+                const orderItem = order.items.find(i => 
                     i.boardType === planItemSpec.boardType &&
                     i.thickness === planItemSpec.thickness &&
                     i.size === planItemSpec.size &&
                     i.lamination === planItemSpec.lamination &&
                     i.side1Design === planItemSpec.side1Design
                 );
-                
+
                 if (!orderItem || !orderItem.id) {
-                     throw new Error(`Could not find a valid item ID for order ${pressPlan.orderId}. The plan may be out of date.`);
+                    throw new Error(`Could not find a valid item ID for order ${pressPlan.orderId}. The plan may be out of date.`);
                 }
-                
+
                 const mappingQuery = query(fulfillInventoryMappingRef, orderByChild('orderItemId'), equalTo(orderItem.id));
                 const mappingSnapshot = await get(mappingQuery);
                 let mapping: FulfillInventoryMapping | null = null;
                 let mappingKey: string | null = null;
-
                 if (mappingSnapshot.exists()) {
                     const mappings = mappingSnapshot.val();
                     mappingKey = Object.keys(mappings).find(key => mappings[key].orderId === pressPlan.orderId) || null;
                     if(mappingKey) mapping = mappings[mappingKey];
                 }
                 
-                let readyBoardStockId: string | null = null;
-                if (mapping && mapping.fulfilledRecordId) {
-                    readyBoardStockId = mapping.fulfilledRecordId;
-                    const readyStockItemRef = ref(db, `inventory/readyBoardStock/${readyBoardStockId}`);
-                    const readyStockSnapshot = await get(readyStockItemRef);
-                    if(readyStockSnapshot.exists()){
-                        const existingReadyItem = readyStockSnapshot.val() as ReadyBoardStockItem;
-                        const newReadyQuantity = (existingReadyItem.readyQuantity || 0) + producedQtyDiff;
+                let readyBoardStockId: string | null = reportToDelete?.readyBoardStockId || mapping?.fulfilledRecordId || null;
 
-                        if (newReadyQuantity > orderItem.quantity) {
-                            const excessQuantity = newReadyQuantity - orderItem.quantity;
-                            const finalReadyQuantity = orderItem.quantity;
-
-                            // Find or create generic stock item
-                            const genericStockId = await findOrCreateGenericReadyStock(orderItem);
-
-                            // Increment generic stock
-                            updates[`inventory/readyBoardStock/${genericStockId}/readyQuantity`] = increment(excessQuantity);
-                            // Set order-specific stock to order quantity
-                            updates[`inventory/readyBoardStock/${readyBoardStockId}/readyQuantity`] = finalReadyQuantity;
-                        } else {
-                            updates[`inventory/readyBoardStock/${readyBoardStockId}/readyQuantity`] = increment(producedQtyDiff);
+                if (existingReport && producedQtyDiff < 0) { // Quantity is being reduced
+                    const reduction = Math.abs(producedQtyDiff);
+                    const excessMappingQuery = query(fulfillInventoryMappingRef, orderByChild('sourceStockItem/orderItemId'), equalTo(orderItem.id));
+                    const excessMappingSnapshot = await get(excessMappingQuery);
+                    
+                    let reducedFromExcess = 0;
+                    if (excessMappingSnapshot.exists()) {
+                        const excessMappings = excessMappingSnapshot.val();
+                        for (const excessKey in excessMappings) {
+                            const excessMapping = excessMappings[excessKey];
+                            if (excessMapping.isExcess) {
+                                const genericStockId = excessMapping.fulfilledRecordId;
+                                const amountToPull = Math.min(reduction - reducedFromExcess, excessMapping.fulfilledQuantity);
+                                updates[`inventory/readyBoardStock/${genericStockId}/readyQuantity`] = increment(-amountToPull);
+                                updates[`fulfillInventoryMapping/${excessKey}/fulfilledQuantity`] = increment(-amountToPull);
+                                reducedFromExcess += amountToPull;
+                                if (reducedFromExcess >= reduction) break;
+                            }
                         }
                     }
-
-                } else {
-                    // This is the first report for this item. Create a new readyBoardStock entry and a mapping.
-                    const newItemRef = push(ref(db, 'inventory/readyBoardStock'));
-                    readyBoardStockId = newItemRef.key!;
-                    if (!readyBoardStockId) throw new Error("Could not generate new ID for ready stock record.");
-                    
-                    let finalReadyQuantity = newProducedQty;
-                    if(newProducedQty > orderItem.quantity) {
-                        const excessQuantity = newProducedQty - orderItem.quantity;
-                        finalReadyQuantity = orderItem.quantity;
-                        const genericStockId = await findOrCreateGenericReadyStock(orderItem);
-                        updates[`inventory/readyBoardStock/${genericStockId}/readyQuantity`] = increment(excessQuantity);
+                    const remainingReduction = reduction - reducedFromExcess;
+                    if (remainingReduction > 0 && readyBoardStockId) {
+                         updates[`inventory/readyBoardStock/${readyBoardStockId}/readyQuantity`] = increment(-remainingReduction);
                     }
 
-                    const newStockItem: ReadyBoardStockItem = {
-                        id: readyBoardStockId, orderId: pressPlan.orderId, orderItemId: orderItem.id, customerName: pressPlan.customerName,
-                        boardType: pressPlan.item.boardType, thickness: pressPlan.item.thickness, size: pressPlan.item.size, lamination: pressPlan.item.lamination,
-                        laminateFinish: pressPlan.item.laminateFinish, side1Design: pressPlan.item.side1Design, side2Design: pressPlan.item.side2Design,
-                        pvc: pressPlan.item.pvc, readyQuantity: finalReadyQuantity, orderQuantity: pressPlan.item.quantity, createdAt: new Date().toISOString(),
-                    };
-                    updates[`inventory/readyBoardStock/${readyBoardStockId}`] = newStockItem;
+                } else if (producedQtyDiff > 0) { // Quantity is being added
+                    if (!readyBoardStockId) {
+                        const newItemRef = push(ref(db, 'inventory/readyBoardStock'));
+                        readyBoardStockId = newItemRef.key!;
+                        const newStockItem: ReadyBoardStockItem = { /* create new item */ 
+                             id: readyBoardStockId, orderId: pressPlan.orderId, orderItemId: orderItem.id, customerName: pressPlan.customerName,
+                            boardType: pressPlan.item.boardType, thickness: pressPlan.item.thickness, size: pressPlan.item.size, lamination: pressPlan.item.lamination,
+                            laminateFinish: pressPlan.item.laminateFinish, side1Design: pressPlan.item.side1Design, side2Design: pressPlan.item.side2Design,
+                            pvc: pressPlan.item.pvc, readyQuantity: 0, orderQuantity: pressPlan.item.quantity, createdAt: new Date().toISOString(),
+                        };
+                        updates[`inventory/readyBoardStock/${readyBoardStockId}`] = newStockItem;
+                        
+                        const newMappingRef = push(fulfillInventoryMappingRef);
+                        updates[`fulfillInventoryMapping/${newMappingRef.key}`] = { /* create mapping */ 
+                            fulfillmentId: newMappingRef.key, orderId: pressPlan.orderId, orderItemId: orderItem.id,
+                            timestamp: new Date().toISOString(), fulfilledQuantity: 0, 
+                            sourceStockItem: {id: 'production', boardType: '', thickness: 0, size: '', readyQuantity: 0, createdAt: ''},
+                            fulfilledRecordId: readyBoardStockId,
+                            planEntry: cleanPlanEntry,
+                        };
+                    }
                     
-                    const newMappingRef = push(fulfillInventoryMappingRef);
-                    const newMappingId = newMappingRef.key!;
-                    const mappingRecord: FulfillInventoryMapping = {
-                        fulfillmentId: newMappingId, orderId: pressPlan.orderId, orderItemId: orderItem.id,
-                        timestamp: new Date().toISOString(), fulfilledQuantity: 0, 
-                        sourceStockItem: {id: 'production', boardType: '', thickness: 0, size: '', readyQuantity: 0, createdAt: ''}, // Placeholder for production source
-                        fulfilledRecordId: readyBoardStockId,
-                        planEntry: cleanPlanEntry,
-                    };
-                    updates[`fulfillInventoryMapping/${newMappingId}`] = mappingRecord;
+                    const readyStockItemRef = ref(db, `inventory/readyBoardStock/${readyBoardStockId}`);
+                    const readyStockSnapshot = await get(readyStockItemRef);
+                    const existingReadyQty = readyStockSnapshot.exists() ? readyStockSnapshot.val().readyQuantity : 0;
+                    const newTotalReadyQty = existingReadyQty + producedQtyDiff;
+                    
+                    if (newTotalReadyQty > orderItem.quantity) {
+                        const excessQuantity = newTotalReadyQty - orderItem.quantity;
+                        const finalOrderSpecificQty = orderItem.quantity;
+                        
+                        updates[`inventory/readyBoardStock/${readyBoardStockId}/readyQuantity`] = finalOrderSpecificQty;
+                        
+                        const genericStockId = await findOrCreateGenericReadyStock(orderItem);
+                        updates[`inventory/readyBoardStock/${genericStockId}/readyQuantity`] = increment(excessQuantity);
+                        
+                        const newExcessMappingRef = push(fulfillInventoryMappingRef);
+                        updates[`fulfillInventoryMapping/${newExcessMappingRef.key}`] = {
+                            fulfillmentId: newExcessMappingRef.key, orderId: order.id, orderItemId: orderItem.id,
+                            timestamp: new Date().toISOString(), fulfilledQuantity: excessQuantity, isExcess: true,
+                            sourceStockItem: { id: 'production-excess', orderItemId: orderItem.id, ...orderItem},
+                            fulfilledRecordId: genericStockId
+                        };
+
+                    } else {
+                        updates[`inventory/readyBoardStock/${readyBoardStockId}/readyQuantity`] = increment(producedQtyDiff);
+                    }
                 }
-                
+
                 newReportData.readyBoardStockId = readyBoardStockId;
             }
         }
@@ -398,21 +413,7 @@ export async function deleteProductionReportEntry(date: string, machine: Machine
         
         // Revert Ready Board Stock
         if (producedQty > 0 && reportToDelete.readyBoardStockId) {
-            const readyStockItemRef = ref(db, `inventory/readyBoardStock/${reportToDelete.readyBoardStockId}`);
-            const readyStockSnapshot = await get(readyStockItemRef);
-            if(readyStockSnapshot.exists()){
-                const existingReadyItem = readyStockSnapshot.val() as ReadyBoardStockItem;
-                const newReadyQuantity = (existingReadyItem.readyQuantity || 0) - producedQty;
-
-                if (newReadyQuantity < 0 && existingReadyItem.orderQuantity) {
-                    const excessTakenFromGeneric = Math.abs(newReadyQuantity);
-                    const genericStockId = await findOrCreateGenericReadyStock(pressPlan.item);
-                    updates[`inventory/readyBoardStock/${genericStockId}/readyQuantity`] = increment(excessTakenFromGeneric);
-                    updates[`inventory/readyBoardStock/${reportToDelete.readyBoardStockId}/readyQuantity`] = existingReadyItem.orderQuantity;
-                } else {
-                    updates[`inventory/readyBoardStock/${reportToDelete.readyBoardStockId}/readyQuantity`] = increment(-producedQty);
-                }
-            }
+            updates[`inventory/readyBoardStock/${reportToDelete.readyBoardStockId}/readyQuantity`] = increment(-producedQty);
         }
         
         // Revert Raw Board Stock counts
@@ -588,3 +589,4 @@ export async function markUnreportedDaysAsShutdown(): Promise<{ markedCount: num
 
     return { markedCount };
 }
+

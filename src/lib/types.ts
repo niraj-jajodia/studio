@@ -635,6 +635,7 @@ export type FulfillInventoryMapping = {
     sourceStockItem: ReadyBoardStockItem;
     fulfilledRecordId: string;
     planEntry?: Press1PlanEntry | Press2PlanEntry | PackingPlanEntry;
+    isExcess?: boolean; // True if this mapping represents an overproduction transfer
 };
 
 
