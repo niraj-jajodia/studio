@@ -1,4 +1,5 @@
 
+
 // @ts-nocheck
 import { db, storage } from "@/lib/firebase";
 import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem, BoardPhoto, StockAllocation, OrderItem, FulfillInventoryMapping, Notification, Certificate, DailyCashExpense, CashExpenseTotals, DispatchPlan, ProductionPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, DryerPlanEntry, KettlePlanEntry, FulfillPaperInventoryMapping, ProductionReportEntry, Vehicle, VehiclePaymentRequest } from "@/lib/types";
@@ -462,7 +463,7 @@ export async function mergeCustomers(sourceCustomerId: string, targetCustomer: C
 
     // 5. Update Fulfill Paper Mappings
     if (allFulfillPaperMappingsSnapshot.exists()) {
-        const allMappings: Record<string, FulfillPaperInventoryMapping> = allFulfillPaperMappingsSnapshot.val();
+        const allMappings: Record<string, FulfillPaperInventoryMapping> = allFulfillPaperInventoryMappingSnapshot.val();
         for (const mappingId in allMappings) {
             if (sourceCustomerOrders.has(allMappings[mappingId].orderId)) {
                 // The order item within the mapping is a snapshot, but we'll update the name for consistency
@@ -1029,6 +1030,7 @@ export async function parseAndCreateOrders(
     }
     
     let processedRows = 0;
+    const newOrderRefForItems = push(ref(db, 'orders'));
 
     for (const [key, rows] of ordersMap.entries()) {
         const firstRow = rows[0];
@@ -1044,10 +1046,11 @@ export async function parseAndCreateOrders(
         const orderDate = parseDate(orderDateStr, "Order Date", processedRows + 2);
         const expectedDispatchDate = parseDate(expectedDispatchDateStr, "Expected Dispatch Date", processedRows + 2);
 
-        const items: Omit<OrderItem, 'id'>[] = [];
+        const items: OrderItem[] = [];
         for (const row of rows) {
             const [, , , , boardType, thickness, size, lamination, finish, pvc, design1, design2, quantity, notes, itemStatus] = row;
-            const newItem: Omit<OrderItem, 'id'> = {
+            const newItem: OrderItem = {
+                id: push(newOrderRefForItems).key!,
                 orderId: '', // placeholder
                 boardType,
                 thickness: parseFloat(thickness),
@@ -1141,3 +1144,6 @@ export async function migratePB16to17(): Promise<{ updatedOrders: number, update
 
   
 
+
+
+    
