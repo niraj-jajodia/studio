@@ -414,7 +414,7 @@ export function OrderForm({ order }: OrderFormProps) {
     setIsSubmitting(true);
     try {
       let customerId = data.customerId;
-        const nonStockCustomers = customers.filter(c => c.name && c.name.toLowerCase() !== 'stock');
+        const nonStockCustomers = customers.filter(c => c && c.name && c.name.toLowerCase() !== 'stock');
         const localCustomerMap = new Map(nonStockCustomers.map(c => [c.name.toLowerCase(), c.id]));
         const existingCustomer = localCustomerMap.get(data.customerName.toLowerCase().trim());
         
@@ -481,7 +481,9 @@ export function OrderForm({ order }: OrderFormProps) {
     const rawBoardStock = await getRawBoardStock();
     const itemsFailingStockCheck: FailingItemInfo[] = [];
     
-    for (const item of data.items) {
+    const allOrderItems = data.items;
+    
+    for (const item of allOrderItems) {
         if(item.isFulfilledFromStock) continue; // Skip stock check for fulfilled items
 
         const thicknessString = String(item.thickness).replace('.', '_');
@@ -489,7 +491,14 @@ export function OrderForm({ order }: OrderFormProps) {
         const stockItem = rawBoardStock[key];
         
         // Find how much of this raw material is already used by *other* items in this same order
-        const alreadyOrderedInThisOrder = data.items.filter(i => i.id !== item.id && !i.isFulfilledFromStock && `${i.boardType}-${String(i.thickness).replace('.', '_')}-${i.size}` === key).reduce((sum, i) => sum + i.quantity, 0);
+        const alreadyOrderedInThisOrder = allOrderItems
+            .filter(i => {
+                if (i.id === item.id) return false; // Don't count the item against itself
+                if (i.isFulfilledFromStock) return false;
+                const iKey = `${i.boardType}-${String(i.thickness).replace('.', '_')}-${i.size}`;
+                return iKey === key;
+            })
+            .reduce((sum, i) => sum + i.quantity, 0);
 
         const totalProcured = stockItem?.totalProcured || 0;
         const totalOrder = (stockItem?.totalOrder || 0) + alreadyOrderedInThisOrder;
@@ -545,7 +554,7 @@ export function OrderForm({ order }: OrderFormProps) {
       const allMatches: SuggestedMatch[] = [];
       const orderForMatching = { ...currentData, id: order?.id || 'new-order' };
 
-      orderForMatching.items.forEach((item, index) => {
+      currentData.items.forEach((item, index) => {
           if (item.isFulfilledFromStock || (item.remainingqty !== undefined && item.remainingqty <= 0)) return;
 
           const isExactMatch = (stockItem: ReadyBoardStockItem, orderItem: OrderItem) =>
@@ -602,11 +611,15 @@ export function OrderForm({ order }: OrderFormProps) {
 
     const allMatches = runSuggestionMatching(data, readyStock);
     
-    setIsSubmitting(false); // Stop main form spinner before opening modal
-    setSuggestedMatches(allMatches);
-    setIsSuggestionModalOpen(true);
-    setFormDataToSubmit(data); // Save form data to continue later
-    setStatusToSubmit(status);
+    if (allMatches.length > 0) {
+        setIsSubmitting(false); // Stop main form spinner before opening modal
+        setSuggestedMatches(allMatches);
+        setIsSuggestionModalOpen(true);
+        setFormDataToSubmit(data); // Save form data to continue later
+        setStatusToSubmit(status);
+    } else {
+        await continueSubmissionAfterSuggestions(data, status);
+    }
   };
   
   const handleSuggestionModalClose = () => {
@@ -697,7 +710,7 @@ export function OrderForm({ order }: OrderFormProps) {
     trigger('items');
   };
 
-  const handleAddNewItem = (data: z.infer<typeof orderItemSchema>) => {
+  const handleAddNewItem = (data: z.infer<typeof orderItemSchema>, status: OrderItem['orderItemStatus']) => {
     const existingItems = getValues('items');
     const matchIndex = existingItems.findIndex(item => 
         item.id !== data.id &&
@@ -713,6 +726,8 @@ export function OrderForm({ order }: OrderFormProps) {
         item.orderItemStatus === data.orderItemStatus
     );
 
+    const newItemData = { ...data, orderItemStatus: status || data.orderItemStatus };
+
     if (matchIndex !== -1) {
         const matchedItem = existingItems[matchIndex];
         const newQuantity = matchedItem.quantity + data.quantity;
@@ -725,14 +740,14 @@ export function OrderForm({ order }: OrderFormProps) {
         update(matchIndex, newItem);
         toast({ title: "Item Merged", description: "An identical item was found and the quantities have been merged." });
     } else {
-        append(data);
+        append(newItemData);
     }
 
     setShowNewItemForm(false);
     setItemToDuplicate(null);
   };
   
-    const handleUpdateItem = async (data: z.infer<typeof orderItemSchema>) => {
+    const handleUpdateItem = async (data: z.infer<typeof orderItemSchema>, status: OrderItem['orderItemStatus']) => {
         if (editingItemIndex === null) return;
         
         try {
@@ -747,7 +762,7 @@ export function OrderForm({ order }: OrderFormProps) {
                 ...data, 
                 isFulfilledFromStock: false,
                 fulfilledFromStockId: '',
-                orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || 'Draft',
+                orderItemStatus: status || productConfig?.orderItemStatusOptions[0]?.value || 'Draft',
                 remainingqty: data.quantity, 
                 remainingPackingQuantity: (data.pvc && data.pvc !== 'No PVC') ? data.quantity : 0 
             };
