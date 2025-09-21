@@ -67,16 +67,17 @@ export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | nu
         stockChanges[key].orderChange += quantity;
     };
 
-    // Revert the old items' `totalOrder` reservations, but only if they were not fulfilled from stock.
+    // Revert the old items' `totalOrder` reservations.
     (oldItems || []).forEach(item => {
-        // If the item was fulfilled before, it had no impact on totalOrder, so no need to decrement.
+        // If the item was fulfilled, it had no impact on totalOrder, so no need to decrement.
         if (!item.isFulfilledFromStock) {
             processItem(item, -item.quantity);
         }
     });
 
-    // Apply the new items' `totalOrder` reservations, only if they are not fulfilled from stock.
+    // Apply the new items' `totalOrder` reservations.
     (newItems || []).forEach(item => {
+        // Only count it if it's NOT fulfilled from stock
         if (!item.isFulfilledFromStock) {
             processItem(item, item.quantity);
         }
@@ -325,42 +326,42 @@ export async function findFulfilledReadyStockByOrderItem(orderId: string, orderI
 
 export async function revertReadyBoardStockQuantity(orderId: string, orderItemId: string): Promise<Record<string, any>> {
     if (!orderId || !orderItemId) {
-        console.warn("Skipping stock reversion due to missing IDs.");
-        return {};
+        throw new Error(JSON.stringify({ message: "Stock reversion failed: Missing orderId or orderItemId", keys: { orderId, orderItemId } }));
     }
 
     const mappingQuery = query(fulfillInventoryMappingRef, orderByChild('orderItemId'), equalTo(orderItemId));
     const mappingSnapshot = await get(mappingQuery);
 
     if (!mappingSnapshot.exists()) {
-        console.warn(`No fulfillment mapping found for order item ${orderItemId} in order ${orderId}. Cannot revert stock.`);
-        return {};
+        // This is a critical error if we expect a mapping to exist.
+        throw new Error(JSON.stringify({ message: `Reversion failed: No fulfillment mapping found for order item.`, keys: { orderItemId }}));
     }
     
     const updates: Record<string, any> = {};
     const allMappings = mappingSnapshot.val() as Record<string, FulfillInventoryMapping>;
-    const keyToDelete = Object.keys(allMappings).find(key => allMappings[key].orderId === orderId);
+    
+    // Find the specific mapping for the given orderId
+    const fulfillmentKey = Object.keys(allMappings).find(key => allMappings[key].orderId === orderId);
 
-    if (!keyToDelete) {
-        console.warn(`Specific fulfillment mapping for order ${orderId} not found.`);
-        return {};
+    if (!fulfillmentKey) {
+        throw new Error(JSON.stringify({ message: `Reversion failed: Fulfillment mapping for the specific order not found.`, keys: { orderId, orderItemId }}));
     }
 
-    const mapping = allMappings[keyToDelete];
+    const mapping = allMappings[fulfillmentKey];
     const { sourceStockItem, fulfilledRecordId, fulfilledQuantity } = mapping;
 
     if (!sourceStockItem?.id || !fulfilledRecordId || !fulfilledQuantity) {
-        throw new Error("Cannot revert stock: fulfillment mapping record is incomplete.");
+        throw new Error(JSON.stringify({ message: "Reversion failed: Fulfillment mapping record is incomplete.", keys: { fulfillmentId: fulfillmentKey, sourceStockItemId: sourceStockItem?.id, fulfilledRecordId, fulfilledQuantity }}));
     }
     
-    // Increment the generic "Stock" item's readyQuantity back.
+    // 1. Increment the generic "Stock" item's readyQuantity back.
     updates[`inventory/readyBoardStock/${sourceStockItem.id}/readyQuantity`] = increment(fulfilledQuantity);
     
-    // Delete the order-specific fulfilled item record.
+    // 2. Delete the order-specific fulfilled item record.
     updates[`inventory/readyBoardStock/${fulfilledRecordId}`] = null;
     
-    // Delete the mapping record itself.
-    updates[`fulfillInventoryMapping/${keyToDelete}`] = null;
+    // 3. Delete the mapping record itself.
+    updates[`fulfillInventoryMapping/${fulfillmentKey}`] = null;
     
     return updates;
 }
@@ -421,48 +422,16 @@ export async function moveFulfilledToStock(itemToMove: ReadyBoardStockItem): Pro
     return update(ref(db), updates);
 }
 
-export async function moveOrderItemToGenericStock(oldItem: OrderItem): Promise<Record<string, any>> {
-    const updates: Record<string, any> = {};
-
-    // Find the order-specific ready stock item created for this order item.
-    const q = query(readyBoardStockRef, orderByChild('orderItemId'), equalTo(oldItem.id));
-    const snapshot = await get(q);
-
-    if (!snapshot.exists()) {
-        // No ready stock was ever created for this item, so nothing to move.
-        return {};
-    }
-
-    const stockItems = snapshot.val();
-    const readyStockKey = Object.keys(stockItems).find(key => stockItems[key].orderId === oldItem.orderId);
-    
-    if (!readyStockKey) {
-        return {};
-    }
-    
-    const readyStockItem: ReadyBoardStockItem = stockItems[readyStockKey];
-
-    if (readyStockItem.readyQuantity > 0) {
-        // Find or create a generic 'Stock' item with the same specs.
-        const genericStockId = await findOrCreateGenericReadyStock(readyStockItem);
-        // Increment the generic stock's quantity.
-        updates[`inventory/readyBoardStock/${genericStockId}/readyQuantity`] = increment(readyStockItem.readyQuantity);
-    }
-    
-    // Delete the original order-specific ready stock item.
-    updates[`inventory/readyBoardStock/${readyStockKey}`] = null;
-
-    return updates;
-}
-
-
 export async function finalizeFulfilledItemAndMoveToStock(orderId: string, orderItemId: string, justDeleteRecord: boolean = false): Promise<Record<string, any>> {
     const updates: Record<string, any> = {};
 
     const mappingQuery = query(fulfillInventoryMappingRef, orderByChild('orderItemId'), equalTo(orderItemId));
     const mappingSnapshot = await get(mappingQuery);
+
     if (!mappingSnapshot.exists()) {
-        if(justDeleteRecord) {
+        // If there's no mapping, it means it was a production item, not a stock-fulfilled one.
+        // We still need to delete its corresponding readyBoardStock record.
+        if (justDeleteRecord) {
             const stockDeletionUpdates = await deleteReadyBoardStockByOrderItem(orderId, { id: orderItemId } as OrderItem);
             Object.assign(updates, stockDeletionUpdates);
         }
@@ -477,17 +446,16 @@ export async function finalizeFulfilledItemAndMoveToStock(orderId: string, order
     const mapping = allMappings[fulfillmentKey];
     const { sourceStockItem, fulfilledRecordId, fulfilledQuantity } = mapping;
 
+    // This handles cases where an item was fulfilled and then dispatched.
     if (justDeleteRecord) {
-        // Just delete the order-specific ready board stock item
         if (fulfilledRecordId) {
             updates[`inventory/readyBoardStock/${fulfilledRecordId}`] = null;
         }
     } else {
-        // Full finalization: move quantity to generic stock
+        // This handles cases where a fulfilled item is CANCELLED.
+        // The quantity should go back to the generic stock pool.
         if (sourceStockItem && fulfilledQuantity > 0) {
-            // Find or create a generic stock item matching the source item's specs
-            const genericStockId = await findOrCreateGenericReadyStock(sourceStockItem);
-            updates[`inventory/readyBoardStock/${genericStockId}/readyQuantity`] = increment(fulfilledQuantity);
+            updates[`inventory/readyBoardStock/${sourceStockItem.id}/readyQuantity`] = increment(fulfilledQuantity);
         }
         // Delete the fulfilled record
         if (fulfilledRecordId) {

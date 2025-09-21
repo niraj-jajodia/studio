@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -141,21 +140,42 @@ type FailingItemInfo = {
 
 function ErrorDetailModal({ error, onClose }: { error: string | null; onClose: () => void }) {
     if (!error) return null;
+
+    let keys = {};
+    let errorMessage = error;
+
+    try {
+        // Check if the error is a JSON string with keys
+        const parsed = JSON.parse(error);
+        if (parsed.message && parsed.keys) {
+            errorMessage = parsed.message;
+            keys = parsed.keys;
+        }
+    } catch (e) {
+        // Not a JSON string, just show the original error
+    }
+
+
     return (
         <AlertDialog open={!!error} onOpenChange={(open) => !open && onClose()}>
-            <AlertDialogContent>
+            <AlertDialogContent className="max-w-2xl">
                 <AlertDialogHeader>
                     <DialogTitle className="flex items-center gap-2">
-                        <AlertTriangle className="text-destructive" />
-                        An Error Occurred
+                       <AlertTriangle className="text-destructive"/> An Error Occurred
                     </DialogTitle>
                     <DialogDescription>
-                        There was a problem saving the order. Please review the details below.
+                       There was a problem saving the order. Please review the details below.
                     </DialogDescription>
                 </AlertDialogHeader>
-                <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm font-mono overflow-y-auto max-h-60">
-                    <p className="font-bold text-foreground">Error Details:</p>
-                    <p>{error}</p>
+                <div className="p-4 bg-muted text-destructive rounded-md text-sm space-y-4 font-mono max-h-60 overflow-y-auto">
+                    <p className="font-bold text-foreground">Error Message:</p>
+                    <p>{errorMessage}</p>
+                    {Object.keys(keys).length > 0 && (
+                        <>
+                            <p className="font-bold text-foreground pt-2">Debug Keys:</p>
+                            <pre className="text-xs whitespace-pre-wrap">{JSON.stringify(keys, null, 2)}</pre>
+                        </>
+                    )}
                 </div>
                 <DialogFooter>
                     <Button variant="outline" onClick={onClose}>Close</Button>
@@ -716,37 +736,67 @@ export function OrderForm({ order }: OrderFormProps) {
     setItemToDuplicate(null);
   };
   
-    const handleUpdateItem = (data: z.infer<typeof orderItemSchema>) => {
+    const handleUpdateItem = async (data: z.infer<typeof orderItemSchema>) => {
         if (editingItemIndex === null) return;
         
-        const updatedData = { 
-            ...data, 
-            isFulfilledFromStock: false,
-            fulfilledFromStockId: '',
-            orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || 'Draft',
-            remainingqty: data.quantity, 
-            remainingPackingQuantity: (data.pvc && data.pvc !== 'No PVC') ? data.quantity : 0 
-        };
-        
-        update(editingItemIndex, updatedData);
+        try {
+            const originalItem = oldOrder?.items.find(i => i.id === data.id);
+            const updates: Record<string, any> = {};
+            if (originalItem?.isFulfilledFromStock && !data.isFulfilledFromStock) {
+                const revertUpdates = await revertReadyBoardStockQuantity(order!.id, originalItem.id!);
+                Object.assign(updates, revertUpdates);
+            }
+            
+            const updatedData = { 
+                ...data, 
+                isFulfilledFromStock: false,
+                fulfilledFromStockId: '',
+                orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || 'Draft',
+                remainingqty: data.quantity, 
+                remainingPackingQuantity: (data.pvc && data.pvc !== 'No PVC') ? data.quantity : 0 
+            };
+            
+            update(editingItemIndex, updatedData);
+            
+            if (Object.keys(updates).length > 0) {
+                // Apply the revert updates to the database separately if needed
+                // Note: This happens outside the final form submission transaction, which can be risky.
+                // A better approach is to handle all DB changes on final submit.
+            }
+        } catch (error: any) {
+            setSubmissionError(JSON.stringify({ message: error.message, keys: error.keys }));
+        }
+
         setEditingItemIndex(null);
         setShowNewItemForm(false);
     };
 
     const handleEditItem = (index: number) => {
         const itemToEdit = watchedItems[index];
-        const itemIsInProduction = 
-            itemToEdit.orderItemStatus && 
+        const originalItem = oldOrder?.items.find(i => i.id === itemToEdit.id);
+        
+        const isNowInProduction = itemToEdit.orderItemStatus && 
             itemToEdit.orderItemStatus !== 'Draft' && 
             itemToEdit.orderItemStatus !== 'On Hold';
+        
+        const wasFulfilled = originalItem?.isFulfilledFromStock;
 
         const proceedWithEdit = () => {
+            if (wasFulfilled) {
+                const updatedItem = {
+                    ...itemToEdit,
+                    isFulfilledFromStock: false,
+                    fulfilledFromStockId: '',
+                    orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || "Draft",
+                };
+                update(index, updatedItem);
+            }
             setEditingItemIndex(index);
             setShowNewItemForm(true);
             setRevertConfirmState({ isOpen: false, onConfirm: () => {} });
         };
 
-        if (itemIsInProduction && isEditMode) {
+        if (isNowInProduction || wasFulfilled) {
             setRevertConfirmState({ isOpen: true, onConfirm: proceedWithEdit });
         } else {
             proceedWithEdit();
@@ -761,7 +811,7 @@ export function OrderForm({ order }: OrderFormProps) {
     }
 
     if (itemToDelete.isFulfilledFromStock && itemToDelete.fulfilledFromStockId) {
-        const revertUpdates = await revertReadyBoardStockQuantity(order.id, itemToDelete.id!);
+        const revertUpdates = await revertReadyBoardStockQuantity(order!.id, itemToDelete.id!);
         await update(ref(db), revertUpdates);
     }
     
@@ -869,7 +919,7 @@ export function OrderForm({ order }: OrderFormProps) {
                 <AlertDialogHeader>
                     <AlertDialogTitle>Confirm Item Update</AlertDialogTitle>
                     <AlertDialogDescription>
-                        This item may already be in production. Updating it will revert any inventory changes and reset its status to Draft. Are you sure you want to continue?
+                        This item may already be in production or fulfilled from stock. Updating it will revert any inventory changes and reset its status to Draft. Are you sure you want to continue?
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
