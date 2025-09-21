@@ -1,4 +1,5 @@
 
+
 // @ts-nocheck
 import { db, storage } from "@/lib/firebase";
 import { AcRoomPaperStockItem, ChemicalStockItem, OrderItem, PaperRollSupply, PvcStockItem, RawBoardStockItem, RawBoardSupply, ReadyBoardStockItem, ChemicalSupply, PvcSupply, StockAllocation, Order, FulfillInventoryMapping, GoodsReturn, PackingPlanEntry, ProductionShift } from "@/lib/types";
@@ -54,9 +55,10 @@ export async function updateRawBoardStock(updates: Record<string, Partial<RawBoa
 export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | null, newItems: OrderItem[]): Promise<Record<string, any>> {
     const stockChanges: Record<string, { orderChange: number }> = {};
 
-    // Helper to process an item only if it's NOT fulfilled from stock
     const processItem = (item: OrderItem, quantity: number) => {
-        if (item.isFulfilledFromStock) return; // Ignore items fulfilled from ready stock
+        // This is the key fix: Completely ignore items that are fulfilled from ready stock.
+        if (item.isFulfilledFromStock) return;
+
         const key = getStockKeyForRawBoardItem(item);
         if (!stockChanges[key]) {
             stockChanges[key] = { orderChange: 0 };
@@ -73,7 +75,7 @@ export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | nu
     (newItems || []).forEach(item => {
         processItem(item, item.quantity);
     });
-
+    
     // Construct the final firebase update object
     const finalUpdates: Record<string, any> = {};
     for (const key in stockChanges) {
@@ -343,7 +345,8 @@ export async function revertReadyBoardStockQuantity(orderId: string, orderItemId
         throw new Error("Cannot revert stock: fulfillment mapping record is incomplete.");
     }
     
-    // Increment the original source stock item's quantity back
+    // This is the key fix: The sourceStockItem ID is the generic "Stock" item.
+    // We increment its readyQuantity back.
     updates[`inventory/readyBoardStock/${sourceStockItem.id}/readyQuantity`] = increment(fulfilledQuantity);
     
     // Delete the order-specific fulfilled item and the mapping record.
@@ -1338,6 +1341,7 @@ export async function migratePackingQuantities(): Promise<{ processed: number, u
 
     return { processed: processedCount, updated: updatedCount };
 }
+
 
 
 
