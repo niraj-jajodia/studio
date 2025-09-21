@@ -138,7 +138,7 @@ type FailingItemInfo = {
     netQuantity: number;
 }
 
-function ErrorDetailModal({ error, onClose }: { error: string | null; onClose: () => void }) {
+function ErrorDetailModal({ error, data, onClose }: { error: string | null; data?: any; onClose: () => void }) {
     if (!error) return null;
 
     let keys = {};
@@ -426,12 +426,7 @@ export function OrderForm({ order }: OrderFormProps) {
                 await updateCustomerFirebase(existingCustomer, { contactNumber: data.contactNumber });
             }
         } else {
-             const newCustomer = await addCustomerFirebase({
-                name: data.customerName,
-                contactNumber: data.contactNumber || ''
-            });
-            customerId = newCustomer.id;
-            setCustomers(prev => [...prev, newCustomer]);
+             // This case is now handled by handleCreateNewCustomer
         }
         
       const itemsWithId = data.items.map((item, index) => {
@@ -882,6 +877,12 @@ export function OrderForm({ order }: OrderFormProps) {
       )
   }
 
+  const filteredCustomers = customers.filter(c =>
+      c.name.toLowerCase().includes(customerSearch.toLowerCase()) && 
+      (isEditMode ? true : c.name.toLowerCase() !== 'stock')
+  );
+
+
   return (
     <>
       {UnsavedChangesConfirmationDialog}
@@ -988,15 +989,16 @@ export function OrderForm({ order }: OrderFormProps) {
                                     onValueChange={setCustomerSearch}
                                 />
                               <CommandList>
-                                <CommandEmpty
-                                    onSelect={() => handleCreateNewCustomer(field)}
-                                    className="p-2 text-sm cursor-pointer hover:bg-accent"
-                                >
-                                    Create "{customerSearch}"
-                                </CommandEmpty>
+                                 {filteredCustomers.length === 0 && customerSearch.length > 0 && (
+                                     <CommandItem
+                                        onSelect={() => handleCreateNewCustomer(field)}
+                                        className="p-2 text-sm cursor-pointer hover:bg-accent"
+                                    >
+                                        Create "{customerSearch}"
+                                    </CommandItem>
+                                 )}
                                 <CommandGroup>
-                                    {customers
-                                        .filter(c => c.name.toLowerCase().includes(customerSearch.toLowerCase()))
+                                    {filteredCustomers
                                         .map((customer) => (
                                         <CommandItem
                                             value={customer.name}
