@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -56,21 +55,17 @@ export function CustomerForm({ customer }: CustomerFormProps) {
     const onSubmit = async (data: FormValues) => {
         setIsSaving(true);
         try {
+            const existingCustomer = customers.find(c => c.name.toLowerCase() === data.name.toLowerCase().trim() && c.id !== customer?.id);
+            if (existingCustomer) {
+                form.setError("name", { type: "manual", message: "This customer name already exists." });
+                setIsSaving(false);
+                return;
+            }
+
             if (isEditMode && customer) {
-                const isNameChanged = data.name.toLowerCase() !== customer.name.toLowerCase();
-                if (isNameChanged && customers.some(c => c.name.toLowerCase() === data.name.toLowerCase())) {
-                    form.setError("name", { type: "manual", message: "This customer name already exists."});
-                    setIsSaving(false);
-                    return;
-                }
                 await updateCustomerFirebase(customer.id, data);
                 toast({ title: "Success", description: "Customer details updated." });
             } else {
-                 if (customers.some(c => c.name.toLowerCase() === data.name.toLowerCase())) {
-                    form.setError("name", { type: "manual", message: "This customer name already exists."});
-                    setIsSaving(false);
-                    return;
-                }
                 await addCustomerFirebase(data);
                 toast({ title: "Success", description: "New customer added." });
             }

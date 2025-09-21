@@ -352,6 +352,7 @@ export async function addCustomerFirebase(customer: Omit<Customer, 'id'>): Promi
         }
         return existingCustomer;
     }
+
     const newCustomerRef = push(customersRef);
     const newId = newCustomerRef.key;
     if(!newId) throw new Error("Could not generate customer ID");
@@ -1139,3 +1140,4 @@ export async function migratePB16to17(): Promise<{ updatedOrders: number, update
 }
 
   
+

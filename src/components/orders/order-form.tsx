@@ -425,8 +425,10 @@ export function OrderForm({ order }: OrderFormProps) {
             if (data.contactNumber && data.contactNumber !== customers.find(c=>c.id===customerId)?.contactNumber) {
                 await updateCustomerFirebase(existingCustomer, { contactNumber: data.contactNumber });
             }
-        } else {
-             // This case is now handled by handleCreateNewCustomer
+        } else if (!isEditMode) {
+             const newCustomer = await addCustomerFirebase({ name: data.customerName.trim(), contactNumber: data.contactNumber || '' });
+             customerId = newCustomer.id;
+             setCustomers(prev => [...prev, newCustomer]);
         }
         
       const itemsWithId = data.items.map((item, index) => {
@@ -837,6 +839,18 @@ export function OrderForm({ order }: OrderFormProps) {
     setIsStockAlertOpen(false);
   };
 
+  const handleCreateNewCustomer = (field: any) => {
+      const newName = customerSearch.trim();
+      if (!newName || newName.toLowerCase() === 'stock') return;
+      
+      field.onChange(newName);
+      form.setValue('customerId', ''); // Clear any existing ID
+      form.setValue('contactNumber', '');
+      setIsCustomerPopoverOpen(false);
+      setCustomerSearch('');
+      contactNumberRef.current?.focus();
+  }
+
   const SubmitButton = () => {
     const text = isEditMode ? "Submit" : "Submit";
     const status = isEditMode && order?.status === 'draft' ? 'active' : (isEditMode && order ? order.status : 'active');
@@ -848,29 +862,6 @@ export function OrderForm({ order }: OrderFormProps) {
     )
   }
 
-  const handleCreateNewCustomer = async (field: any) => {
-      const newName = customerSearch.trim();
-      if (!newName || newName.toLowerCase() === 'stock') return;
-      
-      setIsSubmitting(true);
-      try {
-          const newCustomer = await addCustomerFirebase({ name: newName, contactNumber: '' });
-          setCustomers(prev => [...prev, newCustomer]);
-          field.onChange(newCustomer.name);
-          form.setValue('customerId', newCustomer.id);
-          form.setValue('contactNumber', '');
-          toast({ title: 'Customer Created', description: `Successfully created ${newName}.` });
-      } catch (e: any) {
-          toast({ title: 'Error', description: e.message || 'Failed to create customer.', variant: 'destructive'});
-      } finally {
-          setIsSubmitting(false);
-          setCustomerSearch('');
-          setIsCustomerPopoverOpen(false);
-          contactNumberRef.current?.focus();
-      }
-  }
-
-
   if (dataLoading) {
       return (
           <div className="flex h-64 w-full items-center justify-center">
@@ -879,9 +870,7 @@ export function OrderForm({ order }: OrderFormProps) {
       )
   }
 
-  const filteredCustomers = customers.filter(c =>
-      c.name && c.name.toLowerCase().includes(customerSearch.toLowerCase())
-  );
+  const filteredCustomers = customers.filter(c => c && c.name && c.name.toLowerCase().includes(customerSearch.toLowerCase()));
 
 
   return (
@@ -971,7 +960,7 @@ export function OrderForm({ order }: OrderFormProps) {
                         <FormLabel className="text-xs">Customer Name</FormLabel>
                         <Popover open={isCustomerPopoverOpen} onOpenChange={setIsCustomerPopoverOpen}>
                           <PopoverTrigger asChild>
-                            <Button
+                             <Button
                                 variant="outline"
                                 role="combobox"
                                 disabled={isEditMode}
@@ -990,15 +979,18 @@ export function OrderForm({ order }: OrderFormProps) {
                                     onValueChange={setCustomerSearch}
                                 />
                               <CommandList>
-                                 {filteredCustomers.length === 0 && customerSearch.length > 0 && customerSearch.toLowerCase() !== 'stock' && (
-                                     <CommandItem
-                                        key="create-new"
-                                        onSelect={() => handleCreateNewCustomer(field)}
-                                        className="p-2 text-sm cursor-pointer hover:bg-accent"
-                                    >
-                                       <PlusCircle className="mr-2 h-4 w-4" /> Create "{customerSearch}"
-                                    </CommandItem>
-                                 )}
+                                 <CommandEmpty>
+                                    {customerSearch.trim() && customerSearch.toLowerCase() !== 'stock' ? (
+                                        <CommandItem
+                                            onSelect={() => handleCreateNewCustomer(field)}
+                                            className="p-2 text-sm cursor-pointer hover:bg-accent"
+                                        >
+                                            <PlusCircle className="mr-2 h-4 w-4" /> Create "{customerSearch}"
+                                        </CommandItem>
+                                    ) : (
+                                        <div className="p-2 text-sm text-muted-foreground">No customer found.</div>
+                                    )}
+                                 </CommandEmpty>
                                 <CommandGroup>
                                     {filteredCustomers
                                         .map((customer) => (
