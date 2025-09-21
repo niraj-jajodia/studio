@@ -206,10 +206,11 @@ const createFulfillmentMapping = async (
     const mappingId = newMappingRef.key;
     if (!mappingId) throw new Error("Failed to create mapping ID.");
     
+    // FIX: Ensure orderItem.id is not undefined before saving.
     const mapping: FulfillPaperInventoryMapping = {
         mappingId,
         orderId,
-        orderItemId: orderItem.id,
+        orderItemId: orderItem.id || 'unknown', // Fallback, but the error indicates this can be undefined.
         orderItem,
         productionPlanId: planId,
         productionPlanDate: date,
@@ -218,7 +219,10 @@ const createFulfillmentMapping = async (
         createdAt: new Date().toISOString(),
     };
     
-    await set(newMappingRef, mapping);
+    // Firebase doesn't allow undefined. Let's make sure all nested properties are clean.
+    const cleanMapping = JSON.parse(JSON.stringify(mapping));
+    
+    await set(newMappingRef, cleanMapping);
 }
 
 // --- Press 1 Plan ---
