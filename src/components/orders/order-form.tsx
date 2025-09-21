@@ -414,18 +414,22 @@ export function OrderForm({ order }: OrderFormProps) {
     setIsSubmitting(true);
     try {
       let customerId = data.customerId;
-        const nonStockCustomers = customers.filter(c => c.name && c.name.toLowerCase() !== 'stock');
+        const nonStockCustomers = customers.filter(c => c && c.name);
         const localCustomerMap = new Map(nonStockCustomers.map(c => [c.name.toLowerCase(), c.id]));
-        const existingCustomer = localCustomerMap.get(data.customerName.toLowerCase().trim());
+        
+        let existingCustomer: Customer | undefined | null = null;
+        if (data.customerName) {
+            existingCustomer = customers.find(c => c && c.name && c.name.toLowerCase() === data.customerName.toLowerCase().trim());
+        }
         
         if (isEditMode && order) {
             customerId = order.customerId;
         } else if (existingCustomer) {
-            customerId = existingCustomer;
-            if (data.contactNumber && data.contactNumber !== customers.find(c=>c.id===customerId)?.contactNumber) {
-                await updateCustomerFirebase(existingCustomer, { contactNumber: data.contactNumber });
+            customerId = existingCustomer.id;
+            if (data.contactNumber && data.contactNumber !== existingCustomer?.contactNumber) {
+                await updateCustomerFirebase(existingCustomer.id, { contactNumber: data.contactNumber });
             }
-        } else if (!isEditMode) {
+        } else if (!isEditMode && data.customerName) {
              const newCustomer = await addCustomerFirebase({ name: data.customerName.trim(), contactNumber: data.contactNumber || '' });
              customerId = newCustomer.id;
              setCustomers(prev => [...prev, newCustomer]);
@@ -839,17 +843,15 @@ export function OrderForm({ order }: OrderFormProps) {
     setIsStockAlertOpen(false);
   };
 
-  const handleCreateNewCustomer = (field: any) => {
-      const newName = customerSearch.trim();
-      if (!newName || newName.toLowerCase() === 'stock') return;
-      
-      field.onChange(newName);
-      form.setValue('customerId', ''); // Clear any existing ID
-      form.setValue('contactNumber', '');
-      setIsCustomerPopoverOpen(false);
-      setCustomerSearch('');
-      contactNumberRef.current?.focus();
-  }
+  const handleCreateNewCustomer = (name: string) => {
+    if (!name) return;
+    setValue('customerName', name);
+    setValue('customerId', undefined);
+    setValue('contactNumber', '');
+    setIsCustomerPopoverOpen(false);
+    setCustomerSearch('');
+    contactNumberRef.current?.focus();
+  };
 
   const SubmitButton = () => {
     const text = isEditMode ? "Submit" : "Submit";
@@ -982,7 +984,7 @@ export function OrderForm({ order }: OrderFormProps) {
                                  <CommandEmpty>
                                     {customerSearch.trim() && customerSearch.toLowerCase() !== 'stock' ? (
                                         <CommandItem
-                                            onSelect={() => handleCreateNewCustomer(field)}
+                                            onSelect={() => handleCreateNewCustomer(customerSearch)}
                                             className="p-2 text-sm cursor-pointer hover:bg-accent"
                                         >
                                             <PlusCircle className="mr-2 h-4 w-4" /> Create "{customerSearch}"
