@@ -153,66 +153,69 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
             let readyBoardStockId: string | null = null;
             if (isStockCustomer) {
                 readyBoardStockId = await findOrCreateGenericReadyStock(pressPlan.item);
+                if (readyBoardStockId) {
+                    updates[`inventory/readyBoardStock/${readyBoardStockId}/readyQuantity`] = increment(producedQtyDiff);
+                }
             } else {
                  const order = await getOrderByIdFirebase(pressPlan.orderId);
-                 if (!order) {
-                     throw new Error(`Order ${pressPlan.orderId} not found, cannot file report.`);
-                 }
+                 if (!order) throw new Error(`Order ${pressPlan.orderId} not found, cannot file report.`);
                 
+                // Find the correct item by its properties, not its potentially temporary ID.
                 const itemToFind = pressPlan.item;
                 const orderItem = order.items.find(i => 
                     i.boardType === itemToFind.boardType &&
                     i.thickness === itemToFind.thickness &&
                     i.size === itemToFind.size &&
                     i.lamination === itemToFind.lamination &&
-                    i.side1Design === itemToFind.side1Design
+                    i.side1Design === itemToFind.side1Design &&
+                    i.side2Design === itemToFind.side2Design
                 );
 
                 if (!orderItem || !orderItem.id) {
                      throw new Error(`Could not find a valid item ID for order ${pressPlan.orderId}. The plan may be out of date.`);
                 }
                 
-                const q = query(fulfillInventoryMappingRef, orderByChild('orderItemId'), equalTo(orderItem.id));
-                const snapshot = await get(q);
+                // Now that we have the correct item, query the mapping
+                const mappingQuery = query(fulfillInventoryMappingRef, orderByChild('orderItemId'), equalTo(orderItem.id));
+                const mappingSnapshot = await get(mappingQuery);
                 let mapping: FulfillInventoryMapping | null = null;
-                if (snapshot.exists()) {
-                    const mappings = snapshot.val();
-                    const key = Object.keys(mappings).find(k => mappings[k].orderId === pressPlan.orderId);
-                    if(key) mapping = mappings[key];
+                let mappingKey: string | null = null;
+
+                if (mappingSnapshot.exists()) {
+                    const mappings = mappingSnapshot.val();
+                    mappingKey = Object.keys(mappings).find(key => mappings[key].orderId === pressPlan.orderId) || null;
+                    if(mappingKey) mapping = mappings[mappingKey];
                 }
 
                 if (mapping && mapping.fulfilledRecordId) {
                     readyBoardStockId = mapping.fulfilledRecordId;
+                    updates[`inventory/readyBoardStock/${readyBoardStockId}/readyQuantity`] = increment(producedQtyDiff);
                 } else {
                     const newItemRef = push(ref(db, 'inventory/readyBoardStock'));
-                    const newId = newItemRef.key!;
-                    if (!newId) throw new Error("Could not generate new ID for ready stock record.");
+                    readyBoardStockId = newItemRef.key!;
+                    if (!readyBoardStockId) throw new Error("Could not generate new ID for ready stock record.");
                     
                     const newStockItem: ReadyBoardStockItem = {
-                        id: newId, orderId: pressPlan.orderId, orderItemId: orderItem.id, customerName: pressPlan.customerName,
+                        id: readyBoardStockId, orderId: pressPlan.orderId, orderItemId: orderItem.id, customerName: pressPlan.customerName,
                         boardType: pressPlan.item.boardType, thickness: pressPlan.item.thickness, size: pressPlan.item.size, lamination: pressPlan.item.lamination,
                         laminateFinish: pressPlan.item.laminateFinish, side1Design: pressPlan.item.side1Design, side2Design: pressPlan.item.side2Design,
-                        pvc: pressPlan.item.pvc, readyQuantity: 0, orderQuantity: pressPlan.item.quantity, createdAt: new Date().toISOString(),
+                        pvc: pressPlan.item.pvc, readyQuantity: newProducedQty, orderQuantity: pressPlan.item.quantity, createdAt: new Date().toISOString(),
                     };
-                    updates[`inventory/readyBoardStock/${newId}`] = newStockItem;
+                    updates[`inventory/readyBoardStock/${readyBoardStockId}`] = newStockItem;
                     
                     const newMappingRef = push(fulfillInventoryMappingRef);
                     const newMappingId = newMappingRef.key!;
                     const mappingRecord: FulfillInventoryMapping = {
                         fulfillmentId: newMappingId, orderId: pressPlan.orderId, orderItemId: orderItem.id,
                         timestamp: new Date().toISOString(), fulfilledQuantity: 0, 
-                        sourceStockItem: {id: 'production', boardType: '', thickness: 0, size: '', readyQuantity: 0, createdAt: ''}, // Placeholder for production source
-                        fulfilledRecordId: newId,
+                        sourceStockItem: {id: 'production', boardType: '', thickness: 0, size: '', readyQuantity: 0, createdAt: ''}, // Placeholder
+                        fulfilledRecordId: readyBoardStockId,
                         planEntry: cleanPlanEntry,
                     };
                     updates[`fulfillInventoryMapping/${newMappingId}`] = mappingRecord;
-                    readyBoardStockId = newId;
                 }
             }
-             if (readyBoardStockId) {
-                updates[`inventory/readyBoardStock/${readyBoardStockId}/readyQuantity`] = increment(producedQtyDiff);
-                newReportData.readyBoardStockId = readyBoardStockId;
-            }
+            newReportData.readyBoardStockId = readyBoardStockId;
         }
         
         // Handle paper consumption for presses
