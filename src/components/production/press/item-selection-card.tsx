@@ -235,6 +235,9 @@ export function ItemSelectionCard({ orderId, customerName, item, remainingQuanti
         setIsSubmitting(false);
     }
     
+    const remainingQty = item.remainingqty ?? item.quantity;
+    if (remainingQty <= 0) return null;
+
 
     return (
         <>

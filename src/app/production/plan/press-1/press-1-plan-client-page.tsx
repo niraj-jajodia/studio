@@ -38,7 +38,7 @@ function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: (
     return (
         <Dialog open={!!error} onOpenChange={(open) => !open && onClose()}>
             <DialogContent>
-                <DialogHeader>
+                <AlertDialogHeader>
                     <DialogTitle className="flex items-center gap-2">
                         <AlertTriangle className="text-destructive" />
                         An Error Occurred
@@ -47,7 +47,7 @@ function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: (
                         The following error was encountered during the operation. This might be due to incomplete data or a problem connecting to the database.
                         If a report was created before inventory mapping was implemented, it may need to be deleted and recreated.
                     </DialogDescription>
-                </DialogHeader>
+                </AlertDialogHeader>
                 <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm font-mono overflow-y-auto max-h-60">
                     <p className="font-bold text-foreground">Error Details:</p>
                     <p>{error}</p>
@@ -118,7 +118,8 @@ export function Press1PlanClientPage() {
                     ...order,
                     items: order.items.map(item => ({
                         ...item,
-                        remainingqty: item.quantity - (plannedQtyMap[item.id] || 0)
+                        // Use remainingqty as the base for calculation
+                        remainingqty: (item.remainingqty ?? item.quantity) - (plannedQtyMap[item.id] || 0)
                     }))
                 }));
             
