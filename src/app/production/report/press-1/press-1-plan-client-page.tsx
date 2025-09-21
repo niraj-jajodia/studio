@@ -7,13 +7,14 @@ import { format, parseISO } from "date-fns";
 import { MainLayout } from "@/components/layout/main-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, ChevronsUpDown, Check, Loader2, Trash2, AlertTriangle, FileText } from "lucide-react";
+import { ArrowLeft, ChevronsUpDown, Check, Loader2, Trash2, Pencil, AlertTriangle, FileText } from "lucide-react";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Order, Press1PlanEntry, ProductConfig, OrderItem, ProductionShift } from "@/lib/types";
-import { getOrdersFirebase, getProductConfig, updateOrderFirebase } from "@/data/firebase-data";
+import { getOrdersFirebase, getProductConfig, updateOrderFirebase, getOrderByIdFirebase } from "@/data/firebase-data";
+import { getProductionReports } from "@/data/production-reports-data";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { ItemSelectionCard } from "@/components/production/press/item-selection-card";
@@ -22,42 +23,38 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useAuth } from "@/context/auth-context";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
   DialogTitle,
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogHeader,
-} from "@/components/ui/alert-dialog";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 
 function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: () => void }) {
     if (!error) return null;
     return (
-        <AlertDialog open={!!error} onOpenChange={onClose}>
-            <AlertDialogContent>
-                <AlertDialogHeader>
-                    <DialogTitle className="flex items-center gap-2">
-                        <AlertTriangle className="text-destructive" />
-                        An Error Occurred
-                    </DialogTitle>
-                    <DialogDescription>
-                        The following error was encountered during the operation. This might be due to incomplete data or a problem connecting to the database.
-                        If a report was created before inventory mapping was implemented, it may need to be deleted and recreated.
-                    </DialogDescription>
-                </AlertDialogHeader>
-                <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm overflow-y-auto max-h-60">
-                    <p className="font-bold text-foreground">Error Details:</p>
-                    <p>{error}</p>
-                </div>
-                <DialogFooter>
-                    <Button variant="outline" onClick={onClose}>Close</Button>
-                </DialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
+        <Dialog open={!!error} onOpenChange={(open) => !open && onClose()}>
+            <AlertDialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                    <AlertTriangle className="text-destructive" />
+                    An Error Occurred
+                </DialogTitle>
+                <DialogDescription>
+                    The following error was encountered during the operation. This might be due to incomplete data or a problem connecting to the database.
+                    If a report was created before inventory mapping was implemented, it may need to be deleted and recreated.
+                </DialogDescription>
+            </AlertDialogHeader>
+            <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm font-mono overflow-y-auto max-h-60">
+                <p className="font-bold text-foreground">Error Details:</p>
+                <p>{error}</p>
+            </div>
+            <DialogFooter>
+                <Button variant="outline" onClick={onClose}>Close</Button>
+            </DialogFooter>
+        </Dialog>
     )
 }
 
@@ -77,6 +74,7 @@ export function Press1PlanClientPage() {
     const [plannedItems, setPlannedItems] = React.useState<Press1PlanEntry[]>([]);
     const [productConfig, setProductConfig] = React.useState<ProductConfig | null>(null);
     const [error, setError] = React.useState<string | null>(null);
+    const [isFrozen, setIsFrozen] = React.useState(false);
 
 
     const fetchAllData = React.useCallback(async () => {
@@ -87,14 +85,17 @@ export function Press1PlanClientPage() {
         }
         setLoading(true);
         try {
-            const [press1Data, press2Data, packingData, allOrders, config] = await Promise.all([
+            const [press1Data, press2Data, packingData, allOrders, config, allReports] = await Promise.all([
                 getPress1PlanEntries(dateParam),
                 getPress2PlanEntries(dateParam),
                 getPackingPlanEntries(dateParam),
                 getOrdersFirebase(),
-                getProductConfig()
+                getProductConfig(),
+                getProductionReports()
             ]);
             
+            setIsFrozen(!!allReports[dateParam]?.isFrozen);
+
             const press1Items = Object.values(press1Data) as Press1PlanEntry[];
             const press2Items = Object.values(press2Data) as Press1PlanEntry[];
             const packingItems = Object.values(packingData) as PackingPlanEntry[];
@@ -105,7 +106,9 @@ export function Press1PlanClientPage() {
 
             const allPlannedItems = [...press1Items, ...press2Items, ...packingItems];
             const plannedQtyMap = allPlannedItems.reduce((acc, entry) => {
-                acc[entry.item.id] = (acc[entry.item.id] || 0) + entry.plannedQuantity;
+                if (entry.item.id) {
+                    acc[entry.item.id] = (acc[entry.item.id] || 0) + entry.plannedQuantity;
+                }
                 return acc;
             }, {} as Record<string, number>);
 
@@ -115,13 +118,15 @@ export function Press1PlanClientPage() {
                     ...order,
                     items: order.items.map(item => ({
                         ...item,
-                        remainingqty: item.quantity - (plannedQtyMap[item.id] || 0)
+                        // Use remainingqty as the base for calculation
+                        remainingqty: (item.remainingqty ?? item.quantity) - (plannedQtyMap[item.id!] || 0)
                     }))
                 }));
             
             setOrders(activeOrders);
-        } catch (error) {
-            toast({ title: "Error", description: "Could not load production plan data.", variant: "destructive" });
+        } catch (error: any) {
+            console.error("Failed to load production plan data", error);
+            setError(error.message || "An unknown error occurred while loading data.");
         } finally {
             setLoading(false);
         }
@@ -146,7 +151,7 @@ export function Press1PlanClientPage() {
             await addPress1PlanEntry(dateParam, itemData);
 
             // Update order item status
-            const orderToUpdate = orders.find(o => o.id === itemData.orderId);
+            const orderToUpdate = await getOrderByIdFirebase(itemData.orderId);
             if (orderToUpdate) {
                 const updatedItems = orderToUpdate.items.map(item =>
                     item.id === itemData.item.id
@@ -187,7 +192,7 @@ export function Press1PlanClientPage() {
             .filter(item => 
                 item.lamination !== 'Plain' && 
                 item.orderItemStatus !== 'Fulfilled from Ready Stock' && 
-                (item.remainingqty ?? item.quantity) > 0
+                (item.remainingqty ?? 0) > 0
             );
     }, [selectedOrder, orders]);
     
@@ -270,7 +275,7 @@ export function Press1PlanClientPage() {
                     <TableHead>Lamination</TableHead>
                     <TableHead>Finish</TableHead>
                     <TableHead className="text-right">Planned Qty</TableHead>
-                    <TableHead className="w-[100px] text-right">Actions</TableHead>
+                    {!isFrozen && <TableHead className="w-[100px] text-right">Actions</TableHead>}
                 </TableRow>
             </TableHeader>
             <TableBody>
@@ -284,13 +289,15 @@ export function Press1PlanClientPage() {
                         <TableCell className="font-medium">{entry.plannedLamination}</TableCell>
                         <TableCell className="font-medium">{entry.item.laminateFinish || 'N/A'}</TableCell>
                         <TableCell className="text-right font-bold">{entry.plannedQuantity.toLocaleString()}</TableCell>
-                        <TableCell>
-                                <div className="flex items-center justify-end gap-2">
-                                <Button variant="ghost" size="icon" onClick={() => handleDeleteEntry(entry.id)}>
-                                    <Trash2 className="h-4 w-4 text-destructive" />
-                                </Button>
-                            </div>
-                        </TableCell>
+                        {!isFrozen &&
+                            <TableCell>
+                                    <div className="flex items-center justify-end gap-2">
+                                    <Button variant="ghost" size="icon" onClick={() => handleDeleteEntry(entry.id)}>
+                                        <Trash2 className="h-4 w-4 text-destructive" />
+                                    </Button>
+                                </div>
+                            </TableCell>
+                        }
                     </TableRow>
                 ))}
             </TableBody>
@@ -321,73 +328,78 @@ export function Press1PlanClientPage() {
                     </div>
                 </div>
                 
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Select an Order</CardTitle>
-                        <CardDescription>Choose an active order to plan for production.</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                         {loading ? (
-                            <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-                        ) : (
-                             <Popover open={isOrderPopoverOpen} onOpenChange={setOrderPopoverOpen}>
-                                <PopoverTrigger asChild>
-                                    <Button variant="outline" role="combobox" className={cn("w-full justify-between", !selectedOrder && "text-muted-foreground")}>
-                                        {selectedOrder ? `Order #${selectedOrder.id.substring(0,6)}... (${selectedOrder.customerName})` : "Select an order"}
-                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                    </Button>
-                                </PopoverTrigger>
-                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                    <Command>
-                                        <CommandInput placeholder="Search by Order ID or Customer..." />
-                                        <CommandList>
-                                            <CommandEmpty>No active orders found.</CommandEmpty>
-                                            <CommandGroup>
-                                                {orders.map((order) => (
-                                                    <CommandItem value={`${order.id} ${order.customerName}`} key={order.id} onSelect={() => {
-                                                        handleOrderSelection(order.id);
-                                                        setOrderPopoverOpen(false);
-                                                    }}>
-                                                        <Check className={cn("mr-2 h-4 w-4", order.id === selectedOrder?.id ? "opacity-100" : "opacity-0")} />
-                                                        <span>#{order.id.substring(0,6)}... - <strong>{order.customerName}</strong></span>
-                                                    </CommandItem>
-                                                ))}
-                                            </CommandGroup>
-                                        </CommandList>
-                                    </Command>
-                                </PopoverContent>
-                            </Popover>
-                        )}
-                    </CardContent>
-                </Card>
+                {!isFrozen && (
+                    <>
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>Select an Order</CardTitle>
+                                <CardDescription>Choose an active order to plan for production.</CardDescription>
+                            </CardHeader>
+                            <CardContent>
+                                {loading ? (
+                                    <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+                                ) : (
+                                    <Popover open={isOrderPopoverOpen} onOpenChange={setOrderPopoverOpen}>
+                                        <PopoverTrigger asChild>
+                                            <Button variant="outline" role="combobox" className={cn("w-full justify-between", !selectedOrder && "text-muted-foreground")}>
+                                                {selectedOrder ? `Order #${selectedOrder.id.substring(0,6)}... (${selectedOrder.customerName})` : "Select an order"}
+                                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                            </Button>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                            <Command>
+                                                <CommandInput placeholder="Search by Order ID or Customer..." />
+                                                <CommandList>
+                                                    <CommandEmpty>No active orders found.</CommandEmpty>
+                                                    <CommandGroup>
+                                                        {orders.map((order) => (
+                                                            <CommandItem value={`${order.id} ${order.customerName}`} key={order.id} onSelect={() => {
+                                                                handleOrderSelection(order.id);
+                                                                setOrderPopoverOpen(false);
+                                                            }}>
+                                                                <Check className={cn("mr-2 h-4 w-4", order.id === selectedOrder?.id ? "opacity-100" : "opacity-0")} />
+                                                                <span>#{order.id.substring(0,6)}... - <strong>{order.customerName}</strong></span>
+                                                            </CommandItem>
+                                                        ))}
+                                                    </CommandGroup>
+                                                </CommandList>
+                                            </Command>
+                                        </PopoverContent>
+                                    </Popover>
+                                )}
+                            </CardContent>
+                        </Card>
 
-                {selectedOrder && (
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Select Items for Production</CardTitle>
-                            <CardDescription>Choose items from order #{selectedOrder.id.substring(0,6)}... and specify the quantity to produce.</CardDescription>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                            {loading ? (
-                                <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-                            ) : itemsForSelectedOrder.length > 0 ? (
-                                itemsForSelectedOrder.map((item, index) => (
-                                    <ItemSelectionCard 
-                                        key={`${item.id}-${index}`}
-                                        orderId={selectedOrder.id}
-                                        customerName={selectedOrder.customerName}
-                                        item={item}
-                                        remainingQuantity={item.remainingqty ?? item.quantity}
-                                        laminationOptions={productConfig?.laminationOptions || []}
-                                        onAddItemToPlan={handleAddItemToPlan}
-                                    />
-                                ))
-                            ) : (
-                                <div className="text-center text-muted-foreground p-4">No remaining laminated items to plan for this order.</div>
-                            )}
-                        </CardContent>
-                    </Card>
+                        {selectedOrder && (
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>Select Items for Production</CardTitle>
+                                    <CardDescription>Choose items from order #{selectedOrder.id.substring(0,6)}... and specify the quantity to produce.</CardDescription>
+                                </CardHeader>
+                                <CardContent className="space-y-4">
+                                    {loading ? (
+                                        <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+                                    ) : itemsForSelectedOrder.length > 0 ? (
+                                        itemsForSelectedOrder.map((item, index) => (
+                                            <ItemSelectionCard 
+                                                key={`${item.id}-${index}`}
+                                                orderId={selectedOrder.id}
+                                                customerName={selectedOrder.customerName}
+                                                item={item}
+                                                remainingQuantity={item.remainingqty ?? item.quantity}
+                                                laminationOptions={productConfig?.laminationOptions || []}
+                                                onAddItemToPlan={handleAddItemToPlan}
+                                            />
+                                        ))
+                                    ) : (
+                                        <div className="text-center text-muted-foreground p-4">No remaining laminated items to plan for this order.</div>
+                                    )}
+                                </CardContent>
+                            </Card>
+                        )}
+                    </>
                 )}
+
 
                 <Card>
                     <CardHeader>

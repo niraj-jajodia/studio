@@ -107,7 +107,9 @@ export function Press2PlanClientPage() {
 
             const allPlannedItems = [...press1Items, ...press2Items, ...packingItems];
             const plannedQtyMap = allPlannedItems.reduce((acc, entry) => {
-                acc[entry.item.id!] = (acc[entry.item.id!] || 0) + entry.plannedQuantity;
+                if (entry.item.id) {
+                    acc[entry.item.id] = (acc[entry.item.id] || 0) + entry.plannedQuantity;
+                }
                 return acc;
             }, {} as Record<string, number>);
 
@@ -117,7 +119,7 @@ export function Press2PlanClientPage() {
                     ...order,
                     items: order.items.map(item => ({
                         ...item,
-                        // Use remainingqty as the base for calculation
+                         // This is the "true remaining quantity" for the purpose of planning on THIS page.
                         remainingqty: (item.remainingqty ?? item.quantity) - (plannedQtyMap[item.id!] || 0)
                     }))
                 }));
@@ -150,7 +152,7 @@ export function Press2PlanClientPage() {
             await addPress2PlanEntry(dateParam, itemData);
             
             // Update order item status
-            const orderToUpdate = orders.find(o => o.id === itemData.orderId);
+            const orderToUpdate = await getOrderByIdFirebase(itemData.orderId);
             if (orderToUpdate) {
                 const updatedItems = orderToUpdate.items.map(item =>
                     item.id === itemData.item.id
@@ -190,7 +192,7 @@ export function Press2PlanClientPage() {
             .filter(item => 
                 item.lamination !== 'Plain' && 
                 item.orderItemStatus !== 'Fulfilled from Ready Stock' && 
-                (item.remainingqty ?? item.quantity) > 0
+                (item.remainingqty ?? 0) > 0
             );
     }, [selectedOrder, orders]);
 
