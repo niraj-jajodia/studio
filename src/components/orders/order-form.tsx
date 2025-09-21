@@ -554,7 +554,7 @@ export function OrderForm({ order }: OrderFormProps) {
       const orderForMatching = { ...currentData, id: order?.id || 'new-order' };
 
       currentData.items.forEach((item, index) => {
-          if (item.isFulfilledFromStock || (item.remainingqty !== undefined && item.remainingqty <= 0)) return;
+          if (item.isFulfilledFromStock || ((item.remainingqty ?? item.quantity) <= 0)) return;
 
           const isExactMatch = (stockItem: ReadyBoardStockItem, orderItem: OrderItem) =>
               stockItem.boardType === orderItem.boardType &&
@@ -611,9 +611,10 @@ export function OrderForm({ order }: OrderFormProps) {
     const allMatches = runSuggestionMatching(data, readyStock);
     
     if (allMatches.length > 0) {
-        setIsSubmitting(false); // Stop main form spinner before opening modal
         setSuggestedMatches(allMatches);
         setIsSuggestionModalOpen(true);
+        // We pause submission here. The modal will handle continuing.
+        setIsSubmitting(false); 
     } else {
         await continueSubmissionAfterSuggestions(data, status);
     }
