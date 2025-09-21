@@ -414,7 +414,8 @@ export function OrderForm({ order }: OrderFormProps) {
     setIsSubmitting(true);
     try {
       let customerId = data.customerId;
-        const localCustomerMap = new Map(customers.map(c => [c.name.toLowerCase(), c.id]));
+        const nonStockCustomers = customers.filter(c => c.name.toLowerCase() !== 'stock');
+        const localCustomerMap = new Map(nonStockCustomers.map(c => [c.name.toLowerCase(), c.id]));
         let existingCustomer = localCustomerMap.get(data.customerName.toLowerCase().trim());
         
         if (isEditMode && order) {
@@ -597,8 +598,8 @@ export function OrderForm({ order }: OrderFormProps) {
 
   const onSubmit = (status: OrderStatus) => async (data: OrderFormValues) => {
     setIsSubmitting(true);
-    // Don't show suggestion modal for drafts
-    if (status === 'draft') {
+    // Don't show suggestion modal for drafts or stock orders
+    if (status === 'draft' || data.customerName.toLowerCase() === 'stock') {
         await executeDatabaseOperations(data, status);
         return;
     }
@@ -967,9 +968,18 @@ export function OrderForm({ order }: OrderFormProps) {
                               <CommandList>
                                 <CommandEmpty
                                     onSelect={() => {
-                                        field.onChange(customerSearch);
-                                        form.setValue('contactNumber', '');
-                                        form.setValue('customerId', undefined);
+                                        if (customerSearch.toLowerCase() === 'stock') {
+                                            const stockCustomer = customers.find(c => c.name.toLowerCase() === 'stock');
+                                            if (stockCustomer) {
+                                                field.onChange(stockCustomer.name);
+                                                form.setValue('contactNumber', stockCustomer.contactNumber);
+                                                form.setValue('customerId', stockCustomer.id);
+                                            }
+                                        } else {
+                                            field.onChange(customerSearch);
+                                            form.setValue('contactNumber', '');
+                                            form.setValue('customerId', undefined);
+                                        }
                                         setIsCustomerPopoverOpen(false);
                                         contactNumberRef.current?.focus();
                                     }}
@@ -1191,5 +1201,3 @@ export function OrderForm({ order }: OrderFormProps) {
     </>
   );
 }
-
-  
