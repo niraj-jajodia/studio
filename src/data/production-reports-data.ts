@@ -2,7 +2,7 @@
 
 // @ts-nocheck
 import { db, storage, productionPlanRef } from "@/lib/firebase";
-import { get, ref, remove, set, update, increment, query, orderByChild, equalTo, onValue } from "firebase/database";
+import { get, ref, remove, set, update, increment, query, orderByChild, equalTo, onValue, push } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
 import { format, parse, parseISO, getDay, isBefore, eachDayOfInterval, isAfter, startOfDay } from "date-fns";
 import type { ProductionReportEntry, DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, ReadyBoardStockItem, Order, OrderItem, FulfillPaperInventoryMapping, KettlePlanEntry, ReportChemicalUsage, PlanAttachment, ProductConfig, FulfillInventoryMapping } from "@/lib/types";
@@ -154,8 +154,11 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
             if (isStockCustomer) {
                 readyBoardStockId = await findOrCreateGenericReadyStock(pressPlan.item);
             } else {
-                 const freshOrder = await getOrderByIdFirebase(pressPlan.orderId);
-                const freshOrderItem = freshOrder?.items.find(i => 
+                 const order = await getOrderByIdFirebase(pressPlan.orderId);
+                 if (!order) {
+                     throw new Error(`Order ${pressPlan.orderId} not found, cannot file report.`);
+                 }
+                const orderItem = order.items.find(i => 
                     i.boardType === pressPlan.item.boardType &&
                     i.thickness === pressPlan.item.thickness &&
                     i.size === pressPlan.item.size &&
@@ -163,13 +166,12 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
                     i.side1Design === pressPlan.item.side1Design &&
                     i.side2Design === pressPlan.item.side2Design
                 );
-                const orderItemIdForQuery = freshOrderItem?.id;
 
-                if (!orderItemIdForQuery) {
-                    throw new Error(`Could not find a valid item ID for order ${pressPlan.orderId}. The plan may be out of date.`);
+                if (!orderItem || !orderItem.id) {
+                     throw new Error(`Could not find a valid item ID for order ${pressPlan.orderId}. The plan may be out of date.`);
                 }
                 
-                const q = query(fulfillInventoryMappingRef, orderByChild('orderItemId'), equalTo(orderItemIdForQuery));
+                const q = query(fulfillInventoryMappingRef, orderByChild('orderItemId'), equalTo(orderItem.id));
                 const snapshot = await get(q);
                 let mapping: FulfillInventoryMapping | null = null;
                 if (snapshot.exists()) {
@@ -178,7 +180,7 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
                     if(key) mapping = mappings[key];
                 }
 
-                if (mapping) {
+                if (mapping && mapping.fulfilledRecordId) {
                     readyBoardStockId = mapping.fulfilledRecordId;
                 } else {
                     const newItemRef = push(ref(db, 'inventory/readyBoardStock'));
@@ -186,7 +188,7 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
                     if (!newId) throw new Error("Could not generate new ID for ready stock record.");
                     
                     const newStockItem: ReadyBoardStockItem = {
-                        id: newId, orderId: pressPlan.orderId, orderItemId: orderItemIdForQuery, customerName: pressPlan.customerName,
+                        id: newId, orderId: pressPlan.orderId, orderItemId: orderItem.id, customerName: pressPlan.customerName,
                         boardType: pressPlan.item.boardType, thickness: pressPlan.item.thickness, size: pressPlan.item.size, lamination: pressPlan.item.lamination,
                         laminateFinish: pressPlan.item.laminateFinish, side1Design: pressPlan.item.side1Design, side2Design: pressPlan.item.side2Design,
                         pvc: pressPlan.item.pvc, readyQuantity: 0, orderQuantity: pressPlan.item.quantity, createdAt: new Date().toISOString(),
@@ -196,7 +198,7 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
                     const newMappingRef = push(fulfillInventoryMappingRef);
                     const newMappingId = newMappingRef.key!;
                     const mappingRecord: FulfillInventoryMapping = {
-                        fulfillmentId: newMappingId, orderId: pressPlan.orderId, orderItemId: orderItemIdForQuery,
+                        fulfillmentId: newMappingId, orderId: pressPlan.orderId, orderItemId: orderItem.id,
                         timestamp: new Date().toISOString(), fulfilledQuantity: 0, 
                         sourceStockItem: {id: 'production', boardType: '', thickness: 0, size: '', readyQuantity: 0, createdAt: ''}, // Placeholder for production source
                         fulfilledRecordId: newId,
