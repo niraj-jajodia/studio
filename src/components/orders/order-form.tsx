@@ -197,23 +197,12 @@ export function OrderForm({ order }: OrderFormProps) {
     const [isDatePickerOpen, setIsDatePickerOpen] = React.useState(false);
     const [isCustomerPopoverOpen, setIsCustomerPopoverOpen] = React.useState(false);
     const [customerSearch, setCustomerSearch] = React.useState("");
-    const [formDataToSubmit, setFormDataToSubmit] = React.useState<OrderFormValues | null>(null);
-    const [statusToSubmit, setStatusToSubmit] = React.useState<OrderStatus>('active');
-    const [isStockAlertOpen, setIsStockAlertOpen] = React.useState(false);
-    const [failingItems, setFailingItems] = React.useState<FailingItemInfo[]>([]);
-    const [readyStock, setReadyStock] = React.useState<ReadyBoardStockItem[]>([]);
-    const [suggestedMatches, setSuggestedMatches] = React.useState<SuggestedMatch[]>([]);
-    const [isSuggestionModalOpen, setIsSuggestionModalOpen] = React.useState(false);
-    const [itemToDuplicate, setItemToDuplicate] = React.useState<OrderItem | null>(null);
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const [oldOrder, setOldOrder] = React.useState<Order | null>(null);
     const [submissionError, setSubmissionError] = React.useState<string | null>(null);
     const [revertConfirmState, setRevertConfirmState] = React.useState<{ isOpen: boolean, onConfirm: () => void }>({ isOpen: false, onConfirm: () => {} });
+    const [itemToDuplicate, setItemToDuplicate] = React.useState<OrderItem | null>(null);
 
-
-    React.useEffect(() => {
-        setReadyStock(initialReadyStock);
-    }, [initialReadyStock]);
 
     // Refs for autofocus
     const contactNumberRef = React.useRef<HTMLInputElement>(null);
@@ -411,7 +400,7 @@ export function OrderForm({ order }: OrderFormProps) {
     }
   };
   
- const executeDatabaseOperations = async (data: OrderFormValues, status: OrderStatus, itemsToPutOnHold: number[] = []) => {
+ const executeDatabaseOperations = async (data: OrderFormValues, status: OrderStatus) => {
     setIsSubmitting(true);
     setSubmissionError(null);
     try {
@@ -439,11 +428,9 @@ export function OrderForm({ order }: OrderFormProps) {
         
       const itemsWithId = data.items.map((item, index) => {
         const itemId = item.id && !item.id.startsWith('new-') ? item.id : `item-${Date.now()}-${index}`;
-        const isOnHold = itemsToPutOnHold.includes(index);
         return {
           ...item,
           id: itemId,
-          orderItemStatus: isOnHold ? "On Hold" : (item.orderItemStatus || "Draft"),
           remainingPackingQuantity: (item.pvc && item.pvc !== 'No PVC') ? item.quantity : item.remainingPackingQuantity,
         };
       });
@@ -482,230 +469,11 @@ export function OrderForm({ order }: OrderFormProps) {
     }
   }
 
-  const continueSubmissionAfterSuggestions = async (data: OrderFormValues, status: OrderStatus) => {
-    // Stock validation for raw boards
-    const rawBoardStock = await getRawBoardStock();
-    const itemsFailingStockCheck: FailingItemInfo[] = [];
-    
-    data.items.forEach((item, index) => {
-        if(item.isFulfilledFromStock) return; // Skip stock check for fulfilled items
-
-        const thicknessString = String(item.thickness).replace('.', '_');
-        const key = `${item.boardType}-${thicknessString}-${item.size}`;
-        const stockItem = rawBoardStock[key];
-        
-        const alreadyOrderedInThisOrder = data.items
-            .filter((i, idx) => idx !== index && !i.isFulfilledFromStock && `${i.boardType}-${String(i.thickness).replace('.', '_')}-${i.size}` === key)
-            .reduce((sum, i) => sum + i.quantity, 0);
-
-        const totalProcured = stockItem?.totalProcured || 0;
-        const totalOrder = (stockItem?.totalOrder || 0) + alreadyOrderedInThisOrder;
-        const totalReady = stockItem?.totalReady || 0;
-        const totalBGrade = stockItem?.totalBGrade || 0;
-        const totalDispatched = stockItem?.totalDispatched || 0;
-        const inventoryAdjustment = stockItem?.inventoryAdjustment || 0;
-
-        const netQuantity = totalProcured - totalOrder - totalReady - totalBGrade - totalDispatched - inventoryAdjustment;
-        
-        if (item.quantity > netQuantity) {
-            itemsFailingStockCheck.push({
-                itemId: item.id!,
-                itemIndex: index,
-                boardType: item.boardType,
-                thickness: item.thickness,
-                size: item.size,
-                orderQuantity: item.quantity,
-                netQuantity: netQuantity,
-            });
-        }
-    });
-
-    setFailingItems(itemsFailingStockCheck);
-    setFormDataToSubmit(data);
-    setStatusToSubmit(status);
-
-    if (itemsFailingStockCheck.length > 0) {
-        setIsStockAlertOpen(true);
-        return;
-    }
-    
-    await executeDatabaseOperations(data, status);
-  };
-
-  const handleSubmitFromModal = async () => {
-    setIsSuggestionModalOpen(false); // Close modal first
-    const data = getValues();
-    setStatusToSubmit('active'); // When submitting from modal, it's always to active
-    // Re-trigger validation for safety
-    const isValid = await form.trigger();
-    if (isValid) {
-      await continueSubmissionAfterSuggestions(data, 'active');
-    } else {
-        toast({
-            title: "Invalid Order",
-            description: "Please correct the errors before submitting.",
-            variant: "destructive"
-        })
-    }
-  };
-  
-  const runSuggestionMatching = (currentData: OrderFormValues, currentReadyStock: ReadyBoardStockItem[]): SuggestedMatch[] => {
-      const allMatches: SuggestedMatch[] = [];
-      const orderForMatching = { ...currentData, id: order?.id || 'new-order' };
-
-      orderForMatching.items.forEach((item, index) => {
-          if (item.isFulfilledFromStock || (item.remainingqty !== undefined && item.remainingqty <= 0)) return;
-
-          const isExactMatch = (stockItem: ReadyBoardStockItem, orderItem: OrderItem) =>
-              stockItem.boardType === orderItem.boardType &&
-              stockItem.thickness === orderItem.thickness &&
-              stockItem.size === orderItem.size &&
-              stockItem.lamination === orderItem.lamination &&
-              stockItem.laminateFinish === orderItem.laminateFinish &&
-              stockItem.pvc === orderItem.pvc &&
-              stockItem.side1Design === orderItem.side1Design &&
-              stockItem.side2Design === orderItem.side2Design;
-          
-          const genericStock = currentReadyStock.filter(si => si.orderId && si.orderId.toLowerCase() === 'stock' && si.readyQuantity > 0);
-          
-          const exactMatches = genericStock.filter(stockItem => isExactMatch(stockItem, item));
-
-          if (exactMatches.length > 0) {
-              allMatches.push({
-                  order: orderForMatching as Order,
-                  orderItem: item,
-                  readyStockItems: exactMatches,
-                  orderItemIndex: index,
-                  type: 'exact'
-              });
-          }
-          
-          const similarMatches = genericStock.filter(stockItem =>
-              stockItem.boardType === item.boardType &&
-              stockItem.thickness === item.thickness &&
-              stockItem.size === item.size &&
-              !isExactMatch(stockItem, item)
-          );
-          if (similarMatches.length > 0) {
-              allMatches.push({
-                  order: orderForMatching as Order,
-                  orderItem: item,
-                  readyStockItems: similarMatches,
-                  orderItemIndex: index,
-                  type: 'similar'
-              });
-          }
-      });
-      return allMatches;
-  };
-
-
   const onSubmit = (status: OrderStatus) => async (data: OrderFormValues) => {
-    setIsSubmitting(true);
-    // Don't show suggestion modal for drafts or stock orders
-    if (status === 'draft' || data.customerName.toLowerCase() === 'stock') {
-        await executeDatabaseOperations(data, status);
-        return;
-    }
-
-    const allMatches = runSuggestionMatching(data, readyStock);
-    
-    setIsSubmitting(false); // Stop main form spinner before opening modal
-    setSuggestedMatches(allMatches);
-    setIsSuggestionModalOpen(true);
-    setFormDataToSubmit(data); // Save form data to continue later
-    setStatusToSubmit(status);
+      await executeDatabaseOperations(data, status);
   };
   
-  const handleSuggestionModalClose = () => {
-    setIsSuggestionModalOpen(false);
-  };
-
-  const handleUpdateFromSuggestion = async (orderItemIndex: number, fulfilledQuantity: number, stockItem: ReadyBoardStockItem, isSplit: boolean) => {
-    const originalItem = getValues(`items.${orderItemIndex}`);
-
-    // Update local ready stock state immediately for reactive UI
-    setReadyStock(prevStock => prevStock.map(rs => 
-      rs.id === stockItem.id 
-        ? { ...rs, readyQuantity: (rs.readyQuantity || 0) - fulfilledQuantity } 
-        : rs
-    ));
-
-    const updatedSpecs = {
-        lamination: stockItem.lamination,
-        laminateFinish: stockItem.laminateFinish,
-        side1Design: stockItem.side1Design,
-        side2Design: stockItem.side2Design,
-        pvc: (originalItem.pvc && originalItem.pvc !== 'No PVC' && stockItem.pvc === 'No PVC') 
-            ? originalItem.pvc 
-            : stockItem.pvc,
-    };
-    
-    // Determine the status based on PVC requirements
-    let newStatus = "Fulfilled from Ready Stock";
-    const orderPvc = originalItem.pvc || 'No PVC';
-    const stockPvc = stockItem.pvc || 'No PVC';
-
-    if ((orderPvc === 'One Side PVC' && stockPvc === 'No PVC') || 
-        (orderPvc === 'Both Side PVC' && (stockPvc === 'No PVC' || stockPvc === 'One Side PVC'))) {
-        newStatus = "Pending Packing";
-    }
-
-    const fulfilledItemSharedProperties = {
-        ...updatedSpecs,
-        orderItemStatus: newStatus,
-        isFulfilledFromStock: true,
-        fulfilledFromStockId: stockItem.id,
-        remainingqty: 0,
-        remainingPackingQuantity: newStatus === "Pending Packing" ? fulfilledQuantity : 0,
-    }
-
-
-    if (isSplit) {
-        const remainingQuantity = (originalItem.remainingqty ?? originalItem.quantity) - fulfilledQuantity;
-        
-        // The new item that is fulfilled from stock
-        const newItemFromStock: OrderItem = {
-            ...originalItem,
-            ...fulfilledItemSharedProperties,
-            id: `fulfilled-${originalItem.id || Date.now()}`,
-            quantity: fulfilledQuantity,
-            weight: 0, // Recalculate weight
-        };
-        newItemFromStock.weight = calculateWeight(newItemFromStock, productConfig);
-        append(newItemFromStock, { shouldFocus: false });
-
-        // Update the original item to reflect the remaining quantity
-        const updatedOriginalItem: OrderItem = {
-            ...originalItem,
-            quantity: remainingQuantity,
-            remainingqty: remainingQuantity,
-            orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || "Draft",
-            weight: 0, // Recalculate weight
-        };
-        updatedOriginalItem.weight = calculateWeight(updatedOriginalItem, productConfig);
-        update(orderItemIndex, updatedOriginalItem);
-    } else {
-        // Fulfilling the entire item
-        const updatedItem = {
-            ...originalItem,
-            ...fulfilledItemSharedProperties,
-        };
-        update(orderItemIndex, updatedItem);
-    }
-    
-    // Recalculate matches with updated state and re-render modal
-    const currentFormValues = getValues();
-    const newStockItems = readyStock.map(rs => 
-      rs.id === stockItem.id ? { ...rs, readyQuantity: (rs.readyQuantity || 0) - fulfilledQuantity } : rs
-    );
-    const newMatches = runSuggestionMatching(currentFormValues, newStockItems);
-    setSuggestedMatches(newMatches);
-
-    trigger('items');
-  };
-
-  const handleAddNewItem = (data: z.infer<typeof orderItemSchema>) => {
+  const handleAddNewItem = (data: z.infer<typeof orderItemSchema>, status?: OrderItem['orderItemStatus']) => {
     const existingItems = getValues('items');
     const matchIndex = existingItems.findIndex(item => 
         item.id !== data.id &&
@@ -717,30 +485,31 @@ export function OrderForm({ order }: OrderFormProps) {
         item.laminateFinish === data.laminateFinish &&
         item.pvc === data.pvc &&
         item.side1Design === data.side1Design &&
-        item.side2Design === data.side2Design &&
-        item.orderItemStatus === data.orderItemStatus
+        item.side2Design === data.side2Design
     );
 
-    if (matchIndex !== -1) {
+    if (matchIndex !== -1 && !isEditing) {
         const matchedItem = existingItems[matchIndex];
         const newQuantity = matchedItem.quantity + data.quantity;
         const newItem = {
             ...matchedItem,
             quantity: newQuantity,
             remainingqty: newQuantity,
-            weight: calculateWeight({ ...matchedItem, quantity: newQuantity }, productConfig)
+            weight: calculateWeight({ ...matchedItem, quantity: newQuantity }, productConfig),
+            orderItemStatus: status || matchedItem.orderItemStatus,
         };
         update(matchIndex, newItem);
         toast({ title: "Item Merged", description: "An identical item was found and the quantities have been merged." });
     } else {
-        append(data);
+        const itemWithStatus = { ...data, orderItemStatus: status || productConfig?.orderItemStatusOptions[0]?.value || "Draft" };
+        append(itemWithStatus);
     }
 
     setShowNewItemForm(false);
     setItemToDuplicate(null);
   };
   
-    const handleUpdateItem = async (data: z.infer<typeof orderItemSchema>) => {
+    const handleUpdateItem = async (data: z.infer<typeof orderItemSchema>, status?: OrderItem['orderItemStatus']) => {
         if (editingItemIndex === null) return;
         
         try {
@@ -755,7 +524,7 @@ export function OrderForm({ order }: OrderFormProps) {
                 ...data, 
                 isFulfilledFromStock: false,
                 fulfilledFromStockId: '',
-                orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || 'Draft',
+                orderItemStatus: status || productConfig?.orderItemStatusOptions[0]?.value || 'Draft',
                 remainingqty: data.quantity, 
                 remainingPackingQuantity: (data.pvc && data.pvc !== 'No PVC') ? data.quantity : 0 
             };
@@ -763,9 +532,8 @@ export function OrderForm({ order }: OrderFormProps) {
             update(editingItemIndex, updatedData);
             
             if (Object.keys(updates).length > 0) {
-                // Apply the revert updates to the database separately if needed
-                // Note: This happens outside the final form submission transaction, which can be risky.
-                // A better approach is to handle all DB changes on final submit.
+                // Not ideal, but for now we apply revert updates immediately.
+                // await update(ref(db), updates);
             }
         } catch (error: any) {
             setSubmissionError(JSON.stringify({ message: error.message, keys: error.keys }));
@@ -840,13 +608,6 @@ export function OrderForm({ order }: OrderFormProps) {
     setShowNewItemForm(true);
   };
 
-  const handleProceedWithStockWarning = () => {
-    if (formDataToSubmit) {
-        executeDatabaseOperations(formDataToSubmit, statusToSubmit, failingItems.map(f => f.itemIndex));
-    }
-    setIsStockAlertOpen(false);
-  };
-
   const handleCreateNewCustomer = (name: string) => {
     if (!name) return;
     setValue('customerName', name.trim());
@@ -883,55 +644,6 @@ export function OrderForm({ order }: OrderFormProps) {
     <>
       {UnsavedChangesConfirmationDialog}
       <ErrorDetailModal error={submissionError} onClose={() => setSubmissionError(null)} />
-      <AlertDialog open={isStockAlertOpen} onOpenChange={setIsStockAlertOpen}>
-        <AlertDialogContent>
-            <AlertDialogHeader>
-                <AlertDialogTitle>Insufficient Stock</AlertDialogTitle>
-                <AlertDialogDescription>
-                    The order quantity for the following item(s) is more than the available raw board stock.
-                    If you proceed, the order will be created, but the item(s) listed below will be marked with an <Badge variant="outline" className="text-yellow-500 border-yellow-500">On Hold</Badge> status and will not be added to the production queue.
-                </AlertDialogDescription>
-            </AlertDialogHeader>
-             <div className="max-h-60 overflow-y-auto border rounded-md">
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>Board</TableHead>
-                            <TableHead className="text-right">Order Qty</TableHead>
-                            <TableHead className="text-right">Net Qty</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {failingItems.map((item, index) => (
-                            <TableRow key={index}>
-                                <TableCell>
-                                    <div className="font-medium">{item.boardType}</div>
-                                    <div className="text-muted-foreground text-xs">{item.thickness}mm, {item.size}ft</div>
-                                </TableCell>
-                                <TableCell className="text-right font-semibold text-destructive">{item.orderQuantity.toLocaleString('en-IN')}</TableCell>
-                                <TableCell className="text-right font-semibold text-green-600">{item.netQuantity.toLocaleString('en-IN')}</TableCell>
-                            </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
-            </div>
-            <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={handleProceedWithStockWarning}>
-                    Ignore and Proceed
-                </AlertDialogAction>
-            </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <ReadyStockSuggestionModal
-        isOpen={isSuggestionModalOpen}
-        onClose={handleSuggestionModalClose}
-        matches={suggestedMatches}
-        onUpdateItem={handleUpdateFromSuggestion}
-        onSubmit={handleSubmitFromModal}
-        isSubmitting={isSubmitting}
-      />
       
        <AlertDialog open={revertConfirmState.isOpen} onOpenChange={(open) => !open && setRevertConfirmState(prev => ({...prev, isOpen: false}))}>
             <AlertDialogContent>
@@ -1120,7 +832,7 @@ export function OrderForm({ order }: OrderFormProps) {
                       setItemToDuplicate(null);
                   }}
                   initialData={itemToDuplicate ? itemToDuplicate : (editingItemIndex !== null ? watchedItems[editingItemIndex] : undefined)}
-                  order={order}
+                  order={getValues() as Order}
                   productConfig={productConfig}
                   isEditing={editingItemIndex !== null}
               />
