@@ -122,7 +122,14 @@ export function Press2PlanClientPage() {
                          // This is the "true remaining quantity" for the purpose of planning on THIS page.
                         remainingqty: (item.remainingqty ?? item.quantity) - (plannedQtyMap[item.id!] || 0)
                     }))
-                }));
+                }))
+                .filter(order => // Filter out orders that have no plannable items left for today
+                    order.items.some(item => 
+                        item.lamination !== 'Plain' && 
+                        item.orderItemStatus !== 'Fulfilled from Ready Stock' && 
+                        (item.remainingqty ?? 0) > 0
+                    )
+                );
             
             setOrders(activeOrders);
         } catch (error: any) {
