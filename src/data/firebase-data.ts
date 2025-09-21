@@ -133,7 +133,7 @@ async function sendOrderUpdateNotification(order: Order, actionText: string) {
 }
 
 
-export async function addOrderFirebase(order: Omit<Order, 'id'>): Promise<Order> {
+export async function addOrderFirebase(order: Omit<Order, 'id'>, initialUpdates: Record<string, any> = {}): Promise<Order> {
     const newOrderRef = push(ordersRef);
     const newId = newOrderRef.key;
     if (!newId) throw new Error("Failed to generate a new order ID.");
@@ -154,7 +154,7 @@ export async function addOrderFirebase(order: Omit<Order, 'id'>): Promise<Order>
         customerId: newOrder.customerId || '',
     };
     
-    const updates: Record<string, any> = {};
+    const updates: Record<string, any> = { ...initialUpdates };
     updates[`orders/${newId}`] = savableObject(savableOrder);
 
     const draftItems = savableOrder.items.filter(item => !item.isFulfilledFromStock && (item.orderItemStatus === 'Draft' || !item.orderItemStatus));
@@ -200,22 +200,24 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
     } : null;
 
     const finalUpdates: Record<string, any> = {};
-    
+
+    // Logic to revert stock for items that were fulfilled but are now modified.
     if (updates.items && oldOrderSafe) {
-        // Handle moving produced stock to generic stock if an item was edited
         const oldItemsMap = new Map(oldOrderSafe.items.map(i => [i.id, i]));
         for (const newItem of updates.items) {
             if (newItem.id && oldItemsMap.has(newItem.id)) {
                 const oldItem = oldItemsMap.get(newItem.id)!;
-                const wasInProduction = ['In Production', 'Pending Packing', 'Completed'].includes(oldItem.orderItemStatus || '');
-                const isNowDraft = newItem.orderItemStatus === 'Draft';
-                if (wasInProduction && isNowDraft) {
-                    const moveUpdates = await moveOrderItemToGenericStock(oldItem);
-                    Object.assign(finalUpdates, moveUpdates);
+                // If an item was fulfilled and now it's not (because it was edited), we need to revert.
+                if (oldItem.isFulfilledFromStock && !newItem.isFulfilledFromStock) {
+                    const revertUpdates = await revertReadyBoardStockQuantity(orderId, oldItem.id!);
+                    Object.assign(finalUpdates, revertUpdates);
                 }
             }
         }
-        
+    }
+
+    
+    if (updates.items && oldOrderSafe) {
         const stockUpdates = await updateRawBoardStockForOrderEdit(oldOrderSafe.items, updates.items);
         Object.assign(finalUpdates, stockUpdates);
     }
@@ -223,7 +225,7 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
     if (updates.status === 'cancelled' && oldOrderSafe) {
         for (const item of oldOrderSafe.items) {
             if (item.isFulfilledFromStock) {
-                const finalizationUpdates = await finalizeFulfilledItemAndMoveToStock(orderId, item.id);
+                const finalizationUpdates = await revertReadyBoardStockQuantity(orderId, item.id);
                 Object.assign(finalUpdates, finalizationUpdates);
             }
         }

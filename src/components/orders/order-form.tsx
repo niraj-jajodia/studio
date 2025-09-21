@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -142,7 +141,7 @@ type FailingItemInfo = {
 function ErrorDetailModal({ error, onClose }: { error: string | null; onClose: () => void }) {
     if (!error) return null;
     return (
-        <AlertDialog open={!!error} onOpenChange={onClose}>
+        <AlertDialog open={!!error} onOpenChange={(open) => !open && onClose()}>
             <AlertDialogContent>
                 <AlertDialogHeader>
                     <AlertDialogTitle className="flex items-center gap-2">
@@ -449,12 +448,12 @@ export function OrderForm({ order }: OrderFormProps) {
       
       if (isEditMode && order) {
         const updatedData: Partial<Order> = { ...orderData, status };
-        await updateOrderFirebase(order.id, updatedData, oldOrder || undefined, updates);
+        await updateOrderFirebase(order.id, updatedData, oldOrder || undefined);
         savedOrder = { ...order, ...updatedData } as Order;
         toast({ title: "Order Updated!" });
       } else {
         const newOrderData = { ...orderData, status, createdAt: new Date(), updatedAt: new Date() } as Omit<Order, 'id'>;
-        savedOrder = await addOrderFirebase(newOrderData, updates);
+        savedOrder = await addOrderFirebase(newOrderData);
         toast({ title: "Order Saved!" });
       }
       
@@ -738,9 +737,6 @@ export function OrderForm({ order }: OrderFormProps) {
     const originalItem = fields[editingItemIndex];
     if (!originalItem) return;
     
-    // This function will now only handle the form state update.
-    // The complex inventory logic is moved to `executeDatabaseOperations`
-    // when the final save button is clicked.
     const proceedWithUpdate = async () => {
         // If the item was previously fulfilled, we need to mark it as not fulfilled anymore
         // as its properties have changed.
@@ -783,12 +779,16 @@ export function OrderForm({ order }: OrderFormProps) {
 
     if (itemToDelete.isFulfilledFromStock && itemToDelete.fulfilledFromStockId) {
         const revertUpdates = await revertReadyBoardStockQuantity(itemToDelete.orderId!, itemToDelete.id!);
-        await update(ref(db), revertUpdates);
-        setReadyStock(prevStock => prevStock.map(rs => 
-            rs.id === itemToDelete.fulfilledFromStockId 
+        // This won't work client-side. The logic is now handled during final save.
+        // We'll just update the local state for now.
+        const revertedSourceStock = await getValues().items.find(i => i.id === itemToDelete.fulfilledFromStockId);
+        if(revertedSourceStock) {
+            setReadyStock(prevStock => prevStock.map(rs => 
+              rs.id === revertedSourceStock.id 
                 ? { ...rs, readyQuantity: (rs.readyQuantity || 0) + itemToDelete.quantity } 
                 : rs
-        ));
+            ));
+        }
     }
     
     remove(index);
