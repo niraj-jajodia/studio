@@ -105,10 +105,11 @@ export async function getPaperRollStock(): Promise<Record<string, PaperRollStock
 }
 
 export async function updatePaperRollStock(items: Record<string, PaperRollStockItem>): Promise<void> {
-    const updatesToSave: Record<string, PaperRollStockItem> = {};
-     Object.values(items).forEach(item => {
-        if (item.key) { // Ensure item has a key
-            updatesToSave[item.key] = {
+    const itemsArray = Array.isArray(items) ? items : Object.values(items);
+    const dataToSave = itemsArray.reduce((acc, item) => {
+        const key = item.key;
+        if (key) {
+            acc[key] = {
                 key: item.key,
                 designName: item.designName,
                 width: item.width,
@@ -119,9 +120,10 @@ export async function updatePaperRollStock(items: Record<string, PaperRollStockI
                 inventoryAdjustment: item.inventoryAdjustment || 0,
             };
         }
-    });
+        return acc;
+    }, {} as Record<string, PaperRollStockItem>);
 
-    return update(paperRollStockRef, updatesToSave);
+    return update(paperRollStockRef, dataToSave);
 }
 
 
@@ -357,7 +359,7 @@ export async function revertReadyBoardStockQuantity(orderId: string, orderItemId
 }
 
 
-export async function setReadyBoardStock(items: ReadyBoardStockItem[] | Record<string, ReadyBoardStockItem>): Promise<void> {
+export async function setReadyBoardStock(items: Record<string, ReadyBoardStockItem>): Promise<void> {
     const itemsArray = Array.isArray(items) ? items : Object.values(items);
     const dataToSave = itemsArray.reduce((acc, item) => {
         const key = item.id || `item-${Date.now()}-${Math.random()}`; // Ensure key exists
@@ -1349,3 +1351,6 @@ export async function migratePackingQuantities(): Promise<{ processed: number, u
 
 
 
+
+
+    
