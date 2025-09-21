@@ -97,13 +97,12 @@ export function Press1PlanClientPage() {
             setIsFrozen(!!allReports[dateParam]?.isFrozen);
 
             const press1Items = Object.values(press1Data) as Press1PlanEntry[];
-            const press2Items = Object.values(press2Data) as Press1PlanEntry[];
-            const packingItems = Object.values(packingData) as PackingPlanEntry[];
-
-
             setPlannedItems(press1Items);
             setProductConfig(config);
 
+            const press2Items = Object.values(press2Data) as Press1PlanEntry[];
+            const packingItems = Object.values(packingData) as PackingPlanEntry[];
+            
             const allPlannedItems = [...press1Items, ...press2Items, ...packingItems];
             const plannedQtyMap = allPlannedItems.reduce((acc, entry) => {
                 if (entry.item.id) {
@@ -290,7 +289,7 @@ export function Press1PlanClientPage() {
                     <TableRow key={entry.id}>
                         <TableCell className="font-medium">{entry.customerName}</TableCell>
                         <TableCell>
-                            <div className="font-medium">{entry.item.boardType} {entry.item.thickness}mm {entry.item.size}ft</div>
+                            <div className="font-medium">{entry.item.boardType} ${entry.item.thickness}mm ${entry.item.size}ft</div>
                             <div className="text-muted-foreground text-xs">{entry.item.side1Design}{entry.item.side2Design && !(entry.item.lamination === 'BSL' && entry.item.side1Design === entry.item.side2Design) ? ` / ${entry.item.side2Design}` : ''}</div>
                         </TableCell>
                         <TableCell className="font-medium">{entry.plannedLamination}</TableCell>
