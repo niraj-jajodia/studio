@@ -131,6 +131,7 @@ type StickerType = typeof stickerOptions[number]['id'];
 
 type FailingItemInfo = {
     itemId: string;
+    itemIndex: number;
     boardType: string;
     thickness: number;
     size: string;
@@ -410,7 +411,7 @@ export function OrderForm({ order }: OrderFormProps) {
     }
   };
   
-  const executeDatabaseOperations = async (data: OrderFormValues, status: OrderStatus, itemsToPutOnHold: string[] = []) => {
+ const executeDatabaseOperations = async (data: OrderFormValues, status: OrderStatus, itemsToPutOnHold: number[] = []) => {
     setIsSubmitting(true);
     setSubmissionError(null);
     try {
@@ -418,7 +419,9 @@ export function OrderForm({ order }: OrderFormProps) {
         
         let existingCustomer: Customer | undefined | null = null;
         if (data.customerName) {
-            existingCustomer = customers.find(c => c && c.name && c.name.toLowerCase() === data.customerName.toLowerCase().trim());
+            const customersList = await getCustomersFirebase(); // Fetch fresh customer list
+            setCustomers(customersList);
+            existingCustomer = customersList.find(c => c && c.name && c.name.toLowerCase() === data.customerName.toLowerCase().trim());
         }
         
         if (isEditMode && order) {
@@ -436,7 +439,7 @@ export function OrderForm({ order }: OrderFormProps) {
         
       const itemsWithId = data.items.map((item, index) => {
         const itemId = item.id && !item.id.startsWith('new-') ? item.id : `item-${Date.now()}-${index}`;
-        const isOnHold = itemsToPutOnHold.includes(item.id!);
+        const isOnHold = itemsToPutOnHold.includes(index); // Check by index
         return {
           ...item,
           id: itemId,
@@ -484,15 +487,16 @@ export function OrderForm({ order }: OrderFormProps) {
     const rawBoardStock = await getRawBoardStock();
     const itemsFailingStockCheck: FailingItemInfo[] = [];
     
-    for (const item of data.items) {
-        if(item.isFulfilledFromStock) continue; // Skip stock check for fulfilled items
+    data.items.forEach((item, index) => {
+        if(item.isFulfilledFromStock) return; // Skip stock check for fulfilled items
 
         const thicknessString = String(item.thickness).replace('.', '_');
         const key = `${item.boardType}-${thicknessString}-${item.size}`;
         const stockItem = rawBoardStock[key];
         
-        // Find how much of this raw material is already used by *other* items in this same order
-        const alreadyOrderedInThisOrder = data.items.filter(i => i.id !== item.id && !i.isFulfilledFromStock && `${i.boardType}-${String(i.thickness).replace('.', '_')}-${i.size}` === key).reduce((sum, i) => sum + i.quantity, 0);
+        const alreadyOrderedInThisOrder = data.items
+            .filter((i, idx) => idx !== index && !i.isFulfilledFromStock && `${i.boardType}-${String(i.thickness).replace('.', '_')}-${i.size}` === key)
+            .reduce((sum, i) => sum + i.quantity, 0);
 
         const totalProcured = stockItem?.totalProcured || 0;
         const totalOrder = (stockItem?.totalOrder || 0) + alreadyOrderedInThisOrder;
@@ -506,6 +510,7 @@ export function OrderForm({ order }: OrderFormProps) {
         if (item.quantity > netQuantity) {
             itemsFailingStockCheck.push({
                 itemId: item.id!,
+                itemIndex: index,
                 boardType: item.boardType,
                 thickness: item.thickness,
                 size: item.size,
@@ -513,7 +518,7 @@ export function OrderForm({ order }: OrderFormProps) {
                 netQuantity: netQuantity,
             });
         }
-    }
+    });
 
     setFailingItems(itemsFailingStockCheck);
     setFormDataToSubmit(data);
@@ -837,7 +842,7 @@ export function OrderForm({ order }: OrderFormProps) {
 
   const handleProceedWithStockWarning = () => {
     if (formDataToSubmit) {
-        executeDatabaseOperations(formDataToSubmit, statusToSubmit, failingItems.map(f => f.itemId));
+        executeDatabaseOperations(formDataToSubmit, statusToSubmit, failingItems.map(f => f.itemIndex));
     }
     setIsStockAlertOpen(false);
   };
