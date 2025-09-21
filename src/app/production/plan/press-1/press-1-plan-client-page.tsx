@@ -289,7 +289,7 @@ export function Press1PlanClientPage() {
                     <TableRow key={entry.id}>
                         <TableCell className="font-medium">{entry.customerName}</TableCell>
                         <TableCell>
-                            <div className="font-medium">{entry.item.boardType} ${entry.item.thickness}mm ${entry.item.size}ft</div>
+                            <div className="font-medium">{entry.item.boardType} {entry.item.thickness}mm {entry.item.size}ft</div>
                             <div className="text-muted-foreground text-xs">{entry.item.side1Design}{entry.item.side2Design && !(entry.item.lamination === 'BSL' && entry.item.side1Design === entry.item.side2Design) ? ` / ${entry.item.side2Design}` : ''}</div>
                         </TableCell>
                         <TableCell className="font-medium">{entry.plannedLamination}</TableCell>
