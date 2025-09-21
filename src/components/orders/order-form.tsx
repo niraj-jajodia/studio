@@ -414,7 +414,7 @@ export function OrderForm({ order }: OrderFormProps) {
     try {
         const customersList = await getCustomersFirebase(); // Fetch fresh customer list
         setCustomers(customersList);
-        let existingCustomer = customersList.find(c => c && c.name && c.name.toLowerCase() === data.customerName.toLowerCase().trim());
+        let existingCustomer = customersList.find(c => c && c.name && data.customerName && c.name.toLowerCase() === data.customerName.toLowerCase().trim());
         
         let customerId = data.customerId;
         
@@ -438,7 +438,7 @@ export function OrderForm({ order }: OrderFormProps) {
         return {
           ...item,
           id: itemId,
-          orderItemStatus: isOnHold ? "On Hold" : (item.orderItemStatus || 'Draft'),
+          orderItemStatus: isOnHold ? "On Hold" : (item.orderItemStatus || "Draft"),
           remainingPackingQuantity: (item.pvc && item.pvc !== 'No PVC') ? item.quantity : item.remainingPackingQuantity,
         };
       });
@@ -520,7 +520,7 @@ export function OrderForm({ order }: OrderFormProps) {
         setFormDataToSubmit({ ...data, status });
         
         const matches = findFulfilledFromStock(data.items, initialReadyStock, productConfig, isEditMode ? oldOrder : null);
-        if (matches.length > 0 && status === 'active' && !isEditMode) {
+        if (matches.length > 0 && status === 'active') {
             setSuggestedMatches(matches);
             setIsSuggestionModalOpen(true);
         } else {
@@ -566,41 +566,7 @@ export function OrderForm({ order }: OrderFormProps) {
         }
     };
   
-  const handleAddNewItem = async (data: z.infer<typeof orderItemSchema>, status?: OrderItem['orderItemStatus']) => {
-    const rawBoardStock = await getRawBoardStock();
-    const key = getStockKeyForRawBoardItem(data);
-    const stockItem = rawBoardStock[key];
-    const netQuantity = (stockItem?.totalProcured || 0) - (stockItem?.totalOrder || 0) - (stockItem?.totalReady || 0) - (stockItem?.totalBGrade || 0) - (stockItem?.totalDispatched || 0) - (stockItem?.inventoryAdjustment || 0);
-
-    const onHold = data.quantity > netQuantity;
-
-    if (onHold) {
-        setFailingItems([{
-            itemIndex: -1, // Not relevant for this modal
-            boardType: data.boardType,
-            thickness: data.thickness,
-            size: data.size,
-            orderQuantity: data.quantity,
-            netQuantity,
-        }]);
-        setFormDataToSubmit({ ...data, status: 'On Hold' } as any);
-        setIsStockAlertOpen(true);
-        return; // Don't add to form yet
-    }
-    
-    // If stock is sufficient, proceed to add
-    proceedWithAddItem(data, status);
-  };
-  
-  const handleProceedWithAddItem = () => {
-    if (formDataToSubmit) {
-        proceedWithAddItem(formDataToSubmit as unknown as OrderItem, 'On Hold');
-    }
-    setIsStockAlertOpen(false);
-    setFormDataToSubmit(null);
-  };
-
-  const proceedWithAddItem = (data: z.infer<typeof orderItemSchema>, status?: OrderItem['orderItemStatus']) => {
+  const handleAddNewItem = (data: z.infer<typeof orderItemSchema>, status?: OrderItem['orderItemStatus']) => {
     const existingItems = getValues('items');
     const matchIndex = existingItems.findIndex(item => 
         item.id !== data.id &&
@@ -634,7 +600,7 @@ export function OrderForm({ order }: OrderFormProps) {
 
     setShowNewItemForm(false);
     setItemToDuplicate(null);
-  }
+  };
   
     const handleUpdateItem = async (data: z.infer<typeof orderItemSchema>, status?: OrderItem['orderItemStatus']) => {
         if (editingItemIndex === null) return;
@@ -724,7 +690,7 @@ export function OrderForm({ order }: OrderFormProps) {
             proceedWithEdit();
         }
     };
-
+  
   const handleDeleteItem = async (index: number) => {
     const itemToDelete = { ...fields[index] }; // Create a copy
     // Ensure the item has an orderId if we're in edit mode.
@@ -764,6 +730,19 @@ export function OrderForm({ order }: OrderFormProps) {
     setCustomerSearch('');
     contactNumberRef.current?.focus();
   };
+  
+    const handleProceedWithAddItem = () => {
+        if (formDataToSubmit) {
+            proceedWithSave(formDataToSubmit as unknown as OrderItem, 'On Hold');
+        }
+        setIsStockAlertOpen(false);
+        setFormDataToSubmit(null);
+    };
+
+    const proceedWithSave = (data: z.infer<typeof orderItemSchema>, status?: OrderItem['orderItemStatus']) => {
+        const itemWithWeight = { ...data, weight: calculateWeight(data), remainingqty: data.lamination === 'Plain' ? 0 : data.quantity };
+        onSave(itemWithWeight, status);
+    };
 
   const SubmitButton = () => {
     const text = isEditMode ? "Submit" : "Submit";
@@ -832,8 +811,8 @@ export function OrderForm({ order }: OrderFormProps) {
                 </Table>
                 <AlertDialogFooter>
                     <AlertDialogCancel onClick={() => setFormDataToSubmit(null)}>Cancel</AlertDialogCancel>
-                    <AlertDialogAction onClick={editingItemIndex !== null ? () => proceedWithAddItem(formDataToSubmit as any, 'On Hold') : handleProceedWithStockWarning}>
-                        Ignore and Proceed
+                    <AlertDialogAction onClick={isEditing ? handleProceedWithAddItem : handleProceedWithStockWarning}>
+                        Proceed Anyway
                     </AlertDialogAction>
                 </AlertDialogFooter>
             </AlertDialogContent>
