@@ -218,6 +218,14 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
         }
 
     });
+    
+    const handleProceedWithAddItem = () => {
+        if (formDataToSubmit) {
+            proceedWithSave(formDataToSubmit, 'On Hold');
+        }
+        setIsStockAlertOpen(false);
+        setFormDataToSubmit(null);
+    };
 
     const handleClear = () => {
         form.reset({
@@ -270,7 +278,7 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
                     </Table>
                     <AlertDialogFooter>
                         <AlertDialogCancel onClick={() => setFormDataToSubmit(null)}>Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={() => formDataToSubmit && proceedWithSave(formDataToSubmit, 'On Hold')}>
+                        <AlertDialogAction onClick={handleProceedWithAddItem}>
                             Proceed Anyway
                         </AlertDialogAction>
                     </AlertDialogFooter>
