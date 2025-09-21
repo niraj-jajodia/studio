@@ -6,6 +6,8 @@ import { AcRoomPaperStockItem, ChemicalStockItem, OrderItem, PaperRollSupply, Pv
 import { get, ref, update, push, set, increment, remove, query, orderByChild, equalTo, onValue } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
 import { getOrderByIdFirebase, updateOrderFirebase } from "./firebase-data";
+import { differenceInDays, isBefore, isAfter, subDays, startOfToday, format, isSameDay } from "date-fns";
+import { getProductionReports } from "./production-reports-data";
 
 const inventoryRef = ref(db, 'inventory');
 const rawBoardStockRef = ref(db, 'inventory/rawBoardStock');
@@ -67,12 +69,16 @@ export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | nu
         }
         stockChanges[key].orderChange += quantity;
     };
-
+    
     // Revert the old items' `totalOrder` reservations.
     (oldItems || []).forEach(item => {
         // If the item was fulfilled, it had no impact on totalOrder, so no need to decrement.
         if (!item.isFulfilledFromStock) {
-            processItem(item, -item.quantity);
+            // Find the corresponding new item to see if it's still not fulfilled from stock
+            const newItem = newItems.find(ni => ni.id === item.id);
+            if (!newItem || !newItem.isFulfilledFromStock) {
+                 processItem(item, -item.quantity);
+            }
         }
     });
 
@@ -80,9 +86,14 @@ export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | nu
     (newItems || []).forEach(item => {
         // Only count it if it's NOT fulfilled from stock
         if (!item.isFulfilledFromStock) {
-            processItem(item, item.quantity);
+             const oldItem = oldItems?.find(oi => oi.id === item.id);
+             // If it's a completely new item, or if it was not fulfilled from stock before
+             if (!oldItem || !oldItem.isFulfilledFromStock) {
+                processItem(item, item.quantity);
+             }
         }
     });
+
     
     // Construct the final firebase update object
     const finalUpdates: Record<string, any> = {};
@@ -402,7 +413,7 @@ export async function moveFulfilledToStock(itemToMove: ReadyBoardStockItem): Pro
             if(itemIndex > -1) {
                 updates[`orders/${order.id}/items/${itemIndex}/isFulfilledFromStock`] = false;
                 updates[`orders/${order.id}/items/${itemIndex}/fulfilledFromStockId`] = '';
-                // The status will be handled by the production flow now.
+                // The status will be handled by the production flow.
             }
         }
         
@@ -1319,5 +1330,6 @@ export async function migratePackingQuantities(): Promise<{ processed: number, u
 
     return { processed: processedCount, updated: updatedCount };
 }
+
 
 

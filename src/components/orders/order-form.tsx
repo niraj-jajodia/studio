@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -174,7 +175,7 @@ function ErrorDetailModal({ error, data, onClose }: { error: string | null; data
                     <p>{errorMessage}</p>
                     {Object.keys(keys).length > 0 && (
                         <>
-                            <p className="font-bold pt-2">Debug Keys:</p>
+                            <p className="font-bold pt-2">Data Sent:</p>
                             <pre className="text-xs whitespace-pre-wrap">{JSON.stringify(keys, null, 2)}</pre>
                         </>
                     )}
@@ -489,6 +490,7 @@ export function OrderForm({ order }: OrderFormProps) {
             
             let quantityAlreadyInOrder = 0;
             if (order?.items) {
+                // Sum quantities of other items in the same order that use the same raw material
                 quantityAlreadyInOrder = order.items
                     .filter(i => i.id !== item.id && getStockKeyForRawBoardItem(i) === key && !i.isFulfilledFromStock)
                     .reduce((sum, i) => sum + i.quantity, 0);
@@ -519,7 +521,9 @@ export function OrderForm({ order }: OrderFormProps) {
   const onSubmit = (status: OrderStatus) => async (data: OrderFormValues) => {
         setFormDataToSubmit({ ...data, status });
         
-        const matches = findFulfilledFromStock(data.items, initialReadyStock, productConfig, isEditMode ? oldOrder : null);
+        const newItems = data.items.filter(item => oldOrder ? !oldOrder.items.some(old => old.id === item.id) : true);
+        const matches = findFulfilledFromStock(newItems, initialReadyStock, productConfig, isEditMode ? oldOrder : null);
+
         if (matches.length > 0 && status === 'active') {
             setSuggestedMatches(matches);
             setIsSuggestionModalOpen(true);
@@ -566,75 +570,46 @@ export function OrderForm({ order }: OrderFormProps) {
         }
     };
   
-  const handleAddNewItem = (data: z.infer<typeof orderItemSchema>, status?: OrderItem['orderItemStatus']) => {
-    const existingItems = getValues('items');
-    const matchIndex = existingItems.findIndex(item => 
-        item.id !== data.id &&
-        item.orderItemStatus !== 'Fulfilled from Ready Stock' &&
-        item.boardType === data.boardType &&
-        item.thickness === data.thickness &&
-        item.size === data.size &&
-        item.lamination === data.lamination &&
-        item.laminateFinish === data.laminateFinish &&
-        item.pvc === data.pvc &&
-        item.side1Design === data.side1Design &&
-        item.side2Design === data.side2Design
-    );
+  const handleAddNewItem = (data: z.infer<typeof orderItemSchema>, isEditing: boolean, status?: OrderItem['orderItemStatus']) => {
+        const existingItems = getValues('items');
+        const matchIndex = existingItems.findIndex(item => 
+            item.id !== data.id &&
+            item.orderItemStatus !== 'Fulfilled from Ready Stock' &&
+            item.boardType === data.boardType &&
+            item.thickness === data.thickness &&
+            item.size === data.size &&
+            item.lamination === data.lamination &&
+            item.laminateFinish === data.laminateFinish &&
+            item.pvc === data.pvc &&
+            item.side1Design === data.side1Design &&
+            item.side2Design === data.side2Design
+        );
 
-    if (matchIndex !== -1 && !isEditMode) {
-        const matchedItem = existingItems[matchIndex];
-        const newQuantity = matchedItem.quantity + data.quantity;
-        const newItem = {
-            ...matchedItem,
-            quantity: newQuantity,
-            remainingqty: newQuantity,
-            weight: calculateWeight({ ...matchedItem, quantity: newQuantity }, productConfig),
-            orderItemStatus: status || matchedItem.orderItemStatus,
-        };
-        update(matchIndex, newItem);
-        toast({ title: "Item Merged", description: "An identical item was found and the quantities have been merged." });
-    } else {
-        const itemWithStatus = { ...data, orderItemStatus: status || productConfig?.orderItemStatusOptions[0]?.value || "Draft" };
-        append(itemWithStatus);
-    }
+        if (matchIndex !== -1 && !isEditing) {
+            const matchedItem = existingItems[matchIndex];
+            const newQuantity = matchedItem.quantity + data.quantity;
+            const newItem = {
+                ...matchedItem,
+                quantity: newQuantity,
+                remainingqty: newQuantity,
+                weight: calculateWeight({ ...matchedItem, quantity: newQuantity }, productConfig),
+                orderItemStatus: status || matchedItem.orderItemStatus,
+            };
+            update(matchIndex, newItem);
+            toast({ title: "Item Merged", description: "An identical item was found and the quantities have been merged." });
+        } else {
+            const itemWithStatus = { ...data, orderItemStatus: status || productConfig?.orderItemStatusOptions[0]?.value || "Draft" };
+            append(itemWithStatus);
+        }
 
-    setShowNewItemForm(false);
-    setItemToDuplicate(null);
-  };
+        setShowNewItemForm(false);
+        setItemToDuplicate(null);
+    };
   
-    const handleUpdateItem = async (data: z.infer<typeof orderItemSchema>, status?: OrderItem['orderItemStatus']) => {
+    const handleUpdateItem = async (data: z.infer<typeof orderItemSchema>, isEditing: boolean, status?: OrderItem['orderItemStatus']) => {
         if (editingItemIndex === null) return;
         
         try {
-            const rawBoardStock = await getRawBoardStock();
-            const key = getStockKeyForRawBoardItem(data);
-            const stockItem = rawBoardStock[key];
-            
-            let quantityAlreadyInOrder = 0;
-            if(order?.items) {
-                quantityAlreadyInOrder = order.items
-                    .filter(i => i.id !== data.id && getStockKeyForRawBoardItem(i) === key)
-                    .reduce((sum, i) => sum + i.quantity, 0);
-            }
-
-            const netQuantity = (stockItem?.totalProcured || 0) - (stockItem?.totalOrder || 0) - (stockItem?.totalReady || 0) - (stockItem?.totalBGrade || 0) - (stockItem?.totalDispatched || 0) - (stockItem?.inventoryAdjustment || 0) + quantityAlreadyInOrder;
-            
-            const onHold = data.quantity > netQuantity;
-
-            if (onHold) {
-                setFailingItems([{
-                    itemIndex: editingItemIndex,
-                    boardType: data.boardType,
-                    thickness: data.thickness,
-                    size: data.size,
-                    orderQuantity: data.quantity,
-                    netQuantity,
-                }]);
-                setFormDataToSubmit({ ...data, status: 'On Hold' } as any);
-                setIsStockAlertOpen(true);
-                return;
-            }
-
             const originalItem = oldOrder?.items.find(i => i.id === data.id);
             if (originalItem?.isFulfilledFromStock && !data.isFulfilledFromStock) {
                  await revertReadyBoardStockQuantity(order!.id, originalItem.id!);
@@ -740,9 +715,9 @@ export function OrderForm({ order }: OrderFormProps) {
     const proceedWithSave = (data: z.infer<typeof orderItemSchema>, status: OrderItem['orderItemStatus'], isEditing: boolean) => {
         const itemWithWeight = { ...data, weight: calculateWeight(data, productConfig), remainingqty: data.lamination === 'Plain' ? 0 : data.quantity };
         if (isEditing) {
-            handleUpdateItem(itemWithWeight, status);
+            handleUpdateItem(itemWithWeight, isEditing, status);
         } else {
-            handleAddNewItem(itemWithWeight, status);
+            handleAddNewItem(itemWithWeight, isEditing, status);
         }
     };
 
@@ -765,7 +740,7 @@ export function OrderForm({ order }: OrderFormProps) {
       )
   }
 
-  const filteredCustomers = customers.filter(c => c && c.name && data.customerName && c.name.toLowerCase().includes(customerSearch.toLowerCase()));
+  const filteredCustomers = customers.filter(c => c && c.name && customerSearch && c.name.toLowerCase().includes(customerSearch.toLowerCase()));
 
 
   return (
@@ -1000,13 +975,7 @@ export function OrderForm({ order }: OrderFormProps) {
           {(showNewItemForm) && productConfig && (
               <OrderItemForm 
                   key={editingItemIndex !== null ? fields[editingItemIndex]?.id : (itemToDuplicate?.id ?? 'new')}
-                  onSave={(data, status, isEditing) => {
-                      if (isEditing) {
-                          handleUpdateItem(data, status);
-                      } else {
-                          handleAddNewItem(data, status);
-                      }
-                  }}
+                  onSave={proceedWithSave}
                   onCancel={() => {
                       setShowNewItemForm(false);
                       setEditingItemIndex(null);
