@@ -214,8 +214,8 @@ export async function updateDispatchPlanAttachments(plan: DispatchPlan, updates:
             const rawBoardKey = getStockKeyForRawBoardItem(item);
             
              // For both plain and laminated boards, move from 'ready' to 'dispatched'
-            combinedUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(-item.quantity);
-            combinedUpdates[`inventory/rawBoardStock/${rawBoardKey}/totalDispatched`] = increment(item.quantity);
+            updates[`inventory/rawBoardStock/${rawBoardKey}/totalReady`] = increment(-item.quantity);
+            updates[`inventory/rawBoardStock/${rawBoardKey}/totalDispatched`] = increment(item.quantity);
 
             // Find and update/delete the ready board stock item
             const readyStockItem = readyBoardStock.find(stock => stock.orderItemId === item.id && stock.orderId === orderId);

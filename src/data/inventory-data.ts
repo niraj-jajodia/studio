@@ -1,5 +1,4 @@
 
-
 // @ts-nocheck
 import { db, storage } from "@/lib/firebase";
 import { AcRoomPaperStockItem, ChemicalStockItem, OrderItem, PaperRollSupply, PvcStockItem, RawBoardStockItem, RawBoardSupply, ReadyBoardStockItem, ChemicalSupply, PvcSupply, StockAllocation, Order, FulfillInventoryMapping, GoodsReturn, PackingPlanEntry, ProductionShift } from "@/lib/types";
@@ -55,7 +54,7 @@ export async function updateRawBoardStock(updates: Record<string, Partial<RawBoa
 export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | null, newItems: OrderItem[]): Promise<Record<string, any>> {
     const stockChanges: Record<string, { orderChange: number }> = {};
 
-    // Helper to process an item
+    // Helper to process an item only if it's NOT fulfilled from stock
     const processItem = (item: OrderItem, quantity: number) => {
         if (item.isFulfilledFromStock) return; // Ignore items fulfilled from ready stock
         const key = getStockKeyForRawBoardItem(item);
@@ -65,12 +64,12 @@ export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | nu
         stockChanges[key].orderChange += quantity;
     };
 
-    // Revert the old items' `totalOrder` reservations based on their remaining quantity
+    // Revert the old items' `totalOrder` reservations
     (oldItems || []).forEach(item => {
-        processItem(item, -(item.remainingqty ?? 0));
+        processItem(item, -item.quantity);
     });
 
-    // Apply the new items' `totalOrder` reservations based on their full quantity
+    // Apply the new items' `totalOrder` reservations
     (newItems || []).forEach(item => {
         processItem(item, item.quantity);
     });
@@ -103,8 +102,24 @@ export async function getPaperRollStock(): Promise<Record<string, PaperRollStock
     }
 }
 
-export async function updatePaperRollStock(updates: Record<string, Partial<PaperRollStockItem>>): Promise<void> {
-    return update(paperRollStockRef, updates);
+export async function updatePaperRollStock(items: Record<string, PaperRollStockItem>): Promise<void> {
+    const updatesToSave: Record<string, PaperRollStockItem> = {};
+     Object.values(items).forEach(item => {
+        if (item.key) { // Ensure item has a key
+            updatesToSave[item.key] = {
+                key: item.key,
+                designName: item.designName,
+                width: item.width,
+                totalProcured: item.totalProcured || 0,
+                usedWeight: item.usedWeight || 0,
+                damagedWeight: item.damagedWeight || 0,
+                blockedWeight: item.blockedWeight || 0,
+                inventoryAdjustment: item.inventoryAdjustment || 0,
+            };
+        }
+    });
+
+    return update(paperRollStockRef, updatesToSave);
 }
 
 
@@ -1323,6 +1338,7 @@ export async function migratePackingQuantities(): Promise<{ processed: number, u
 
     return { processed: processedCount, updated: updatedCount };
 }
+
 
 
 
