@@ -5,7 +5,7 @@ import { db, storage, productionPlanRef } from "@/lib/firebase";
 import { get, ref, remove, set, update, increment, query, orderByChild, equalTo, onValue, push } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
 import { format, parse, parseISO, getDay, isBefore, eachDayOfInterval, isAfter, startOfDay } from "date-fns";
-import type { ProductionReportEntry, DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, ReadyBoardStockItem, Order, OrderItem, FulfillPaperInventoryMapping, KettlePlanEntry, ReportChemicalUsage, PlanAttachment, ProductConfig, FulfillInventoryMapping } from "@/lib/types";
+import type { ProductionReportEntry, DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, ReadyBoardStockItem, Order, OrderItem, FulfillInventoryMapping, KettlePlanEntry, ReportChemicalUsage, PlanAttachment, ProductConfig } from "@/lib/types";
 import { addReadyBoardStock, updateReadyBoardStockQuantity, deleteReadyBoardStock, findOrCreateGenericReadyStock, incrementReadyBoardStockQuantity, getStockKeyForRawBoardItem, createStockKey, getPaperRollStock, getAcRoomPaperStock } from "./inventory-data";
 import { calculateWeight, findMappingByPlanId, getProductionPlanEntries } from "./production-plan-data";
 import { getProductConfig, getOrderByIdFirebase, updateOrderFirebase } from "./firebase-data";
@@ -158,13 +158,14 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
                  if (!order) {
                      throw new Error(`Order ${pressPlan.orderId} not found, cannot file report.`);
                  }
+                
+                const itemToFind = pressPlan.item;
                 const orderItem = order.items.find(i => 
-                    i.boardType === pressPlan.item.boardType &&
-                    i.thickness === pressPlan.item.thickness &&
-                    i.size === pressPlan.item.size &&
-                    i.lamination === pressPlan.item.lamination &&
-                    i.side1Design === pressPlan.item.side1Design &&
-                    i.side2Design === pressPlan.item.side2Design
+                    i.boardType === itemToFind.boardType &&
+                    i.thickness === itemToFind.thickness &&
+                    i.size === itemToFind.size &&
+                    i.lamination === itemToFind.lamination &&
+                    i.side1Design === itemToFind.side1Design
                 );
 
                 if (!orderItem || !orderItem.id) {
@@ -202,7 +203,7 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
                         timestamp: new Date().toISOString(), fulfilledQuantity: 0, 
                         sourceStockItem: {id: 'production', boardType: '', thickness: 0, size: '', readyQuantity: 0, createdAt: ''}, // Placeholder for production source
                         fulfilledRecordId: newId,
-                        planEntry
+                        planEntry: cleanPlanEntry,
                     };
                     updates[`fulfillInventoryMapping/${newMappingId}`] = mappingRecord;
                     readyBoardStockId = newId;
