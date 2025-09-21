@@ -73,7 +73,11 @@ export async function updateRawBoardStockForOrderEdit(oldItems: OrderItem[] | nu
 
     // Apply the new items' `totalOrder` reservations
     (newItems || []).forEach(item => {
-        processItem(item, item.quantity);
+        // A newly fulfilled item should not increment totalOrder.
+        // A previously fulfilled item that is now edited is not fulfilled anymore, so it should be processed.
+        if (!item.isFulfilledFromStock) {
+            processItem(item, item.quantity);
+        }
     });
     
     // Construct the final firebase update object
@@ -336,7 +340,7 @@ export async function revertReadyBoardStockQuantity(orderId: string, orderItemId
     const keyToDelete = Object.keys(allMappings).find(key => allMappings[key].orderId === orderId);
 
     if (!keyToDelete) {
-         console.warn(`Specific fulfillment mapping for order ${orderId} not found.`);
+        console.warn(`Specific fulfillment mapping for order ${orderId} not found.`);
         return {};
     }
 
@@ -347,21 +351,21 @@ export async function revertReadyBoardStockQuantity(orderId: string, orderItemId
         throw new Error("Cannot revert stock: fulfillment mapping record is incomplete.");
     }
     
-    // This is the key fix: The sourceStockItem ID is the generic "Stock" item.
-    // We increment its readyQuantity back.
+    // Increment the generic "Stock" item's readyQuantity back.
     updates[`inventory/readyBoardStock/${sourceStockItem.id}/readyQuantity`] = increment(fulfilledQuantity);
     
-    // Delete the order-specific fulfilled item and the mapping record.
+    // Delete the order-specific fulfilled item record.
     updates[`inventory/readyBoardStock/${fulfilledRecordId}`] = null;
+    
+    // Delete the mapping record itself.
     updates[`fulfillInventoryMapping/${keyToDelete}`] = null;
     
     return updates;
 }
 
 
-export async function setReadyBoardStock(items: Record<string, ReadyBoardStockItem>): Promise<void> {
-    const itemsArray = Array.isArray(items) ? items : Object.values(items);
-    const dataToSave = itemsArray.reduce((acc, item) => {
+export async function setReadyBoardStock(items: ReadyBoardStockItem[]): Promise<void> {
+    const dataToSave = items.reduce((acc, item) => {
         const key = item.id || `item-${Date.now()}-${Math.random()}`; // Ensure key exists
         acc[key] = { ...item, id: key };
         return acc;
@@ -1354,3 +1358,4 @@ export async function migratePackingQuantities(): Promise<{ processed: number, u
 
 
     
+
