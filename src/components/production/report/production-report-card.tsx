@@ -6,7 +6,7 @@ import { format } from "date-fns";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { DryerPlanEntry, PackingPlanEntry, Press1PlanEntry, Press2PlanEntry, ProductionReportEntry, PaperRollStockItem, KettlePlanEntry, ReportChemicalUsage, ProductVariable } from "@/lib/types";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "../ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -84,16 +84,16 @@ function ErrorDetailModal({ error, data, onClose }: { error: string | null; data
         <AlertDialog open={!!error} onOpenChange={(open) => !open && onClose()}>
             <AlertDialogContent className="max-w-2xl">
                 <AlertDialogHeader>
-                    <DialogTitle className="flex items-center gap-2">
+                    <AlertDialogTitle className="flex items-center gap-2">
                        <AlertTriangle className="text-destructive"/> An Error Occurred
-                    </DialogTitle>
-                    <DialogDescription>
+                    </AlertDialogTitle>
+                    <AlertDialogDescription>
                        There was an issue saving the report. Please see the details below.
-                    </DialogDescription>
+                    </AlertDialogDescription>
                 </AlertDialogHeader>
-                <div className="p-4 bg-muted text-destructive rounded-md text-sm space-y-4">
-                    <p className="font-bold">Error Message:</p>
-                    <p className="font-mono">{error}</p>
+                <div className="p-4 bg-muted text-destructive rounded-md text-sm space-y-4 font-mono max-h-60 overflow-y-auto">
+                    <p className="font-bold text-foreground">Error Message:</p>
+                    <p>{error}</p>
                     {data && (
                         <>
                             <p className="font-bold pt-2">Data Sent:</p>
