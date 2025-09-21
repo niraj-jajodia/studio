@@ -890,7 +890,6 @@ export function OrderForm({ order }: OrderFormProps) {
         if (allMatches.length > 0) {
             log("6. Opening suggestion modal.");
             setSuggestedMatches(allMatches);
-            setIsDebugModalOpen(false); // Close debug to show suggestion modal
             setIsSuggestionModalOpen(true);
         } else {
             log("6. No matches found. Proceeding with submission without suggestions.");
