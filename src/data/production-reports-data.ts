@@ -8,7 +8,7 @@ import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "fi
 import { format, parse, parseISO, getDay, isBefore, eachDayOfInterval, isAfter, startOfDay } from "date-fns";
 import type { ProductionReportEntry, DryerPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, ReadyBoardStockItem, Order, OrderItem, FulfillPaperInventoryMapping, KettlePlanEntry, ReportChemicalUsage, PlanAttachment, ProductConfig } from "@/lib/types";
 import { addReadyBoardStock, updateReadyBoardStockQuantity, deleteReadyBoardStock, findOrCreateGenericReadyStock, incrementReadyBoardStockQuantity, getStockKeyForRawBoardItem, createStockKey, getPaperRollStock, getAcRoomPaperStock } from "./inventory-data";
-import { calculateWeight, findMappingByPlanId, getProductionPlanDates, getKettlePlanEntries } from "./production-plan-data";
+import { calculateWeight, findMappingByPlanId, getProductionPlanEntries } from "./production-plan-data";
 import { getProductConfig, getOrderByIdFirebase, updateOrderFirebase } from "./firebase-data";
 import { getDryerPlanEntry, getPress1PlanEntry, getPress2PlanEntry, getPackingPlanEntry } from "./production-plan-data";
 
@@ -157,18 +157,11 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
                 newReportData.readyBoardStockId = genericStockId;
             }
         } else {
-            const plannedQuantity = pressPlan.plannedQuantity || 0;
-            const oldProducedForOrder = Math.min(oldProducedQty, plannedQuantity);
-            const oldExcess = Math.max(0, oldProducedQty - plannedQuantity);
+            // Customer order logic
+            const readyStockItemIdToFind = pressPlan.item.id;
 
-            const newProducedForOrder = Math.min(newProducedQty, plannedQuantity);
-            const newExcess = Math.max(0, newProducedQty - plannedQuantity);
-            
-            const producedForOrderDiff = newProducedForOrder - oldProducedForOrder;
-            const excessDiff = newExcess - oldExcess;
-
-            if (producedForOrderDiff !== 0 && pressPlan.item.id) {
-                const q = query(ref(db, 'inventory/readyBoardStock'), orderByChild('orderItemId'), equalTo(pressPlan.item.id));
+            if (producedQtyDiff !== 0 && readyStockItemIdToFind) {
+                const q = query(ref(db, 'inventory/readyBoardStock'), orderByChild('orderItemId'), equalTo(readyStockItemIdToFind));
                 const snapshot = await get(q);
                 let readyStockId: string | null = null;
                 if (snapshot.exists()) {
@@ -177,27 +170,22 @@ export async function addProductionReportEntry(date: string, machine: 'dryer' | 
                 }
 
                 if (readyStockId) {
-                    updates[`inventory/readyBoardStock/${readyStockId}/readyQuantity`] = increment(producedForOrderDiff);
+                    updates[`inventory/readyBoardStock/${readyStockId}/readyQuantity`] = increment(producedQtyDiff);
+                    newReportData.readyBoardStockId = readyStockId;
                 } else {
                     const newItemRef = push(ref(db, 'inventory/readyBoardStock'));
-                    readyStockId = newItemRef.key!;
-                    if (!readyStockId) throw new Error("Could not generate new ID for ready stock record.");
+                    const newId = newItemRef.key!;
+                    if (!newId) throw new Error("Could not generate new ID for ready stock record.");
                     
                     const newStockItem: ReadyBoardStockItem = {
-                        id: readyStockId, orderId: pressPlan.orderId, orderItemId: pressPlan.item.id!, customerName: pressPlan.customerName,
+                        id: newId, orderId: pressPlan.orderId, orderItemId: pressPlan.item.id!, customerName: pressPlan.customerName,
                         boardType: pressPlan.item.boardType, thickness: pressPlan.item.thickness, size: pressPlan.item.size, lamination: pressPlan.item.lamination,
                         laminateFinish: pressPlan.item.laminateFinish, side1Design: pressPlan.item.side1Design, side2Design: pressPlan.item.side2Design,
-                        pvc: pressPlan.item.pvc, readyQuantity: newProducedForOrder, orderQuantity: pressPlan.item.quantity, createdAt: new Date().toISOString(),
+                        pvc: pressPlan.item.pvc, readyQuantity: producedQtyDiff, orderQuantity: pressPlan.item.quantity, createdAt: new Date().toISOString(),
                     };
-                    updates[`inventory/readyBoardStock/${readyStockId}`] = newStockItem;
+                    updates[`inventory/readyBoardStock/${newId}`] = newStockItem;
+                    newReportData.readyBoardStockId = newId;
                 }
-                newReportData.readyBoardStockId = readyStockId;
-            }
-            
-            if (excessDiff !== 0) {
-                const genericStockId = await findOrCreateGenericReadyStock(pressPlan.item);
-                updates[`inventory/readyBoardStock/${genericStockId}/readyQuantity`] = increment(excessDiff);
-                newReportData.excessStockId = genericStockId;
             }
         }
         
@@ -361,7 +349,7 @@ export async function deleteProductionReportEntry(date: string, machine: Machine
             const stockSnapshot = await get(stockItemRef);
             if (stockSnapshot.exists()) {
                 const stockItem = stockSnapshot.val() as ReadyBoardStockItem;
-                if (stockItem.readyQuantity === producedQty) {
+                if (stockItem.readyQuantity <= producedQty) { // Use <= to be safe
                     updates[`inventory/readyBoardStock/${readyStockId}`] = null;
                 } else {
                     updates[`inventory/readyBoardStock/${readyStockId}/readyQuantity`] = increment(-producedQty);
@@ -542,4 +530,3 @@ export async function markUnreportedDaysAsShutdown(): Promise<{ markedCount: num
 
     return { markedCount };
 }
-
