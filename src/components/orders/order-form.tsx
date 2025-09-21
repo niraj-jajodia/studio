@@ -172,7 +172,7 @@ function ErrorDetailModal({ error, onClose }: { error: string | null; onClose: (
                     <p>{errorMessage}</p>
                     {Object.keys(keys).length > 0 && (
                         <>
-                            <p className="font-bold text-foreground pt-2">Debug Keys:</p>
+                            <p className="font-bold pt-2">Debug Keys:</p>
                             <pre className="text-xs whitespace-pre-wrap">{JSON.stringify(keys, null, 2)}</pre>
                         </>
                     )}
@@ -195,6 +195,7 @@ export function OrderForm({ order }: OrderFormProps) {
     const [showNewItemForm, setShowNewItemForm] = React.useState(false);
     const [isDatePickerOpen, setIsDatePickerOpen] = React.useState(false);
     const [isCustomerPopoverOpen, setIsCustomerPopoverOpen] = React.useState(false);
+    const [customerSearch, setCustomerSearch] = React.useState("");
     const [formDataToSubmit, setFormDataToSubmit] = React.useState<OrderFormValues | null>(null);
     const [statusToSubmit, setStatusToSubmit] = React.useState<OrderStatus>('active');
     const [isStockAlertOpen, setIsStockAlertOpen] = React.useState(false);
@@ -945,41 +946,40 @@ export function OrderForm({ order }: OrderFormProps) {
                         <FormLabel className="text-xs">Customer Name</FormLabel>
                         <Popover open={isCustomerPopoverOpen} onOpenChange={setIsCustomerPopoverOpen}>
                           <PopoverTrigger asChild>
-                            <FormControl>
-                                <div className="relative">
-                                     <Input
-                                        placeholder="Select or create customer..."
-                                        className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
-                                        value={field.value}
-                                        onChange={field.onChange}
-                                        onFocus={() => setIsCustomerPopoverOpen(true)}
-                                        readOnly={isEditMode}
-                                    />
-                                    {!isEditMode && <ChevronsUpDown className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 shrink-0 opacity-50" />}
-                                </div>
-                            </FormControl>
+                            <Button
+                                variant="outline"
+                                role="combobox"
+                                disabled={isEditMode}
+                                className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                            >
+                                {field.value || "Select or create customer..."}
+                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                            </Button>
                           </PopoverTrigger>
                            {!isEditMode && (
                           <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                             <Command>
                                <CommandInput 
                                     placeholder="Search or type new customer..." 
+                                    value={customerSearch}
+                                    onValueChange={setCustomerSearch}
                                 />
                               <CommandList>
                                 <CommandEmpty
                                     onSelect={() => {
-                                        field.onChange(field.value); // Keep typed value
+                                        field.onChange(customerSearch);
                                         form.setValue('contactNumber', '');
                                         form.setValue('customerId', undefined);
                                         setIsCustomerPopoverOpen(false);
                                         contactNumberRef.current?.focus();
                                     }}
+                                    className="p-2 text-sm cursor-pointer hover:bg-accent"
                                 >
-                                    <div className="p-2 text-sm cursor-pointer">Create "{field.value}"</div>
+                                    Create "{customerSearch}"
                                 </CommandEmpty>
                                 <CommandGroup>
                                     {customers
-                                        .filter(c => c.name.toLowerCase().includes(field.value?.toLowerCase() || ''))
+                                        .filter(c => c.name.toLowerCase().includes(customerSearch.toLowerCase()))
                                         .map((customer) => (
                                         <CommandItem
                                             value={customer.name}
