@@ -125,8 +125,6 @@ export default function RawBoardStockPage() {
 
             await updateRawBoardStock(updatesToSave);
             toast({ title: "Success", description: "Stock levels saved." });
-            setIsNavigating(true);
-            router.push('/inventory');
         } catch(e) {
             console.error("Failed to save stock", e);
             toast({ title: "Error", description: "Failed to save stock data.", variant: "destructive" });
