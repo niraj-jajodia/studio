@@ -414,7 +414,7 @@ export function OrderForm({ order }: OrderFormProps) {
     setIsSubmitting(true);
     try {
       let customerId = data.customerId;
-        const nonStockCustomers = customers.filter(c => c.name.toLowerCase() !== 'stock');
+        const nonStockCustomers = customers.filter(c => c.name && c.name.toLowerCase() !== 'stock');
         const localCustomerMap = new Map(nonStockCustomers.map(c => [c.name.toLowerCase(), c.id]));
         const existingCustomer = localCustomerMap.get(data.customerName.toLowerCase().trim());
         
@@ -808,7 +808,6 @@ export function OrderForm({ order }: OrderFormProps) {
         const revertUpdates = await revertReadyBoardStockQuantity(order!.id, itemToDelete.id!);
         // This is a complex operation that should ideally be part of a transaction.
         // For now, we will perform the DB update directly.
-        // In a more robust system, this would queue the update for the final save.
         // await update(ref(db), revertUpdates);
     }
     
@@ -997,7 +996,7 @@ export function OrderForm({ order }: OrderFormProps) {
                                         onSelect={() => handleCreateNewCustomer(field)}
                                         className="p-2 text-sm cursor-pointer hover:bg-accent"
                                     >
-                                        Create "{customerSearch}"
+                                       <PlusCircle className="mr-2 h-4 w-4" /> Create "{customerSearch}"
                                     </CommandItem>
                                  )}
                                 <CommandGroup>
@@ -1011,6 +1010,7 @@ export function OrderForm({ order }: OrderFormProps) {
                                                 form.setValue("contactNumber", customer.contactNumber);
                                                 form.setValue("customerId", customer.id);
                                                 setIsCustomerPopoverOpen(false);
+                                                setCustomerSearch('');
                                                 contactNumberRef.current?.focus();
                                             }}
                                         >
