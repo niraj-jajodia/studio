@@ -364,8 +364,9 @@ export async function revertReadyBoardStockQuantity(orderId: string, orderItemId
 }
 
 
-export async function setReadyBoardStock(items: ReadyBoardStockItem[]): Promise<void> {
-    const dataToSave = items.reduce((acc, item) => {
+export async function setReadyBoardStock(items: Record<string, ReadyBoardStockItem>): Promise<void> {
+    const itemsArray = Array.isArray(items) ? items : Object.values(items);
+    const dataToSave = itemsArray.reduce((acc, item) => {
         const key = item.id || `item-${Date.now()}-${Math.random()}`; // Ensure key exists
         acc[key] = { ...item, id: key };
         return acc;
@@ -1359,3 +1360,6 @@ export async function migratePackingQuantities(): Promise<{ processed: number, u
 
     
 
+
+
+    

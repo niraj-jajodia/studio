@@ -391,7 +391,7 @@ export function OrderForm({ order }: OrderFormProps) {
     }
   };
   
-  const executeDatabaseOperations = async (data: OrderFormValues, status: OrderStatus, itemsToPutOnHold: string[] = []) => {
+  const executeDatabaseOperations = async (data: OrderFormValues, status: OrderStatus) => {
     setIsSubmitting(true);
     try {
       let customerId = data.customerId;
@@ -415,9 +415,10 @@ export function OrderForm({ order }: OrderFormProps) {
             }
         }
         
+      const itemsFailingStockCheck = (failingItems || []).map(f => f.itemId);
       const itemsWithId = data.items.map((item, index) => {
         const itemId = item.id && !item.id.startsWith('new-') ? item.id : `item-${Date.now()}-${index}`;
-        const isOnHold = itemsToPutOnHold.includes(item.id!);
+        const isOnHold = itemsFailingStockCheck.includes(item.id!);
         return {
           ...item,
           id: itemId,
@@ -730,7 +731,6 @@ export function OrderForm({ order }: OrderFormProps) {
     
     const proceedWithUpdate = async () => {
         // When an item is edited, it is no longer considered 'fulfilled from stock'.
-        // The stock fulfillment suggestion will run again upon submission.
         const updatedData = { 
             ...data, 
             isFulfilledFromStock: false,
@@ -803,8 +803,7 @@ export function OrderForm({ order }: OrderFormProps) {
 
   const handleProceedWithStockWarning = () => {
     if (formDataToSubmit) {
-        const itemsToHold = failingItems.map(f => f.itemId);
-        executeDatabaseOperations(formDataToSubmit, statusToSubmit, itemsToHold);
+        executeDatabaseOperations(formDataToSubmit, statusToSubmit, failingItems.map(f => f.itemId));
     }
     setIsStockAlertOpen(false);
   };
@@ -1162,3 +1161,5 @@ export function OrderForm({ order }: OrderFormProps) {
     </>
   );
 }
+
+    
