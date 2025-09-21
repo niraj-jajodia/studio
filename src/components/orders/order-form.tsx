@@ -581,7 +581,7 @@ export function OrderForm({ order }: OrderFormProps) {
         item.side2Design === data.side2Design
     );
 
-    if (matchIndex !== -1 && !isEditing) {
+    if (matchIndex !== -1 && !isEditMode) {
         const matchedItem = existingItems[matchIndex];
         const newQuantity = matchedItem.quantity + data.quantity;
         const newItem = {
@@ -731,17 +731,19 @@ export function OrderForm({ order }: OrderFormProps) {
     contactNumberRef.current?.focus();
   };
   
-    const handleProceedWithAddItem = () => {
-        if (formDataToSubmit) {
-            proceedWithSave(formDataToSubmit as unknown as OrderItem, 'On Hold');
-        }
+    const handleProceedWithAddItem = (isEditing: boolean, data: z.infer<typeof orderItemSchema>) => {
+        proceedWithSave(data, 'On Hold', isEditing);
         setIsStockAlertOpen(false);
         setFormDataToSubmit(null);
     };
 
-    const proceedWithSave = (data: z.infer<typeof orderItemSchema>, status?: OrderItem['orderItemStatus']) => {
-        const itemWithWeight = { ...data, weight: calculateWeight(data), remainingqty: data.lamination === 'Plain' ? 0 : data.quantity };
-        onSave(itemWithWeight, status);
+    const proceedWithSave = (data: z.infer<typeof orderItemSchema>, status: OrderItem['orderItemStatus'], isEditing: boolean) => {
+        const itemWithWeight = { ...data, weight: calculateWeight(data, productConfig), remainingqty: data.lamination === 'Plain' ? 0 : data.quantity };
+        if (isEditing) {
+            handleUpdateItem(itemWithWeight, status);
+        } else {
+            handleAddNewItem(itemWithWeight, status);
+        }
     };
 
   const SubmitButton = () => {
@@ -763,7 +765,7 @@ export function OrderForm({ order }: OrderFormProps) {
       )
   }
 
-  const filteredCustomers = customers.filter(c => c && c.name && c.name.toLowerCase().includes(customerSearch.toLowerCase()));
+  const filteredCustomers = customers.filter(c => c && c.name && data.customerName && c.name.toLowerCase().includes(customerSearch.toLowerCase()));
 
 
   return (
@@ -811,7 +813,7 @@ export function OrderForm({ order }: OrderFormProps) {
                 </Table>
                 <AlertDialogFooter>
                     <AlertDialogCancel onClick={() => setFormDataToSubmit(null)}>Cancel</AlertDialogCancel>
-                    <AlertDialogAction onClick={isEditing ? handleProceedWithAddItem : handleProceedWithStockWarning}>
+                    <AlertDialogAction onClick={handleProceedWithStockWarning}>
                         Proceed Anyway
                     </AlertDialogAction>
                 </AlertDialogFooter>
@@ -998,17 +1000,23 @@ export function OrderForm({ order }: OrderFormProps) {
           {(showNewItemForm) && productConfig && (
               <OrderItemForm 
                   key={editingItemIndex !== null ? fields[editingItemIndex]?.id : (itemToDuplicate?.id ?? 'new')}
-                  onSave={editingItemIndex !== null ? handleUpdateItem : handleAddNewItem}
+                  onSave={(data, status, isEditing) => {
+                      if (isEditing) {
+                          handleUpdateItem(data, status);
+                      } else {
+                          handleAddNewItem(data, status);
+                      }
+                  }}
                   onCancel={() => {
                       setShowNewItemForm(false);
                       setEditingItemIndex(null);
                       setItemToDuplicate(null);
                   }}
+                  onProceedWithSave={handleProceedWithAddItem}
                   initialData={itemToDuplicate ? itemToDuplicate : (editingItemIndex !== null ? watchedItems[editingItemIndex] : undefined)}
                   order={getValues() as Order}
                   productConfig={productConfig}
                   isEditing={editingItemIndex !== null}
-                  onProceedWithSave={handleProceedWithAddItem}
                   isStockAlertOpen={isStockAlertOpen}
                   setIsStockAlertOpen={setIsStockAlertOpen}
                   failingItemInfo={failingItems.length > 0 ? failingItems[0] : null}

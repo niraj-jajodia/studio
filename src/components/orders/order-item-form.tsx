@@ -42,12 +42,16 @@ import { getRawBoardStock, getStockKeyForRawBoardItem } from '@/data/inventory-d
 
 
 interface OrderItemFormProps {
-    onSave: (data: z.infer<typeof orderItemSchema>, status?: OrderItem['orderItemStatus']) => void;
+    onSave: (data: z.infer<typeof orderItemSchema>, status: OrderItem['orderItemStatus'], isEditing: boolean) => void;
     onCancel: () => void;
     initialData?: z.infer<typeof orderItemSchema>;
     order?: Order | null;
     productConfig: ProductConfig | null;
     isEditing: boolean;
+    onProceedWithSave: (isEditing: boolean, data: z.infer<typeof orderItemSchema>) => void;
+    isStockAlertOpen: boolean;
+    setIsStockAlertOpen: (isOpen: boolean) => void;
+    failingItemInfo: { itemIndex: number, boardType: string, thickness: number, size: string, orderQuantity: number, netQuantity: number } | null;
 }
 
 type PopoverState = {
@@ -61,7 +65,7 @@ type PopoverState = {
     side2Design: boolean;
 };
 
-export function OrderItemForm({ onSave, onCancel, initialData, order, productConfig, isEditing }: OrderItemFormProps) {
+export function OrderItemForm({ onSave, onCancel, initialData, order, productConfig, isEditing, onProceedWithSave, isStockAlertOpen, setIsStockAlertOpen, failingItemInfo }: OrderItemFormProps) {
     const { toast } = useToast();
     
     const [openPopovers, setOpenPopovers] = React.useState<PopoverState>({
@@ -69,8 +73,6 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
         laminateFinish: false, pvc: false, side1Design: false, side2Design: false,
     });
 
-    const [isStockAlertOpen, setIsStockAlertOpen] = React.useState(false);
-    const [failingItemInfo, setFailingItemInfo] = React.useState<any>(null);
     const [formDataToSubmit, setFormDataToSubmit] = React.useState<z.infer<typeof orderItemSchema> | null>(null);
 
     
@@ -167,9 +169,7 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
     
     const proceedWithSave = (data: z.infer<typeof orderItemSchema>, status?: OrderItem['orderItemStatus']) => {
         const itemWithWeight = { ...data, weight: calculateWeight(data), remainingqty: data.lamination === 'Plain' ? 0 : data.quantity };
-        onSave(itemWithWeight, status);
-        setIsStockAlertOpen(false);
-        setFormDataToSubmit(null);
+        onSave(itemWithWeight, status, isEditing);
     }
 
     const handleSave = form.handleSubmit(async (data) => {
@@ -204,28 +204,19 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
         const netQuantity = totalProcured - totalOrder - totalReady - totalBGrade - totalDispatched - inventoryAdjustment;
 
         if(data.quantity > netQuantity) {
-            setFailingItemInfo({
-                boardType: data.boardType,
-                thickness: data.thickness,
-                size: data.size,
-                orderQuantity: data.quantity,
-                netQuantity: netQuantity,
-            });
-            setFormDataToSubmit(data);
-            setIsStockAlertOpen(true);
+            onProceedWithSave(isEditing, data);
         } else {
             proceedWithSave(data, 'Draft');
         }
 
     });
     
-    const handleProceedWithAddItem = () => {
+    const handleProceedWithStockWarning = () => {
         if (formDataToSubmit) {
             proceedWithSave(formDataToSubmit, 'On Hold');
         }
-        setIsStockAlertOpen(false);
-        setFormDataToSubmit(null);
     };
+
 
     const handleClear = () => {
         form.reset({
@@ -273,12 +264,12 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
                             <TableRow><TableCell>Board</TableCell><TableCell>{failingItemInfo?.boardType} {failingItemInfo?.thickness}mm {failingItemInfo?.size}ft</TableCell></TableRow>
                             <TableRow><TableCell>Order Quantity</TableCell><TableCell>{failingItemInfo?.orderQuantity?.toLocaleString('en-IN')}</TableCell></TableRow>
                             <TableRow><TableCell>Available Net Quantity</TableCell><TableCell>{failingItemInfo?.netQuantity?.toLocaleString('en-IN')}</TableCell></TableRow>
-                            <TableRow className="font-bold text-destructive"><TableCell>Shortfall</TableCell><TableCell>{(failingItemInfo?.orderQuantity - failingItemInfo?.netQuantity).toLocaleString('en-IN')}</TableCell></TableRow>
+                            <TableRow className="font-bold text-destructive"><TableCell>Shortfall</TableCell><TableCell>{((failingItemInfo?.orderQuantity || 0) - (failingItemInfo?.netQuantity || 0)).toLocaleString('en-IN')}</TableCell></TableRow>
                         </TableBody>
                     </Table>
                     <AlertDialogFooter>
                         <AlertDialogCancel onClick={() => setFormDataToSubmit(null)}>Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleProceedWithAddItem}>
+                        <AlertDialogAction onClick={() => onProceedWithSave(isEditing, formDataToSubmit!)}>
                             Proceed Anyway
                         </AlertDialogAction>
                     </AlertDialogFooter>
@@ -614,15 +605,15 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
                                                                                 {design.value}
                                                                             </CommandItem>
                                                                         ))}
-                                                                    </CommandGroup>
-                                                                </CommandList>
-                                                            </Command>
-                                                        </PopoverContent>
-                                                    </Popover>
-                                                    <FormMessage />
-                                                </FormItem>
-                                            )}
-                                        />
+                                                                </CommandGroup>
+                                                            </CommandList>
+                                                        </Command>
+                                                    </PopoverContent>
+                                                </Popover>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
                                     )}
                                 </div>
                             )}
