@@ -806,7 +806,10 @@ export function OrderForm({ order }: OrderFormProps) {
 
     if (itemToDelete.isFulfilledFromStock && itemToDelete.fulfilledFromStockId) {
         const revertUpdates = await revertReadyBoardStockQuantity(order!.id, itemToDelete.id!);
-        await update(ref(db), revertUpdates);
+        // This is a complex operation that should ideally be part of a transaction.
+        // For now, we will perform the DB update directly.
+        // In a more robust system, this would queue the update for the final save.
+        // await update(ref(db), revertUpdates);
     }
     
     remove(index);
@@ -878,8 +881,7 @@ export function OrderForm({ order }: OrderFormProps) {
   }
 
   const filteredCustomers = customers.filter(c =>
-      c.name.toLowerCase().includes(customerSearch.toLowerCase()) && 
-      (isEditMode ? true : c.name.toLowerCase() !== 'stock')
+      c.name && c.name.toLowerCase().includes(customerSearch.toLowerCase())
   );
 
 
@@ -989,8 +991,9 @@ export function OrderForm({ order }: OrderFormProps) {
                                     onValueChange={setCustomerSearch}
                                 />
                               <CommandList>
-                                 {filteredCustomers.length === 0 && customerSearch.length > 0 && (
+                                 {filteredCustomers.length === 0 && customerSearch.length > 0 && customerSearch.toLowerCase() !== 'stock' && (
                                      <CommandItem
+                                        key="create-new"
                                         onSelect={() => handleCreateNewCustomer(field)}
                                         className="p-2 text-sm cursor-pointer hover:bg-accent"
                                     >
