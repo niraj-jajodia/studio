@@ -201,19 +201,16 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
 
     // Logic to revert stock for items that were fulfilled but are now modified.
     if (updates.items && oldOrderSafe) {
-        const oldItemsMap = new Map(oldOrderSafe.items.map(i => [i.id, i]));
         for (const newItem of updates.items) {
-            if (newItem.id && oldItemsMap.has(newItem.id)) {
-                const oldItem = oldItemsMap.get(newItem.id)!;
-                // If an item was fulfilled and now it's not (e.g., status changed, edited), revert stock.
-                if (oldItem.isFulfilledFromStock && !newItem.isFulfilledFromStock) {
-                    const revertUpdates = await revertReadyBoardStockQuantity(orderId, oldItem.id);
-                    Object.assign(finalUpdates, revertUpdates);
-                }
+          if (newItem.id) {
+            const oldItem = oldOrderSafe.items.find((i) => i.id === newItem.id);
+            if (oldItem && oldItem.isFulfilledFromStock && !newItem.isFulfilledFromStock) {
+              const revertUpdates = await revertReadyBoardStockQuantity(orderId, oldItem.id);
+              Object.assign(finalUpdates, revertUpdates);
             }
+          }
         }
     }
-
     
     if (updates.items && oldOrderSafe) {
         const stockUpdates = await updateRawBoardStockForOrderEdit(oldOrderSafe.items, updates.items);
@@ -1091,4 +1088,43 @@ export async function parseAndCreateOrders(
 
     setProgress(null);
     return { createdCount, rowCount };
+}
+
+export async function migratePB16to17(): Promise<{ updatedOrders: number, updatedItems: number }> {
+    const ordersSnapshot = await get(ordersRef);
+    if (!ordersSnapshot.exists()) {
+        return { updatedOrders: 0, updatedItems: 0 };
+    }
+
+    const updates: Record<string, any> = {};
+    let updatedOrdersCount = 0;
+    let updatedItemsCount = 0;
+
+    const ordersData = ordersSnapshot.val();
+    for (const orderId in ordersData) {
+        const order = ordersData[orderId];
+        let orderWasUpdated = false;
+
+        if (order.items && Array.isArray(order.items)) {
+            const newItems = order.items.map((item: OrderItem, index: number) => {
+                if (item.boardType === 'PB' && item.thickness === 16 && item.size === '8x4') {
+                    updates[`/orders/${orderId}/items/${index}/thickness`] = 17;
+                    updatedItemsCount++;
+                    orderWasUpdated = true;
+                    return { ...item, thickness: 17 }; // Return updated for local check
+                }
+                return item;
+            });
+        }
+        if (orderWasUpdated) {
+            updates[`/orders/${orderId}/updatedAt`] = new Date().toISOString();
+            updatedOrdersCount++;
+        }
+    }
+
+    if (Object.keys(updates).length > 0) {
+        await update(ref(db), updates);
+    }
+
+    return { updatedOrders: updatedOrdersCount, updatedItems: updatedItemsCount };
 }

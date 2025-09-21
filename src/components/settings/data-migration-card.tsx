@@ -29,7 +29,7 @@ import { useToast } from "@/hooks/use-toast";
 import { recalculateAndSetCashExpenseTotals } from "@/data/cash-expense-data";
 import { Input } from "../ui/input";
 import { importLegacyProductionReport, markUnreportedDaysAsShutdown } from "@/data/production-reports-data";
-import { deleteAllOrders, deleteAllProductionData, deleteAllDispatchData, deleteAllCustomers, getProductConfig, getCustomersFirebase, parseAndCreateOrders, getOrdersFirebase } from "@/data/firebase-data";
+import { deleteAllOrders, deleteAllProductionData, deleteAllDispatchData, deleteAllCustomers, getProductConfig, getCustomersFirebase, parseAndCreateOrders, getOrdersFirebase, migratePB16to17 } from "@/data/firebase-data";
 import { Label } from "../ui/label";
 import { useAuth } from "@/context/auth-context";
 import { ImportProgressBar } from "@/components/import-progress-bar";
@@ -60,6 +60,12 @@ export function DataMigrationCard() {
                 toast({
                     title: "Marking Complete",
                     description: `${markedCount} previously unreported day(s) have been marked as Shut Down.`,
+                });
+            } else if (type === 'migrate-pb-16-17') {
+                const { updatedOrders, updatedItems } = await migratePB16to17();
+                 toast({
+                    title: "Migration Complete",
+                    description: `Updated ${updatedItems} item(s) across ${updatedOrders} order(s).`,
                 });
             } else if (type === 'delete-orders') {
                 const { deletedCount } = await deleteAllOrders();
@@ -137,6 +143,12 @@ export function DataMigrationCard() {
     };
     
     const migrationOptions = [
+        {
+            type: 'migrate-pb-16-17',
+            title: 'Migrate PB 16mm to 17mm',
+            description: "Updates all 'PB - 16mm - 8x4' order items to 17mm thickness.",
+            alertDescription: "This will scan all orders and change any item matching 'PB - 16mm - 8x4' to 'PB - 17mm - 8x4'. This action is irreversible."
+        },
         {
             type: 'cash-expense-totals',
             title: 'Recalculate Cash Expense Totals',
