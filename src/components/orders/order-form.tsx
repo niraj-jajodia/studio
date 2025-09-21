@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -394,7 +395,7 @@ export function OrderForm({ order }: OrderFormProps) {
     setIsSubmitting(true);
     try {
       let customerId = data.customerId;
-        const localCustomerMap = new Map(customers.map(c => [c.name.toLowerCase(), c]));
+        const localCustomerMap = new Map(customers.map(c => [c.name.toLowerCase(), c.id]));
         let existingCustomer = localCustomerMap.get(data.customerName.toLowerCase().trim());
         
         if (isEditMode && order) {
@@ -414,16 +415,6 @@ export function OrderForm({ order }: OrderFormProps) {
             }
         }
         
-        const updates: Record<string, any> = {};
-        
-        for (const itemId of itemsToPutOnHold) {
-            const oldItem = oldOrder?.items.find(i => i.id === itemId);
-            if (oldItem?.isFulfilledFromStock) {
-                const revertUpdates = await revertReadyBoardStockQuantity(order.id, itemId);
-                Object.assign(updates, revertUpdates);
-            }
-        }
-
       const itemsWithId = data.items.map((item, index) => {
         const itemId = item.id && !item.id.startsWith('new-') ? item.id : `item-${Date.now()}-${index}`;
         const isOnHold = itemsToPutOnHold.includes(item.id!);
@@ -738,8 +729,8 @@ export function OrderForm({ order }: OrderFormProps) {
     if (!originalItem) return;
     
     const proceedWithUpdate = async () => {
-        // If the item was previously fulfilled, we need to mark it as not fulfilled anymore
-        // as its properties have changed.
+        // When an item is edited, it is no longer considered 'fulfilled from stock'.
+        // The stock fulfillment suggestion will run again upon submission.
         const updatedData = { 
             ...data, 
             isFulfilledFromStock: false,

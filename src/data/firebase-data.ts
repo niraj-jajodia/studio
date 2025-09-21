@@ -207,9 +207,9 @@ export async function updateOrderFirebase(orderId: string, updates: Partial<Omit
         for (const newItem of updates.items) {
             if (newItem.id && oldItemsMap.has(newItem.id)) {
                 const oldItem = oldItemsMap.get(newItem.id)!;
-                // If an item was fulfilled and now it's not (e.g., status changed to On Hold, or edited), we need to revert.
+                // If an item was fulfilled and now it's not (e.g., status changed, edited), revert stock.
                 if (oldItem.isFulfilledFromStock && !newItem.isFulfilledFromStock) {
-                    const revertUpdates = await revertReadyBoardStockQuantity(orderId, oldItem.id!);
+                    const revertUpdates = await revertReadyBoardStockQuantity(orderId, oldItem.id);
                     Object.assign(finalUpdates, revertUpdates);
                 }
             }
