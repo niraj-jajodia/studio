@@ -27,7 +27,6 @@ import { cn } from "@/lib/utils";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '../ui/card';
 import { ProductConfig, ThicknessOption, ProductVariable, RawBoardStockItem, Order, OrderItem } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
-import { getRawBoardStock, revertReadyBoardStockQuantity, findFulfilledReadyStockByOrderItem } from '@/data/inventory-data';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -63,24 +62,12 @@ type PopoverState = {
 
 export function OrderItemForm({ onSave, onCancel, initialData, order, productConfig, isEditing }: OrderItemFormProps) {
     const { toast } = useToast();
-    const [rawBoardStock, setRawBoardStock] = React.useState<Record<string, RawBoardStockItem>>({});
-    const [isStockAlertOpen, setIsStockAlertOpen] = React.useState(false);
-    const [itemDataForAlert, setItemDataForAlert] = React.useState<z.infer<typeof orderItemSchema> | null>(null);
-    const [stockInfoForAlert, setStockInfoForAlert] = React.useState<{ netQuantity: number } | null>(null);
     
     const [openPopovers, setOpenPopovers] = React.useState<PopoverState>({
         boardType: false, thickness: false, size: false, lamination: false,
         laminateFinish: false, pvc: false, side1Design: false, side2Design: false,
     });
     
-    React.useEffect(() => {
-        const fetchStock = async () => {
-            const stock = await getRawBoardStock();
-            setRawBoardStock(stock);
-        };
-        fetchStock();
-    }, []);
-
     const setPopoverOpen = (popover: keyof PopoverState, open: boolean) => {
         setOpenPopovers((prev) => ({ ...prev, [popover]: open }));
     };
@@ -173,44 +160,9 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
         return productConfig.finishOptions;
     }, [productConfig, watchedValues.lamination]);
 
-    const proceedWithSave = (data: z.infer<typeof orderItemSchema>) => {
+    const handleSave = form.handleSubmit(async (data) => {
         const itemWithWeight = { ...data, weight: calculateWeight(data), remainingqty: data.lamination === 'Plain' ? 0 : data.quantity };
         onSave(itemWithWeight);
-    };
-
-    const handleSave = form.handleSubmit(async (data) => {
-        if (isEditing) {
-            onSave(data);
-            return;
-        }
-        
-        if (data.isFulfilledFromStock) {
-            proceedWithSave(data);
-            return;
-        }
-
-        const { boardType, thickness, size, quantity } = data;
-        const thicknessString = String(thickness).replace(/\./g, '_');
-        const key = `${boardType}-${thicknessString}-${size}`;
-        const stockItem = rawBoardStock[key];
-        
-        const totalProcured = stockItem?.totalProcured || 0;
-        const totalOrder = stockItem?.totalOrder || 0;
-        const totalReady = stockItem?.totalReady || 0;
-        const totalBGrade = stockItem?.totalBGrade || 0;
-        const totalDispatched = stockItem?.totalDispatched || 0;
-        const inventoryAdjustment = stockItem?.inventoryAdjustment || 0;
-
-        const netQuantity = totalProcured - totalOrder - totalReady - totalBGrade - totalDispatched - inventoryAdjustment;
-
-        if (quantity > netQuantity) {
-            setItemDataForAlert(data);
-            setStockInfoForAlert({ netQuantity });
-            setIsStockAlertOpen(true);
-            return;
-        }
-
-        proceedWithSave(data);
     });
 
     const handleClear = () => {
@@ -245,34 +197,6 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
     }
 
     return (
-        <>
-        <AlertDialog open={isStockAlertOpen} onOpenChange={setIsStockAlertOpen}>
-            <AlertDialogContent>
-                <AlertDialogHeader>
-                    <AlertDialogTitle>Insufficient Stock</AlertDialogTitle>
-                    <AlertDialogDescription>
-                        Order quantity is more than the available stock of raw board.
-                    </AlertDialogDescription>
-                     {stockInfoForAlert && (
-                        <div className="text-sm text-muted-foreground mt-2">Net Quantity Available: <span className="font-bold text-foreground">{stockInfoForAlert.netQuantity}</span> pcs</div>
-                    )}
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                    <AlertDialogCancel onClick={() => {
-                        setItemDataForAlert(null);
-                        setStockInfoForAlert(null);
-                    }}>Cancel</AlertDialogCancel>
-                    <AlertDialogAction onClick={() => {
-                        if (itemDataForAlert) {
-                            proceedWithSave(itemDataForAlert);
-                        }
-                    }}>
-                        Ignore and Proceed
-                    </AlertDialogAction>
-                </AlertDialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
-
         <Card>
             <CardHeader>
                  <CardTitle>{isEditing ? 'Edit Board Item' : 'Add Board Item'}</CardTitle>
@@ -689,6 +613,5 @@ export function OrderItemForm({ onSave, onCancel, initialData, order, productCon
                 </div>
             </Form>
         </Card>
-        </>
     )
 }

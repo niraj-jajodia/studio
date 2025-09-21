@@ -439,7 +439,7 @@ export function OrderForm({ order }: OrderFormProps) {
         
       const itemsWithId = data.items.map((item, index) => {
         const itemId = item.id && !item.id.startsWith('new-') ? item.id : `item-${Date.now()}-${index}`;
-        const isOnHold = itemsToPutOnHold.includes(index); // Check by index
+        const isOnHold = itemsToPutOnHold.includes(index);
         return {
           ...item,
           id: itemId,
