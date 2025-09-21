@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -33,7 +32,7 @@ import type { Order, Customer, OrderStatus, ProductConfig, RawBoardStockItem, Or
 import React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { OrderItemForm } from "./order-item-form";
-import { addOrderFirebase, updateOrderFirebase, addCustomerFirebase, updateCustomerFirebase, getCustomersFirebase } from "@/data/firebase-data";
+import { addOrderFirebase, updateOrderFirebase, getCustomersFirebase, updateCustomerFirebase, addCustomerFirebase } from "@/data/firebase-data";
 import { OrderItemCard } from "./order-item-card";
 import { Checkbox } from "../ui/checkbox";
 import { Label } from "../ui/label";
@@ -415,7 +414,8 @@ export function OrderForm({ order }: OrderFormProps) {
     try {
         const customersList = await getCustomersFirebase(); // Fetch fresh customer list
         setCustomers(customersList);
-        let existingCustomer = customersList.find(c => c && c.name && data.customerName && c.name.toLowerCase() === data.customerName.toLowerCase().trim());
+        const customerNameLower = data.customerName?.toLowerCase().trim();
+        let existingCustomer = customersList.find(c => c && c.name && customerNameLower && c.name.toLowerCase() === customerNameLower);
         
         let customerId = data.customerId;
         
@@ -570,7 +570,16 @@ export function OrderForm({ order }: OrderFormProps) {
         }
     };
   
-  const handleAddNewItem = (data: z.infer<typeof orderItemSchema>, isEditing: boolean, status?: OrderItem['orderItemStatus']) => {
+  const proceedWithSave = (data: z.infer<typeof orderItemSchema>, status: OrderItem['orderItemStatus'], isEditing: boolean) => {
+        const itemWithWeight = { ...data, weight: calculateWeight(data, productConfig), remainingqty: data.lamination === 'Plain' ? 0 : data.quantity };
+        if (isEditing) {
+            handleUpdateItem(itemWithWeight, status);
+        } else {
+            handleAddNewItem(itemWithWeight, status);
+        }
+    };
+    
+   const handleAddNewItem = (data: z.infer<typeof orderItemSchema>, status?: OrderItem['orderItemStatus']) => {
         const existingItems = getValues('items');
         const matchIndex = existingItems.findIndex(item => 
             item.id !== data.id &&
@@ -584,6 +593,8 @@ export function OrderForm({ order }: OrderFormProps) {
             item.side1Design === data.side1Design &&
             item.side2Design === data.side2Design
         );
+
+        const isEditing = editingItemIndex !== null;
 
         if (matchIndex !== -1 && !isEditing) {
             const matchedItem = existingItems[matchIndex];
@@ -606,7 +617,7 @@ export function OrderForm({ order }: OrderFormProps) {
         setItemToDuplicate(null);
     };
   
-    const handleUpdateItem = async (data: z.infer<typeof orderItemSchema>, isEditing: boolean, status?: OrderItem['orderItemStatus']) => {
+    const handleUpdateItem = async (data: z.infer<typeof orderItemSchema>, status?: OrderItem['orderItemStatus']) => {
         if (editingItemIndex === null) return;
         
         try {
@@ -706,20 +717,11 @@ export function OrderForm({ order }: OrderFormProps) {
     contactNumberRef.current?.focus();
   };
   
-    const handleProceedWithAddItem = (isEditing: boolean, data: z.infer<typeof orderItemSchema>) => {
-        proceedWithSave(data, 'On Hold', isEditing);
+    const handleProceedWithAddItem = (data: z.infer<typeof orderItemSchema>) => {
+        proceedWithSave(data, 'On Hold', editingItemIndex !== null);
         setIsStockAlertOpen(false);
-        setFormDataToSubmit(null);
     };
 
-    const proceedWithSave = (data: z.infer<typeof orderItemSchema>, status: OrderItem['orderItemStatus'], isEditing: boolean) => {
-        const itemWithWeight = { ...data, weight: calculateWeight(data, productConfig), remainingqty: data.lamination === 'Plain' ? 0 : data.quantity };
-        if (isEditing) {
-            handleUpdateItem(itemWithWeight, isEditing, status);
-        } else {
-            handleAddNewItem(itemWithWeight, isEditing, status);
-        }
-    };
 
   const SubmitButton = () => {
     const text = isEditMode ? "Submit" : "Submit";
@@ -975,7 +977,7 @@ export function OrderForm({ order }: OrderFormProps) {
           {(showNewItemForm) && productConfig && (
               <OrderItemForm 
                   key={editingItemIndex !== null ? fields[editingItemIndex]?.id : (itemToDuplicate?.id ?? 'new')}
-                  onSave={proceedWithSave}
+                  onSave={isEditing ? handleUpdateItem : handleAddNewItem}
                   onCancel={() => {
                       setShowNewItemForm(false);
                       setEditingItemIndex(null);
