@@ -39,25 +39,23 @@ function ErrorDetailModal({ error, onClose }: { error: string | null, onClose: (
     if (!error) return null;
     return (
         <Dialog open={!!error} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent>
-                <AlertDialogHeader>
-                    <DialogTitle className="flex items-center gap-2">
-                        <AlertTriangle className="text-destructive" />
-                        An Error Occurred
-                    </DialogTitle>
-                    <DialogDescription>
-                        The following error was encountered during the operation. This might be due to incomplete data or a problem connecting to the database.
-                        If a report was created before inventory mapping was implemented, it may need to be deleted and recreated.
-                    </DialogDescription>
-                </AlertDialogHeader>
-                <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm font-mono overflow-y-auto max-h-60">
-                    <p className="font-bold text-foreground">Error Details:</p>
-                    <p>{error}</p>
-                </div>
-                <DialogFooter>
-                    <Button variant="outline" onClick={onClose}>Close</Button>
-                </DialogFooter>
-            </DialogContent>
+            <AlertDialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                    <AlertTriangle className="text-destructive" />
+                    An Error Occurred
+                </DialogTitle>
+                <DialogDescription>
+                    The following error was encountered during the operation. This might be due to incomplete data or a problem connecting to the database.
+                    If a report was created before inventory mapping was implemented, it may need to be deleted and recreated.
+                </DialogDescription>
+            </AlertDialogHeader>
+            <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm font-mono overflow-y-auto max-h-60">
+                <p className="font-bold text-foreground">Error Details:</p>
+                <p>{error}</p>
+            </div>
+            <DialogFooter>
+                <Button variant="outline" onClick={onClose}>Close</Button>
+            </DialogFooter>
         </Dialog>
     )
 }
@@ -109,7 +107,7 @@ export function Press2PlanClientPage() {
 
             const allPlannedItems = [...press1Items, ...press2Items, ...packingItems];
             const plannedQtyMap = allPlannedItems.reduce((acc, entry) => {
-                acc[entry.item.id] = (acc[entry.item.id] || 0) + entry.plannedQuantity;
+                acc[entry.item.id!] = (acc[entry.item.id!] || 0) + entry.plannedQuantity;
                 return acc;
             }, {} as Record<string, number>);
 
@@ -120,7 +118,7 @@ export function Press2PlanClientPage() {
                     items: order.items.map(item => ({
                         ...item,
                         // Use remainingqty as the base for calculation
-                        remainingqty: (item.remainingqty ?? item.quantity) - (plannedQtyMap[item.id] || 0)
+                        remainingqty: (item.remainingqty ?? item.quantity) - (plannedQtyMap[item.id!] || 0)
                     }))
                 }));
             
@@ -283,7 +281,7 @@ export function Press2PlanClientPage() {
                     <TableRow key={entry.id}>
                         <TableCell className="font-medium">{entry.customerName}</TableCell>
                         <TableCell>
-                            <div className="font-medium">{entry.item.boardType} {entry.item.thickness}mm {entry.item.size}ft</div>
+                            <div className="font-medium">{entry.item.boardType} ${entry.item.thickness}mm ${entry.item.size}ft</div>
                             <div className="text-muted-foreground text-xs">{entry.item.side1Design}{entry.item.side2Design && !(entry.item.lamination === 'BSL' && entry.item.side1Design === entry.item.side2Design) ? ` / ${entry.item.side2Design}` : ''}</div>
                         </TableCell>
                         <TableCell className="font-medium">{entry.plannedLamination}</TableCell>

@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -33,24 +32,22 @@ function ErrorDetailModal({ error, onClose }: { error: string | null; onClose: (
     if (!error) return null;
     return (
         <Dialog open={!!error} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle className="flex items-center gap-2">
-                        <AlertTriangle className="text-destructive" />
-                        An Error Occurred
-                    </DialogTitle>
-                    <DialogDescription>
-                        There was an issue loading the data for the packing plan. Please see the technical details below.
-                    </DialogDescription>
-                </DialogHeader>
-                <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm font-mono overflow-y-auto max-h-60">
-                    <p className="font-bold text-foreground">Error Details:</p>
-                    <p>{error}</p>
-                </div>
-                <DialogFooter>
-                    <Button variant="outline" onClick={onClose}>Close</Button>
-                </DialogFooter>
-            </DialogContent>
+            <DialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                   <AlertTriangle className="text-destructive" />
+                    An Error Occurred
+                </DialogTitle>
+                <DialogDescription>
+                    There was an issue loading the data for the packing plan. Please see the technical details below.
+                </DialogDescription>
+            </DialogHeader>
+            <div className="py-4 my-4 bg-muted text-muted-foreground p-4 rounded-lg text-sm font-mono overflow-y-auto max-h-60">
+                <p className="font-bold text-foreground">Error Details:</p>
+                <p>{error}</p>
+            </div>
+            <DialogFooter>
+                <Button variant="outline" onClick={onClose}>Close</Button>
+            </DialogFooter>
         </Dialog>
     )
 }
