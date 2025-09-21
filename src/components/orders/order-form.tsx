@@ -414,7 +414,16 @@ export function OrderForm({ order }: OrderFormProps) {
                 customerId = newCustomer.id;
             }
         }
-
+        
+        const updates: Record<string, any> = {};
+        
+        for (const itemId of itemsToPutOnHold) {
+            const oldItem = oldOrder?.items.find(i => i.id === itemId);
+            if (oldItem?.isFulfilledFromStock) {
+                const revertUpdates = await revertReadyBoardStockQuantity(order.id, itemId);
+                Object.assign(updates, revertUpdates);
+            }
+        }
 
       const itemsWithId = data.items.map((item, index) => {
         const itemId = item.id && !item.id.startsWith('new-') ? item.id : `item-${Date.now()}-${index}`;
@@ -440,12 +449,12 @@ export function OrderForm({ order }: OrderFormProps) {
       
       if (isEditMode && order) {
         const updatedData: Partial<Order> = { ...orderData, status };
-        await updateOrderFirebase(order.id, updatedData, oldOrder || undefined);
+        await updateOrderFirebase(order.id, updatedData, oldOrder || undefined, updates);
         savedOrder = { ...order, ...updatedData } as Order;
         toast({ title: "Order Updated!" });
       } else {
         const newOrderData = { ...orderData, status, createdAt: new Date(), updatedAt: new Date() } as Omit<Order, 'id'>;
-        savedOrder = await addOrderFirebase(newOrderData);
+        savedOrder = await addOrderFirebase(newOrderData, updates);
         toast({ title: "Order Saved!" });
       }
       
@@ -729,66 +738,29 @@ export function OrderForm({ order }: OrderFormProps) {
     const originalItem = fields[editingItemIndex];
     if (!originalItem) return;
     
-    const isProductionStatus = isEditMode && order && ['In Production', 'Pending Packing', 'Completed', 'Fulfilled from Ready Stock'].includes(originalItem.orderItemStatus || '');
-
+    // This function will now only handle the form state update.
+    // The complex inventory logic is moved to `executeDatabaseOperations`
+    // when the final save button is clicked.
     const proceedWithUpdate = async () => {
-        // Revert inventory if the item was fulfilled from stock
-        if (originalItem.isFulfilledFromStock && originalItem.fulfilledFromStockId && order?.id) {
-            await revertReadyBoardStockQuantity(order.id, originalItem.id!);
-            setReadyStock(prevStock => prevStock.map(rs => 
-                rs.id === originalItem.fulfilledFromStockId 
-                    ? { ...rs, readyQuantity: (rs.readyQuantity || 0) + originalItem.quantity } 
-                    : rs
-            ));
-        }
-
-        // Check if updating this item makes it a duplicate of another existing item
-        const existingItems = getValues('items');
-        const matchIndex = existingItems.findIndex((item, index) => 
-            index !== editingItemIndex &&
-            !item.isFulfilledFromStock &&
-            item.boardType === data.boardType &&
-            item.thickness === data.thickness &&
-            item.size === data.size &&
-            item.lamination === data.lamination &&
-            item.laminateFinish === data.laminateFinish &&
-            item.pvc === data.pvc &&
-            item.side1Design === data.side1Design &&
-            item.side2Design === data.side2Design
-        );
-
-        if (matchIndex !== -1) {
-            // Merge with existing item
-            const matchedItem = existingItems[matchIndex];
-            const newQuantity = matchedItem.quantity + data.quantity;
-            const mergedItem = {
-                ...matchedItem,
-                quantity: newQuantity,
-                remainingqty: newQuantity,
-                weight: calculateWeight({ ...matchedItem, quantity: newQuantity }, productConfig),
-                orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || 'Draft',
-                remainingPackingQuantity: (data.pvc && data.pvc !== 'No PVC') ? newQuantity : 0,
-            };
-            update(matchIndex, mergedItem);
-            remove(editingItemIndex);
-            toast({ title: "Items Merged", description: "Your edit matched another item, so the quantities have been merged." });
-        } else {
-            // No match found, just update the item in place
-            const updatedData = { 
-                ...data, 
-                isFulfilledFromStock: false,
-                fulfilledFromStockId: '',
-                orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || 'Draft',
-                remainingqty: data.quantity, 
-                remainingPackingQuantity: (data.pvc && data.pvc !== 'No PVC') ? data.quantity : 0 
-            };
-            update(editingItemIndex, updatedData);
-        }
+        // If the item was previously fulfilled, we need to mark it as not fulfilled anymore
+        // as its properties have changed.
+        const updatedData = { 
+            ...data, 
+            isFulfilledFromStock: false,
+            fulfilledFromStockId: '',
+            orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || 'Draft',
+            remainingqty: data.quantity, 
+            remainingPackingQuantity: (data.pvc && data.pvc !== 'No PVC') ? data.quantity : 0 
+        };
+        update(editingItemIndex, updatedData);
+        
         setEditingItemIndex(null);
         setShowNewItemForm(false);
     };
 
-    if (isProductionStatus && order?.id) {
+    const isProductionStatus = isEditMode && order && ['In Production', 'Pending Packing', 'Completed', 'Fulfilled from Ready Stock'].includes(originalItem.orderItemStatus || '');
+
+    if (isProductionStatus) {
         setRevertConfirmState({ 
             isOpen: true, 
             onConfirm: () => {
@@ -810,7 +782,8 @@ export function OrderForm({ order }: OrderFormProps) {
     }
 
     if (itemToDelete.isFulfilledFromStock && itemToDelete.fulfilledFromStockId) {
-        await revertReadyBoardStockQuantity(itemToDelete.orderId!, itemToDelete.id!);
+        const revertUpdates = await revertReadyBoardStockQuantity(itemToDelete.orderId!, itemToDelete.id!);
+        await update(ref(db), revertUpdates);
         setReadyStock(prevStock => prevStock.map(rs => 
             rs.id === itemToDelete.fulfilledFromStockId 
                 ? { ...rs, readyQuantity: (rs.readyQuantity || 0) + itemToDelete.quantity } 
