@@ -190,7 +190,7 @@ export function OrderForm({ order }: OrderFormProps) {
     const { toast } = useToast();
     const router = useRouter();
     const { customers, setCustomers, productConfig, readyStock: initialReadyStock, loading: dataLoading } = useOrderFormData();
-    const { setIsNavigating } = useAuth();
+    const { setIsNavigating, setOrderToDuplicate } = useAuth();
     
     const [editingItemIndex, setEditingItemIndex] = React.useState<number | null>(null);
     const [showNewItemForm, setShowNewItemForm] = React.useState(false);
