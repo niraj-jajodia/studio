@@ -145,10 +145,10 @@ function ErrorDetailModal({ error, onClose }: { error: string | null; onClose: (
         <AlertDialog open={!!error} onOpenChange={(open) => !open && onClose()}>
             <AlertDialogContent>
                 <AlertDialogHeader>
-                    <AlertDialogTitle className="flex items-center gap-2">
+                    <DialogTitle className="flex items-center gap-2">
                         <AlertTriangle className="text-destructive" />
                         An Error Occurred
-                    </AlertDialogTitle>
+                    </DialogTitle>
                     <DialogDescription>
                         There was a problem saving the order. Please review the details below.
                     </DialogDescription>
@@ -716,28 +716,42 @@ export function OrderForm({ order }: OrderFormProps) {
     setItemToDuplicate(null);
   };
   
-  const handleUpdateItem = (data: z.infer<typeof orderItemSchema>) => {
-    if (editingItemIndex === null) return;
-    
-    const originalItem = fields[editingItemIndex];
-    if (!originalItem) return;
-
-    // When an item is edited, it is no longer considered 'fulfilled from stock'.
-    // The stock reversion itself will be handled during the final save operation (updateOrderFirebase)
-    const updatedData = { 
-        ...data, 
-        isFulfilledFromStock: false,
-        fulfilledFromStockId: '',
-        orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || 'Draft',
-        remainingqty: data.quantity, 
-        remainingPackingQuantity: (data.pvc && data.pvc !== 'No PVC') ? data.quantity : 0 
+    const handleUpdateItem = (data: z.infer<typeof orderItemSchema>) => {
+        if (editingItemIndex === null) return;
+        
+        const updatedData = { 
+            ...data, 
+            isFulfilledFromStock: false,
+            fulfilledFromStockId: '',
+            orderItemStatus: productConfig?.orderItemStatusOptions[0]?.value || 'Draft',
+            remainingqty: data.quantity, 
+            remainingPackingQuantity: (data.pvc && data.pvc !== 'No PVC') ? data.quantity : 0 
+        };
+        
+        update(editingItemIndex, updatedData);
+        setEditingItemIndex(null);
+        setShowNewItemForm(false);
     };
-    
-    update(editingItemIndex, updatedData);
-    setEditingItemIndex(null);
-    setShowNewItemForm(false);
-  };
 
+    const handleEditItem = (index: number) => {
+        const itemToEdit = watchedItems[index];
+        const itemIsInProduction = 
+            itemToEdit.orderItemStatus && 
+            itemToEdit.orderItemStatus !== 'Draft' && 
+            itemToEdit.orderItemStatus !== 'On Hold';
+
+        const proceedWithEdit = () => {
+            setEditingItemIndex(index);
+            setShowNewItemForm(true);
+            setRevertConfirmState({ isOpen: false, onConfirm: () => {} });
+        };
+
+        if (itemIsInProduction && isEditMode) {
+            setRevertConfirmState({ isOpen: true, onConfirm: proceedWithEdit });
+        } else {
+            proceedWithEdit();
+        }
+    };
 
   const handleDeleteItem = async (index: number) => {
     const itemToDelete = { ...fields[index] }; // Create a copy
@@ -1130,5 +1144,3 @@ export function OrderForm({ order }: OrderFormProps) {
     </>
   );
 }
-
-    
