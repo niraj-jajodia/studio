@@ -510,146 +510,13 @@ export async function setProductionShutdownStatus(date: Date, isShutdown: boolea
     return update(reportRef, updates);
 }
 
-export async function importLegacyProductionReport(
-    file: File, 
-    dataType: 'dryer' | 'press',
-    setProgress: (progress: { processed: number; total: number } | null) => void
-): Promise<{ processed: number }> {
-    const text = await file.text();
-    const lines = text.split(/\r?\n/).filter(line => line.trim() !== '');
-    if (lines.length < 2) throw new Error("CSV file is empty or has no data rows.");
-    
-    const headers = lines[0].trim().split(',').map(h => h.trim());
-    const dataRows = lines.slice(1);
-    
-    setProgress({ processed: 0, total: dataRows.length });
-
-    const allUpdates: Record<string, any> = {};
-    const processedDates = new Set<string>();
-
-    if (dataType === 'dryer') {
-        // Headers: Date, Design Name, Width, Paper Size, Produced Qty, Paper Used, Paper Wastage, Notes
-        for (const [i, line] of dataRows.entries()) {
-            const values = line.trim().split(',');
-            const row = headers.reduce((obj, header, index) => {
-                obj[header] = values[index];
-                return obj;
-            }, {} as Record<string, string>);
-
-            const dateStr = row['Date'];
-            const date = new Date(dateStr);
-            if (isNaN(date.getTime())) {
-                throw new Error(`Invalid time value for date on row ${i + 2}: "${dateStr}"`);
-            }
-            const dateString = format(date, 'yyyy-MM-dd');
-            processedDates.add(dateString);
-
-            const safeDesignName = row['Design Name'].replace(/[.\s]/g, '_');
-            const planId = `legacy-dryer-${dateString}-${safeDesignName}-${row['Width']}-${row['Paper Size']}`.replace(/[.\s]/g, '_');
-
-            const reportEntry: Partial<ProductionReportEntry> = {
-                id: planId,
-                planId: planId,
-                producedQty: Number(row['Produced Qty']),
-                paperUsed: Number(row['Paper Used']),
-                paperWastage: Number(row['Paper Wastage']),
-                notes: row['Notes'],
-            };
-
-            const planEntry: DryerPlanEntry = {
-                id: planId,
-                design: row['Design Name'],
-                width: Number(row['Width']),
-                paperSize: row['Paper Size'],
-                quantity: Number(row['Produced Qty']),
-                createdAt: date.toISOString(),
-                date: dateString,
-            };
-
-            allUpdates[`production-reports/${dateString}/dryer/${planId}`] = { ...reportEntry, planEntry };
-            allUpdates[`productionPlan/${dateString}/dryer/${planId}`] = planEntry;
-            
-            setProgress({ processed: i + 1, total: dataRows.length });
-        }
-
-    } else if (dataType === 'press') {
-        // Headers: Date, Machine, Board Type, Thickness, Size, Lamination, Design 1, Design 2, Finish, PVC, Produced Qty, B-Grade Qty, Notes
-        for (const [i, line] of dataRows.entries()) {
-            const values = line.trim().split(',');
-            const row = headers.reduce((obj, header, index) => {
-                obj[header] = values[index];
-                return obj;
-            }, {} as Record<string, string>);
-
-            const dateStr = row['Date'];
-            const date = new Date(dateStr);
-            if (isNaN(date.getTime())) {
-                throw new Error(`Invalid time value for date on row ${i + 2}: "${dateStr}"`);
-            }
-
-            const dateString = format(date, 'yyyy-MM-dd');
-            processedDates.add(dateString);
-
-            const machine = row['Machine'].toLowerCase().replace(' ', '');
-            if (machine !== 'press1' && machine !== 'press2') continue;
-
-            const itemSpec: Omit<OrderItem, 'orderId' | 'quantity'> = {
-                boardType: row['Board Type'],
-                thickness: Number(row['Thickness']),
-                size: row['Size'],
-                lamination: row['Lamination'],
-                side1Design: row['Design 1'],
-                side2Design: row['Design 2'],
-                laminateFinish: row['Finish'],
-                pvc: row['PVC'],
-            };
-            const safeDesignName = (itemSpec.side1Design || '').replace(/[.\s]/g, '_');
-            const planId = `legacy-press-${dateString}-${machine}-${itemSpec.boardType}-${itemSpec.thickness}-${itemSpec.size}-${safeDesignName}`.replace(/[.\s]/g, '_');
-
-            const reportEntry: Partial<ProductionReportEntry> = {
-                id: planId,
-                planId: planId,
-                producedQty: Number(row['Produced Qty']),
-                bGradeQty: Number(row['B-Grade Qty']),
-                notes: row['Notes'],
-            };
-            
-             const planEntry: Partial<Press1PlanEntry> = {
-                id: planId,
-                orderId: 'legacy',
-                customerName: 'Stock',
-                item: { ...itemSpec, quantity: reportEntry.producedQty!, orderId: 'legacy' },
-                plannedQuantity: reportEntry.producedQty!,
-                plannedLamination: itemSpec.lamination,
-                shift: 'Day',
-            };
-
-            allUpdates[`production-reports/${dateString}/${machine}/${planId}`] = { ...reportEntry, planEntry };
-            allUpdates[`productionPlan/${dateString}/${machine}/${planId}`] = planEntry;
-
-            setProgress({ processed: i + 1, total: dataRows.length });
-        }
-    }
-    
-    // Freeze all processed dates
-    processedDates.forEach(dateString => {
-        allUpdates[`productionPlan/${dateString}/isFrozen`] = true;
-        allUpdates[`production-reports/${dateString}/isFrozen`] = true;
-    });
-
-    await update(ref(db), allUpdates);
-    
-    return { processed: dataRows.length };
-}
-
-
 export async function markUnreportedDaysAsShutdown(): Promise<{ markedCount: number }> {
     const planDatesSnapshot = await get(productionPlanRef);
     const planDates = planDatesSnapshot.exists() ? planDatesSnapshot.val() : {};
-    
+
     let markedCount = 0;
-    const updates: Promise<void>[] = [];
-    
+    const updates: Record<string, any> = {};
+
     const startDate = new Date('2023-10-01');
     const today = startOfDay(new Date());
 
@@ -658,15 +525,20 @@ export async function markUnreportedDaysAsShutdown(): Promise<{ markedCount: num
     for (const date of datesToCheck) {
         const dateString = format(date, 'yyyy-MM-dd');
         
-        // If there's no entry for the date in productionPlan at all, mark as shutdown.
         if (!planDates[dateString]) {
             const dayOfWeek = getDay(date); // 0 = Sunday, 1 = Monday
             const reason = dayOfWeek === 1 ? "Holiday" : "Shut Down";
-            updates.push(setProductionShutdownStatus(date, true, reason));
+            updates[`production-reports/${dateString}/status`] = 'shutdown';
+            updates[`production-reports/${dateString}/shutdownReason`] = reason;
+            updates[`production-reports/${dateString}/isFrozen`] = true;
+            updates[`productionPlan/${dateString}/isFrozen`] = true;
             markedCount++;
         }
     }
 
-    await Promise.all(updates);
+    if (Object.keys(updates).length > 0) {
+        await update(ref(db), updates);
+    }
+
     return { markedCount };
 }
