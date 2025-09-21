@@ -58,7 +58,7 @@ import {
 } from "@/components/ui/dialog";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Badge } from "../ui/badge";
-import { getRawBoardStock, revertReadyBoardStockQuantity, updateReadyBoardStockForFulfillment, deleteReadyBoardStockByOrderItem, finalizeFulfilledItemAndMoveToStock } from "@/data/inventory-data";
+import { getRawBoardStock, revertReadyBoardStockQuantity, updateReadyBoardStockForFulfillment, deleteReadyBoardStockByOrderItem, finalizeFulfilledItemAndMoveToStock, getStockKeyForRawBoardItem } from "@/data/inventory-data";
 import { ReadyStockSuggestionModal, SuggestedMatch } from "./ready-stock-suggestion-modal";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell, TableFooter } from "../ui/table";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
@@ -486,8 +486,7 @@ export function OrderForm({ order }: OrderFormProps) {
     for (const item of allOrderItems) {
         if(item.isFulfilledFromStock) continue; // Skip stock check for fulfilled items
 
-        const thicknessString = String(item.thickness).replace('.', '_');
-        const key = `${item.boardType}-${thicknessString}-${item.size}`;
+        const key = getStockKeyForRawBoardItem(item);
         const stockItem = rawBoardStock[key];
         
         // Find how much of this raw material is already used by *other* items in this same order
@@ -495,7 +494,7 @@ export function OrderForm({ order }: OrderFormProps) {
             .filter(i => {
                 if (i.id === item.id) return false; // Don't count the item against itself
                 if (i.isFulfilledFromStock) return false;
-                const iKey = `${i.boardType}-${String(i.thickness).replace('.', '_')}-${i.size}`;
+                const iKey = getStockKeyForRawBoardItem(i);
                 return iKey === key;
             })
             .reduce((sum, i) => sum + i.quantity, 0);
@@ -532,15 +531,15 @@ export function OrderForm({ order }: OrderFormProps) {
     
     await executeDatabaseOperations(data, status);
   };
-
+  
   const handleSubmitFromModal = async () => {
     setIsSuggestionModalOpen(false); // Close modal first
     const data = getValues();
-    setStatusToSubmit('active'); // When submitting from modal, it's always to active
+    const status = isEditMode && order?.status === 'draft' ? 'active' : (isEditMode && order ? order.status : 'active');
     // Re-trigger validation for safety
     const isValid = await form.trigger();
     if (isValid) {
-      await continueSubmissionAfterSuggestions(data, 'active');
+      await continueSubmissionAfterSuggestions(data, status);
     } else {
         toast({
             title: "Invalid Order",
@@ -615,8 +614,6 @@ export function OrderForm({ order }: OrderFormProps) {
         setIsSubmitting(false); // Stop main form spinner before opening modal
         setSuggestedMatches(allMatches);
         setIsSuggestionModalOpen(true);
-        setFormDataToSubmit(data); // Save form data to continue later
-        setStatusToSubmit(status);
     } else {
         await continueSubmissionAfterSuggestions(data, status);
     }
@@ -726,7 +723,7 @@ export function OrderForm({ order }: OrderFormProps) {
         item.orderItemStatus === data.orderItemStatus
     );
 
-    const newItemData = { ...data, orderItemStatus: status || data.orderItemStatus };
+    const newItemData = { ...data, orderItemStatus: status || data.orderItemStatus, remainingqty: data.quantity };
 
     if (matchIndex !== -1) {
         const matchedItem = existingItems[matchIndex];
@@ -1008,6 +1005,7 @@ export function OrderForm({ order }: OrderFormProps) {
                                  </CommandEmpty>
                                 <CommandGroup>
                                     {filteredCustomers
+                                        .filter(c => c.name.toLowerCase() !== 'stock')
                                         .map((customer) => (
                                         <CommandItem
                                             value={customer.name}
