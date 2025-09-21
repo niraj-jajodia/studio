@@ -604,7 +604,7 @@ export function OrderForm({ order }: OrderFormProps) {
     setIsSubmitting(true);
     // Don't show suggestion modal for drafts or stock orders
     if (status === 'draft' || data.customerName.toLowerCase() === 'stock') {
-        await executeDatabaseOperations(data, status);
+        await continueSubmissionAfterSuggestions(data, status);
         return;
     }
 
@@ -613,7 +613,6 @@ export function OrderForm({ order }: OrderFormProps) {
     if (allMatches.length > 0) {
         setSuggestedMatches(allMatches);
         setIsSuggestionModalOpen(true);
-        // We pause submission here. The modal will handle continuing.
         setIsSubmitting(false); 
     } else {
         await continueSubmissionAfterSuggestions(data, status);
@@ -724,7 +723,7 @@ export function OrderForm({ order }: OrderFormProps) {
         item.orderItemStatus === data.orderItemStatus
     );
 
-    const newItemData = { ...data, orderItemStatus: status || data.orderItemStatus, remainingqty: data.quantity };
+    const newItemData = { ...data, orderItemStatus: status || data.orderItemStatus, remainingqty: data.quantity, quantity: data.quantity };
 
     if (matchIndex !== -1) {
         const matchedItem = existingItems[matchIndex];
@@ -768,9 +767,7 @@ export function OrderForm({ order }: OrderFormProps) {
             update(editingItemIndex, updatedData);
             
             if (Object.keys(updates).length > 0) {
-                // Apply the revert updates to the database separately if needed
-                // Note: This happens outside the final form submission transaction, which can be risky.
-                // A better approach is to handle all DB changes on final submit.
+                // This would be better inside a transaction on final save.
             }
         } catch (error: any) {
             setSubmissionError(JSON.stringify({ message: error.message, keys: error.keys }));
@@ -805,7 +802,7 @@ export function OrderForm({ order }: OrderFormProps) {
             setRevertConfirmState({ isOpen: false, onConfirm: () => {} });
         };
 
-        if (isNowInProduction || wasFulfilled) {
+        if (isEditMode && (isNowInProduction || wasFulfilled)) {
             setRevertConfirmState({ isOpen: true, onConfirm: proceedWithEdit });
         } else {
             proceedWithEdit();
@@ -1219,3 +1216,5 @@ export function OrderForm({ order }: OrderFormProps) {
     </>
   );
 }
+
+    
