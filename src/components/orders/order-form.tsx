@@ -63,6 +63,7 @@ import { ReadyStockSuggestionModal, SuggestedMatch } from "./ready-stock-suggest
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell, TableFooter } from "../ui/table";
 import { useOrderFormData } from "@/hooks/use-order-form-data";
 import { useAuth } from "@/context/auth-context";
+import { DebugModal, DebugStatus } from "./debug-modal";
 
 
 export const orderItemSchema = z.object({
@@ -208,6 +209,11 @@ export function OrderForm({ order }: OrderFormProps) {
     const [oldOrder, setOldOrder] = React.useState<Order | null>(null);
     const [submissionError, setSubmissionError] = React.useState<string | null>(null);
     const [revertConfirmState, setRevertConfirmState] = React.useState<{ isOpen: boolean, onConfirm: () => void }>({ isOpen: false, onConfirm: () => {} });
+
+    // Debug Modal State
+    const [isDebugModalOpen, setIsDebugModalOpen] = React.useState(false);
+    const [debugLogs, setDebugLogs] = React.useState<string[]>([]);
+    const [debugStatus, setDebugStatus] = React.useState<DebugStatus>('running');
 
 
     React.useEffect(() => {
@@ -856,6 +862,48 @@ export function OrderForm({ order }: OrderFormProps) {
       contactNumberRef.current?.focus();
   }
 
+  const runSubmissionWithDebug = async (data: OrderFormValues) => {
+    const status = isEditMode && order?.status === 'draft' ? 'active' : (isEditMode && order ? order.status : 'active');
+    setDebugLogs([]);
+    setIsDebugModalOpen(true);
+    setDebugStatus('running');
+    
+    const log = (message: string) => setDebugLogs(prev => [...prev, message]);
+
+    try {
+        log(`1. Starting submission process with status: '${status}'.`);
+        log(`2. Form Data:\n${JSON.stringify(data, null, 2)}`);
+        
+        if (status === 'draft' || data.customerName.toLowerCase() === 'stock') {
+            log("3. Status is 'draft' or customer is 'Stock'. Skipping suggestion modal.");
+            await continueSubmissionAfterSuggestions(data, status);
+            log("4. Submission process finished.");
+            setDebugStatus('success');
+            return;
+        }
+
+        log(`3. Initial ready stock count: ${readyStock.length}`);
+        const allMatches = runSuggestionMatching(data, readyStock);
+        log(`4. Suggestion matching complete. Found ${allMatches.length} potential matches.`);
+        log(`5. Matches found:\n${JSON.stringify(allMatches, null, 2)}`);
+
+        if (allMatches.length > 0) {
+            log("6. Opening suggestion modal.");
+            setSuggestedMatches(allMatches);
+            setIsDebugModalOpen(false); // Close debug to show suggestion modal
+            setIsSuggestionModalOpen(true);
+        } else {
+            log("6. No matches found. Proceeding with submission without suggestions.");
+            await continueSubmissionAfterSuggestions(data, status);
+            log("7. Submission process finished.");
+            setDebugStatus('success');
+        }
+    } catch (e: any) {
+        log(`ERROR: ${e.message}`);
+        setDebugStatus('failed');
+    }
+};
+
   const SubmitButton = () => {
     const text = isEditMode ? "Submit" : "Submit";
     const status = isEditMode && order?.status === 'draft' ? 'active' : (isEditMode && order ? order.status : 'active');
@@ -881,6 +929,7 @@ export function OrderForm({ order }: OrderFormProps) {
   return (
     <>
       {UnsavedChangesConfirmationDialog}
+      <DebugModal isOpen={isDebugModalOpen} onClose={() => setIsDebugModalOpen(false)} logs={debugLogs} status={debugStatus} />
       <ErrorDetailModal error={submissionError} onClose={() => setSubmissionError(null)} />
       <AlertDialog open={isStockAlertOpen} onOpenChange={setIsStockAlertOpen}>
         <AlertDialogContent>
@@ -1184,6 +1233,9 @@ export function OrderForm({ order }: OrderFormProps) {
           
           <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={handleCancel}>Cancel</Button>
+               <Button type="button" variant="outline" onClick={() => runSubmissionWithDebug(getValues())}>
+                  Debug Submit
+              </Button>
               
               {isEditMode && order?.status === 'draft' && (
                 <>
