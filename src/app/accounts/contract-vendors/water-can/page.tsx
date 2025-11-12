@@ -363,18 +363,20 @@ export default function WaterCanSupplyPage() {
                                             <TableCell className="text-right font-semibold">
                                                 {supply.pendingPayment > 0 ? `₹${supply.pendingPayment.toLocaleString('en-IN')}` : <Badge>Paid</Badge>}
                                             </TableCell>
-                                             <TableCell className="text-right">
+                                             <TableCell>
                                                 {supply.paymentStatus === 'Pending' ? (
-                                                    <>
+                                                    <div className="flex items-center justify-end">
                                                         <Button variant="ghost" size="icon" onClick={() => handleOpenModal(supply)}>
                                                             <Pencil className="h-4 w-4" />
                                                         </Button>
                                                         <Button variant="ghost" size="icon" onClick={() => setSupplyToDelete(supply)}>
                                                             <Trash2 className="h-4 w-4 text-destructive" />
                                                         </Button>
-                                                    </>
+                                                    </div>
                                                 ) : supply.paymentStatus === 'Paid' ? (
-                                                    <Badge variant="outline">Paid</Badge>
+                                                    <div className="text-right">
+                                                        <Badge variant="outline">Paid</Badge>
+                                                    </div>
                                                 ) : null}
                                             </TableCell>
                                         </TableRow>
