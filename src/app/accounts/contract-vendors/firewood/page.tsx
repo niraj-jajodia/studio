@@ -335,7 +335,11 @@ export default function FirewoodSupplyPage() {
                          {loading ? (
                             <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
                         ) : supplies.length === 0 ? (
-                            <div className="text-center p-8 text-muted-foreground">No supply entries found.</div>
+                            <div className="flex flex-col items-center justify-center text-center gap-4 p-8 rounded-lg bg-muted/50 border border-dashed h-48">
+                                <Flame className="h-10 w-10 text-primary" />
+                                <h3 className="font-bold">No Firewood Supplies</h3>
+                                <p className="text-sm text-muted-foreground">Click 'Add Supply' to get started.</p>
+                            </div>
                         ) : (
                             <Table>
                                 <TableHeader>
