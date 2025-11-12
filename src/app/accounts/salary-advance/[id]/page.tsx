@@ -315,31 +315,30 @@ export default function SalaryAdvanceDetailPage() {
                     </Card>
 
                     <Card>
-                        <CardHeader>
-                            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                                <Carousel setApi={setCarouselApi} className="w-full sm:w-auto order-2 sm:order-1">
+                         <CardHeader className="flex flex-col sm:flex-row items-center justify-between gap-4">
+                            <div className="flex-1 flex justify-center">
+                                <Carousel setApi={setCarouselApi} className="w-64">
                                     <CarouselContent>
                                         {advanceMonths.map((monthKey) => (
-                                            <CarouselItem key={monthKey}>
-                                                <div className="p-1 text-center">
+                                            <CarouselItem key={monthKey} className="text-center">
+                                                <div className="p-1">
                                                     <CardTitle>{format(parse(monthKey, 'yyyy-MM', new Date()), 'MMMM yyyy')}</CardTitle>
                                                 </div>
                                             </CarouselItem>
                                         ))}
                                     </CarouselContent>
-                                    <CarouselPrevious className="ml-2 sm:-ml-12" />
-                                    <CarouselNext className="mr-2 sm:-mr-12" />
+                                    <CarouselPrevious className="absolute left-0 top-1/2 -translate-y-1/2" />
+                                    <CarouselNext className="absolute right-0 top-1/2 -translate-y-1/2" />
                                 </Carousel>
-                                
-                                {selectedMonthKey === currentMonthKey && isManagerOrAdmin && (
-                                    <DialogTrigger asChild>
-                                        <Button className="w-full sm:w-auto order-1 sm:order-2">
-                                            <PlusCircle className="mr-2 h-4 w-4"/>
-                                            Request Advance
-                                        </Button>
-                                    </DialogTrigger>
-                                )}
                             </div>
+                            {selectedMonthKey === currentMonthKey && isManagerOrAdmin && (
+                                <DialogTrigger asChild>
+                                    <Button className="w-full sm:w-auto">
+                                        <PlusCircle className="mr-2 h-4 w-4"/>
+                                        Request Advance
+                                    </Button>
+                                </DialogTrigger>
+                            )}
                         </CardHeader>
                         <CardContent>
                             <div className="border rounded-md">
