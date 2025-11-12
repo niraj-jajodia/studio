@@ -368,7 +368,11 @@ export default function LoadingUnloadingJobPage() {
                          {loading ? (
                             <div className="flex items-center justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
                         ) : jobs.length === 0 ? (
-                            <div className="text-center p-8 text-muted-foreground">No job entries found.</div>
+                            <div className="flex flex-col items-center justify-center text-center gap-4 p-8 rounded-lg bg-muted/50 border border-dashed h-48">
+                                <HardHat className="h-10 w-10 text-primary" />
+                                <h3 className="font-bold">No Job Entries</h3>
+                                <p className="text-sm text-muted-foreground">Click 'Add Job' to get started.</p>
+                            </div>
                         ) : (
                             <Table>
                                 <TableHeader>
