@@ -5,7 +5,7 @@ import React from 'react';
 import { Footer } from "./footer";
 import { Header } from "./header";
 import { useAuth } from '@/context/auth-context';
-import { ImportProgressBar } from '../orders/import-progress-bar';
+import { ImportProgressBar } from '@/components/import-progress-bar';
 import { usePathname } from 'next/navigation';
 
 
