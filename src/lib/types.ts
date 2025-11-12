@@ -248,6 +248,8 @@ export type SalaryAdvanceRequest = {
   date: string;
   amount: number;
   status: SalaryAdvanceStatus;
+  approvedDate?: string;
+  dispatchedDate?: string;
 };
 
 export type MonthlySalaryAdvance = {

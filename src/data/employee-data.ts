@@ -211,8 +211,16 @@ export async function requestSalaryAdvance(employeeId: string, amount: number, r
 }
 
 export async function updateSalaryAdvanceStatus(employeeId: string, advanceId: string, monthKey: string, status: SalaryAdvanceStatus): Promise<void> {
-    const advanceStatusRef = ref(db, `employees/${employeeId}/salaryAdvance/${monthKey}/advanceTakenThisMonth/${advanceId}/status`);
-    await set(advanceStatusRef, status);
+    const advanceRef = ref(db, `employees/${employeeId}/salaryAdvance/${monthKey}/advanceTakenThisMonth/${advanceId}`);
+    const updates: Partial<SalaryAdvanceRequest> = { status };
+
+    if (status === 'Approved') {
+        updates.approvedDate = new Date().toISOString();
+    } else if (status === 'Dispatched') {
+        updates.dispatchedDate = new Date().toISOString();
+    }
+
+    await update(advanceRef, updates);
 }
 
 export async function updateEmployeeSalaryAdvance(employeeId: string, updates: Record<string, any>): Promise<void> {
