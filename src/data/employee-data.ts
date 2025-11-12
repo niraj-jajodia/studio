@@ -1,4 +1,5 @@
 
+
 import { db, storage, auth as firebaseAuth } from "@/lib/firebase";
 import { Employee, IdProofDocument, SalaryAdvanceRequest, SalaryAdvanceStatus, UserDetails } from "@/lib/types";
 import { get, ref, remove, set, push, update } from "firebase/database";
@@ -194,14 +195,14 @@ export async function getNextEmployeeNumber(): Promise<string> {
 
 // --- Salary Advance ---
 
-export async function requestSalaryAdvance(employeeId: string, amount: number): Promise<void> {
-    const monthKey = format(new Date(), 'yyyy-MM');
+export async function requestSalaryAdvance(employeeId: string, amount: number, requestDate: Date): Promise<void> {
+    const monthKey = format(requestDate, 'yyyy-MM');
     const advanceRef = ref(db, `employees/${employeeId}/salaryAdvance/${monthKey}/advanceTakenThisMonth`);
     const newAdvanceRef = push(advanceRef);
     
     const newRequest: SalaryAdvanceRequest = {
         id: newAdvanceRef.key!,
-        date: new Date().toISOString(),
+        date: requestDate.toISOString(),
         amount,
         status: 'Pending Approval',
     };
