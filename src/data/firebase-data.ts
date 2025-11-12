@@ -5,7 +5,6 @@ import { db, storage } from "@/lib/firebase";
 import { Order, UserDetails, Customer, ProductConfig, ProductVariable, BoardType, ThicknessOption, ReadyBoardStockItem, BoardPhoto, StockAllocation, OrderItem, FulfillInventoryMapping, Notification, Certificate, DailyCashExpense, CashExpenseTotals, DispatchPlan, ProductionPlanEntry, Press1PlanEntry, Press2PlanEntry, PackingPlanEntry, DryerPlanEntry, KettlePlanEntry, FulfillPaperInventoryMapping, ProductionReportEntry, Vehicle, VehiclePaymentRequest } from "@/lib/types";
 import { get, ref, remove, set, update, push, increment, query, orderByChild, equalTo } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, listAll, deleteObject } from "firebase/storage";
-import { designOptions as defaultDesignOptions } from "./design-options";
 import { updateRawBoardStockForOrderEdit, revertReadyBoardStockQuantity, updateReadyBoardStockForFulfillment, getDailyCashExpenses, migratePackingQuantities, deleteReadyBoardStockByOrderItem, finalizeFulfilledItemAndMoveToStock, moveOrderItemToGenericStock } from "./inventory-data";
 import { differenceInDays, isBefore, isAfter, subDays, startOfToday, format, isSameDay } from "date-fns";
 import { getProductionReports } from "./production-reports-data";
@@ -508,7 +507,7 @@ export async function getProductConfig(): Promise<ProductConfig> {
         }
         // Fallback to default if nothing in DB
         return { 
-            designOptions: defaultDesignOptions.map((d, i) => ({id: String(i), value: d})), 
+            designOptions: [], 
             boardTypes: [], 
             laminationOptions: [], 
             finishOptions: [], 
