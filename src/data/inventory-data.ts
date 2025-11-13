@@ -1,7 +1,8 @@
 
+
 // @ts-nocheck
 import { db, storage } from "@/lib/firebase";
-import { AcRoomPaperStockItem, ChemicalStockItem, OrderItem, PaperRollSupply, PvcStockItem, RawBoardStockItem, RawBoardSupply, ReadyBoardStockItem, ChemicalSupply, PvcSupply, StockAllocation, Order, FulfillInventoryMapping, GoodsReturn, PackingPlanEntry, ProductionShift, GreenpanelInvoice } from "@/lib/types";
+import { AcRoomPaperStockItem, ChemicalStockItem, OrderItem, PaperRollSupply, PvcStockItem, RawBoardStockItem, RawBoardSupply, ReadyBoardStockItem, ChemicalSupply, PvcSupply, StockAllocation, Order, FulfillInventoryMapping, GoodsReturn, PackingPlanEntry, ProductionShift, GreenpanelInvoice, CreditNote, ProductVariable } from "@/lib/types";
 import { get, ref, update, push, set, increment, remove, query, orderByChild, equalTo, onValue } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
 import { getOrderByIdFirebase, updateOrderFirebase } from "./firebase-data";
@@ -1412,4 +1413,30 @@ export async function deleteGreenpanelInvoice(id: string): Promise<void> {
         }
     }
     return remove(invoiceRef);
+}
+
+// --- Credit Notes ---
+export async function addCreditNote(invoiceId: string, creditNote: Omit<CreditNote, 'id'>): Promise<void> {
+    const creditNoteRef = push(ref(db, `greenpanelInvoices/${invoiceId}/creditNotes`));
+    const newId = creditNoteRef.key!;
+    const newCreditNote: CreditNote = {
+        ...creditNote,
+        id: newId,
+        cnDate: format(creditNote.cnDate, 'yyyy-MM-dd'),
+    };
+    await set(creditNoteRef, newCreditNote);
+}
+
+export async function updateCreditNote(invoiceId: string, creditNoteId: string, updates: Partial<Omit<CreditNote, 'id'>>): Promise<void> {
+    const creditNoteRef = ref(db, `greenpanelInvoices/${invoiceId}/creditNotes/${creditNoteId}`);
+    const finalUpdates = { ...updates };
+    if(updates.cnDate) {
+        finalUpdates.cnDate = format(updates.cnDate, 'yyyy-MM-dd');
+    }
+    return update(creditNoteRef, finalUpdates);
+}
+
+export async function deleteCreditNote(invoiceId: string, creditNoteId: string): Promise<void> {
+    const creditNoteRef = ref(db, `greenpanelInvoices/${invoiceId}/creditNotes/${creditNoteId}`);
+    return remove(creditNoteRef);
 }

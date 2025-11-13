@@ -734,6 +734,15 @@ export type VehiclePaymentRequest = {
   createdAt: string;
 };
 
+export type CreditNote = {
+    id: string;
+    cnDate: string;
+    cnNumber: string;
+    cnDocumentNumber: string;
+    cnPercentage: number;
+    cnAmount: number;
+};
+
 export type GreenpanelInvoice = {
     id: string;
     invoiceDate: string; // YYYY-MM-DD
@@ -745,4 +754,6 @@ export type GreenpanelInvoice = {
     reportFileName?: string;
     createdAt: string;
     updatedAt: string;
+    creditNotes?: Record<string, CreditNote>;
 };
+
