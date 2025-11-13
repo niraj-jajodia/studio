@@ -1,5 +1,4 @@
 
-
 // @ts-nocheck
 import { db, storage } from "@/lib/firebase";
 import { AcRoomPaperStockItem, ChemicalStockItem, OrderItem, PaperRollSupply, PvcStockItem, RawBoardStockItem, RawBoardSupply, ReadyBoardStockItem, ChemicalSupply, PvcSupply, StockAllocation, Order, FulfillInventoryMapping, GoodsReturn, PackingPlanEntry, ProductionShift } from "@/lib/types";
@@ -645,6 +644,11 @@ export async function getRawBoardSupplies(): Promise<RawBoardSupply[]> {
         console.error("Firebase: Could not fetch raw board supplies", error);
         throw error;
     }
+}
+
+export async function getGreenpanelInvoices(): Promise<RawBoardSupply[]> {
+    const allSupplies = await getRawBoardSupplies();
+    return allSupplies.filter(supply => supply.supplier.toLowerCase().includes('greenpanel'));
 }
 
 export async function deleteRawBoardSupply(supplyId: string): Promise<void> {

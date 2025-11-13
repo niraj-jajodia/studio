@@ -78,8 +78,8 @@ export default function AccountsDashboardPage() {
             title: "Greenpanel",
             description: "Manage Greenpanel related tasks.",
             icon: Factory,
-            link: "#",
-            disabled: true,
+            link: "/accounts/greenpanel",
+            disabled: false,
         },
     ];
 
