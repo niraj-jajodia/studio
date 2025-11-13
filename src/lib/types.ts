@@ -732,4 +732,17 @@ export type VehiclePaymentRequest = {
   advancePaid?: number;
   notes?: string;
   createdAt: string;
-}
+};
+
+export type GreenpanelInvoice = {
+    id: string;
+    invoiceDate: string; // YYYY-MM-DD
+    invoiceNumber: string;
+    documentNumber: string;
+    invoiceAmount: number;
+    netPayableAmount: number;
+    reportUrl?: string;
+    reportFileName?: string;
+    createdAt: string;
+    updatedAt: string;
+};

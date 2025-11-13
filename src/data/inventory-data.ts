@@ -1,10 +1,13 @@
 
 // @ts-nocheck
 import { db, storage } from "@/lib/firebase";
-import { AcRoomPaperStockItem, ChemicalStockItem, OrderItem, PaperRollSupply, PvcStockItem, RawBoardStockItem, RawBoardSupply, ReadyBoardStockItem, ChemicalSupply, PvcSupply, StockAllocation, Order, FulfillInventoryMapping, GoodsReturn, PackingPlanEntry, ProductionShift } from "@/lib/types";
+import { AcRoomPaperStockItem, ChemicalStockItem, OrderItem, PaperRollSupply, PvcStockItem, RawBoardStockItem, RawBoardSupply, ReadyBoardStockItem, ChemicalSupply, PvcSupply, StockAllocation, Order, FulfillInventoryMapping, GoodsReturn, PackingPlanEntry, ProductionShift, GreenpanelInvoice } from "@/lib/types";
 import { get, ref, update, push, set, increment, remove, query, orderByChild, equalTo, onValue } from "firebase/database";
 import { uploadBytes, ref as storageRef, getDownloadURL, deleteObject } from "firebase/storage";
 import { getOrderByIdFirebase, updateOrderFirebase } from "./firebase-data";
+import { calculateWeight, findMappingByPlanId, getProductionPlanEntries } from "./production-plan-data";
+import { getProductConfig } from "./firebase-data";
+import { format } from "date-fns";
 
 const inventoryRef = ref(db, 'inventory');
 const rawBoardStockRef = ref(db, 'inventory/rawBoardStock');
@@ -17,6 +20,7 @@ const rawBoardSupplyRef = ref(db, 'incomingStock/rawBoardSupply');
 const paperRollSupplyRef = ref(db, 'incomingStock/paperRollSupply');
 const chemicalSupplyRef = ref(db, 'incomingStock/chemicalSupply');
 const pvcSupplyRef = ref(db, 'incomingStock/pvcSupply');
+const greenpanelInvoicesRef = ref(db, 'greenpanelInvoices');
 const fulfillPaperInventoryMappingRef = ref(db, 'fulfillPaperInventoryMapping');
 const goodsReturnsRef = ref(db, 'goodsReturns');
 const fulfillInventoryMappingRef = ref(db, 'fulfillInventoryMapping');
@@ -646,10 +650,6 @@ export async function getRawBoardSupplies(): Promise<RawBoardSupply[]> {
     }
 }
 
-export async function getGreenpanelInvoices(): Promise<RawBoardSupply[]> {
-    const allSupplies = await getRawBoardSupplies();
-    return allSupplies.filter(supply => supply.supplier.toLowerCase().includes('greenpanel'));
-}
 
 export async function deleteRawBoardSupply(supplyId: string): Promise<void> {
     const supplyRef = ref(db, `incomingStock/rawBoardSupply/${supplyId}`);
@@ -1322,4 +1322,94 @@ export async function migratePackingQuantities(): Promise<{ processed: number, u
     }
 
     return { processed: processedCount, updated: updatedCount };
+}
+
+// --- Greenpanel Invoices ---
+
+async function uploadGreenpanelInvoiceDoc(invoiceId: string, file: File): Promise<{ url: string; fileName: string }> {
+    const filePath = `greenpanelInvoices/${invoiceId}/${file.name}`;
+    const fileStorageRef = storageRef(storage, filePath);
+    await uploadBytes(fileStorageRef, file);
+    const downloadUrl = await getDownloadURL(fileStorageRef);
+    return { url: downloadUrl, fileName: file.name };
+}
+
+export async function getGreenpanelInvoices(): Promise<GreenpanelInvoice[]> {
+    try {
+        const snapshot = await get(greenpanelInvoicesRef);
+        if (snapshot.exists()) {
+            const data = snapshot.val();
+            const invoices = Object.values(data) as GreenpanelInvoice[];
+            return invoices.sort((a,b) => new Date(b.invoiceDate).getTime() - new Date(a.invoiceDate).getTime());
+        }
+        return [];
+    } catch (error) {
+        console.error("Firebase: Could not fetch Greenpanel invoices.", error);
+        throw error;
+    }
+}
+
+export async function addGreenpanelInvoice(data: Omit<GreenpanelInvoice, 'id' | 'createdAt' | 'updatedAt'> & { reportFile?: File }): Promise<void> {
+    const newInvoiceRef = push(greenpanelInvoicesRef);
+    const newId = newInvoiceRef.key!;
+
+    let reportUrl, reportFileName;
+    if (data.reportFile) {
+        const { url, fileName } = await uploadGreenpanelInvoiceDoc(newId, data.reportFile);
+        reportUrl = url;
+        reportFileName = fileName;
+    }
+    
+    const newInvoice: GreenpanelInvoice = {
+        ...data,
+        id: newId,
+        invoiceDate: format(data.invoiceDate, 'yyyy-MM-dd'),
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        ...(reportUrl && { reportUrl }),
+        ...(reportFileName && { reportFileName }),
+    }
+    
+    delete (newInvoice as any).reportFile;
+
+    await set(newInvoiceRef, newInvoice);
+}
+
+export async function updateGreenpanelInvoice(id: string, data: Omit<GreenpanelInvoice, 'id' | 'createdAt' | 'updatedAt'> & { reportFile?: File }): Promise<void> {
+    const invoiceRef = ref(db, `greenpanelInvoices/${id}`);
+    
+    let reportUrl, reportFileName;
+    if (data.reportFile) {
+        const { url, fileName } = await uploadGreenpanelInvoiceDoc(id, data.reportFile);
+        reportUrl = url;
+        reportFileName = fileName;
+    }
+
+    const updates = {
+        ...data,
+        invoiceDate: format(data.invoiceDate, 'yyyy-MM-dd'),
+        updatedAt: new Date().toISOString(),
+        ...(reportUrl && { reportUrl }),
+        ...(reportFileName && { reportFileName }),
+    };
+
+    delete (updates as any).reportFile;
+
+    return update(invoiceRef, updates);
+}
+
+export async function deleteGreenpanelInvoice(id: string): Promise<void> {
+    const invoiceRef = ref(db, `greenpanelInvoices/${id}`);
+    const snapshot = await get(invoiceRef);
+    if(snapshot.exists()) {
+        const data = snapshot.val() as GreenpanelInvoice;
+        if(data.reportUrl) {
+            try {
+                await deleteObject(storageRef(storage, data.reportUrl));
+            } catch(e) {
+                console.warn(`Could not delete invoice doc from storage for id ${id}`, e);
+            }
+        }
+    }
+    return remove(invoiceRef);
 }
