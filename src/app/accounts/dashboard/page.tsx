@@ -1,12 +1,11 @@
 
-
 "use client";
 
 import * as React from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { ModuleCard } from "@/components/module-card";
 import { PageHeader } from "@/components/layout/page-header";
-import { Users, Wallet, ClipboardCheck, HandCoins, ClipboardList, ReceiptText, ArrowLeft, BadgeIndianRupee } from "lucide-react";
+import { Users, Wallet, ClipboardCheck, HandCoins, ClipboardList, ReceiptText, ArrowLeft, BadgeIndianRupee, Factory } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/auth-context";
 import { Button } from "@/components/ui/button";
@@ -74,6 +73,13 @@ export default function AccountsDashboardPage() {
             icon: Wallet,
             link: "/accounts/cash-expenses",
             disabled: false,
+        },
+        {
+            title: "Greenpanel",
+            description: "Manage Greenpanel related tasks.",
+            icon: Factory,
+            link: "#",
+            disabled: true,
         },
     ];
 
